@@ -1,0 +1,67 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "remige"
+version = "0.1.0.dev1"
+description = "Framework Python modulare e leggero, in stile Laravel: dependency injection a decoratori con scope isolati per contesto."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{ name = "Alessio Siciliano" }]
+keywords = [
+    "framework",
+    "dependency-injection",
+    "di",
+    "decorators",
+    "contextvars",
+    "scoped",
+    "ioc-container",
+    "laravel",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Software Development :: Libraries :: Application Frameworks",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/Alessio-Siciliano/remige"
+Repository = "https://github.com/Alessio-Siciliano/remige"
+Issues = "https://github.com/Alessio-Siciliano/remige/issues"
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/remige"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/remige", "README.md", "LICENSE", "CHANGELOG.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "I", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["remige"]
+mypy_path = "src"
+strict = true
