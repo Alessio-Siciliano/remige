@@ -17,10 +17,10 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import TYPE_CHECKING
 
-from .exceptions import NoActiveScopeError
+from ..exceptions import NoActiveScopeError
 
 if TYPE_CHECKING:  # solo per i type checker: evita import circolari a runtime
-    from .application import Application
+    from ..application import Application
     from .scope import Scope
 
 # Nessun valore di default condiviso: il default è `None`, e ogni scope viene

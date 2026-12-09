@@ -7,13 +7,26 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 ## [Non rilasciato]
 
 ### Aggiunto
+- `RemigeMiddleware` (`remige.http`): middleware ASGI che apre uno scope per ogni richiesta HTTP o
+  connessione WebSocket e chiude gli `app_singleton` allo spegnimento del server (lifespan).
+  Nessuna dipendenza esterna; documentato in `docs/web.md`, esempio in `examples/03_fastapi.py`.
+- Supporto ai **driver asincroni**: `@with_db` su funzioni `async def` attende `commit`/`rollback`;
+  `app.scope_async()` e il nuovo `app.shutdown_async()` attendono `aclose()`/`close()` asincroni.
+- `AsyncResourceError`: sollevata quando una connessione async è usata da `@with_db` su una
+  funzione sincrona, invece di perdere il commit in silenzio.
 - Marcatore `py.typed` (PEP 561): i type checker ora usano le annotazioni di Remige.
 
 ### Modificato
-- Attivazione dello scope centralizzata in `activate_scope()` (`context.py`), usata sia da
+- Pacchetto organizzato in sottopacchetti: `container/` (container, scope, contesto),
+  `decorators/` e `http/`. Gli import pubblici (`from remige import ...`) non cambiano.
+- Attivazione dello scope centralizzata in `activate_scope()` (`container/context.py`), usata sia da
   `Application.scope()` sia da `Application.scope_async()`.
 
 ### Corretto
+- Con driver async `commit`, `rollback` e `close` venivano chiamati senza `await`: il commit non
+  avveniva e le connessioni restavano aperte (solo un `RuntimeWarning: coroutine was never awaited`).
+- La chiusura degli `app_singleton` ora registra gli errori nel logger `remige`, come quella delle
+  risorse `scoped`, invece di ignorarli.
 - Annotazioni dei context manager: `Generator`/`AsyncGenerator` al posto di `Iterator`
   (deprecato con `@contextmanager`); aggiunto il tipo di ritorno mancante a `scope_async()`.
 - `ConsoleApp.command()` ora preserva la firma della funzione decorata (`TypeVar`), invece
@@ -22,7 +35,6 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ### Da fare (roadmap)
 - Autowiring per **tipo**: risoluzione delle dipendenze dalle annotazioni dei parametri.
-- Integrazione ASGI (middleware che apre uno scope per richiesta HTTP).
 - `argparse` per comando: opzioni e flag tipizzati nella CLI.
 - Scope come *Unit of Work*: commit/rollback automatico sul confine del contesto.
 

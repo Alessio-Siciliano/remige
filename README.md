@@ -253,7 +253,7 @@ pip install -e ".[dev]" && pytest
 ## Roadmap
 
 - [ ] **Autowiring per tipo**: risolvere le dipendenze dalle annotazioni (`def h(db: Connection)`).
-- [ ] **Integrazione ASGI**: middleware che apre uno scope per ogni richiesta HTTP.
+- [x] **Integrazione ASGI**: middleware che apre uno scope per ogni richiesta HTTP ([docs](docs/web.md)).
 - [ ] **`argparse` per comando**: opzioni/flag tipizzati nella CLI.
 - [ ] **Scope come Unit of Work**: commit/rollback sul confine del contesto, non per decoratore.
 

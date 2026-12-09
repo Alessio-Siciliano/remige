@@ -26,3 +26,12 @@ class NoActiveScopeError(RemigeError):
 
 class InvalidScopeError(RemigeError, ValueError):
     """È stato registrato un servizio con uno scope non valido."""
+
+
+class AsyncResourceError(RemigeError, TypeError):
+    """Una risorsa asincrona (es. ``commit()`` coroutine) è usata da codice sincrono.
+
+    Succede, per esempio, decorando con ``@with_db`` una funzione ``def`` mentre la
+    connessione registrata è asincrona (asyncpg, ``AsyncSession`` di SQLAlchemy, ...):
+    il commit non potrebbe essere atteso. Soluzione: usare una funzione ``async def``.
+    """

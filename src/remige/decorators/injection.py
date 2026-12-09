@@ -13,7 +13,9 @@ import inspect
 from collections.abc import Callable
 from typing import Any, TypeVar
 
-from .context import get_active_scope
+from .._lifecycle import call_async, call_sync, has_async_method
+from ..container.context import get_active_scope
+from ..exceptions import AsyncResourceError
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -66,6 +68,11 @@ def with_db(db_key: str = "db", kwarg_name: str = "db") -> Callable[[F], F]:
     se la connessione li espone, così il decoratore funziona con sqlite3 come con
     altri driver.
 
+    Driver asincroni (asyncpg, ``AsyncSession`` di SQLAlchemy, ...): decora una
+    funzione ``async def`` e ``commit``/``rollback`` vengono attesi. Su una funzione
+    ``def`` solleva :class:`~remige.exceptions.AsyncResourceError` prima di
+    eseguirla, invece di perdere il commit in silenzio.
+
     Args:
         db_key: nome del servizio connessione registrato nel Container.
         kwarg_name: nome dell'argomento in cui iniettare la connessione.
@@ -82,10 +89,10 @@ def with_db(db_key: str = "db", kwarg_name: str = "db") -> Callable[[F], F]:
                 kwargs[kwarg_name] = conn
                 try:
                     result = await func(*args, **kwargs)
-                    _commit(conn)
+                    await call_async(conn, "commit")
                     return result
                 except Exception:
-                    _rollback(conn)
+                    await call_async(conn, "rollback")
                     raise
 
             return async_wrapper  # type: ignore[return-value]
@@ -95,27 +102,20 @@ def with_db(db_key: str = "db", kwarg_name: str = "db") -> Callable[[F], F]:
             if kwarg_name in kwargs:
                 return func(*args, **kwargs)
             conn = get_active_scope().resolve(db_key)
+            if has_async_method(conn, "commit") or has_async_method(conn, "rollback"):
+                raise AsyncResourceError(
+                    f"La connessione '{db_key}' è asincrona: `{func.__qualname__}` "
+                    "deve essere una funzione `async def` per poter attendere commit/rollback."
+                )
             kwargs[kwarg_name] = conn
             try:
                 result = func(*args, **kwargs)
-                _commit(conn)
+                call_sync(conn, "commit")
                 return result
             except Exception:
-                _rollback(conn)
+                call_sync(conn, "rollback")
                 raise
 
         return wrapper  # type: ignore[return-value]
 
     return decorator
-
-
-def _commit(conn: Any) -> None:
-    commit = getattr(conn, "commit", None)
-    if callable(commit):
-        commit()
-
-
-def _rollback(conn: Any) -> None:
-    rollback = getattr(conn, "rollback", None)
-    if callable(rollback):
-        rollback()

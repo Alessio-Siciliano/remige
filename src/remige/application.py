@@ -12,9 +12,7 @@ from contextlib import asynccontextmanager, contextmanager
 from typing import Any
 
 from .console import ConsoleApp
-from .container import Container, ScopeType
-from .context import activate_scope
-from .scope import Scope
+from .container import Container, Scope, ScopeType, activate_scope
 
 
 class Application:
@@ -58,13 +56,17 @@ class Application:
 
     @asynccontextmanager
     async def scope_async(self) -> AsyncGenerator[Scope, None]:
-        """Versione ``async`` di :meth:`scope`, per usarla con ``async with``."""
+        """Versione ``async`` di :meth:`scope`, per usarla con ``async with``.
+
+        All'uscita chiude le risorse ``scoped`` attendendo le chiusure asincrone
+        (``aclose()`` o ``close()`` coroutine), come serve ai driver async.
+        """
         scope = Scope(self)
         with activate_scope(self, scope):
             try:
                 yield scope
             finally:
-                scope.close()
+                await scope.aclose()
 
     def run_in_context(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         """Esegue ``func`` dentro uno scope isolato, con pulizia automatica."""
@@ -83,3 +85,7 @@ class Application:
     def shutdown(self) -> None:
         """Chiude gli ``app_singleton`` (da chiamare alla terminazione dell'app)."""
         self.container.close_singletons()
+
+    async def shutdown_async(self) -> None:
+        """Versione ``async`` di :meth:`shutdown`, per i client con chiusura asincrona."""
+        await self.container.aclose_singletons()

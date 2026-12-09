@@ -7,8 +7,8 @@ solo stato sicuro da condividere:
 - ``_factories``: le factory registrate (sola lettura dopo il bootstrap);
 - ``_app_singletons``: le istanze ``app_singleton`` (una per Application).
 
-Lo stato ``scoped`` NON vive qui: vive nello :class:`~remige.scope.Scope`
-legato al contesto di esecuzione corrente (vedi :mod:`remige.context`).
+Lo stato ``scoped`` NON vive qui: vive nello :class:`~remige.container.scope.Scope`
+legato al contesto di esecuzione corrente (vedi :mod:`remige.container.context`).
 """
 
 from __future__ import annotations
@@ -17,7 +17,8 @@ import threading
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Literal
 
-from .exceptions import InvalidScopeError, ServiceNotRegisteredError
+from .._lifecycle import close_async, close_sync
+from ..exceptions import InvalidScopeError, ServiceNotRegisteredError
 
 if TYPE_CHECKING:
     from .scope import Scope
@@ -102,11 +103,17 @@ class Container:
 
     def close_singletons(self) -> None:
         """Chiude gli ``app_singleton`` che espongono ``close()`` (fine vita Application)."""
-        for instance in reversed(list(self._app_singletons.values())):
-            closer = getattr(instance, "close", None)
-            if callable(closer):
-                try:
-                    closer()
-                except Exception:  # noqa: BLE001 - il teardown non deve mai propagare
-                    pass
-        self._app_singletons.clear()
+        for name, instance in self._pop_singletons():
+            close_sync(name, instance)
+
+    async def aclose_singletons(self) -> None:
+        """Versione ``async`` di :meth:`close_singletons`, per i client con chiusura asincrona."""
+        for name, instance in self._pop_singletons():
+            await close_async(name, instance)
+
+    def _pop_singletons(self) -> list[tuple[str, Any]]:
+        """Svuota gli ``app_singleton`` e li restituisce in ordine inverso di creazione."""
+        with self._lock:
+            singletons = list(reversed(self._app_singletons.items()))
+            self._app_singletons.clear()
+        return singletons

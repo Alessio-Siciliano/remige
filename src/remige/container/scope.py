@@ -3,19 +3,18 @@
 Rappresenta una singola richiesta HTTP, un task asincrono o un comando CLI.
 Contiene le istanze ``scoped`` vive solo per la durata di quel contesto, e le
 chiude ordinatamente all'uscita. Essendo legato a un ``contextvar`` (vedi
-:mod:`remige.context`), due scope concorrenti non si vedono tra loro.
+:mod:`remige.container.context`), due scope concorrenti non si vedono tra loro.
 """
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-if TYPE_CHECKING:
-    from .application import Application
+from .._lifecycle import close_async, close_sync
 
-logger = logging.getLogger("remige")
+if TYPE_CHECKING:
+    from ..application import Application
 
 
 class Scope:
@@ -40,13 +39,19 @@ class Scope:
 
         Ogni istanza che espone ``close()`` viene chiusa; gli errori vengono
         loggati ma non propagati, così la chiusura di una risorsa non impedisce
-        quella delle altre.
+        quella delle altre. Le risorse con chiusura asincrona non possono essere
+        chiuse qui: usa :meth:`aclose` (lo fa ``app.scope_async()``).
         """
-        for name, instance in reversed(list(self._instances.items())):
-            closer = getattr(instance, "close", None)
-            if callable(closer):
-                try:
-                    closer()
-                except Exception:  # noqa: BLE001 - il teardown non deve mai propagare
-                    logger.warning("Remige: errore chiudendo il servizio scoped '%s'", name, exc_info=True)
+        for name, instance in self._pop_instances():
+            close_sync(name, instance)
+
+    async def aclose(self) -> None:
+        """Versione ``async`` di :meth:`close`: attende ``aclose()``/``close()`` se sono coroutine."""
+        for name, instance in self._pop_instances():
+            await close_async(name, instance)
+
+    def _pop_instances(self) -> list[tuple[str, Any]]:
+        """Svuota lo scope e restituisce le istanze in ordine inverso di creazione."""
+        instances = list(reversed(self._instances.items()))
         self._instances.clear()
+        return instances

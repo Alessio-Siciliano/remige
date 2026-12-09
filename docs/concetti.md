@@ -61,3 +61,8 @@ await app.run_in_context_async(coro, *args)  # async
 - Le risorse `scoped` che espongono `close()` vengono chiuse a fine scope, in ordine inverso di
   creazione. Gli errori di chiusura vengono loggati (logger `remige`) ma non propagati.
 - Gli `app_singleton` sopravvivono agli scope e vengono chiusi con `app.shutdown()`.
+- **Chiusure asincrone** (driver async, `redis.asyncio`, ...): `app.scope_async()` e
+  `await app.shutdown_async()` attendono `aclose()` (preferito) o `close()` se è una coroutine. Le
+  versioni sincrone non possono attenderle: registrano un warning e lasciano la risorsa aperta.
+- Con `RemigeMiddleware` entrambe le cose sono automatiche (scope async per richiesta,
+  `shutdown_async()` allo spegnimento del server).

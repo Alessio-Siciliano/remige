@@ -20,16 +20,15 @@ from __future__ import annotations
 
 from .application import Application
 from .console import ConsoleApp
-from .container import VALID_SCOPES, Container, ScopeType
-from .context import get_active_app, get_active_scope
+from .container import VALID_SCOPES, Container, Scope, ScopeType, get_active_app, get_active_scope
 from .decorators import inject, with_db
 from .exceptions import (
+    AsyncResourceError,
     InvalidScopeError,
     NoActiveScopeError,
     RemigeError,
     ServiceNotRegisteredError,
 )
-from .scope import Scope
 
 __version__ = "0.1.0.dev1"
 
@@ -48,5 +47,6 @@ __all__ = [
     "ServiceNotRegisteredError",
     "NoActiveScopeError",
     "InvalidScopeError",
+    "AsyncResourceError",
     "__version__",
 ]

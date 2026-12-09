@@ -61,6 +61,21 @@ with app.scope():
     registra_log(...)        # stessa connessione
 ```
 
+### Driver asincroni
+
+Con driver async (asyncpg, `AsyncSession` di SQLAlchemy, aiosqlite, ...) `commit`/`rollback` sono
+coroutine: decora una funzione `async def` e Remige le attende.
+
+```python
+@with_db()
+async def salva(utente, db=None):
+    await db.execute("INSERT INTO users(name) VALUES (?)", (utente,))
+    # commit atteso automaticamente
+```
+
+Su una funzione `def` con connessione async, `@with_db` solleva `AsyncResourceError` **prima** di
+eseguirla: meglio un errore esplicito di un commit perso in silenzio.
+
 > **Nota di design (roadmap).** Oggi `@with_db` fa commit *per funzione decorata*. Per una vera
 > *Unit of Work* a livello di richiesta, il commit/rollback andrà spostato sul confine dello scope:
 > è nella [roadmap](../CHANGELOG.md).
