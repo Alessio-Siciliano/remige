@@ -20,7 +20,8 @@ app.register("config", lambda: {"app_name": "Esempio Remige"}, scope="app_single
 
 
 @with_db()
-def crea_utente(nome: str, db=None) -> None:
+def crea_utente(nome: str, db: sqlite3.Connection | None = None) -> None:
+    assert db is not None  # iniettata da @with_db
     cur = db.cursor()
     cur.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT)")
     cur.execute("INSERT INTO users (name) VALUES (?)", (nome,))
@@ -28,7 +29,8 @@ def crea_utente(nome: str, db=None) -> None:
 
 
 @inject("config")
-def stampa_banner(config=None) -> None:
+def stampa_banner(config: dict[str, str] | None = None) -> None:
+    assert config is not None  # iniettato da @inject
     print(f"== {config['app_name']} ==")
 
 

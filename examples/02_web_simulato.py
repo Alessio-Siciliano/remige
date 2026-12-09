@@ -31,7 +31,8 @@ app.register("db", Connessione, scope="scoped")
 
 
 @inject("db")
-async def gestisci_richiesta(nome: str, db=None) -> None:
+async def gestisci_richiesta(nome: str, db: Connessione | None = None) -> None:
+    assert db is not None  # iniettata da @inject
     print(f"[{nome}] inizio, uso connessione #{db.uid}")
     await asyncio.sleep(0.05)  # simula I/O: cede il controllo all'altra richiesta
     # Ri-risolvendo nello stesso scope si ottiene la STESSA connessione.

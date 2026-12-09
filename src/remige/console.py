@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar
 
 if TYPE_CHECKING:
     from .application import Application
+
+F = TypeVar("F", bound=Callable[..., Any])
 
 
 class ConsoleApp:
@@ -21,7 +23,7 @@ class ConsoleApp:
         self.app = app
         self.commands: dict[str, dict[str, Any]] = {}
 
-    def command(self, name: str, help_text: str = "") -> Callable[[Callable], Callable]:
+    def command(self, name: str, help_text: str = "") -> Callable[[F], F]:
         """Decoratore per registrare un comando CLI.
 
         Esempio::
@@ -32,7 +34,7 @@ class ConsoleApp:
                 ...
         """
 
-        def decorator(func: Callable) -> Callable:
+        def decorator(func: F) -> F:
             self.commands[name] = {"func": func, "help": help_text}
             return func
 

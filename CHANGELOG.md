@@ -6,6 +6,20 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Non rilasciato]
 
+### Aggiunto
+- Marcatore `py.typed` (PEP 561): i type checker ora usano le annotazioni di Remige.
+
+### Modificato
+- Attivazione dello scope centralizzata in `activate_scope()` (`context.py`), usata sia da
+  `Application.scope()` sia da `Application.scope_async()`.
+
+### Corretto
+- Annotazioni dei context manager: `Generator`/`AsyncGenerator` al posto di `Iterator`
+  (deprecato con `@contextmanager`); aggiunto il tipo di ritorno mancante a `scope_async()`.
+- `ConsoleApp.command()` ora preserva la firma della funzione decorata (`TypeVar`), invece
+  di restituire un `Callable` generico.
+- Esempi in `examples/` tipizzati: passano `mypy --strict` e `pyright` in modalità strict.
+
 ### Da fare (roadmap)
 - Autowiring per **tipo**: risoluzione delle dipendenze dalle annotazioni dei parametri.
 - Integrazione ASGI (middleware che apre uno scope per richiesta HTTP).
