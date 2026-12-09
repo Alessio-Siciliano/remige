@@ -12,6 +12,8 @@ concorrenti non condividono mai le stesse istanze ``scoped``.
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import TYPE_CHECKING
 
@@ -25,6 +27,18 @@ if TYPE_CHECKING:  # solo per i type checker: evita import circolari a runtime
 # impostato esplicitamente da `Application.scope()`.
 _active_app: ContextVar[Application | None] = ContextVar("remige_active_app", default=None)
 _active_scope: ContextVar[Scope | None] = ContextVar("remige_active_scope", default=None)
+
+
+@contextmanager
+def activate_scope(app: Application, scope: Scope) -> Generator[Scope, None, None]:
+    """Attiva ``app`` e ``scope`` nei ``ContextVar`` per la durata del blocco ``with``."""
+    token_app = _active_app.set(app)
+    token_scope = _active_scope.set(scope)
+    try:
+        yield scope
+    finally:
+        _active_scope.reset(token_scope)
+        _active_app.reset(token_app)
 
 
 def get_active_scope() -> Scope:

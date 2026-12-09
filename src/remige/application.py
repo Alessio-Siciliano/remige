@@ -7,13 +7,13 @@ per configurazioni multiple).
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
 from contextlib import asynccontextmanager, contextmanager
 from typing import Any
 
 from .console import ConsoleApp
 from .container import Container, ScopeType
-from .context import _active_app, _active_scope
+from .context import activate_scope
 from .scope import Scope
 
 
@@ -39,7 +39,7 @@ class Application:
     # -- gestione dello scope ------------------------------------------------
 
     @contextmanager
-    def scope(self) -> Iterator[Scope]:
+    def scope(self) -> Generator[Scope, None, None]:
         """Apre uno scope isolato e lo rende attivo nel contesto corrente.
 
         All'uscita chiude le risorse ``scoped`` e ripristina i ``contextvar``.
@@ -50,27 +50,21 @@ class Application:
                 servizio = app.resolve("servizio")
         """
         scope = Scope(self)
-        token_app = _active_app.set(self)
-        token_scope = _active_scope.set(scope)
-        try:
-            yield scope
-        finally:
-            scope.close()
-            _active_scope.reset(token_scope)
-            _active_app.reset(token_app)
+        with activate_scope(self, scope):
+            try:
+                yield scope
+            finally:
+                scope.close()
 
     @asynccontextmanager
-    async def scope_async(self):
+    async def scope_async(self) -> AsyncGenerator[Scope, None]:
         """Versione ``async`` di :meth:`scope`, per usarla con ``async with``."""
         scope = Scope(self)
-        token_app = _active_app.set(self)
-        token_scope = _active_scope.set(scope)
-        try:
-            yield scope
-        finally:
-            scope.close()
-            _active_scope.reset(token_scope)
-            _active_app.reset(token_app)
+        with activate_scope(self, scope):
+            try:
+                yield scope
+            finally:
+                scope.close()
 
     def run_in_context(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         """Esegue ``func`` dentro uno scope isolato, con pulizia automatica."""
