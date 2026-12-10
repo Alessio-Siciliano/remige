@@ -19,10 +19,10 @@ jobs:
       matrix:
         python-version: ["3.12", "3.13", "3.14", "3.15"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
 
@@ -37,7 +37,7 @@ jobs:
       - name: Tipi (mypy strict)
         run: |
           mypy
-          mypy --strict tests examples
+          mypy --strict tests  # non examples/: sono esempi, con dipendenze loro (FastAPI, ...)
 
       - name: Test con copertura (pytest)
         run: pytest --cov --cov-report=xml --cov-report=term
@@ -45,7 +45,7 @@ jobs:
       - name: Upload coverage reports to Codecov
         # una volta sola, e non durante un rilascio (lì serve solo che i test passino)
         if: matrix.python-version == '3.12' && !startsWith(github.ref, 'refs/tags/')
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           slug: Alessio-Siciliano/remige
@@ -70,9 +70,9 @@ jobs:
     env:
       REMIGE_TEST_POSTGRES_URL: postgresql://postgres:remige@localhost:5432/postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
