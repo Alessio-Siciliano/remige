@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "remige"
-version = "0.1.0.dev1"
-description = "Framework Python modulare e leggero, in stile Laravel: dependency injection a decoratori con scope isolati per contesto."
+dynamic = ["version"]
+description = "A modular, lightweight Python framework: class-based dependency injection with autowiring and context-isolated scopes."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
@@ -14,11 +14,11 @@ keywords = [
     "framework",
     "dependency-injection",
     "di",
-    "decorators",
+    "autowiring",
     "contextvars",
     "scoped",
     "ioc-container",
-    "laravel",
+    "postgresql",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -34,13 +34,24 @@ classifiers = [
 ]
 dependencies = []
 
+[project.scripts]
+# il comando da terminale: `remige migrate`, `remige make:migration ...`, i comandi dell'app
+remige = "remige.console:main"
+
 [project.urls]
 Homepage = "https://github.com/Alessio-Siciliano/remige"
 Repository = "https://github.com/Alessio-Siciliano/remige"
 Issues = "https://github.com/Alessio-Siciliano/remige/issues"
+Changelog = "https://github.com/Alessio-Siciliano/remige/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.8"]
+# driver PostgreSQL per remige.modules.database: pip install "remige[postgres]"
+postgres = ["psycopg[binary,pool]>=3.1"]
+dev = ["pytest>=8", "pytest-cov>=5", "pytest-asyncio>=0.24", "ruff>=0.6", "mypy>=1.8"]
+
+[tool.hatch.version]
+# unica fonte della versione: __version__ in src/remige/__init__.py
+path = "src/remige/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/remige"]
@@ -50,7 +61,27 @@ include = ["src/remige", "README.md", "LICENSE", "CHANGELOG.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
+# i test rispecchiano i pacchetti: `pytest tests/modules/database`, `pytest tests/container`, ...
+addopts = ["--import-mode=importlib", "--strict-markers", "-rfE", "-m", "not integration"]
+markers = [
+    "integration: contro servizi veri (PostgreSQL in REMIGE_TEST_POSTGRES_URL); esclusi di default, `pytest -m integration tests/integration`",
+]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["remige"]
+# `python -m remige`: due righe, provate da un test in un processo separato
+omit = ["*/remige/__main__.py"]
+
+[tool.coverage.report]
+# la CI fallisce se la copertura dei test scende sotto questa soglia
+fail_under = 95
+show_missing = true
+skip_covered = true
 
 [tool.ruff]
 line-length = 110

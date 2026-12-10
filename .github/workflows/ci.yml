@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # richiamata anche dal workflow di rilascio, prima di pubblicare
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -25,7 +30,62 @@ jobs:
         run: python -m pip install -e ".[dev]"
 
       - name: Lint (ruff)
-        run: ruff check .
+        run: |
+          ruff check .
+          ruff format --check src tests examples
 
-      - name: Test (unittest)
-        run: python -m unittest discover -t . -s tests -v
+      - name: Tipi (mypy strict)
+        run: |
+          mypy
+          mypy --strict tests examples
+
+      - name: Test con copertura (pytest)
+        run: pytest --cov --cov-report=xml --cov-report=term
+
+      - name: Upload coverage reports to Codecov
+        # una volta sola, e non durante un rilascio (lì serve solo che i test passino)
+        if: matrix.python-version == '3.12' && !startsWith(github.ref, 'refs/tags/')
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          slug: Alessio-Siciliano/remige
+          flags: unit
+          fail_ci_if_error: false
+
+  integration:
+    # Test di integrazione: Remige contro un PostgreSQL vero (tests/integration).
+    # I test unitari qui sopra non usano servizi veri e coprono già il 100% del codice.
+    name: Integrazione con PostgreSQL
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: remige
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      REMIGE_TEST_POSTGRES_URL: postgresql://postgres:remige@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installa il client PostgreSQL 17 (pg_dump e psql, per schema:dump)
+        # deve avere almeno la versione del server: quello preinstallato su Ubuntu è più vecchio
+        run: |
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Installa il pacchetto con l'extra postgres
+        run: python -m pip install -e ".[dev,postgres]"
+
+      - name: Test di integrazione
+        run: pytest -m integration tests/integration

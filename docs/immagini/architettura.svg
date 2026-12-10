@@ -21,24 +21,24 @@
   <!-- Container -->
   <rect x="44" y="128" width="248" height="162" rx="10" fill="#ffffff" stroke="#9fb3c0" stroke-width="1.5"/>
   <text x="60" y="152" class="t h" font-size="15">Container</text>
-  <text x="60" y="178" class="t s" font-size="13">&#8226; factories (registro)</text>
+  <text x="60" y="178" class="t s" font-size="13">&#8226; registrazioni per classe</text>
   <text x="60" y="202" class="t s" font-size="13">&#8226; app_singletons</text>
   <text x="60" y="226" class="t s" font-size="12">condivisi, thread-safe</text>
   <rect x="60" y="244" width="216" height="34" rx="8" fill="#eef4f8"/>
-  <text x="72" y="266" class="t mono" font-size="12.5">resolve(name, scope)</text>
+  <text x="72" y="266" class="t mono" font-size="12.5">resolve(Tipo) + autowiring</text>
 
   <!-- Console -->
   <rect x="308" y="128" width="128" height="162" rx="10" fill="#ffffff" stroke="#9fb3c0" stroke-width="1.5"/>
   <text x="324" y="152" class="t h" font-size="15">Console</text>
   <text x="324" y="176" class="t s" font-size="12.5">comandi CLI</text>
-  <text x="324" y="196" class="t s" font-size="12.5">a decoratori</text>
+  <text x="324" y="196" class="t s" font-size="12.5">a classi</text>
 
   <!-- Decoratori -->
   <rect x="24" y="340" width="260" height="104" rx="12" fill="#faf7ff" stroke="#8b5cf6" stroke-width="2"/>
-  <text x="44" y="368" class="t h" font-size="16">Decoratori</text>
-  <text x="44" y="394" class="t mono" font-size="13">@inject(...)</text>
-  <text x="44" y="416" class="t mono" font-size="13">@with_db(...)</text>
-  <text x="44" y="436" class="t s" font-size="11.5">async-aware</text>
+  <text x="44" y="368" class="t h" font-size="16">Provider &amp; servizi</text>
+  <text x="44" y="394" class="t mono" font-size="13">ServiceProvider</text>
+  <text x="44" y="416" class="t mono" font-size="13">@transactional(...)</text>
+  <text x="44" y="436" class="t s" font-size="11.5">dipendenze nel costruttore</text>
 
   <!-- contextvar + scope -->
   <rect x="520" y="60" width="296" height="384" rx="14" fill="#fff9f0" stroke="#e0a44a" stroke-width="2"/>

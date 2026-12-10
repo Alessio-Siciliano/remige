@@ -12,7 +12,7 @@ concorrenti non condividono mai le stesse istanze ``scoped``.
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import TYPE_CHECKING
@@ -22,6 +22,7 @@ from ..exceptions import NoActiveScopeError
 if TYPE_CHECKING:  # solo per i type checker: evita import circolari a runtime
     from ..application import Application
     from .scope import Scope
+
 
 # Nessun valore di default condiviso: il default è `None`, e ogni scope viene
 # impostato esplicitamente da `Application.scope()`.
@@ -55,6 +56,18 @@ def get_active_scope() -> Scope:
             "Esegui la funzione dentro `app.scope()` o `app.run_in_context(...)`."
         )
     return scope
+
+
+def resolve[T](key: Callable[..., T]) -> T:
+    """Risolve un servizio nello scope attivo del contesto corrente.
+
+    Serve dove non c'è un costruttore in cui chiedere le dipendenze: un endpoint a
+    funzione, uno script. Nelle classi, preferisci dichiararle nel costruttore.
+
+    Raises:
+        NoActiveScopeError: se non si è dentro uno scope.
+    """
+    return get_active_scope().resolve(key)
 
 
 def get_active_app() -> Application:

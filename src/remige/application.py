@@ -1,38 +1,133 @@
-"""L'``Application``: l'istanza che possiede il Container e apre gli scope.
+"""L'``Application``: possiede il Container, carica i provider e apre gli scope.
 
 A differenza di un Singleton globale, l'``Application`` è istanziabile: puoi
 avere più applicazioni isolate nello stesso processo Python (utile nei test e
 per configurazioni multiple).
+
+Esempio::
+
+    app = Application(providers=[DatabaseProvider, MailProvider])
+
+    with app.scope():
+        service = app.resolve(UserService)
 """
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Iterable
 from contextlib import asynccontextmanager, contextmanager
-from typing import Any
+from typing import Any, ParamSpec, TypeVar
 
+from .config import Config
 from .console import ConsoleApp
 from .container import Container, Scope, ScopeType, activate_scope
+from .provider import ServiceProvider
+
+T = TypeVar("T")
+#: il tipo dell'oggetto passato a ``override`` (es. ``FakeMailer`` al posto di ``Mailer``).
+S = TypeVar("S")
+R = TypeVar("R")
+P = ParamSpec("P")
 
 
 class Application:
-    """Istanza principale dell'applicazione: container + gestione degli scope."""
+    """Istanza principale dell'applicazione: container, provider, CLI e gestione degli scope."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        providers: Iterable[type[ServiceProvider]] = (),
+        config: Config | None = None,
+    ) -> None:
+        """Crea l'applicazione.
+
+        Args:
+            providers: i provider da caricare (es. ``DEFAULT_PROVIDERS``).
+            config: le impostazioni. Se omesse, :meth:`Config.load` legge ``.env`` (se
+                esiste) e le variabili d'ambiente.
+        """
         self.container = Container()
-        #: interfaccia CLI per registrare comandi custom (``@app.console.command(...)``).
+        #: le impostazioni dell'applicazione, iniettabili come ``Config``.
+        self.config = config if config is not None else Config.load()
+        #: interfaccia CLI: ``app.console.add(MioComando)``.
         self.console = ConsoleApp(self)
+        self.providers: list[ServiceProvider] = []
+        self._booted = False
 
-    # -- registrazione (comoda scorciatoia verso il Container) ---------------
+        # L'Application stessa si può chiedere nel costruttore di un servizio.
+        self.container.instance(Application, self)
+        self.container.instance(Container, self.container)
+        self.container.instance(ConsoleApp, self.console)
+        self.container.instance(Config, self.config)
 
-    def register(self, name: str, factory: Callable[[], Any], scope: ScopeType = "transient") -> Application:
-        """Registra un servizio. Restituisce ``self`` per il concatenamento."""
-        self.container.register(name, factory, scope)
+        for provider_cls in providers:
+            self.register_provider(provider_cls)
+        self.boot()
+
+    # -- provider ------------------------------------------------------------
+
+    def register_provider(self, provider_cls: type[ServiceProvider]) -> ServiceProvider:
+        """Registra un provider. Se l'applicazione è già avviata, ne chiama subito ``boot()``."""
+        provider = provider_cls(self)
+        provider.register()
+        self.providers.append(provider)
+        if self._booted:
+            provider.boot()
+        return provider
+
+    def boot(self) -> None:
+        """Chiama ``boot()`` di tutti i provider (una volta sola)."""
+        if self._booted:
+            return
+        self._booted = True
+        for provider in self.providers:
+            provider.boot()
+
+    # -- registrazione (scorciatoie verso il Container) ----------------------
+
+    def register(
+        self,
+        key: Callable[..., T],
+        factory: Callable[..., T] | None = None,
+        scope: ScopeType = "transient",
+    ) -> Application:
+        """Registra un servizio. Vedi :meth:`Container.register`."""
+        self.container.register(key, factory, scope)
         return self
 
-    def resolve(self, name: str) -> Any:
-        """Risolve un servizio nel contesto corrente (richiede uno scope attivo per i ``scoped``)."""
-        return self.container.resolve(name)
+    def singleton(self, key: Callable[..., T], factory: Callable[..., T] | None = None) -> Application:
+        """Registra un ``app_singleton``: una sola istanza per tutta l'applicazione."""
+        return self.register(key, factory, "app_singleton")
+
+    def scoped(self, key: Callable[..., T], factory: Callable[..., T] | None = None) -> Application:
+        """Registra un servizio ``scoped``: un'istanza per richiesta / task / comando."""
+        return self.register(key, factory, "scoped")
+
+    def transient(self, key: Callable[..., T], factory: Callable[..., T] | None = None) -> Application:
+        """Registra un servizio ``transient``: una nuova istanza a ogni risoluzione."""
+        return self.register(key, factory, "transient")
+
+    def instance(self, key: Callable[..., Any], obj: object) -> Application:
+        """Registra un oggetto già creato (es. la configurazione) come ``app_singleton``."""
+        self.container.instance(key, obj)
+        return self
+
+    @contextmanager
+    def override(self, key: Callable[..., Any], obj: S) -> Generator[S, None, None]:
+        """Sostituisce un servizio dentro il blocco ``with``, poi ripristina l'originale (per i test).
+
+        Esempio::
+
+            with app.override(Mailer, FakeMailer()) as mailer:
+                app.resolve(Registrazione).registra("ada@example.com")
+                assert mailer.sent_to("ada@example.com")
+            # qui torna il Mailer vero
+        """
+        with self.container.override(key, obj) as replaced:
+            yield replaced
+
+    def resolve(self, key: Callable[..., T]) -> T:
+        """Risolve un servizio nel contesto corrente (i ``scoped`` richiedono uno scope attivo)."""
+        return self.container.resolve(key)
 
     # -- gestione dello scope ------------------------------------------------
 
@@ -45,7 +140,7 @@ class Application:
         Esempio::
 
             with app.scope():
-                servizio = app.resolve("servizio")
+                service = app.resolve(UserService)
         """
         scope = Scope(self)
         with activate_scope(self, scope):
@@ -68,14 +163,14 @@ class Application:
             finally:
                 await scope.aclose()
 
-    def run_in_context(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    def run_in_context(self, func: Callable[P, R], *args: P.args, **kwargs: P.kwargs) -> R:
         """Esegue ``func`` dentro uno scope isolato, con pulizia automatica."""
         with self.scope():
             return func(*args, **kwargs)
 
     async def run_in_context_async(
-        self, func: Callable[..., Awaitable[Any]], *args: Any, **kwargs: Any
-    ) -> Any:
+        self, func: Callable[P, Awaitable[R]], *args: P.args, **kwargs: P.kwargs
+    ) -> R:
         """Esegue una coroutine ``func`` dentro uno scope isolato, con pulizia automatica."""
         async with self.scope_async():
             return await func(*args, **kwargs)

@@ -1,0 +1,76 @@
+name: 🐛 Segnala un bug
+description: Qualcosa non funziona come descritto nella documentazione.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Grazie per la segnalazione! Se si tratta di una **vulnerabilità di sicurezza**,
+        non aprire una issue: segui le istruzioni in SECURITY.md.
+
+  - type: textarea
+    id: cosa-succede
+    attributes:
+      label: Cosa succede
+      description: Descrivi il problema e, se c'è, incolla l'errore completo (traceback).
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: atteso
+    attributes:
+      label: Cosa ti aspettavi
+    validations:
+      required: true
+
+  - type: textarea
+    id: riproduzione
+    attributes:
+      label: Come riprodurlo
+      description: Lo script più piccolo possibile che mostra il problema.
+      render: python
+      placeholder: |
+        from remige import Application
+
+        app = Application()
+        ...
+    validations:
+      required: true
+
+  - type: input
+    id: versione-remige
+    attributes:
+      label: Versione di Remige
+      description: "Si legge con: python -c \"import remige; print(remige.__version__)\""
+      placeholder: 0.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: versione-python
+    attributes:
+      label: Versione di Python e sistema operativo
+      placeholder: Python 3.12.13, Ubuntu 24.04
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Parte coinvolta
+      options:
+        - Container, scope, autowiring
+        - Provider e Application
+        - "@transactional"
+        - Console (comandi)
+        - ASGI / FastAPI
+        - Config
+        - Database
+        - Mail
+        - Storage o archivi zip
+        - Cache o log
+        - Documentazione
+        - Non lo so
+    validations:
+      required: true

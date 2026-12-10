@@ -1,4 +1,4 @@
-"""Utility condivise dai test: una finta risorsa con id univoco e flag di stato."""
+"""Utility condivise dai test: finte risorse con id univoco, flag di stato e chiusure particolari."""
 
 from __future__ import annotations
 
@@ -34,3 +34,24 @@ class FakeResource:
         cls._counter = itertools.count(1)
         cls.created = []
         cls.closed = []
+
+
+class SenzaChiusura:
+    """Servizio senza ``close()``: lo scope deve semplicemente ignorarlo."""
+
+
+class SoloAclose:
+    """Servizio con solo ``aclose()``: uno scope sincrono non può chiuderlo."""
+
+    def __init__(self) -> None:
+        self.chiuso = False
+
+    async def aclose(self) -> None:
+        self.chiuso = True
+
+
+class ChiusuraRotta:
+    """Servizio il cui ``close()`` fallisce: lo scope deve registrarlo e andare avanti."""
+
+    def close(self) -> None:
+        raise RuntimeError("chiusura fallita")

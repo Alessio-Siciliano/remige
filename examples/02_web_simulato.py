@@ -1,9 +1,31 @@
-"""Due 'richieste' concorrenti che condividono la stessa Application.
+"""Esempio 02 — Richieste concorrenti isolate.
 
-Dimostra l'isolamento degli scope: ogni richiesta ottiene la propria connessione
-``scoped``, anche se girano in parallelo sullo stesso event loop.
+Cosa mostra
+-----------
+Due "richieste web" girano IN PARALLELO sullo stesso event loop e condividono la
+stessa ``Application``. Ognuna deve avere la propria connessione: è la garanzia
+più importante di Remige.
 
-Esegui con:  python examples/02_web_simulato.py
+    Connessione   una finta connessione con un numero progressivo, per vedere chi usa cosa
+    Richiesta     il "controller" di una richiesta: riceve la connessione nel costruttore
+
+Come funziona: ogni richiesta apre il proprio scope (``app.scope_async()``). Lo
+scope vive in un ``contextvar``, e asyncio dà a ogni task la propria copia del
+contesto: così le due richieste non vedono mai lo scope dell'altra, anche
+mentre si alternano durante l'``await``.
+
+Esegui con (dalla radice del progetto)::
+
+    python examples/02_web_simulato.py
+
+Output atteso (le due richieste si intrecciano, ma ognuna tiene la sua connessione)::
+
+    [REQ-1] inizio, uso connessione #1
+    [REQ-2] inizio, uso connessione #2
+    [REQ-1] fine,   ancora connessione #1  (stessa: True)
+        [teardown] chiusa connessione #1
+    [REQ-2] fine,   ancora connessione #2  (stessa: True)
+        [teardown] chiusa connessione #2
 """
 
 from __future__ import annotations
@@ -11,41 +33,56 @@ from __future__ import annotations
 import asyncio
 import itertools
 
-from remige import Application, get_active_scope, inject
+from remige import Application, resolve
 
-_ids = itertools.count(1)
+_numeri = itertools.count(1)
 
 
 class Connessione:
-    """Finta connessione con id univoco, per vedere quale richiesta la usa."""
+    """Finta connessione: ha solo un numero univoco e un ``close()`` che lo stampa.
+
+    Remige chiama ``close()`` da solo alla fine dello scope che l'ha creata.
+    """
 
     def __init__(self) -> None:
-        self.uid = next(_ids)
+        self.numero = next(_numeri)
 
     def close(self) -> None:
-        print(f"    [teardown] chiusa connessione #{self.uid}")
+        print(f"    [teardown] chiusa connessione #{self.numero}")
 
 
+class Richiesta:
+    """Il "controller": riceve nel costruttore la connessione della PROPRIA richiesta."""
+
+    def __init__(self, db: Connessione) -> None:
+        self.db = db
+
+    async def gestisci(self, nome: str) -> None:
+        print(f"[{nome}] inizio, uso connessione #{self.db.numero}")
+
+        # Simula un'operazione di I/O: durante l'attesa l'event loop esegue l'altra richiesta.
+        await asyncio.sleep(0.05)
+
+        # `resolve()` chiede di nuovo la connessione allo scope attivo: è la STESSA di prima,
+        # non quella dell'altra richiesta, anche se nel frattempo l'altra è andata avanti.
+        stessa = resolve(Connessione)
+        print(f"[{nome}] fine,   ancora connessione #{stessa.numero}  (stessa: {stessa is self.db})")
+
+
+# Una sola Application per tutto il programma. La connessione è SCOPED: una per richiesta.
+# Richiesta non va registrata: è una classe concreta e il container la costruisce da solo.
 app = Application()
-app.register("db", Connessione, scope="scoped")
-
-
-@inject("db")
-async def gestisci_richiesta(nome: str, db: Connessione | None = None) -> None:
-    assert db is not None  # iniettata da @inject
-    print(f"[{nome}] inizio, uso connessione #{db.uid}")
-    await asyncio.sleep(0.05)  # simula I/O: cede il controllo all'altra richiesta
-    # Ri-risolvendo nello stesso scope si ottiene la STESSA connessione.
-    stessa = get_active_scope().resolve("db")
-    print(f"[{nome}] fine,   ancora connessione #{stessa.uid}  (stessa: {db.uid == stessa.uid})")
+app.scoped(Connessione)
 
 
 async def richiesta(nome: str) -> None:
-    await app.run_in_context_async(gestisci_richiesta, nome)
+    """Una richiesta: apre il suo scope, ci lavora dentro, e alla fine lo chiude."""
+    async with app.scope_async():
+        await app.resolve(Richiesta).gestisci(nome)
 
 
 async def main() -> None:
-    # Due richieste in parallelo: gli id delle connessioni devono essere diversi.
+    # Le due richieste partono insieme e si alternano.
     await asyncio.gather(richiesta("REQ-1"), richiesta("REQ-2"))
 
 

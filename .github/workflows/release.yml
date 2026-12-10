@@ -1,0 +1,94 @@
+# Pubblica Remige su PyPI quando si crea un tag di versione, es. `v0.1.0` o `v0.2.0rc1`.
+#
+#   1. aggiorna __version__ in src/remige/__init__.py e il CHANGELOG, poi committa;
+#   2. git tag v0.1.0 && git push origin v0.1.0
+#
+# Il tag deve coincidere con __version__ (senza la "v"), altrimenti il rilascio si ferma.
+#
+# Usa il "Trusted Publishing" di PyPI: nessuna password o token salvato su GitHub.
+# Configurazione una tantum, su https://pypi.org/manage/account/publishing/ :
+#   progetto "remige", owner "Alessio-Siciliano", repository "remige",
+#   workflow "release.yml", environment "pypi".
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  build:
+    name: Build
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Controlla che il tag coincida con la versione
+        run: |
+          versione=$(python -c "import re, pathlib; print(re.search(r'__version__ = \"(.+)\"', pathlib.Path('src/remige/__init__.py').read_text())[1])")
+          if [ "v$versione" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Il tag $GITHUB_REF_NAME non coincide con __version__ = $versione"
+            exit 1
+          fi
+
+      - name: Costruisci wheel e sdist
+        run: |
+          python -m pip install build twine
+          python -m build
+          twine check --strict dist/*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    name: Pubblica su PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/remige/
+    permissions:
+      id-token: write # richiesto dal Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    name: Release su GitHub
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Crea la release con i pacchetti allegati
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in *a*|*b*|*rc*|*dev*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" --generate-notes $prerelease

@@ -1,0 +1,9 @@
+# Niente issue vuote: si parte sempre da un template.
+blank_issues_enabled: false
+contact_links:
+  - name: 🔒 Segnala una vulnerabilità
+    url: https://github.com/Alessio-Siciliano/remige/security/advisories/new
+    about: In privato, non con una issue pubblica (vedi SECURITY.md).
+  - name: 📖 Documentazione
+    url: https://github.com/Alessio-Siciliano/remige/tree/main/docs
+    about: Concetti, moduli inclusi, transazioni, CLI e integrazione web.

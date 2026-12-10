@@ -2,13 +2,13 @@
 
 :class:`RemigeMiddleware` avvolge qualsiasi applicazione ASGI (FastAPI, Starlette,
 Litestar, Quart, ...) senza dipendere da nessuna di esse. Per ogni richiesta apre
-uno scope isolato, quindi dentro gli endpoint e nei servizi che chiamano
-``@inject``/``@with_db`` funzionano come in :meth:`Application.run_in_context`.
+uno scope isolato: i servizi ``scoped`` (connessioni, sessioni, ...) sono unici per
+la richiesta e vengono chiusi alla fine della risposta.
 
 Esempio con FastAPI::
 
     from fastapi import FastAPI
-    from remige.http import RemigeMiddleware
+    from remige.asgi import RemigeMiddleware
 
     api = FastAPI()
     api.add_middleware(RemigeMiddleware, application=app)
@@ -24,7 +24,7 @@ from collections.abc import Awaitable, Callable, MutableMapping
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from ..application import Application
+    from .application import Application
 
 # Tipi ASGI minimi, compatibili con quelli di Starlette (nessuna dipendenza esterna).
 ASGIScope = MutableMapping[str, Any]

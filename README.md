@@ -1,269 +1,490 @@
 <p align="center">
-  <img src="docs/immagini/logo.svg" alt="Remige" width="520">
+  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/immagini/logo.svg" alt="Remige" width="520">
 </p>
 
 <p align="center">
-  <strong>Framework Python modulare e leggero, in stile Laravel.</strong><br>
-  Iniezione delle dipendenze a decoratori, con scope isolati per contesto.
+  <strong>A modular, lightweight Python framework.</strong><br>
+  Class-based dependency injection with context-isolated scopes.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/python-3.12%2B-157f87" alt="Python 3.12+">
-  <img src="https://img.shields.io/badge/license-MIT-2bb3a3" alt="MIT">
-  <img src="https://img.shields.io/badge/stato-in%20sviluppo-e0a44a" alt="In sviluppo">
-  <img src="https://img.shields.io/badge/dipendenze-0-1f2d3d" alt="Zero dipendenze">
-  <img src="https://img.shields.io/badge/test-22%20passati-2bb3a3" alt="Test">
+  <a href="https://github.com/Alessio-Siciliano/remige/actions/workflows/ci.yml"><img src="https://github.com/Alessio-Siciliano/remige/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://codecov.io/gh/Alessio-Siciliano/remige"><img src="https://codecov.io/gh/Alessio-Siciliano/remige/graph/badge.svg" alt="Coverage"></a>
+  <a href="https://pypi.org/project/remige/"><img src="https://img.shields.io/pypi/v/remige" alt="PyPI"></a>
+  <a href="https://pypi.org/project/remige/"><img src="https://img.shields.io/pypi/pyversions/remige" alt="Python versions"></a>
+  <a href="https://github.com/Alessio-Siciliano/remige/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Alessio-Siciliano/remige" alt="License"></a>
+  <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff"></a>
+  <a href="https://mypy-lang.org/"><img src="https://www.mypy-lang.org/static/mypy_badge.svg" alt="Checked with mypy"></a>
 </p>
 
-> **remige** (rè‑mi‑ge): le penne di volo di un uccello, quelle che danno la spinta
-> all'ala. Il nome richiama leggerezza, precisione e la sensazione di uno sviluppo
-> senza attriti — niente *boilerplate*, solo il volo.
+> **remige** (Italian, *REH-mee-jeh*): a bird's flight feathers, the ones that give the wing its
+> thrust. The name stands for lightness, precision and frictionless development: no
+> boilerplate, just flight.
 
 ---
 
-## Indice
+## Contents
 
-- [Cos'è](#cosè)
-- [Perché Remige](#perché-remige)
-- [Installazione](#installazione)
+- [What it is](#what-it-is)
+- [Why Remige](#why-remige)
+- [Installation](#installation)
 - [Quickstart](#quickstart)
-- [Architettura](#architettura)
-- [Gli scope (cicli di vita)](#gli-scope-cicli-di-vita)
-- [Isolamento per contesto](#isolamento-per-contesto-il-cuore-di-remige)
-- [Decoratori](#decoratori)
-- [CLI a decoratori](#cli-a-decoratori)
-- [Struttura di progetto consigliata](#struttura-di-progetto-consigliata)
-- [Test](#test)
+- [Architecture](#architecture)
+- [Services and dependencies](#services-and-dependencies)
+- [Scopes (lifetimes)](#scopes-lifetimes)
+- [Context isolation](#context-isolation-the-heart-of-remige)
+- [Built-in modules](#built-in-modules)
+- [Migrations](#migrations)
+- [Seeders](#seeders)
+- [Transactions](#transactions)
+- [Class-based CLI](#class-based-cli)
+- [Web integration](#web-integration)
+- [Suggested project layout](#suggested-project-layout)
+- [Tests](#tests)
 - [Roadmap](#roadmap)
-- [Contribuire](#contribuire) · [Licenza](#licenza)
+- [Contributing](#contributing) · [Security](#security) · [License](#license)
 
-## Cos'è
+> The detailed guides in [`docs/`](https://github.com/Alessio-Siciliano/remige/tree/main/docs) and the
+> code comments are written in Italian.
 
-Remige porta in Python la *developer experience* di framework come Laravel: dipendenze
-dichiarate con un decoratore, logica trasversale (connessioni, transazioni) estratta dalla
-logica di business, e un container di servizi componibile. Il tutto sfruttando ciò che Python
-fa meglio — **decoratori** e **`contextvars`** — invece di un Singleton globale.
+## What it is
+
+Remige brings a batteries-included developer experience to Python: services declare
+their dependencies **in the constructor**, the container builds them by reading the **types**,
+and *service providers* hold the configuration of each area of the application. Per-request
+state lives in a **`contextvar`**, not in a global singleton.
 
 ```python
-from remige import Application, inject
+from remige import Application
+
+class Greeting:
+    def text(self) -> str:
+        return "Hello from Remige!"
+
+class Welcome:
+    def __init__(self, greeting: Greeting) -> None:   # dependency declared in the constructor
+        self.greeting = greeting
 
 app = Application()
-app.register("saluto", lambda: "Ciao da Remige!", scope="app_singleton")
-
-@inject("saluto")
-def main(saluto=None):
-    print(saluto)
-
-app.run_in_context(main)   # -> Ciao da Remige!
+print(app.resolve(Welcome).greeting.text())           # -> Hello from Remige!
 ```
 
-## Perché Remige
+## Why Remige
 
-- 🪶 **Leggero e senza dipendenze.** Solo libreria standard.
-- 🎯 **DX dichiarativa.** `@inject("storage")` / `@with_db()` rendono esplicite le dipendenze
-  senza appesantire la firma della funzione.
-- 🧩 **Separation of concerns.** Apertura/chiusura connessioni, commit/rollback e simili vivono
-  nei decoratori, non nella logica di business.
-- 🔒 **Isolamento reale per richiesta.** Niente Singleton globale: lo stato `scoped` vive in un
-  `contextvar`, quindi **asyncio e thread non si contaminano**.
-- ⚡ **Async-first.** I decoratori riconoscono le `async def` e fanno `await` della funzione reale.
-- 🧪 **Testabile.** `Application` è istanziabile: più app isolate nello stesso processo, nessuno
-  stato globale da ripulire tra un test e l'altro.
+- 🪶 **Lightweight, zero dependencies.** Standard library only; optional extras for drivers.
+- 🎯 **Real types.** `app.resolve(UserService)` returns a `UserService`: no string keys, no
+  `= None` parameters, and mypy/pyright check everything.
+- 🧩 **Explicit dependencies.** They are visible in the constructor signature; in tests you can
+  pass fakes by hand, without the container.
+- 🔒 **True per-request isolation.** `scoped` state lives in a `contextvar`, so **asyncio tasks
+  and threads never leak into each other**.
+- 🛡️ **Errors instead of bugs.** Circular dependencies and `app_singleton` services capturing a
+  `scoped` connection are rejected with a clear message; misconfiguration stops the app at
+  startup, not at the first request.
+- 🔋 **Batteries included.** Database with migrations, mail, storage, zip, cache and log, ready
+  to use, configured from `.env`, each replaceable with your own implementation.
+- ⚡ **Async-ready.** Async drivers, `async def` commands, ASGI middleware.
 
-## Installazione
+## Installation
 
-> Non ancora pubblicato su PyPI (il nome `remige` è stato verificato libero). In locale:
+> Not yet published on PyPI. For now, from source:
 
 ```bash
 git clone https://github.com/Alessio-Siciliano/remige.git
 cd remige
 pip install -e .
+pip install -e ".[postgres]"    # with the PostgreSQL driver
 ```
 
-Requisito: **Python 3.12+** (sviluppato e testato fino a 3.15).
+Requires **Python 3.12+** (tested up to 3.15). Without extras, Remige has no dependencies.
 
 ## Quickstart
 
 ```python
 import sqlite3
-from remige import Application, inject, with_db
+from remige import Application, ServiceProvider, transactional
 
-app = Application()
-app.register("db", lambda: sqlite3.connect(":memory:"), scope="scoped")
-app.register("config", lambda: {"nome": "La mia app"}, scope="app_singleton")
+class UserRepository:
+    def __init__(self, db: sqlite3.Connection) -> None:
+        self.db = db
 
-@with_db()                      # inietta la connessione e gestisce la transazione
-def crea_utente(nome, db=None):
-    cur = db.cursor()
-    cur.execute("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT)")
-    cur.execute("INSERT INTO users(name) VALUES (?)", (nome,))
+    def add(self, name: str) -> None:
+        self.db.execute("CREATE TABLE IF NOT EXISTS users(name TEXT)")
+        self.db.execute("INSERT INTO users(name) VALUES (?)", (name,))
 
-@inject("config")
-def banner(config=None):
-    print(config["nome"])
+class UserService:
+    def __init__(self, users: UserRepository) -> None:
+        self.users = users
 
-app.run_in_context(banner)
-app.run_in_context(crea_utente, "Alice")   # commit automatico a fine funzione
+    @transactional(sqlite3.Connection)   # commit at the end, rollback on exception
+    def register(self, name: str) -> None:
+        self.users.add(name)
+
+class AppProvider(ServiceProvider):
+    def register(self) -> None:
+        self.app.scoped(sqlite3.Connection, lambda: sqlite3.connect("app.db"))
+
+app = Application(providers=[AppProvider])
+
+with app.scope():                        # one "request": one connection, closed at the end
+    app.resolve(UserService).register("Alice")
 ```
 
-## Architettura
+`UserRepository` and `UserService` need no registration: they are concrete classes, so the
+container builds them on its own by resolving their constructors.
+
+## Architecture
 
 <p align="center">
-  <img src="docs/immagini/architettura.svg" alt="Architettura di Remige" width="760">
+  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/immagini/architettura.svg" alt="Remige architecture" width="760">
 </p>
 
-- **`Application`** possiede il **`Container`** (factory + `app_singletons`) ed è istanziabile.
-- Ogni esecuzione apre uno **`Scope`**, reso attivo nel **`contextvar`** del contesto corrente.
-- I **decoratori** risolvono le dipendenze passando per `get_active_scope()`.
+- **`Application`** owns the **`Container`**, loads the **`ServiceProvider`s** and runs the
+  **CLI**. It is a plain object: several isolated applications can live in the same process.
+- The **`Container`** builds services by reading constructor types (*autowiring*).
+- Each execution opens a **`Scope`**, made active in the **`contextvar`** of the current context:
+  that is where `scoped` instances live.
 
-Dettagli in [`docs/concetti.md`](docs/concetti.md).
+Details in [`docs/concetti.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/concetti.md).
 
-## Gli scope (cicli di vita)
+## Services and dependencies
 
-| Scope | Durata dell'istanza | Caso d'uso |
+```python
+app.scoped(DbConnection, open_connection)     # key + factory
+app.singleton(Mailer, SmtpMailer)             # abstract interface -> implementation
+app.singleton(Settings)                       # the class itself, built by the container
+app.instance(Config, loaded_config)           # a ready-made object
+
+service = app.resolve(UserService)            # type: UserService
+```
+
+- Unregistered **concrete classes** are built automatically (as `transient`).
+- **Abstract classes, `Protocol`s and built-in types** (`str`, `int`, ...) must be registered.
+- A **factory** can ask for dependencies through its annotated parameters.
+- `Application` and `Container` can be injected too.
+
+**`ServiceProvider`s** group registrations by area: first `register()` on every
+provider, then `boot()` on every provider.
+
+```python
+class NewsletterProvider(ServiceProvider):
+    def register(self) -> None:
+        self.app.singleton(Mailer, SmtpMailer)
+
+    def boot(self) -> None:
+        self.app.console.add(SendNewsletterCommand)
+
+app = Application(providers=[AppProvider, NewsletterProvider])
+```
+
+## Scopes (lifetimes)
+
+| Scope | Registration | Instance lifetime | Use case |
+|---|---|---|---|
+| `transient` | `app.transient(...)` | new on every resolution | validators, DTOs, stateless helpers |
+| `scoped` | `app.scoped(...)` | one per current context (request/task/command) | DB connections, sessions, unit of work |
+| `app_singleton` | `app.singleton(...)` | one per `Application` instance (**not** process-global) | HTTP clients, logger, cache, config |
+
+An `app_singleton` **cannot** depend on a `scoped` service, not even indirectly: it would keep it
+alive past the end of the request. The container rejects it with `ScopeMismatchError`.
+
+## Context isolation (the heart of Remige)
+
+A global singleton suffers from coupling between tests and from race conditions with
+async/threads. Remige avoids this by binding the **scope** to the execution context through
+`contextvars`: every asyncio task and every thread gets **its own** copy, so two concurrent
+requests never share the same `scoped` instances.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/immagini/scope-lifecycle.svg" alt="Scope lifecycle" width="820">
+</p>
+
+Two requests in parallel, each with its own connection:
+
+```python
+class Request:
+    def __init__(self, db: DbConnection) -> None:
+        self.db = db
+
+    async def handle(self) -> None:
+        await asyncio.sleep(0.05)                  # yields control to the other request
+        assert resolve(DbConnection) is self.db    # same instance within the same scope
+
+async def request() -> None:
+    async with app.scope_async():
+        await app.resolve(Request).handle()
+
+await asyncio.gather(request(), request())         # different, isolated connections
+```
+
+This guarantee is covered by a dedicated test: [`tests/test_concorrenza.py`](https://github.com/Alessio-Siciliano/remige/blob/main/tests/test_concorrenza.py).
+
+## Built-in modules
+
+Remige ships with database, mail, storage, zip archives, cache and log, using only the standard
+library. Enable them through their providers and configure them with settings (`.env` file or
+environment variables). They are loaded lazily: you only pay for what you use. See
+[`docs/moduli.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/moduli.md).
+
+```python
+from remige import DEFAULT_PROVIDERS, Application
+from remige.modules.database import Connection
+from remige.modules.mail import Mailer, Message
+
+class Welcome:
+    def __init__(self, db: Connection, mailer: Mailer) -> None:
+        self.db = db
+        self.mailer = mailer
+
+    def send(self, user_id: int) -> None:
+        user = self.db.fetch_one("SELECT name, email FROM users WHERE id = ?", (user_id,))
+        self.mailer.send(Message(to=user["email"], subject="Welcome!", text=f"Hi {user['name']}!"))
+
+app = Application(providers=DEFAULT_PROVIDERS)
+```
+
+| Module | Ask for in the constructor | Implementations (chosen by settings) |
 |---|---|---|
-| `transient` | nuova a ogni risoluzione | validator, DTO, helper *stateless* |
-| `scoped` | unica per il contesto corrente (richiesta/task/comando) | connessioni DB, transazioni, *unit of work*, sessione utente |
-| `app_singleton` | unica per l'istanza `Application` (**non** globale di processo) | client HTTP, logger, cache, config |
+| `remige.modules.database` | `Connection` | SQL databases: SQLite, PostgreSQL with the `postgres` extra (`DATABASE_URL`) |
+| `remige.modules.mail` | `Mailer` | SMTP, log (`MAIL_DRIVER`); `FakeMailer` for tests |
+| `remige.modules.storage` | `Storage` | disk, memory (`STORAGE_DRIVER`) |
+| `remige.modules.archive` | `ZipArchiver` | zip files in storage, protected against *zip slip* and *zip bombs* |
+| `remige.modules.cache` | `Cache` | in-memory with expiry (`CACHE_DRIVER`, `CACHE_TTL`) |
+| `remige.modules.log` | `logging.Logger` | standard error or file (`LOG_LEVEL`, `LOG_FILE`) |
 
-```python
-app.register("dto",    Dto,                       scope="transient")
-app.register("db",     lambda: connect(),         scope="scoped")
-app.register("logger", lambda: Logger(),          scope="app_singleton")
+Every module is an interface: to use Redis, S3 or another SQL database, register your own
+implementation and your services stay unchanged. NoSQL databases (MongoDB, ...) do not go
+through the database module, which is for SQL: they have different interfaces and will get
+their own modules.
+
+With `DB_POOL=true` PostgreSQL connections come from a **pool** (`psycopg_pool`, included in the
+`postgres` extra): each request borrows an open connection and gives it back, instead of
+connecting every time.
+
+Settings are **checked at startup**: a `DATABASE_URL` without a driver, a missing `MAIL_HOST`
+or an invalid `LOG_LEVEL` make `Application(...)` raise a `ConfigError` right away, instead of
+failing on a user's first request.
+
+## Migrations
+
+Schema changes live in **versioned files next to your code**, and run from the terminal with
+the `remige` command:
+
+```text
+$ remige make:migration create_users_table   # -> database/migrations/2026_12_10_153000_create_users_table.py
+$ remige migrate
+$ remige migrate:rollback
 ```
 
-## Isolamento per contesto (il cuore di Remige)
-
-Un Singleton globale soffre di interdipendenza nei test e di *race condition* con async/thread.
-Remige lo evita legando lo **scope** al contesto di esecuzione tramite `contextvars`: ogni task
-asincrono e ogni thread riceve la **propria** copia, quindi due richieste concorrenti non
-condividono mai le stesse istanze `scoped`.
-
-<p align="center">
-  <img src="docs/immagini/scope-lifecycle.svg" alt="Ciclo di vita dello scope" width="820">
-</p>
-
-Due richieste in parallelo, ognuna con la propria connessione:
-
 ```python
-import asyncio
-from remige import Application, get_active_scope, inject
+from remige.modules.database import Connection, Migration
 
-app = Application()
-app.register("db", Connessione, scope="scoped")
+class CreateUsersTable(Migration):
+    def up(self, db: Connection) -> None:
+        db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
 
-@inject("db")
-async def gestisci(nome, db=None):
-    await asyncio.sleep(0.05)                 # cede il controllo all'altra richiesta
-    assert get_active_scope().resolve("db") is db   # stessa istanza nello stesso scope
-
-async def main():
-    await asyncio.gather(
-        app.run_in_context_async(gestisci, "REQ-1"),
-        app.run_in_context_async(gestisci, "REQ-2"),
-    )
-
-asyncio.run(main())   # REQ-1 e REQ-2 usano connessioni diverse e isolate
+    def down(self, db: Connection) -> None:
+        db.execute("DROP TABLE users")
 ```
 
-Questa garanzia è coperta da un test dedicato: [`tests/test_concorrenza.py`](tests/test_concorrenza.py).
+| Command | What it does |
+|---|---|
+| `remige make:migration name` | creates a migration, prefilled from the name (`create_x_table`, `add_y_to_x_table`) |
+| `remige migrate [--step] [--seed]` | runs pending migrations in a new batch (then the seeders) |
+| `remige migrate --pretend` | prints the SQL it would run, without running it |
+| `remige migrate:status` | shows which migrations ran, and in which batch |
+| `remige migrate:rollback [--step N] [--pretend]` | undoes the last batch (or the last N migrations) |
+| `remige migrate:reset` | undoes every migration |
+| `remige migrate:refresh [--step N] [--seed]` | undoes and re-runs |
+| `remige migrate:fresh [--seed]` | drops every table and re-runs everything |
+| `remige schema:dump [--prune]` | saves the current schema to `database/schema/`; an empty database loads it before the newer migrations |
 
-## Decoratori
+Every command accepts `--path` (another folder) and, with `APP_ENV=production`, asks for
+confirmation unless `--force` is given. Each migration runs in a **transaction**: if it fails,
+its changes are rolled back and the following ones do not run (on SQLite and PostgreSQL this
+includes `CREATE`/`ALTER TABLE`). Full guide:
+[`docs/migrazioni.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/migrazioni.md). Try it with
+`cd examples && remige migrate --seed`.
 
-Entrambi riconoscono le funzioni `async` e avvolgono l'esecuzione reale. Vedi
-[`docs/decoratori.md`](docs/decoratori.md).
+## Seeders
 
-**`@inject(service_name, kwarg_name=None)`** — inietta un servizio come argomento keyword
-(non sovrascrive un valore passato a mano, comodo nei test):
+Seeders fill the database with initial or sample data. They are classes in
+`database/seeders/`, with their dependencies in the constructor like any service, and run in a
+**single transaction**: if one fails, nothing is left behind.
 
 ```python
-@inject("mailer")
-def benvenuto(utente, mailer=None):
-    mailer.send(utente.email, "Benvenuto!")
+# database/seeders/database_seeder.py
+from remige.modules.database import Seeder
+
+from .users_seeder import UsersSeeder
+
+class DatabaseSeeder(Seeder):
+    def run(self) -> None:
+        self.call(UsersSeeder)       # seeders call each other, in order
 ```
 
-**`@with_db(db_key="db", kwarg_name="db")`** — inietta una connessione `scoped` e gestisce la
-transazione: `commit()` al successo, `rollback()` + rilancio su eccezione.
-
 ```python
-@with_db()
-def trasferisci(da, a, importo, db=None):
-    db.execute("UPDATE conti SET saldo = saldo - ? WHERE id = ?", (importo, da))
-    db.execute("UPDATE conti SET saldo = saldo + ? WHERE id = ?", (importo, a))
-    # commit automatico; se qualcosa esplode -> rollback automatico
-```
+# database/seeders/users_seeder.py
+from remige.modules.database import Connection, Seeder
 
-## CLI a decoratori
+class UsersSeeder(Seeder):
+    def __init__(self, db: Connection) -> None:
+        self.db = db
 
-I comandi girano dentro uno scope isolato, quindi al loro interno la DI funziona come in una
-richiesta web. Vedi [`docs/cli.md`](docs/cli.md).
-
-```python
-@app.console.command("db:seed", help_text="Popola il database con i dati iniziali")
-@with_db()
-def seed(db=None):
-    db.execute("INSERT INTO users(name) VALUES ('Admin')")
-
-if __name__ == "__main__":
-    raise SystemExit(app.console.run())
+    def run(self) -> None:
+        self.db.execute("INSERT INTO users (name) VALUES (?)", ("Ada",))
 ```
 
 ```text
-$ python manage.py db:seed
-$ python manage.py --help
-Comandi disponibili:
-
-  db:seed  Popola il database con i dati iniziali
+$ remige make:seeder UsersSeeder           # -> database/seeders/users_seeder.py
+$ remige db:seed                           # runs DatabaseSeeder
+$ remige db:seed --class UsersSeeder
+$ remige migrate:fresh --seed              # clean database, full of sample data
 ```
 
-## Struttura di progetto consigliata
+Guide: [`docs/seeder.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/seeder.md).
 
-Impostazione "Laravel-style" per le applicazioni che usano Remige:
+## Transactions
+
+`@transactional` is Remige's only decorator, because it adds *behaviour* around a method instead
+of injecting dependencies: `commit()` at the end, `rollback()` and re-raise on exception. It
+also works with async drivers (on `async def` methods), and nested transactions join the outer
+one. See [`docs/transazioni.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/transazioni.md).
+
+```python
+class AccountService:
+    def __init__(self, db: Connection) -> None:
+        self.db = db
+
+    @transactional(Connection)
+    def transfer(self, source: int, target: int, amount: int) -> None:
+        self.db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (amount, source))
+        self.db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (amount, target))
+```
+
+## Class-based CLI
+
+Every application can add **its own commands** (data imports, reports, cleanups, ...) and run
+them with `remige`, next to the built-in ones. Every command is a subclass of `Command`:
+arguments and options via `argparse`, dependencies in the constructor, execution inside an
+isolated scope. See [`docs/cli.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/cli.md).
+
+```python
+class UsersReportCommand(Command):
+    name = "report:users"
+    help = "Show how many users signed up recently"
+
+    def __init__(self, users: UserRepository) -> None:
+        self.users = users
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        parser.add_argument("--days", type=int, default=7)
+
+    def handle(self, args: argparse.Namespace) -> int:
+        print(f"New users: {self.users.signed_up_in_last(args.days)}")
+        return 0
+
+app.console.add(UsersReportCommand)
+```
+
+The `remige` command finds your application (`--app module:variable`, the `REMIGE_APP`
+variable, or an `app` in `bootstrap/app.py`, `app.py` or `main.py`) and runs your commands next to
+the built-in ones:
+
+```text
+$ remige report:users --days 30
+$ remige --help
+$ python -m remige --help     # same thing
+```
+
+## Web integration
+
+`RemigeMiddleware` opens a scope for every HTTP request, with any ASGI framework (FastAPI,
+Starlette, Litestar, ...). See [`docs/web.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/web.md) and
+[`examples/03_fastapi.py`](https://github.com/Alessio-Siciliano/remige/blob/main/examples/03_fastapi.py).
+
+```python
+api = FastAPI()
+api.add_middleware(RemigeMiddleware, application=app)
+```
+
+In `async def` endpoints use `AsyncConnection` (same methods, with `await`) so queries do not
+block the event loop; in plain `def` endpoints, which run in a thread, use `Connection`.
+
+## Suggested project layout
+
+A layout for applications built with Remige:
 
 ```text
 my_project/
 ├── app/
-│   ├── commands/        # comandi CLI custom (@app.console.command)
-│   ├── services/        # logica di business (@with_db, @inject)
-│   └── models/          # modelli / DTO
-├── config/              # file di configurazione
-├── providers/           # registrazione di servizi e plugin nel Container
+│   ├── commands/        # CLI commands (Command subclasses)
+│   ├── services/        # business logic: classes with constructor dependencies
+│   ├── repositories/    # data access
+│   └── models/          # models / DTOs
+├── database/
+│   ├── migrations/      # schema changes (remige make:migration, remige migrate)
+│   ├── seeders/         # initial and sample data (remige make:seeder, remige db:seed)
+│   └── schema/          # schema snapshot (remige schema:dump), optional
+├── providers/           # ServiceProviders: register services in the container
 ├── bootstrap/
-│   └── app.py           # crea l'Application, registra i provider e la CLI
-├── manage.py            # entry point della CLI
-└── main.py              # entry point web / worker
+│   └── app.py           # creates the Application with its providers
+├── storage/             # application files (STORAGE_ROOT)
+├── .env                 # settings: DATABASE_URL, MAIL_*, ... (kept out of git)
+└── main.py              # web / worker entry point
 ```
 
-Esempi eseguibili in [`examples/`](examples/).
+Runnable examples in [`examples/`](https://github.com/Alessio-Siciliano/remige/tree/main/examples).
 
-## Test
+## Tests
 
-Solo libreria standard, quindi girano senza installare nulla:
+The suite uses pytest and mirrors the package layout, so you can test one part at a time:
 
 ```bash
-PYTHONPATH=src python -m unittest discover -t . -s tests -v
+pip install -e ".[dev]"
+pytest                                   # unit tests: no real services, 100% coverage
+pytest tests/modules/database            # one package
+pytest --cov                             # with coverage
+pytest -m integration tests/integration  # against a real PostgreSQL (REMIGE_TEST_POSTGRES_URL)
 ```
 
-oppure con pytest:
+In your own tests, `app.override()` swaps a service for a fake within a block:
 
-```bash
-pip install -e ".[dev]" && pytest
+```python
+with app.override(Mailer, FakeMailer()), app.scope():
+    app.resolve(SignUp).register("ada@example.com")
 ```
 
 ## Roadmap
 
-- [ ] **Autowiring per tipo**: risolvere le dipendenze dalle annotazioni (`def h(db: Connection)`).
-- [x] **Integrazione ASGI**: middleware che apre uno scope per ogni richiesta HTTP ([docs](docs/web.md)).
-- [ ] **`argparse` per comando**: opzioni/flag tipizzati nella CLI.
-- [ ] **Scope come Unit of Work**: commit/rollback sul confine del contesto, non per decoratore.
+- [x] **Type-based autowiring**: dependencies resolved from constructor annotations.
+- [x] **ASGI integration**: middleware that opens a scope for every HTTP request.
+- [x] **`argparse` per command**: typed options and arguments in the CLI.
+- [x] **Built-in modules**: database, mail, storage, zip, cache, log.
+- [x] **PostgreSQL driver** as an extra: `pip install "remige[postgres]"`.
+- [x] **Migrations**, with batches, rollback, `--pretend` and `schema:dump`.
+- [x] **Seeders**: `remige db:seed`, also after `migrate --seed`.
+- [x] **Async database connections**: `AsyncConnection` for `async def` endpoints.
+- [x] **Test overrides**: swap a service for a fake within a block, then restore it.
+- [x] **Connection pooling** for PostgreSQL: `DB_POOL=true`.
+- [ ] **Schema builder** for migrations (next version): tables, columns and indexes in Python,
+  with the SQL generated for SQLite and PostgreSQL.
+- [ ] **More optional drivers**: Redis for the cache, MySQL, ...
+- [ ] **Async factories**: services created with `await` (e.g. `asyncpg.connect()`).
 
-Dettagli nel [CHANGELOG](CHANGELOG.md).
+Details in the [CHANGELOG](https://github.com/Alessio-Siciliano/remige/blob/main/CHANGELOG.md).
 
-## Contribuire
+## Contributing
 
-Le PR sono benvenute — vedi [CONTRIBUTING.md](CONTRIBUTING.md). Ogni modifica agli scope va
-accompagnata da un test di concorrenza.
+Pull requests are welcome: see [CONTRIBUTING.md](https://github.com/Alessio-Siciliano/remige/blob/main/CONTRIBUTING.md). Every change to
+scope handling must come with a concurrency test.
 
-## Licenza
+## Security
 
-[MIT](LICENSE) © 2026 Alessio Siciliano
+Found a vulnerability? Please do not open a public issue: follow
+[SECURITY.md](https://github.com/Alessio-Siciliano/remige/blob/main/SECURITY.md).
+
+## License
+
+[MIT](https://github.com/Alessio-Siciliano/remige/blob/main/LICENSE) © 2026 Alessio Siciliano

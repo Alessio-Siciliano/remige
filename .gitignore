@@ -53,3 +53,9 @@ coverage.xml
 # Sistema operativo
 .DS_Store
 Thumbs.db
+
+# Impostazioni locali e file dell'applicazione (possono contenere password)
+.env
+.env.*
+!.env.example
+storage/

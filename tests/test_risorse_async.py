@@ -7,11 +7,14 @@ contesti async e, in quelli sincroni, segnalarlo invece di perderle in silenzio.
 from __future__ import annotations
 
 import asyncio
-import unittest
-import warnings
+import logging
 
-from remige import Application, AsyncResourceError, get_active_scope, with_db
-from remige.http.asgi import ASGIScope, Message, Receive, RemigeMiddleware, Send
+import pytest
+
+from remige import Application, AsyncResourceError, get_active_scope, transactional
+from remige.asgi import ASGIScope, Message, Receive, RemigeMiddleware, Send
+
+from .helpers import ChiusuraRotta, SenzaChiusura
 
 
 class FakeAsyncConnection:
@@ -48,114 +51,157 @@ class FakeAcloseClient:
         self.closed_with = "close"
 
 
-class WithDbAsyncTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.app = Application()
-        self.app.register("db", FakeAsyncConnection, scope="scoped")
+class ServizioAsync:
+    """Servizio con connessione async: i metodi ``@transactional`` sono ``async def``."""
 
-    def test_commit_asincrono_viene_atteso(self) -> None:
-        @with_db()
-        async def salva(db: FakeAsyncConnection | None = None) -> FakeAsyncConnection:
-            assert db is not None
-            return db
+    def __init__(self, db: FakeAsyncConnection) -> None:
+        self.db = db
 
-        conn = asyncio.run(self.app.run_in_context_async(salva))
+    @transactional(FakeAsyncConnection)
+    async def salva(self) -> FakeAsyncConnection:
+        await asyncio.sleep(0)
+        return self.db
 
-        self.assertEqual((conn.commits, conn.rollbacks), (1, 0))
+    @transactional(FakeAsyncConnection)
+    async def esplode(self) -> None:
+        raise ValueError("errore")
 
-    def test_rollback_asincrono_viene_atteso(self) -> None:
-        catturata: list[FakeAsyncConnection] = []
-
-        @with_db()
-        async def esplode(db: FakeAsyncConnection | None = None) -> None:
-            assert db is not None
-            catturata.append(db)
-            raise ValueError("errore")
-
-        with self.assertRaises(ValueError):
-            asyncio.run(self.app.run_in_context_async(esplode))
-
-        self.assertEqual((catturata[0].commits, catturata[0].rollbacks), (0, 1))
-
-    def test_connessione_async_in_funzione_sync_solleva_errore_chiaro(self) -> None:
-        eseguita: list[bool] = []
-
-        @with_db()
-        def sincrona(db: FakeAsyncConnection | None = None) -> None:
-            eseguita.append(True)
-
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")  # nessun "coroutine was never awaited"
-            with self.assertRaises(AsyncResourceError), self.assertLogs("remige", "WARNING"):
-                self.app.run_in_context(sincrona)
-
-        self.assertEqual(eseguita, [])  # la funzione non parte: niente lavoro senza commit
+    @transactional(FakeAsyncConnection)
+    def sincrono(self) -> None:
+        raise AssertionError("non deve essere eseguito")
 
 
-class ChiusuraAsyncTest(unittest.TestCase):
-    def test_scope_async_attende_close_asincrono(self) -> None:
-        app = Application()
-        app.register("db", FakeAsyncConnection, scope="scoped")
-
-        async def scenario() -> FakeAsyncConnection:
-            async with app.scope_async():
-                conn: FakeAsyncConnection = get_active_scope().resolve("db")
-            return conn
-
-        self.assertTrue(asyncio.run(scenario()).is_closed)
-
-    def test_scope_async_preferisce_aclose(self) -> None:
-        app = Application()
-        app.register("client", FakeAcloseClient, scope="scoped")
-
-        async def scenario() -> FakeAcloseClient:
-            async with app.scope_async():
-                client: FakeAcloseClient = get_active_scope().resolve("client")
-            return client
-
-        self.assertEqual(asyncio.run(scenario()).closed_with, "aclose")
-
-    def test_scope_sync_con_close_asincrono_registra_warning_senza_runtimewarning(self) -> None:
-        app = Application()
-        app.register("db", FakeAsyncConnection, scope="scoped")
-
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
-            with self.assertLogs("remige", "WARNING") as log, app.scope():
-                conn: FakeAsyncConnection = app.resolve("db")
-
-        self.assertFalse(conn.is_closed)
-        self.assertIn("scope_async", log.output[0])
-
-    def test_shutdown_async_chiude_gli_app_singleton_asincroni(self) -> None:
-        app = Application()
-        app.register("pool", FakeAsyncConnection, scope="app_singleton")
-        pool: FakeAsyncConnection = app.resolve("pool")
-
-        asyncio.run(app.shutdown_async())
-
-        self.assertTrue(pool.is_closed)
-
-    def test_lifespan_del_middleware_chiude_gli_app_singleton_asincroni(self) -> None:
-        app = Application()
-        app.register("pool", FakeAsyncConnection, scope="app_singleton")
-        pool: FakeAsyncConnection = app.resolve("pool")
-
-        async def app_interna(asgi_scope: ASGIScope, receive: Receive, send: Send) -> None:
-            await receive()
-            await send({"type": "lifespan.shutdown.complete"})
-
-        async def receive() -> Message:
-            return {"type": "lifespan.shutdown"}
-
-        async def send(message: Message) -> None:
-            pass
-
-        middleware = RemigeMiddleware(app_interna, application=app)
-        asyncio.run(middleware({"type": "lifespan"}, receive, send))
-
-        self.assertTrue(pool.is_closed)
+def _warning_di_remige(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    """I record di livello WARNING o superiore emessi dal logger ``remige`` (o da un suo figlio)."""
+    return [
+        r
+        for r in caplog.records
+        if (r.name == "remige" or r.name.startswith("remige.")) and r.levelno >= logging.WARNING
+    ]
 
 
-if __name__ == "__main__":
-    unittest.main()
+# --- @transactional con connessioni asincrone ---------------------------------------------------
+
+
+@pytest.fixture
+def app_async(app: Application) -> Application:
+    """L'``Application`` con ``FakeAsyncConnection`` registrata come ``scoped``."""
+    app.scoped(FakeAsyncConnection)
+    return app
+
+
+async def test_commit_asincrono_viene_atteso(app_async: Application) -> None:
+    async def scenario() -> FakeAsyncConnection:
+        return await app_async.resolve(ServizioAsync).salva()
+
+    conn = await app_async.run_in_context_async(scenario)
+
+    assert (conn.commits, conn.rollbacks) == (1, 0)
+
+
+async def test_rollback_asincrono_viene_atteso(app_async: Application) -> None:
+    async def scenario() -> FakeAsyncConnection:
+        servizio = app_async.resolve(ServizioAsync)
+        with pytest.raises(ValueError, match="errore"):
+            await servizio.esplode()
+        return servizio.db
+
+    conn = await app_async.run_in_context_async(scenario)
+
+    assert (conn.commits, conn.rollbacks) == (0, 1)
+
+
+@pytest.mark.filterwarnings("error")  # nessun "coroutine was never awaited"
+def test_connessione_async_in_metodo_sync_solleva_errore_chiaro(
+    app_async: Application, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Resta sincrono: verifica proprio il caso di una connessione async in un contesto sync.
+    with caplog.at_level(logging.WARNING, logger="remige"), pytest.raises(AsyncResourceError):
+        with app_async.scope():
+            app_async.resolve(ServizioAsync).sincrono()  # non parte: niente lavoro senza commit
+    assert _warning_di_remige(caplog)
+
+
+# --- chiusura delle risorse asincrone -----------------------------------------------------------
+
+
+async def test_scope_async_attende_close_asincrono(app: Application) -> None:
+    app.register(FakeAsyncConnection, scope="scoped")
+
+    async with app.scope_async():
+        conn: FakeAsyncConnection = get_active_scope().resolve(FakeAsyncConnection)
+
+    assert conn.is_closed
+
+
+async def test_scope_async_preferisce_aclose(app: Application) -> None:
+    app.register(FakeAcloseClient, scope="scoped")
+
+    async with app.scope_async():
+        client: FakeAcloseClient = get_active_scope().resolve(FakeAcloseClient)
+
+    assert client.closed_with == "aclose"
+
+
+@pytest.mark.filterwarnings("error")  # nessun "coroutine was never awaited"
+def test_scope_sync_con_close_asincrono_registra_warning_senza_runtimewarning(
+    app: Application, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Resta sincrono: uno scope sync non può attendere il close() asincrono.
+    app.register(FakeAsyncConnection, scope="scoped")
+
+    with caplog.at_level(logging.WARNING, logger="remige"), app.scope():
+        conn: FakeAsyncConnection = app.resolve(FakeAsyncConnection)
+
+    assert not conn.is_closed
+    warning = _warning_di_remige(caplog)
+    assert warning
+    assert "scope_async" in warning[0].getMessage()
+
+
+async def test_shutdown_async_chiude_gli_app_singleton_asincroni(app: Application) -> None:
+    app.register(FakeAsyncConnection, scope="app_singleton")
+    pool: FakeAsyncConnection = app.resolve(FakeAsyncConnection)
+
+    await app.shutdown_async()
+
+    assert pool.is_closed
+
+
+async def test_lifespan_del_middleware_chiude_gli_app_singleton_asincroni(app: Application) -> None:
+    app.register(FakeAsyncConnection, scope="app_singleton")
+    pool: FakeAsyncConnection = app.resolve(FakeAsyncConnection)
+
+    async def app_interna(asgi_scope: ASGIScope, receive: Receive, send: Send) -> None:
+        await receive()
+        await send({"type": "lifespan.shutdown.complete"})
+
+    async def receive() -> Message:
+        return {"type": "lifespan.shutdown"}
+
+    async def send(message: Message) -> None:
+        pass
+
+    middleware = RemigeMiddleware(app_interna, application=app)
+    await middleware({"type": "lifespan"}, receive, send)
+
+    assert pool.is_closed
+
+
+async def test_scope_async_con_servizio_senza_close(app: Application) -> None:
+    app.scoped(SenzaChiusura)
+
+    async with app.scope_async():
+        app.resolve(SenzaChiusura)
+
+
+async def test_scope_async_con_close_che_fallisce(app: Application, caplog: pytest.LogCaptureFixture) -> None:
+    app.scoped(ChiusuraRotta)
+
+    with caplog.at_level(logging.WARNING, logger="remige"):
+        async with app.scope_async():
+            app.resolve(ChiusuraRotta)
+
+    warning = _warning_di_remige(caplog)
+    assert warning
+    assert "errore chiudendo" in warning[0].getMessage()

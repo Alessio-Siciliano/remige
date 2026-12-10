@@ -1,0 +1,33 @@
+name: 💡 Proponi una funzionalità
+description: Un'idea per un nuovo modulo, un miglioramento o un cambiamento dell'API.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Che problema risolve
+      description: Cosa vuoi fare oggi e perché con Remige è difficile o impossibile.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Come lo immagini
+      description: Un esempio di come useresti la funzionalità.
+      render: python
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternative
+    attributes:
+      label: Alternative considerate
+      description: Come lo risolvi oggi, o come lo fanno altri framework (FastAPI, Django, ...).
+
+  - type: checkboxes
+    id: contributo
+    attributes:
+      label: Contributo
+      options:
+        - label: Mi piacerebbe implementarla io, con una pull request
