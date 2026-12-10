@@ -68,12 +68,15 @@ def test_una_connessione_per_scope_chiusa_alla_fine(app_sqlite: Application) -> 
 
 
 def test_url_in_memoria() -> None:
-    assert Database("sqlite:///:memory:").connect().fetch_value("SELECT 1 + 1") == 2
+    db = Database("sqlite:///:memory:").connect()
+    assert db.fetch_value("SELECT 1 + 1") == 2
+    db.close()
 
 
 def test_query_senza_parametri_con_simbolo_percentuale() -> None:
     db = Database("sqlite:///:memory:").connect()
     assert db.fetch_value("SELECT 'sconto 10%'") == "sconto 10%"
+    db.close()
 
 
 def test_errori_di_configurazione_fermano_l_avvio() -> None:

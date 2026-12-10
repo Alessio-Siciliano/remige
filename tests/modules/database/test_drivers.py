@@ -62,7 +62,9 @@ def test_usa_psycopg_con_l_url(monkeypatch: pytest.MonkeyPatch, url: str) -> Non
     finto_psycopg.connect = connect  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "psycopg", finto_psycopg)
 
-    assert Database(url).connect().fetch_value("SELECT 1") == 1
+    db = Database(url).connect()
+    assert db.fetch_value("SELECT 1") == 1
+    db.close()
     assert chiamate == [url]
 
 

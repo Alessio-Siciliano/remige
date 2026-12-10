@@ -12,6 +12,7 @@ import sqlite3
 import sys
 import threading
 import types
+from collections.abc import Iterator
 from typing import Any, cast
 
 import pytest
@@ -30,6 +31,22 @@ from remige.modules.database import (
     pool_postgres_async,
 )
 
+#: le connessioni SQLite aperte dai finti di questo file: le chiude la fixture a fine test
+#: (da Python 3.13 una connessione dimenticata aperta solleva un ResourceWarning).
+APERTE: list[sqlite3.Connection] = []
+
+
+def nuova_connessione(url: str = "") -> sqlite3.Connection:
+    conn = connect_sqlite("sqlite:///:memory:")
+    APERTE.append(conn)
+    return conn
+
+
+async def nuova_connessione_async(url: str = "") -> AsyncDBAPIConnection:
+    conn = await connect_sqlite_async("sqlite:///:memory:")
+    APERTE.append(cast(Any, conn)._raw)  # la connessione sqlite3 dentro quella asincrona
+    return conn
+
 
 class PoolFinto:
     """Un pool sincrono che tiene il conto di prestiti, restituzioni e chiusura."""
@@ -45,7 +62,7 @@ class PoolFinto:
 
     def getconn(self) -> DBAPIConnection:
         self.prestate += 1
-        return self.libere.pop() if self.libere else sqlite3.connect(":memory:", check_same_thread=False)
+        return self.libere.pop() if self.libere else nuova_connessione()
 
     def putconn(self, conn: DBAPIConnection) -> None:
         self.prestate -= 1
@@ -76,7 +93,7 @@ class PoolAsyncFinto:
 
     async def getconn(self) -> AsyncDBAPIConnection:
         self.prestate += 1
-        return self.libere.pop() if self.libere else await connect_sqlite_async("sqlite:///:memory:")
+        return self.libere.pop() if self.libere else await nuova_connessione_async()
 
     async def putconn(self, conn: AsyncDBAPIConnection) -> None:
         self.prestate -= 1
@@ -87,7 +104,7 @@ class PoolAsyncFinto:
 
 
 @pytest.fixture(autouse=True)
-def driver_finto(monkeypatch: pytest.MonkeyPatch) -> None:
+def driver_finto(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Lo schema ``finto://`` con i pool finti; i registri tornano come prima alla fine."""
     for registro in ("drivers", "async_drivers", "pool_drivers", "async_pool_drivers", "pool_requirements"):
         monkeypatch.setattr(Database, registro, dict(getattr(Database, registro)))
@@ -96,11 +113,14 @@ def driver_finto(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(PoolAsyncFinto, "fallisci", False)
     Database.register_driver(
         "finto",
-        lambda url: connect_sqlite("sqlite:///:memory:"),
-        async_driver=lambda url: connect_sqlite_async("sqlite:///:memory:"),
+        nuova_connessione,
+        async_driver=nuova_connessione_async,
         pool=PoolFinto,
         async_pool=PoolAsyncFinto.apri,
     )
+    yield
+    while APERTE:
+        APERTE.pop().close()
 
 
 def con_pool(**impostazioni: str) -> Application:
