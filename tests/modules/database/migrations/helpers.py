@@ -65,7 +65,9 @@ class Progetto:
 
     def tabelle(self) -> list[str]:
         """Le tabelle dell'applicazione (senza quella delle migrazioni)."""
-        query = "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
+        query = (
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        )
         with self.app.scope():
             righe = self.app.resolve(Connection).fetch_all(query)
         return [r["name"] for r in righe if r["name"] != self.tabella]

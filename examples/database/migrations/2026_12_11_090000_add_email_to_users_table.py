@@ -5,7 +5,9 @@ from remige.modules.database import Connection, Migration
 
 class AddEmailToUsersTable(Migration):
     def up(self, db: Connection) -> None:
-        db.execute("ALTER TABLE users ADD COLUMN email TEXT")
+        with self.schema.table("users") as table:
+            table.string("email").nullable().unique()
 
     def down(self, db: Connection) -> None:
-        db.execute("ALTER TABLE users DROP COLUMN email")
+        with self.schema.table("users") as table:
+            table.drop_column("email")

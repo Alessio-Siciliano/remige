@@ -132,3 +132,57 @@ async def test_postgres_async_senza_l_extra(monkeypatch: pytest.MonkeyPatch) -> 
     with pytest.raises(ConfigError, match=r"remige\[postgres\]") as errore:
         await db.connect_async().fetch_value("SELECT 1")
     assert "segreta" not in str(errore.value)
+
+
+async def test_insert_update_delete_senza_sql(ambiente: Ambiente) -> None:
+    tabella = ambiente.tabella
+    async with ambiente.app.scope_async():
+        db = ambiente.app.resolve(AsyncConnection)
+        assert await db.insert(tabella, {"name": "Ada"}) == 1
+        assert await db.insert(tabella, [{"name": "Bob"}, {"id": 10}]) == 2
+        assert await db.insert(tabella, []) == 0
+        assert await db.update(tabella, {"name": "Eva"}, where={"name": None}) == 1
+        assert await db.delete(tabella, where={"name": ["Ada", "Bob"]}) == 2
+        assert await db.fetch_all(f"SELECT id, name FROM {tabella}") == [{"id": 10, "name": "Eva"}]
+        with pytest.raises(ValueError, match="where vuoto"):
+            await db.delete(tabella, where={})
+        with pytest.raises(ValueError, match="nessuna colonna"):
+            await db.update(tabella, {}, where={"id": 10})
+
+
+async def test_insert_update_delete_con_il_segnaposto_del_driver() -> None:
+    """Una connessione asincrona finta registra l'SQL: il segnaposto è quello del driver."""
+    query: list[tuple[str, object]] = []
+
+    class CursoreFinto:
+        description = None
+        rowcount = 3
+
+        async def fetchall(self) -> list[object]:
+            return []
+
+        async def fetchone(self) -> object:
+            return None
+
+    class RawFinta:
+        async def execute(self, sql: str, params: object = None) -> CursoreFinto:
+            query.append((sql, params))
+            return CursoreFinto()
+
+        async def commit(self) -> None: ...
+        async def rollback(self) -> None: ...
+        async def close(self) -> None: ...
+
+    async def apri() -> RawFinta:
+        return RawFinta()
+
+    db = AsyncConnection(apri, placeholder="%s")
+    assert await db.insert('t"x', [{"a": 1}, {"b": 2}]) == 2
+    assert await db.update("t", {"a": 1}, where={"b": None, "c": {5}}) == 3
+    assert await db.delete("t", where={"a": 1}) == 3
+    assert query == [
+        ('INSERT INTO "t""x" ("a") VALUES (%s)', [1]),
+        ('INSERT INTO "t""x" ("b") VALUES (%s)', [2]),
+        ('UPDATE "t" SET "a" = %s WHERE "b" IS NULL AND "c" IN (%s)', [1, 5]),
+        ('DELETE FROM "t" WHERE "a" = %s', [1]),
+    ]

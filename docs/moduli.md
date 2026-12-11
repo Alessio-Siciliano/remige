@@ -72,6 +72,21 @@ class UtenteRepository:
 `Connection` offre `execute`, `fetch_all`, `fetch_one`, `fetch_value`, `commit`, `rollback`; la
 connessione originale del driver è in `.raw`.
 
+Per le operazioni più comuni non serve scrivere l'SQL: `insert`, `update` e `delete` usano il
+segnaposto giusto per il driver (`?` su SQLite, `%s` su PostgreSQL) e restituiscono il numero di
+righe toccate. Le stesse ci sono, con `await`, in `AsyncConnection`.
+
+```python
+db.insert("users", {"name": "Ada", "email": "ada@example.com"})          # una riga
+db.insert("users", [{"name": "Alan"}, {"name": "Grace", "admin": True}])  # più righe
+db.update("users", {"admin": True}, {"id": 3})                          # UPDATE ... WHERE id = 3
+db.update("orders", {"stato": "annullato"}, {"id": [4, 5, 6]})          # WHERE id IN (4, 5, 6)
+db.delete("sessions", {"scadenza": None})                                # WHERE scadenza IS NULL
+```
+
+`update` e `delete` vogliono sempre una condizione: con un `where` vuoto sollevano un errore,
+così una tabella non si svuota per sbaglio (per farlo davvero: `db.execute("DELETE FROM ...")`).
+
 | Impostazione | Default | Note |
 |---|---|---|
 | `DATABASE_URL` | `sqlite:///database.sqlite3` | `sqlite:///:memory:`, `sqlite:////percorso/assoluto.db`, `postgresql://utente:password@host:5432/nome` |
@@ -164,6 +179,27 @@ Il codice non cambia: chiedi `Connection` o `AsyncConnection` come sempre.
 
 Le modifiche allo schema si scrivono in migrazioni versionate e si eseguono dal
 terminale con `remige migrate`. Tutto è spiegato in [migrazioni.md](migrazioni.md).
+
+### Schema builder
+
+Tabelle, colonne, indici e vincoli in Python, con l'SQL scritto per SQLite o PostgreSQL:
+`self.schema` nelle migrazioni, `Schema` dal container altrove. Guida completa in
+[schema.md](schema.md).
+
+Com'è organizzato il modulo (cartelle, nomi dei file, dialetti, stub, come aggiungere un
+database): [database.md](database.md).
+
+### Import ed export in SQL
+
+`remige db:export` scrive schema e dati in un file SQL, anche **per un altro database**
+(`--dialect postgresql` da SQLite, o il contrario); `remige db:import` lo esegue in una
+transazione. `migrate --pretend --output` scrive l'SQL delle migrazioni, `schema:import` scrive
+una migrazione dalle tabelle che esistono già, `make:seeder --from-table` un seeder con le righe
+di una tabella. I file da caricare stanno in `database/imports`, quelli generati in
+`database/exports`; `--per-table` scrive un file per tabella. Vedi [dati.md](dati.md).
+
+Per aggiungere un database SQL (driver, dialetto, lettura delle tabelle):
+[nuovo-database.md](nuovo-database.md).
 
 ### Seeder
 

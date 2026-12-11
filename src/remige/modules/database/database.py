@@ -56,6 +56,8 @@ class Database:
     async_pool_drivers: ClassVar[dict[str, AsyncPoolDriver]] = {}
     #: il pacchetto richiesto dal pool, con il comando per installarlo.
     pool_requirements: ClassVar[dict[str, tuple[str, str]]] = {}
+    #: il segnaposto dei parametri di ogni driver, per ``db.insert``/``update``/``delete``.
+    placeholders: ClassVar[dict[str, str]] = {}
 
     def __init__(self, url: str, pool: PoolSettings | None = None) -> None:
         self.url = url
@@ -104,6 +106,7 @@ class Database:
         pool: PoolDriver | None = None,
         async_pool: AsyncPoolDriver | None = None,
         pool_requires: tuple[str, str] | None = None,
+        placeholder: str = "?",
     ) -> None:
         """Aggiunge un driver: ``driver(url)`` deve restituire una connessione DB-API.
 
@@ -115,8 +118,11 @@ class Database:
             pool: crea il pool di connessioni, per ``DB_POOL=true`` (facoltativo).
             async_pool: la versione asincrona del pool (facoltativa).
             pool_requires: il pacchetto richiesto dal pool, controllato all'avvio.
+            placeholder: il segnaposto dei parametri del driver (``paramstyle`` della PEP 249):
+                ``"?"`` (``qmark``, es. sqlite3, pyodbc) o ``"%s"`` (``format``, es. psycopg, pymysql).
         """
         cls.drivers[scheme] = driver
+        cls.placeholders[scheme] = placeholder
         if async_driver is not None:
             cls.async_drivers[scheme] = async_driver
         if requires is not None:
@@ -130,10 +136,16 @@ class Database:
 
     def connect(self) -> Connection:
         """Apre una nuova connessione o, con il pool, ne prende una in prestito."""
+        placeholder = self.placeholder
         if self.pool_settings is None:
-            return Connection(self._driver(self.url))
+            return Connection(self._driver(self.url), placeholder=placeholder)
         pool = self._sync_pool()
-        return Connection(pool.getconn(), release=pool.putconn)
+        return Connection(pool.getconn(), release=pool.putconn, placeholder=placeholder)
+
+    @property
+    def placeholder(self) -> str:
+        """Il segnaposto dei parametri del driver: ``?`` (SQLite) o ``%s`` (PostgreSQL)."""
+        return self.placeholders.get(self.scheme, "?")
 
     def connect_async(self) -> AsyncConnection:
         """Una connessione asincrona, che si collega al primo ``await``.
@@ -145,9 +157,11 @@ class Database:
         if async_driver is None:
             raise ConfigError(f"Il database '{self.scheme}' non ha un driver asincrono: usa Connection.")
         if self.pool_settings is not None and self.scheme in self.async_pool_drivers:
-            return AsyncConnection(self._borrow_async, release=self._give_back_async)
+            return AsyncConnection(
+                self._borrow_async, release=self._give_back_async, placeholder=self.placeholder
+            )
         url = self.url
-        return AsyncConnection(lambda: async_driver(url))
+        return AsyncConnection(lambda: async_driver(url), placeholder=self.placeholder)
 
     def close(self) -> None:
         """Chiude il pool, se c'è: la chiama ``app.shutdown()``.
@@ -212,9 +226,14 @@ def connect_sqlite(url: str) -> sqlite3.Connection:
     path = path[1:] if path.startswith("/") else path  # sqlite:///x.db -> x.db, sqlite:////x.db -> /x.db
     # check_same_thread=False: con i server web la connessione può essere creata in un thread
     # e chiusa da Remige in un altro, a fine richiesta. Resta comunque di una sola richiesta.
+    # Chiavi esterne attive: SQLite le ignora se non lo si chiede a ogni connessione. Il PRAGMA
+    # non ha effetto dentro una transazione, quindi va eseguito prima di aprirla.
     # autocommit=False: c'è sempre una transazione aperta, anche per CREATE/ALTER TABLE, così
     # rollback() annulla anche le modifiche allo schema (serve alle migrazioni).
-    return sqlite3.connect(path or ":memory:", check_same_thread=False, autocommit=False)
+    conn = sqlite3.connect(path or ":memory:", check_same_thread=False, autocommit=True)
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.autocommit = False
+    return conn
 
 
 async def connect_sqlite_async(url: str) -> AsyncDBAPIConnection:
@@ -270,6 +289,10 @@ class _ThreadedCursor:
     @property
     def description(self) -> Any:
         return self._cursor.description
+
+    @property
+    def rowcount(self) -> int:
+        return int(self._cursor.rowcount)
 
     async def fetchall(self) -> list[Any]:
         import asyncio
@@ -337,4 +360,5 @@ for _scheme in ("postgresql", "postgres"):
         pool=pool_postgres,
         async_pool=pool_postgres_async,
         pool_requires=_POSTGRES_POOL,
+        placeholder="%s",
     )

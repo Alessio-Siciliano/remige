@@ -3,6 +3,7 @@
 .. code-block:: text
 
     remige make:seeder UtentiSeeder        # nuovo file in database/seeders/
+    remige make:seeder StatiSeeder --from-table stati   # con le righe della tabella
     remige db:seed                         # esegue DatabaseSeeder
     remige db:seed --class UtentiSeeder    # esegue un seeder solo
 
@@ -16,9 +17,8 @@ import argparse
 from pathlib import Path
 
 from ....config import Config
-from ....console import Command
-from ..confirmation import production_confirmed
-from .runner import DEFAULT_SEEDER, SeederRunner
+from ....console import Command, production_confirmed
+from ..seeders import DEFAULT_SEEDER, SeederRunner
 
 
 class SeederCommand(Command):
@@ -30,7 +30,7 @@ class SeederCommand(Command):
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("--path", help="cartella dei seeder (default: SEEDERS_PATH)")
+        parser.add_argument("--path", metavar="CARTELLA", help="cartella dei seeder (default: SEEDERS_PATH)")
 
     def handle(self, args: argparse.Namespace) -> int:
         if args.path:
@@ -48,7 +48,9 @@ class SeedCommand(SeederCommand):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         super().configure(parser)
-        parser.add_argument("--class", dest="seeder", default=DEFAULT_SEEDER, help="il seeder da eseguire")
+        parser.add_argument(
+            "--class", dest="seeder", metavar="CLASSE", default=DEFAULT_SEEDER, help="il seeder da eseguire"
+        )
         parser.add_argument("--force", action="store_true", help="non chiedere conferma in produzione")
 
     def run(self, args: argparse.Namespace) -> int:
@@ -67,10 +69,17 @@ class MakeSeederCommand(SeederCommand):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("nome", help="il nome della classe, es. UtentiSeeder")
+        parser.add_argument(
+            "--from-table",
+            action="append",
+            dest="tables",
+            metavar="TABELLA",
+            help="con le righe di questa tabella (si può ripetere)",
+        )
         super().configure(parser)
 
     def run(self, args: argparse.Namespace) -> int:
-        print(f"Creato: {self.runner.make(args.nome)}")
+        print(f"Creato: {self.runner.make(args.nome, args.tables)}")
         return 0
 
 

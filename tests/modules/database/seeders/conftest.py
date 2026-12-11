@@ -33,7 +33,12 @@ class Progetto:
 @pytest.fixture
 def progetto(tmp_path: Path) -> Progetto:
     config = Config(
-        {"DATABASE_URL": f"sqlite:///{tmp_path / 'test.db'}", "SEEDERS_PATH": str(tmp_path / "seeders")}
+        {
+            "DATABASE_URL": f"sqlite:///{tmp_path / 'test.db'}",
+            "SEEDERS_PATH": str(tmp_path / "seeders"),
+            "IMPORTS_PATH": str(tmp_path / "import"),
+            "EXPORTS_PATH": str(tmp_path / "export"),
+        }
     )
     app = Application(providers=[DatabaseProvider], config=config)
     with app.scope():

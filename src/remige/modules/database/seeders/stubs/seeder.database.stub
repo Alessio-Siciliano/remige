@@ -1,0 +1,11 @@
+"""Il seeder principale: `remige db:seed` esegue questo."""
+
+from remige.modules.database import Seeder
+
+# from .utenti_seeder import UtentiSeeder
+
+
+class DatabaseSeeder(Seeder):
+    def run(self) -> None:
+        # self.call(UtentiSeeder)
+        pass

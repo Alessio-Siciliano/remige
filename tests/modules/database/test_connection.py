@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -82,3 +83,97 @@ def test_query_senza_parametri_con_simbolo_percentuale() -> None:
 def test_errori_di_configurazione_fermano_l_avvio() -> None:
     with pytest.raises(ConfigError, match="mysql"):
         Application(providers=[DatabaseProvider], config=Config({"DATABASE_URL": "mysql://db/app"}))
+
+
+# -- insert, update e delete senza SQL ------------------------------------------
+
+
+@pytest.fixture
+def db() -> Iterator[Connection]:
+    """Una connessione SQLite in memoria con la tabella ``settings``."""
+    conn = Database("sqlite:///:memory:").connect()
+    conn.execute('CREATE TABLE settings (id INTEGER PRIMARY KEY, "key" TEXT, value TEXT)')
+    yield conn
+    conn.close()
+
+
+def _righe(db: Connection) -> list[dict[str, Any]]:
+    return db.fetch_all('SELECT "key", value FROM settings ORDER BY id')
+
+
+def test_insert_una_riga_o_una_lista(db: Connection) -> None:
+    assert db.insert("settings", {"key": "lingua", "value": "it"}) == 1
+    assert db.insert("settings", [{"key": "tema", "value": "scuro"}, {"key": "fuso"}]) == 2
+    assert db.insert("settings", []) == 0  # nessuna riga: nessuna query
+    assert _righe(db) == [
+        {"key": "lingua", "value": "it"},
+        {"key": "tema", "value": "scuro"},
+        {"key": "fuso", "value": None},  # righe con colonne diverse: ognuna con le sue
+    ]
+
+
+def test_insert_di_una_riga_senza_colonne(db: Connection) -> None:
+    with pytest.raises(ValueError, match="riga senza colonne"):
+        db.insert("settings", [{"key": "a"}, {}])
+
+
+def test_update_e_delete_restituiscono_le_righe_toccate(db: Connection) -> None:
+    db.insert("settings", [{"key": "lingua", "value": "it"}, {"key": "tema"}, {"key": "fuso", "value": "x"}])
+    assert db.update("settings", {"value": "en"}, where={"key": "lingua"}) == 1
+    assert db.update("settings", {"value": "chiaro"}, where={"value": None}) == 1  # IS NULL
+    assert db.update("settings", {"value": "?"}, where={"key": "nessuna"}) == 0
+    assert _righe(db) == [
+        {"key": "lingua", "value": "en"},
+        {"key": "tema", "value": "chiaro"},
+        {"key": "fuso", "value": "x"},
+    ]
+    assert db.delete("settings", where={"key": ["lingua", "tema"], "value": ("en", "chiaro")}) == 2
+    assert db.delete("settings", where={"key": {"fuso"}}) == 1
+    assert _righe(db) == []
+
+
+def test_where_e_values_vuoti_sono_errori(db: Connection) -> None:
+    with pytest.raises(ValueError, match="where vuoto"):
+        db.delete("settings", where={})
+    with pytest.raises(ValueError, match="where vuoto"):
+        db.update("settings", {"value": "x"}, where={})
+    with pytest.raises(ValueError, match="la lista di 'key' è vuota"):
+        db.delete("settings", where={"key": []})
+    with pytest.raises(ValueError, match="nessuna colonna da aggiornare"):
+        db.update("settings", {}, where={"key": "lingua"})
+
+
+class CursoreFinto:
+    def __init__(self, registro: list[tuple[str, Any]]) -> None:
+        self.registro = registro
+        self.rowcount = 7
+
+    def execute(self, sql: str, params: Any = None) -> None:
+        self.registro.append((sql, params))
+
+
+class RawFinta:
+    """Una connessione DB-API che registra le query invece di eseguirle."""
+
+    def __init__(self) -> None:
+        self.query: list[tuple[str, Any]] = []
+
+    def cursor(self) -> CursoreFinto:
+        return CursoreFinto(self.query)
+
+    def commit(self) -> None: ...
+    def rollback(self) -> None: ...
+    def close(self) -> None: ...
+
+
+def test_sql_con_il_segnaposto_del_driver_e_nomi_tra_virgolette() -> None:
+    raw = RawFinta()
+    db = Connection(raw, placeholder="%s")
+    assert db.insert('ta"b', {"a": 1, 'b"c': 2}) == 1
+    assert db.update("t", {"a": 1}, where={"b": 2, "c": None, "d": [3, 4]}) == 7  # il rowcount del driver
+    assert db.delete("t", where={"a": (1,)}) == 7
+    assert raw.query == [
+        ('INSERT INTO "ta""b" ("a", "b""c") VALUES (%s, %s)', [1, 2]),
+        ('UPDATE "t" SET "a" = %s WHERE "b" = %s AND "c" IS NULL AND "d" IN (%s, %s)', [1, 2, 3, 4]),
+        ('DELETE FROM "t" WHERE "a" IN (%s)', [1]),
+    ]

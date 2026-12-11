@@ -35,10 +35,11 @@ import inspect
 import os
 import sys
 from collections.abc import Awaitable
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, NoReturn
 
 if TYPE_CHECKING:
     from .application import Application
+    from .config import Config
 
 
 class Command:
@@ -71,6 +72,8 @@ class ConsoleApp:
     def __init__(self, app: Application, prog: str | None = None) -> None:
         self.app = app
         self.prog = prog
+        #: ``True`` per il comando ``remige``: l'aiuto mostra anche ``--app``.
+        self.app_option = False
         self.commands: dict[str, type[Command]] = {}
 
     def add(self, *commands: type[Command]) -> None:
@@ -86,13 +89,17 @@ class ConsoleApp:
     def run(self, argv: list[str] | None = None) -> int:
         """Esegue il comando richiesto e restituisce l'exit code.
 
-        ``0`` se va a buon fine (o con ``--help``), ``2`` per un comando o argomenti
-        non validi (convenzione di ``argparse``), altrimenti il valore di ``handle``.
+        ``0`` se va a buon fine (o con ``--help`` e ``--version``), ``2`` per un comando o
+        argomenti non validi (convenzione di ``argparse``), altrimenti il valore di ``handle``.
+        Senza comando mostra l'aiuto.
         """
+        argv = list(sys.argv[1:] if argv is None else argv)
+        if argv and not argv[0].startswith("-") and argv[0] not in self.commands:
+            return self._unknown(argv[0])
         parser = self._parser()
         try:
-            args = parser.parse_args(sys.argv[1:] if argv is None else argv)
-        except SystemExit as exc:  # --help o argomenti non validi: argparse esce da solo
+            args = parser.parse_args(argv)
+        except SystemExit as exc:  # --help, --version o argomenti non validi: argparse esce da solo
             return exc.code if isinstance(exc.code, int) else 0
 
         command_cls: type[Command] | None = self.commands.get(args.command) if args.command else None
@@ -116,13 +123,131 @@ class ConsoleApp:
         result = self.app.resolve(command_cls).handle(args)
         return await result if inspect.isawaitable(result) else result
 
+    @property
+    def _program(self) -> str:
+        """Il nome del programma, per l'uso e i suggerimenti (es. ``remige``)."""
+        return (self.prog or os.path.basename(sys.argv[0]) or "remige").split()[0]
+
+    def _unknown(self, name: str) -> int:
+        import difflib
+
+        print(f"Comando '{name}' sconosciuto.", file=sys.stderr)
+        similar = difflib.get_close_matches(name, self.commands, n=3, cutoff=0.6)
+        if similar:
+            print(f"Forse cercavi: {', '.join(similar)}", file=sys.stderr)
+        print(f"I comandi disponibili: {self._program} --help", file=sys.stderr)
+        return 2
+
     def _parser(self) -> argparse.ArgumentParser:
-        parser = argparse.ArgumentParser(prog=self.prog)
-        subparsers = parser.add_subparsers(dest="command", title="comandi", metavar="<comando>")
+        from . import __version__
+
+        prog = self.prog or self._program
+        parser = _Parser(
+            prog=prog,
+            usage=f"{prog} <comando> [argomenti] [opzioni]",
+            description=f"Remige {__version__}: i comandi dell'applicazione.",
+            epilog=self._command_list(),
+        )
+        parser.add_argument(
+            "-V",
+            "--version",
+            action="version",
+            version=f"Remige {__version__}",
+            help="mostra la versione ed esce",
+        )
+        if self.app_option:
+            parser.add_argument(
+                "--app",
+                metavar="MODULO:VARIABILE",
+                help="l'applicazione da usare (default: bootstrap/app.py, app.py o main.py)",
+            )
+        subparsers = parser.add_subparsers(dest="command", metavar="<comando>", help=argparse.SUPPRESS)
         for name, command in sorted(self.commands.items()):
-            sub = subparsers.add_parser(name, help=command.help, description=command.help)
+            sub = subparsers.add_parser(name, prog=f"{self._program} {name}", description=command.help)
             command.configure(sub)
         return parser
+
+    def _command_list(self) -> str:
+        """I comandi, raggruppati per prefisso (``db:``, ``make:``, ``migrate``...)."""
+        import shutil
+        import textwrap
+
+        if not self.commands:
+            return "Nessun comando registrato."
+        groups: dict[str, list[str]] = {}
+        for name in sorted(self.commands):  # "migrate" e "migrate:status" insieme, nel gruppo migrate
+            groups.setdefault(name.split(":")[0], []).append(name)
+        # un comando da solo e senza prefisso (es. "serve") va tra i generali
+        general = [prefix for prefix, names in groups.items() if names == [prefix]]
+        ordered = [("generali", general)] if general else []
+        ordered += [(prefix, names) for prefix, names in groups.items() if prefix not in general]
+        width = max(len(name) for name in self.commands) + 4
+        columns = max(60, min(shutil.get_terminal_size().columns, 100))
+        lines = ["comandi:"]
+        for title, names in ordered:
+            lines.append(f" {title}")
+            for name in names:
+                help_text = self.commands[name].help or ""
+                wrapped = textwrap.wrap(help_text, columns - width - 2) or [""]
+                lines.append(f"  {name:<{width}}{wrapped[0]}".rstrip())
+                lines.extend(f"  {'':<{width}}{rest}" for rest in wrapped[1:])
+        lines += ["", f"Aiuto su un comando: {self._program} <comando> --help"]
+        return "\n".join(lines)
+
+
+class _Formatter(argparse.RawDescriptionHelpFormatter):
+    """L'aiuto in italiano: ``uso:`` invece di ``usage:``; descrizione ed elenco così come sono."""
+
+    def add_usage(self, usage: Any, actions: Any, groups: Any, prefix: str | None = None) -> None:
+        super().add_usage(usage, actions, groups, "uso: " if prefix is None else prefix)
+
+
+#: i messaggi d'errore di argparse più comuni, in italiano.
+_ERRORS: tuple[tuple[str, str], ...] = (
+    ("the following arguments are required", "mancano gli argomenti"),
+    ("unrecognized arguments", "argomenti non riconosciuti"),
+    ("not allowed with argument", "non va con"),
+    ("expected one argument", "serve un valore"),
+    ("invalid choice", "valore non valido"),
+    ("choose from", "valori possibili"),
+    ("invalid int value", "non è un numero intero"),
+    ("invalid float value", "non è un numero"),
+    ("argument ", "l'opzione "),
+)
+
+
+class _Parser(argparse.ArgumentParser):
+    """Un ``ArgumentParser`` in italiano: titoli, ``-h`` ed errori."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        kwargs.setdefault("formatter_class", _Formatter)
+        kwargs["add_help"] = False
+        super().__init__(*args, **kwargs)
+        self._positionals.title = "argomenti"
+        self._optionals.title = "opzioni"
+        self.add_argument(
+            "-h", "--help", action="help", default=argparse.SUPPRESS, help="mostra questo aiuto ed esce"
+        )
+
+    def error(self, message: str) -> NoReturn:
+        for english, italian in _ERRORS:
+            message = message.replace(english, italian)
+        self.print_usage(sys.stderr)
+        self.exit(2, f"{self.prog}: errore: {message}\n")
+
+
+def production_confirmed(config: Config) -> bool:
+    """Fuori dalla produzione non chiede nulla; con ``APP_ENV=production`` chiede conferma.
+
+    Senza un terminale (un deploy automatico) non può chiedere: rifiuta, e serve ``--force``.
+    """
+    if config.get_str("APP_ENV", "local").lower() != "production":
+        return True
+    if not sys.stdin.isatty():
+        print("Siamo in produzione (APP_ENV=production): usa --force per procedere.")
+        return False
+    risposta = input("Siamo in produzione (APP_ENV=production). Procedere? [s/N] ")
+    return risposta.strip().lower() in ("s", "si", "sì", "y", "yes")
 
 
 #: dove ``remige`` cerca l'applicazione, se non è indicata con ``--app`` o ``REMIGE_APP``.
@@ -155,7 +280,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         app = load_app(target)
-        app.console.prog = "remige [--app modulo:variabile]"
+        app.console.prog = "remige"
+        app.console.app_option = True
         return app.console.run(args)
     except RemigeError as exc:
         print(f"Errore: {exc}", file=sys.stderr)

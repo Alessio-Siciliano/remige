@@ -5,12 +5,10 @@ from remige.modules.database import Connection, Migration
 
 class CreateUsersTable(Migration):
     def up(self, db: Connection) -> None:
-        db.execute("""
-            CREATE TABLE users (
-                id INTEGER PRIMARY KEY,
-                name TEXT NOT NULL
-            )
-        """)
+        with self.schema.create("users") as table:
+            table.id()
+            table.string("name")
 
     def down(self, db: Connection) -> None:
-        db.execute("DROP TABLE users")
+        with self.schema.table("users") as table:
+            table.drop_if_exists()

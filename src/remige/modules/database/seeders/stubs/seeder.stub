@@ -1,0 +1,12 @@
+"""Seeder: {{ class }}."""
+
+from remige.modules.database import Connection, Seeder
+
+
+class {{ class }}(Seeder):
+    def __init__(self, db: Connection) -> None:
+        self.db = db
+
+    def run(self) -> None:
+        # self.db.execute("INSERT INTO tabella (colonna) VALUES (?)", ("valore",))
+        ...

@@ -13,8 +13,8 @@ from typing import Any
 import pytest
 
 from remige import MigrationError
-from remige.modules.database import Connection, Params
-from remige.modules.database.migrations import schema
+from remige.modules.database import Connection, Params, Schema
+from remige.modules.database.migrations import MigrationRepository
 
 from .helpers import CREA_ORDINI, CREA_UTENTI, ORDINI, UTENTI, Progetto
 
@@ -74,9 +74,10 @@ def test_uno_schema_rotto_non_lascia_nulla(progetto: Progetto) -> None:
 
 
 def test_nome_del_file_per_database() -> None:
-    assert schema.dialect("sqlite") == "sqlite"
-    assert schema.dialect("postgres") == "postgresql"
-    assert schema.dialect("postgresql") == "postgresql"
+    assert Schema.database_name("sqlite") == "sqlite"
+    assert Schema.database_name("postgres") == "postgresql"
+    assert Schema.database_name("postgresql") == "postgresql"
+    assert Schema.database_name("mysql") == "mysql"  # senza dialetto: il nome dell'URL
 
 
 # -- PostgreSQL e altri database: senza server ---------------------------------------------
@@ -110,7 +111,7 @@ def chiamate(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
 def test_dump_postgres_usa_pg_dump_con_la_password_nell_ambiente(chiamate: list[dict[str, Any]]) -> None:
     url = "postgresql://utente:s%40greta@db:5432/app"
-    contenuto = schema.dump(ConnessioneFinta(), url, "postgresql", "migrations", {"2026_x": 3})
+    contenuto = Schema(ConnessioneFinta(), "postgresql").dump(url, "migrations", {"2026_x": 3})
     [chiamata] = chiamate
     assert chiamata["comando"][0] == "pg_dump"
     assert "--schema-only" in chiamata["comando"]
@@ -122,7 +123,7 @@ def test_dump_postgres_usa_pg_dump_con_la_password_nell_ambiente(chiamate: list[
 
 def test_load_postgres_usa_psql_in_una_transazione(chiamate: list[dict[str, Any]]) -> None:
     db = ConnessioneFinta()
-    schema.load(db, "postgres://db/app", "postgres", "...", "schema.sql")
+    Schema(db, "postgres").load("postgres://db/app", "...", "schema.sql")
     [chiamata] = chiamate
     assert chiamata["comando"][0] == "psql"
     assert {"--single-transaction", "ON_ERROR_STOP=1", "schema.sql"} <= set(chiamata["comando"])
@@ -136,7 +137,7 @@ def test_senza_il_client_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(subprocess, "run", manca)
     with pytest.raises(MigrationError, match="postgresql-client"):
-        schema.dump(ConnessioneFinta(), "postgresql://db/app", "postgresql", "migrations", {})
+        Schema(ConnessioneFinta(), "postgresql").dump("postgresql://db/app", "migrations", {})
 
 
 def test_errore_del_client_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -145,20 +146,38 @@ def test_errore_del_client_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(subprocess, "run", fallisce)
     with pytest.raises(MigrationError, match="'pg_dump' è fallito: server version mismatch"):
-        schema.dump(ConnessioneFinta(), "postgresql://db/app", "postgresql", "migrations", {})
+        Schema(ConnessioneFinta(), "postgresql").dump("postgresql://db/app", "migrations", {})
 
 
 def test_tabella_esistente_su_postgres() -> None:
     db = ConnessioneFinta()
-    assert schema.table_exists(db, "postgresql", "migrations")
+    assert MigrationRepository(db, "postgresql", "migrations").exists()
     assert "pg_tables" in db.query[0]
 
 
 def test_altri_database(tmp_path: Path) -> None:
     db = ConnessioneFinta()
-    assert schema.table_exists(db, "mysql", "migrations")
+    assert MigrationRepository(db, "mysql", "migrations").exists()
     assert "information_schema.tables" in db.query[0]
     with pytest.raises(MigrationError, match="schema:dump non è supportato"):
-        schema.dump(db, "mysql://db/app", "mysql", "migrations", {})
+        Schema(db, "mysql").dump("mysql://db/app", "migrations", {})
     with pytest.raises(MigrationError, match="non è supportato"):
-        schema.load(db, "mysql://db/app", "mysql", "...", "schema.sql")
+        Schema(db, "mysql").load("mysql://db/app", "...", "schema.sql")
+
+
+def test_un_dialetto_senza_dump(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un database con dialetto ma senza ``dump_schema``: lo dice il dialetto."""
+    from remige.modules.database import Dialect
+
+    class Mio(Dialect):
+        name = "miodb"
+
+    monkeypatch.setitem(Schema.dialects, "miodb", Mio)
+    db = ConnessioneFinta()
+    with pytest.raises(MigrationError, match="schema:dump non è supportato per il database 'miodb'"):
+        Schema(db, "miodb").dump("miodb://x", "migrations", {})
+    with pytest.raises(
+        MigrationError, match="caricamento dello schema non è supportato per il database 'miodb'"
+    ):
+        Schema(db, "miodb").load("miodb://x", "", "schema.sql")
+    assert Mio(db, db).schema_table("migrations") == "migrations"

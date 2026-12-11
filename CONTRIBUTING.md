@@ -62,7 +62,7 @@ REMIGE_TEST_POSTGRES_URL=postgresql://postgres:remige@localhost:55432/postgres \
 
 - Ogni nuova funzionalità arriva con i suoi test.
 - Le modifiche al comportamento degli scope **devono** essere coperte da un test di
-  concorrenza (vedi `tests/container/test_concorrenza.py`): è il cuore del framework.
+  concorrenza (vedi `tests/container/test_scope.py`): è il cuore del framework.
 - Aggiorna il `CHANGELOG.md` nella sezione *Unreleased*.
 
 ## Rilasciare una nuova versione

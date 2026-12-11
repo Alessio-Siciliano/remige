@@ -85,3 +85,10 @@ class SeederError(RemigeError):
 
     Tutto quello che i seeder hanno scritto in quell'esecuzione è annullato.
     """
+
+
+class DataTransferError(RemigeError):
+    """Un ``db:export``/``db:import`` (o un file SQL di un seeder) non è valido o è fallito.
+
+    Un import fallito non lascia nulla: il file è eseguito in un'unica transazione.
+    """

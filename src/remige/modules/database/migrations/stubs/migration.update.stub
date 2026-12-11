@@ -1,0 +1,13 @@
+"""Migrazione: {{ name }}."""
+
+from remige.modules.database import Connection, Migration
+
+
+class {{ class }}(Migration):
+    def up(self, db: Connection) -> None:
+        with self.schema.table("{{ table }}") as table:
+            ...
+
+    def down(self, db: Connection) -> None:
+        with self.schema.table("{{ table }}") as table:
+            ...

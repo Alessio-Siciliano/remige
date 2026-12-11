@@ -1,17 +1,22 @@
-"""Comandi CLI per le migrazioni, aggiunti da :class:`DatabaseProvider`.
+"""I comandi delle migrazioni e dello schema, aggiunti da :class:`DatabaseProvider`.
 
 .. code-block:: text
 
     remige make:migration create_users_table     # nuovo file in database/migrations/
     remige migrate [--step] [--pretend] [--seed] # esegue le migrazioni in sospeso
+    remige migrate --pretend --output install.sql [--dialect postgresql]  # in database/exports/
     remige migrate:status                        # cosa è stato eseguito e cosa no
-    remige migrate:rollback [--step N] [--pretend]  # annulla l'ultimo batch (o le ultime N)
+    remige migrate:rollback [--step N] [--pretend] [--output FILE]  # annulla l'ultimo batch
     remige migrate:reset                         # annulla tutto
     remige migrate:refresh [--step N] [--seed]   # annulla e riesegue
     remige migrate:fresh [--seed]                # elimina tutte le tabelle e riesegue
-    remige schema:dump [--prune]                 # salva lo schema in database/schema/
+    remige schema:dump [--prune]                 # database/schema/<database>-schema.sql
+    remige schema:import [--table T] [--name N]  # una migrazione dalle tabelle che esistono già
+    remige schema:import --file legacy.sql [--dialect sqlite]   # da database/imports/legacy.sql
 
-Tutti accettano ``--path`` per usare un'altra cartella al posto di ``MIGRATIONS_PATH``.
+Il file di ``--output`` è relativo a ``EXPORTS_PATH`` (default ``database/exports``),
+se non inizia con ``./`` o ``../`` e non è assoluto. Tutti accettano ``--path`` per usare
+un'altra cartella al posto di ``MIGRATIONS_PATH``.
 In produzione (``APP_ENV=production``) i comandi che modificano il database chiedono
 conferma, oppure ``--force``.
 """
@@ -22,10 +27,10 @@ import argparse
 from pathlib import Path
 
 from ....config import Config
-from ....console import Command
-from ..confirmation import production_confirmed
-from ..seeders.runner import SeederRunner
-from .migrator import Migrator
+from ....console import Command, production_confirmed
+from ..data import SqlFiles
+from ..migrations import Migrator
+from ..seeders import SeederRunner
 
 
 class MigrationCommand(Command):
@@ -41,7 +46,9 @@ class MigrationCommand(Command):
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("--path", help="cartella delle migrazioni (default: MIGRATIONS_PATH)")
+        parser.add_argument(
+            "--path", metavar="CARTELLA", help="cartella delle migrazioni (default: MIGRATIONS_PATH)"
+        )
         if cls.destructive:
             parser.add_argument("--force", action="store_true", help="non chiedere conferma in produzione")
 
@@ -80,6 +87,26 @@ class MigrationCommand(Command):
             self.report(self.seeders.seed(), "Seeder eseguito", "Nessun seeder eseguito.")
 
     @staticmethod
+    def add_pretend_options(parser: argparse.ArgumentParser, dialect: bool) -> None:
+        parser.add_argument("--pretend", action="store_true", help="mostra l'SQL senza eseguirlo")
+        parser.add_argument(
+            "--output", metavar="FILE", help="con --pretend: scrive l'SQL in questo file, pronto da eseguire"
+        )
+        if dialect:
+            parser.add_argument(
+                "--dialect",
+                metavar="DATABASE",
+                help="con --pretend: l'SQL per un altro database (sqlite, postgresql), da zero",
+            )
+
+    def write_script(self, file: str, content: str) -> None:
+        """Scrive l'SQL di ``--output``: un percorso relativo va in ``EXPORTS_PATH``."""
+        files = SqlFiles(self.config)
+        path = files.export_path_of(file)
+        files.write(path, content.splitlines())
+        print(f"SQL scritto: {path}")
+
+    @staticmethod
     def add_seed_option(parser: argparse.ArgumentParser) -> None:
         parser.add_argument("--seed", action="store_true", help="poi esegue i seeder (DatabaseSeeder)")
 
@@ -107,12 +134,18 @@ class MigrateCommand(MigrationCommand):
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         super().configure(parser)
         parser.add_argument("--step", action="store_true", help="un batch per ogni migrazione")
-        parser.add_argument("--pretend", action="store_true", help="mostra l'SQL senza eseguirlo")
+        cls.add_pretend_options(parser, dialect=True)
         cls.add_seed_option(parser)
 
     def run(self, args: argparse.Namespace) -> int:
+        if (args.output or args.dialect) and not args.pretend:
+            print("--output e --dialect vanno con --pretend.")
+            return 1
+        if args.output:
+            self.write_script(args.output, self.migrator.migrate_script(args.dialect))
+            return 0
         if args.pretend:
-            self.report_sql(self.migrator.pretend_migrate(), "Nessuna migrazione da eseguire.")
+            self.report_sql(self.migrator.pretend_migrate(args.dialect), "Nessuna migrazione da eseguire.")
             return 0
         eseguite = self.migrator.migrate(step=args.step)
         if self.migrator.loaded_schema is not None:
@@ -144,10 +177,16 @@ class MigrateRollbackCommand(MigrationCommand):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         super().configure(parser)
-        parser.add_argument("--step", type=int, help="quante migrazioni annullare")
-        parser.add_argument("--pretend", action="store_true", help="mostra l'SQL senza eseguirlo")
+        parser.add_argument("--step", type=int, metavar="N", help="quante migrazioni annullare")
+        cls.add_pretend_options(parser, dialect=False)
 
     def run(self, args: argparse.Namespace) -> int:
+        if args.output and not args.pretend:
+            print("--output va con --pretend.")
+            return 1
+        if args.output:
+            self.write_script(args.output, self.migrator.rollback_script(args.step))
+            return 0
         if args.pretend:
             self.report_sql(self.migrator.pretend_rollback(args.step), "Nessuna migrazione da annullare.")
             return 0
@@ -171,7 +210,7 @@ class MigrateRefreshCommand(MigrationCommand):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         super().configure(parser)
-        parser.add_argument("--step", type=int, help="quante migrazioni annullare e rieseguire")
+        parser.add_argument("--step", type=int, metavar="N", help="quante migrazioni annullare e rieseguire")
         cls.add_seed_option(parser)
 
     def run(self, args: argparse.Namespace) -> int:
@@ -221,6 +260,48 @@ class SchemaDumpCommand(MigrationCommand):
         return 0
 
 
+class SchemaImportCommand(MigrationCommand):
+    name = "schema:import"
+    help = "Scrive una migrazione dalle tabelle del database (o di un file SQL con --file)"
+    destructive = False  # scrive solo il file e, se legge dal database, la riga della migrazione
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        super().configure(parser)
+        parser.add_argument(
+            "--table",
+            action="append",
+            dest="tables",
+            metavar="TABELLA",
+            help="solo questa tabella (si può ripetere)",
+        )
+        parser.add_argument(
+            "--file", metavar="FILE", help="legge le tabelle da questo file SQL (relativo a IMPORTS_PATH)"
+        )
+        parser.add_argument(
+            "--dialect",
+            metavar="DATABASE",
+            help="per quale database è scritto --file (default: la sua intestazione o questo)",
+        )
+        parser.add_argument(
+            "--name", metavar="NOME", default="import_schema", help="il nome della migrazione"
+        )
+
+    def run(self, args: argparse.Namespace) -> int:
+        if args.dialect and not args.file:
+            print("--dialect va con --file.")
+            return 1
+        file = SqlFiles(self.config).import_path_of(args.file) if args.file else None
+        if file is not None and not file.is_file():
+            print(f"Il file '{file}' non esiste.")
+            return 1
+        path, tables, recorded = self.migrator.generate(args.name, args.tables, file, args.dialect)
+        print(f"Creata: {path} (tabelle: {', '.join(tables)})")
+        if recorded:
+            print("Registrata come già eseguita: le tabelle ci sono già.")
+        return 0
+
+
 MIGRATION_COMMANDS: tuple[type[Command], ...] = (
     MakeMigrationCommand,
     MigrateCommand,
@@ -230,4 +311,5 @@ MIGRATION_COMMANDS: tuple[type[Command], ...] = (
     MigrateRefreshCommand,
     MigrateFreshCommand,
     SchemaDumpCommand,
+    SchemaImportCommand,
 )

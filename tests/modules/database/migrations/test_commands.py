@@ -172,3 +172,89 @@ def test_schema_dump(progetto: Progetto, capsys: pytest.CaptureFixture[str]) -> 
         db.execute("DROP TABLE migrations")
         db.commit()
     assert "Schema caricato:" in progetto.esegui(capsys, "migrate")[1]
+
+
+def test_pretend_output(progetto: Progetto, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    progetto.scrivi(UTENTI, CREA_UTENTI)
+    file = tmp_path / "export" / "install.sql"  # un percorso relativo va in EXPORTS_PATH
+    assert progetto.esegui(capsys, "migrate", "--pretend", "--output", "install.sql") == (
+        0,
+        f"SQL scritto: {file}\n",
+    )
+    assert file.read_text().startswith("-- remige: dialect=sqlite\n")
+    assert progetto.tabelle() == []
+
+    pg = tmp_path / "pg.sql"
+    argv = ["migrate", "--pretend", "--output", str(pg), "--dialect", "postgresql"]
+    assert progetto.esegui(capsys, *argv)[0] == 0
+    assert pg.read_text().startswith("-- remige: dialect=postgresql\n")
+    # --dialect senza --output: solo a video
+    uscita = progetto.esegui(capsys, "migrate", "--pretend", "--dialect", "postgresql")[1]
+    assert uscita == f"{UTENTI}\n  CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)\n"
+
+    progetto.esegui(capsys, "migrate")
+    indietro = tmp_path / "rollback.sql"
+    assert progetto.esegui(capsys, "migrate:rollback", "--pretend", "--output", str(indietro))[0] == 0
+    assert f"DELETE FROM migrations WHERE migration = '{UTENTI}';" in indietro.read_text()
+    assert progetto.tabelle() == ["users"]
+
+
+@pytest.mark.parametrize(
+    ("argv", "messaggio"),
+    [
+        (["migrate", "--output", "x.sql"], "--output e --dialect vanno con --pretend.\n"),
+        (["migrate", "--dialect", "postgresql"], "--output e --dialect vanno con --pretend.\n"),
+        (["migrate:rollback", "--output", "x.sql"], "--output va con --pretend.\n"),
+    ],
+)
+def test_output_senza_pretend(
+    progetto: Progetto, capsys: pytest.CaptureFixture[str], argv: list[str], messaggio: str
+) -> None:
+    progetto.scrivi(UTENTI, CREA_UTENTI)
+    assert progetto.esegui(capsys, *argv) == (1, messaggio)
+    assert progetto.tabelle() == []
+    assert not (progetto.cartella.parent / "x.sql").exists()
+
+
+def test_schema_import(progetto: Progetto, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with progetto.app.scope():
+        db = progetto.app.resolve(Connection)
+        db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)")
+        db.execute("CREATE TABLE tags (id INTEGER PRIMARY KEY AUTOINCREMENT)")
+        db.commit()
+    codice, uscita = progetto.esegui(
+        capsys, "schema:import", "--table", "users", "--table", "tags", "--name", "blog"
+    )
+    assert codice == 0
+    righe = uscita.splitlines()
+    assert righe[0].startswith(f"Creata: {progetto.cartella}/") and righe[0].endswith(
+        "_blog.py (tabelle: tags, users)"
+    )
+    assert righe[1] == "Registrata come già eseguita: le tabelle ci sono già."
+    assert progetto.esegui(capsys, "migrate") == (0, "Nessuna migrazione da eseguire.\n")
+
+    file = tmp_path / "import" / "vecchio.sql"
+    file.parent.mkdir()
+    file.write_text("CREATE TABLE ordini (id INTEGER PRIMARY KEY AUTOINCREMENT);\n")
+    # un percorso relativo si cerca in IMPORTS_PATH
+    codice, uscita = progetto.esegui(capsys, "schema:import", "--file", "vecchio.sql", "--dialect", "sqlite")
+    assert codice == 0
+    assert uscita.endswith("_import_schema.py (tabelle: ordini)\n")
+    assert "Registrata" not in uscita
+    assert "Eseguita:" in progetto.esegui(capsys, "migrate")[1]
+    assert progetto.tabelle() == ["ordini", "tags", "users"]
+
+
+def test_schema_import_con_opzioni_sbagliate(
+    progetto: Progetto, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert progetto.esegui(capsys, "schema:import", "--dialect", "sqlite") == (
+        1,
+        "--dialect va con --file.\n",
+    )
+    manca = tmp_path / "manca.sql"
+    assert progetto.esegui(capsys, "schema:import", "--file", str(manca)) == (
+        1,
+        f"Il file '{manca}' non esiste.\n",
+    )
+    assert not progetto.cartella.exists()

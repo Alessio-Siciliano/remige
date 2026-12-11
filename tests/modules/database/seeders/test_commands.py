@@ -9,7 +9,7 @@ from typing import cast
 import pytest
 
 from remige import Application, Config, DatabaseProvider
-from remige.modules.database import SeederCommand
+from remige.modules.database import Connection, SeederCommand
 
 from .conftest import Progetto
 from .test_runner import UTENTI
@@ -61,3 +61,31 @@ def test_in_produzione_serve_conferma_o_force(
 def test_la_base_dei_comandi_va_estesa() -> None:
     with pytest.raises(NotImplementedError):
         SeederCommand.run(cast(SeederCommand, object()), argparse.Namespace())
+
+
+def test_make_seeder_from_table(progetto: Progetto, capsys: pytest.CaptureFixture[str]) -> None:
+    with progetto.app.scope():
+        db = progetto.app.resolve(Connection)
+        db.execute("CREATE TABLE ruoli (codice TEXT PRIMARY KEY)")
+        db.execute("INSERT INTO users (id, name) VALUES (1, 'Ada')")
+        db.execute("INSERT INTO ruoli (codice) VALUES ('admin')")
+        db.commit()
+    argv = ["make:seeder", "BaseSeeder", "--from-table", "users", "--from-table", "ruoli"]
+    codice, uscita = esegui(progetto, capsys, *argv)
+    file = progetto.cartella / "base_seeder.py"
+    assert (codice, uscita) == (0, f"Creato: {file}\n")
+    contenuto = file.read_text()
+    assert '{"codice": "admin"}' in contenuto
+    assert '{"id": 1, "name": "Ada"}' in contenuto
+    assert contenuto.index('"ruoli"') < contenuto.index('"users"')
+
+    with progetto.app.scope():
+        db = progetto.app.resolve(Connection)
+        db.execute("DELETE FROM users")
+        db.execute("DELETE FROM ruoli")
+        db.commit()
+    assert esegui(progetto, capsys, "db:seed", "--class", "BaseSeeder") == (
+        0,
+        "Seeder eseguito: BaseSeeder\n",
+    )
+    assert progetto.utenti() == ["Ada"]

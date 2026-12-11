@@ -17,22 +17,18 @@ resta nulla. Guida completa: ``docs/seeder.md``.
 Il pacchetto è diviso in:
 
 - ``seeder``: :class:`Seeder`, la classe base;
-- ``runner``: :class:`SeederRunner`, che trova i seeder e li esegue;
-- ``commands``: i comandi ``db:seed`` e ``make:seeder``.
+- ``runner``: :class:`SeederRunner`, che trova i seeder, li esegue (anche file SQL:
+  :meth:`Seeder.run_sql_file`) e ne crea di nuovi dai modelli in ``stubs/``;
+- ``generator``: :class:`SeederGenerator`, un seeder con le righe di tabelle esistenti
+  (``make:seeder Nome --from-table tabella``).
+
+I comandi ``db:seed`` e ``make:seeder`` sono in :mod:`remige.modules.database.commands`.
 """
 
 from __future__ import annotations
 
-from .commands import SEEDER_COMMANDS, MakeSeederCommand, SeedCommand, SeederCommand
+from .generator import SeederGenerator
 from .runner import DEFAULT_SEEDER, SeederRunner
 from .seeder import Seeder
 
-__all__ = [
-    "Seeder",
-    "SeederRunner",
-    "DEFAULT_SEEDER",
-    "SEEDER_COMMANDS",
-    "SeedCommand",
-    "MakeSeederCommand",
-    "SeederCommand",
-]
+__all__ = ["DEFAULT_SEEDER", "Seeder", "SeederGenerator", "SeederRunner"]

@@ -6,10 +6,100 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+## [0.1.0a3] - 2026-12-11
+
+### Aggiunto
+- **Schema builder** in `remige.modules.database.schema`: tabelle, colonne, indici e vincoli
+  scritti in Python, con l'SQL generato per SQLite (3.35+) e PostgreSQL (17+). Nelle migrazioni è
+  `self.schema`; altrove si chiede `Schema` al container. Guida: `docs/schema.md`. Comprende:
+  - ogni modifica in un blocco `with`: `schema.create(...)` crea una tabella,
+    `schema.table(...)` la modifica, la rinomina (`rename()`) o la elimina (`drop()`,
+    `drop_if_exists()`); l'SQL parte alla chiusura del blocco;
+  - 30 tipi di colonna (`id`, `string`, `decimal`, `enum`, `json`, `uuid`, `ip_address`,
+    `datetime` con precisione, ...) e `custom()` per qualsiasi tipo del database;
+  - le opzioni `nullable`, `default`, `use_current`, `unique`, `index`, `primary`,
+    `references`, `collation`, `comment`, `starting_value`, le colonne calcolate
+    `stored_as`/`virtual_as` e `change()` (con `using()` per convertire i valori);
+  - indici su più colonne, parziali (`where`), su espressioni, con il metodo (`algorithm`,
+    PostgreSQL), full-text e spaziali (PostgreSQL); vincoli `CHECK` (`check`, `drop_check`);
+  - le opzioni di tabella `if_not_exists`, `temporary`, `strict`, `without_rowid`, `unlogged`;
+  - `has_table`, `has_column`, `columns`, `tables`, `drop_all_tables`;
+  - su SQLite, `DROP COLUMN` nativo quando basta; le modifiche che SQLite non sa fare con
+    `ALTER TABLE` ricostruiscono la tabella partendo dalla sua `CREATE TABLE` originale: dati,
+    indici, trigger, viste, vincoli `CHECK`, collation, colonne calcolate e contatore
+    `AUTOINCREMENT` restano;
+  - `Schema.register_dialect()` per aggiungere il dialetto di un altro database.
+- Su SQLite, con le chiavi esterne attive, le migrazioni le sospendono e le controllano alla
+  fine, prima del commit: una migrazione che lascia riferimenti rotti fallisce.
+- `STUBS_PATH` (default `stubs`): i modelli del progetto per `make:migration` e `make:seeder`
+  hanno la precedenza su quelli inclusi.
+- `Connection.insert`, `update` e `delete` (e le versioni `await` di `AsyncConnection`): righe
+  scritte senza SQL, con il segnaposto del driver (`?`, `%s`); `None` diventa `IS NULL`, una
+  lista `IN (...)`, un `where` vuoto è un errore. `Database.register_driver(..., placeholder=...)`.
+- **Migrazioni di dati** documentate come il modo di caricare la configurazione al primo
+  avvio, una volta sola per database; `Schema.sync_auto_increment(...)` riallinea i contatori
+  dopo righe scritte con il loro id (PostgreSQL).
+- **Import ed export in SQL**, per il database della connessione o per un altro (`--dialect
+  sqlite|postgresql`). Guida: `docs/dati.md`.
+  - `remige db:export [FILE]` (`--table`, `--schema-only`, `--data-only`): schema e dati, con la
+    `CREATE TABLE` scritta dal dialetto di destinazione, i valori come li vuole quel database,
+    le chiavi esterne dopo i dati su PostgreSQL e i contatori riallineati;
+  - `remige db:import FILE`: esegue un file SQL in un'unica transazione, si ferma se il file è
+    per un altro database (intestazione `-- remige: dialect=...`);
+  - `remige migrate --pretend --output FILE [--dialect ...]` e `migrate:rollback --pretend
+    --output FILE`: l'SQL delle migrazioni pronto da eseguire, con la tabella `migrations`;
+  - `remige schema:import [--table] [--file] [--dialect] [--name]`: una migrazione dalle tabelle
+    che esistono già (o da un file SQL), registrata come eseguita se le tabelle ci sono;
+  - `remige make:seeder Nome --from-table tabella`: un seeder con le righe della tabella;
+  - `Seeder.run_sql_file("file.sql")`: un file SQL nella transazione dei seeder; con una
+    cartella (`run_sql_file("catalogo")`) tutti i suoi `.sql`, in ordine di nome;
+  - `remige db:export --per-table`: una cartella con un file per tabella (`001_teams.sql`, ...),
+    numerati nell'ordine delle chiavi esterne; su PostgreSQL le chiavi in un ultimo file.
+    `remige db:import CARTELLA` esegue tutti i suoi file in un'unica transazione;
+  - due cartelle per i file SQL, per non mischiarli: `database/imports`
+    (`IMPORTS_PATH`), da cui leggono `db:import`, `schema:import --file` e `run_sql_file()`,
+    e `database/exports` (`EXPORTS_PATH`), dove scrivono `db:export` e
+    `migrate --pretend --output`. Un percorso relativo vale dentro la cartella (`./` e i
+    percorsi assoluti valgono così come sono);
+  - `remige db:import` senza argomenti esegue tutti i `.sql` della cartella degli import, in
+    ordine di nome; con una sottocartella i suoi `.sql`; con un file, solo se è un `.sql`;
+    `db:export` senza nome scrive `export_<data>_<ora>.sql`, `db:export -` sullo schermo.
+- La lettura delle tabelle esistenti: `Schema.inspect()` → `TableInfo` (colonne, chiavi, indici,
+  `CHECK`), `reflect()` → la `Table` che le ricrea; nei dialetti `inspect`, `abstract_type`,
+  `portable_expression`, `sync_auto_increment_sql`.
+- `DataTransferError` per gli import e gli export falliti.
+- `docs/nuovo-database.md`: come aggiungere un database SQL, con un esempio completo.
+- `examples/database/imports/`: un file SQL di esempio da caricare con `remige db:import`.
+- **`remige --help`** completo e in italiano: uso, opzioni (`-h`, `-V/--version`, `--app`), i
+  comandi raggruppati per prefisso (`db:`, `make:`, `migrate`, ...) e come avere l'aiuto di un
+  comando; `remige --version`; un comando scritto male riceve un suggerimento ("Forse
+  cercavi: migrate"); gli errori sugli argomenti sono in italiano.
+
+### Modificato
+- **SQLite controlla le chiavi esterne**: il driver esegue `PRAGMA foreign_keys = ON` a ogni
+  connessione (prima SQLite le ignorava). Una riga che riferisce una riga inesistente ora
+  fallisce con `IntegrityError`, come su PostgreSQL; migrazioni e `db:import` le sospendono e le
+  controllano alla fine.
+- Il modulo database è diviso in `schema/` (lo schema builder, con un dialetto per ogni
+  database in `schema/dialects/<database>/`), `migrations/`, `seeders/` e `commands/` (i
+  comandi). Il nome della cartella dice il ruolo e quello del file il contenuto, senza
+  suffissi: `dialects/postgres/dialect.py`, `migrations/generator.py`, `seeders/runner.py`.
+  `drivers.py` diventa `database.py`. I modelli dei file generati sono
+  file `.stub` in `migrations/stubs/` e `seeders/stubs/`. Struttura e convenzioni:
+  `docs/database.md`.
+- `make:migration` genera file che usano lo schema builder (`schema.create`, `schema.table`).
+- `migrate:fresh` elimina le tabelle con lo schema builder; su SQLite elimina anche le viste.
+- `--pretend` su SQLite esegue le migrazioni su una copia in memoria dello schema, senza dati:
+  l'SQL mostrato è quello vero, anche per le ricostruzioni, e le migrazioni in sospeso si vedono
+  a vicenda. Le letture di dati danno ancora risultati vuoti.
+- `make:seeder` genera un seeder che non fa nulla finché non lo scrivi (prima eseguiva
+  `execute("...")` e falliva con un errore SQL).
+- `docs/cli.md` ha il riferimento completo dei 13 comandi inclusi: ogni argomento e opzione,
+  le combinazioni ammesse e rifiutate, con esempi e output.
+
 ### Da fare (roadmap)
-- **Schema builder** per le migrazioni (prossima versione): tabelle, colonne, indici e chiavi
-  esterne scritti in Python, con l'SQL generato per SQLite e PostgreSQL.
 - Altri driver opzionali come extra: Redis per la cache, MySQL, ...
+- Schema builder: dialetti per MySQL/MariaDB, poi SQL Server.
 - Scope come *Unit of Work*: commit/rollback automatico sul confine del contesto.
 
 ## [0.1.0a2] - 2026-12-10

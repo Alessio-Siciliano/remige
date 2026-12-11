@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from remige import Application, Config, DatabaseProvider, MigrationError
-from remige.modules.database import Connection, Migrator, Params
+from remige.modules.database import Connection, Database, Migrator, Params, PostgresDialect, Schema
 
 from .helpers import (
     AGGIUNGI_EMAIL,
@@ -213,7 +214,7 @@ def test_fresh_su_postgres_usa_pg_tables_e_cascade(tmp_path: Path, monkeypatch: 
 
         def fetch_all(self, sql: str, params: Params = ()) -> list[dict[str, Any]]:
             self.eseguite.append(sql)
-            return [{"name": "users"}, {"name": 'strano"nome'}] if "pg_tables" in sql else []
+            return [{"tablename": "users"}, {"tablename": 'strano"nome'}] if "pg_tables" in sql else []
 
         def execute(self, sql: str, params: Params = ()) -> Any:
             self.eseguite.append(sql)
@@ -230,8 +231,163 @@ def test_fresh_su_postgres_usa_pg_tables_e_cascade(tmp_path: Path, monkeypatch: 
     monkeypatch.setattr(migrator, "migrate", lambda: [])
 
     assert migrator.fresh() == (["users", 'strano"nome'], [])
-    assert finta.eseguite[1:] == [
-        'DROP TABLE IF EXISTS "users" CASCADE',
-        'DROP TABLE IF EXISTS "strano""nome" CASCADE',
-        "COMMIT",
+    assert finta.eseguite[1:] == ['DROP TABLE IF EXISTS "users", "strano""nome" CASCADE', "COMMIT"]
+
+
+# -- generate (schema:import) ---------------------------------------------------------
+
+ADESSO = datetime(2026, 5, 6, 7, 8, 9)
+TABELLE = (
+    "CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email VARCHAR(80) NOT NULL);\n"
+    "CREATE TABLE posts (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+    "user_id BIGINT NOT NULL, titolo TEXT, CONSTRAINT posts_user_id_foreign "
+    "FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE);\n"
+)
+
+
+def crea_tabelle(progetto: Progetto, sql: str = TABELLE) -> None:
+    with progetto.app.scope():
+        db = progetto.app.resolve(Connection)
+        for istruzione in sql.split(";\n"):
+            if istruzione.strip():
+                db.execute(istruzione)
+        db.commit()
+
+
+def test_generate_dal_database_la_registra_come_eseguita(progetto: Progetto) -> None:
+    progetto.scrivi(UTENTI, CREA_ORDINI.replace("orders", "ordini"))
+    with progetto.app.scope():
+        progetto.migrator().migrate()
+    crea_tabelle(progetto)
+    with progetto.app.scope():
+        file, tabelle, registrata = progetto.migrator().generate(now=ADESSO)
+        assert file == progetto.cartella / "2026_05_06_070809_import_schema.py"
+        assert tabelle == ["ordini", "users", "posts"]  # posts dopo users, che riferisce
+        assert registrata
+        assert progetto.migrator().ran() == {UTENTI: 1, file.stem: 2}
+        assert progetto.migrator().pending() == []
+    codice = file.read_text()
+    assert '"""Le tabelle ordini, users, posts: generata da `remige schema:import`."""' in codice
+    assert "class ImportSchema(Migration):" in codice
+    assert 'table.big_integer("user_id").references("users").cascade_on_delete()' in codice
+    assert '"migrations"' not in codice
+
+    # la migrazione ricrea le tabelle com'erano
+    with progetto.app.scope():
+        prima = {t: Schema(progetto.app.resolve(Connection), "sqlite").inspect(t) for t in tabelle}
+    progetto.cartella.joinpath(f"{UTENTI}.py").unlink()
+    with progetto.app.scope():
+        assert progetto.migrator().fresh()[1] == [file.stem]
+        dopo = {t: Schema(progetto.app.resolve(Connection), "sqlite").inspect(t) for t in tabelle}
+    assert dopo == prima
+
+
+def test_generate_solo_alcune_tabelle(progetto: Progetto) -> None:
+    crea_tabelle(progetto)
+    with progetto.app.scope():
+        file, tabelle, _ = progetto.migrator().generate("create_users_table", ["USERS"], now=ADESSO)
+    assert tabelle == ["users"]
+    assert file.name == "2026_05_06_070809_create_users_table.py"
+    assert "class CreateUsersTable(Migration):" in file.read_text()
+    assert "posts" not in file.read_text()
+
+
+def test_generate_con_tabelle_che_non_ci_sono(progetto: Progetto) -> None:
+    with progetto.app.scope(), pytest.raises(MigrationError, match="Nessuna tabella"):
+        progetto.migrator().generate()
+    crea_tabelle(progetto)
+    with progetto.app.scope(), pytest.raises(MigrationError, match="La tabella 'ordini' non esiste"):
+        progetto.migrator().generate(tables=["users", "ordini"])
+    assert not progetto.cartella.exists()
+
+
+def test_generate_da_un_file_sql(progetto: Progetto, tmp_path: Path) -> None:
+    file = tmp_path / "vecchio.sql"
+    file.write_text("-- remige: dialect=sqlite\n" + TABELLE + "INSERT INTO users (email) VALUES ('a');\n")
+    with progetto.app.scope():
+        migrazione_, tabelle, registrata = progetto.migrator().generate("vecchio", file=file, now=ADESSO)
+        assert (tabelle, registrata) == (["users", "posts"], False)
+        assert progetto.migrator().pending() == [migrazione_.stem]
+    assert progetto.tabelle() == []  # il database non è stato toccato
+    with progetto.app.scope():
+        assert progetto.migrator().migrate() == [migrazione_.stem]
+    assert progetto.tabelle() == ["posts", "users"]
+
+
+def test_generate_da_un_file_senza_intestazione_con_il_dialetto(progetto: Progetto, tmp_path: Path) -> None:
+    file = tmp_path / "vecchio.sql"
+    file.write_text(TABELLE)
+    with progetto.app.scope():
+        _, tabelle, _ = progetto.migrator().generate(tables=["posts"], file=file, dialect="sqlite")
+    assert tabelle == ["posts"]
+
+
+def test_generate_da_un_file_con_errori(progetto: Progetto, tmp_path: Path) -> None:
+    file = tmp_path / "rotto.sql"
+    file.write_text("CREATE TABLE users (id INTEGER PRIMARY KEY);\nCREATE TABLLE x (y);\n")
+    with progetto.app.scope(), pytest.raises(MigrationError, match=r"rotto\.sql: near \"TABLLE\""):
+        progetto.migrator().generate(file=file)
+    solo_utenti = tmp_path / "utenti.sql"
+    solo_utenti.write_text("CREATE TABLE users (id INTEGER PRIMARY KEY);\n")
+    # gli errori di lettura arrivano così come sono
+    with progetto.app.scope(), pytest.raises(MigrationError, match="La tabella 'posts' non esiste"):
+        progetto.migrator().generate(tables=["posts"], file=solo_utenti)
+
+
+def test_generate_da_un_file_per_un_altro_database(progetto: Progetto, tmp_path: Path) -> None:
+    file = tmp_path / "pg.sql"
+    file.write_text("-- remige: dialect=postgresql\nCREATE TABLE users (id BIGSERIAL PRIMARY KEY);\n")
+    with progetto.app.scope(), pytest.raises(MigrationError, match="si legge solo su SQLite"):
+        progetto.migrator().generate(file=file)
+    file.write_text("CREATE TABLE users (id BIGSERIAL PRIMARY KEY);\n")
+    with progetto.app.scope(), pytest.raises(MigrationError, match="pg.sql è SQL per postgresql"):
+        progetto.migrator().generate(file=file, dialect="postgres")
+    assert progetto.tabelle() == []
+
+
+class PostgresCheRegistra(Connection):
+    """Una connessione PostgreSQL finta per ``_load_sql``: registra l'SQL, può fallire su una query."""
+
+    def __init__(self, fallisce: str = "") -> None:
+        super().__init__(raw=None, placeholder="%s")  # type: ignore[arg-type]
+        self.sql: list[str] = []
+        self.fallisce = fallisce
+        self.annullata = False
+
+    def execute(self, sql: str, params: Any = ()) -> Any:
+        if self.fallisce and self.fallisce in sql:
+            raise RuntimeError("sintassi")
+        self.sql.append(sql)
+
+    def rollback(self) -> None:
+        self.annullata = True
+
+
+def migrator_postgres(db: Connection, tmp_path: Path) -> Migrator:
+    database = Database("postgresql://utente@localhost/db")
+    return Migrator(db, Config({"MIGRATIONS_PATH": str(tmp_path)}), database)
+
+
+def test_sql_per_postgresql_si_legge_in_uno_schema_temporaneo(tmp_path: Path) -> None:
+    db = PostgresCheRegistra()
+    sql = "BEGIN; CREATE TABLE t (id int); COMMIT;"
+    with migrator_postgres(db, tmp_path)._load_sql(sql, "postgres", "f.sql") as dialetto:
+        assert isinstance(dialetto, PostgresDialect)
+    assert db.sql == [
+        "CREATE SCHEMA remige_schema_import",
+        "SET LOCAL search_path TO remige_schema_import",
+        "CREATE TABLE t (id int)",
     ]
+    assert db.annullata  # niente resta nel database
+
+
+def test_sql_per_postgresql_con_errori(tmp_path: Path) -> None:
+    db = PostgresCheRegistra(fallisce="CREATE TABLE")
+    migrator = migrator_postgres(db, tmp_path)
+    with pytest.raises(MigrationError, match=r"f\.sql: sintassi"):
+        with migrator._load_sql("CREATE TABLE t (", "postgresql", "f.sql"):
+            pass
+    assert db.annullata
+    with pytest.raises(MigrationError, match="già una MigrationError"):
+        with migrator._load_sql("", "postgresql", "f.sql"):
+            raise MigrationError("già una MigrationError")

@@ -42,6 +42,8 @@ coverage.xml
 
 # Database locali di prova
 *.sqlite3
+# file di remige db:export lanciato nella cartella del progetto
+**/database/exports/
 *.db
 
 # IDE / editor

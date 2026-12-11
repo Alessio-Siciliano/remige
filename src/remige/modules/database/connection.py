@@ -7,6 +7,8 @@ from typing import Any, Protocol
 
 #: parametri di una query, posizionali o per nome, con i segnaposto del driver.
 Params = Sequence[Any] | dict[str, Any]
+#: righe da inserire: un dizionario ``{colonna: valore}`` o una lista di dizionari.
+Rows = dict[str, Any] | Sequence[dict[str, Any]]
 
 
 class DBAPIConnection(Protocol):
@@ -28,14 +30,20 @@ class Connection:
         raw: la connessione del driver.
         release: con il pool, la funzione che la restituisce al pool. A fine richiesta
             :meth:`close` chiama questa invece di chiudere la connessione.
+        placeholder: il segnaposto dei parametri del driver (``?`` per SQLite, ``%s`` per
+            PostgreSQL), usato da :meth:`insert`, :meth:`update` e :meth:`delete`.
     """
 
     def __init__(
-        self, raw: DBAPIConnection, release: Callable[[DBAPIConnection], None] | None = None
+        self,
+        raw: DBAPIConnection,
+        release: Callable[[DBAPIConnection], None] | None = None,
+        placeholder: str = "?",
     ) -> None:
         self.raw = raw
         self._release = release
         self._closed = False
+        self.placeholder = placeholder
 
     def execute(self, sql: str, params: Params = ()) -> Any:
         """Esegue una query e restituisce il cursore del driver."""
@@ -67,6 +75,45 @@ class Connection:
         row = self.execute(sql, params).fetchone()
         return None if row is None else row[0]
 
+    # -- scrivere senza SQL ---------------------------------------------------
+
+    def insert(self, table: str, rows: Rows) -> int:
+        """Inserisce una riga o più righe e restituisce quante.
+
+        Il segnaposto dei parametri è quello del driver: la stessa chiamata funziona su
+        SQLite e PostgreSQL::
+
+            db.insert("settings", {"key": "lingua", "value": "it"})
+            db.insert("roles", [{"name": "admin"}, {"name": "editor"}])
+        """
+        statements = _insert_statements(table, rows, self.placeholder)
+        for sql, params in statements:
+            self.execute(sql, params)
+        return len(statements)
+
+    def update(self, table: str, values: dict[str, Any], where: dict[str, Any]) -> int:
+        """Aggiorna le righe che rispettano ``where`` e restituisce quante (vedi :meth:`delete`).
+
+        ::
+
+            db.update("settings", {"value": "en"}, where={"key": "lingua"})
+        """
+        sql, params = _update_statement(table, values, where, self.placeholder)
+        return int(self.execute(sql, params).rowcount)
+
+    def delete(self, table: str, where: dict[str, Any]) -> int:
+        """Elimina le righe che rispettano ``where`` e restituisce quante.
+
+        ``where`` è ``{colonna: valore}``, in ``AND``; una lista vale ``IN (...)``, ``None``
+        vale ``IS NULL``. Non può essere vuoto: per svuotare una tabella scrivi l'SQL.
+
+        ::
+
+            db.delete("settings", where={"key": ["lingua", "tema"]})
+        """
+        sql, params = _delete_statement(table, where, self.placeholder)
+        return int(self.execute(sql, params).rowcount)
+
     def commit(self) -> None:
         self.raw.commit()
 
@@ -90,10 +137,12 @@ class Connection:
 
 
 class AsyncCursor(Protocol):
-    """Il cursore di una connessione asincrona: ``description`` e letture con ``await``."""
+    """Il cursore di una connessione asincrona: ``description``, ``rowcount`` e letture con ``await``."""
 
     @property
     def description(self) -> Any: ...
+    @property
+    def rowcount(self) -> int: ...
     async def fetchall(self) -> list[Any]: ...
     async def fetchone(self) -> Any: ...
 
@@ -130,10 +179,12 @@ class AsyncConnection:
         self,
         opener: Callable[[], Awaitable[AsyncDBAPIConnection]],
         release: Callable[[AsyncDBAPIConnection], Awaitable[None]] | None = None,
+        placeholder: str = "?",
     ) -> None:
         self._opener = opener
         self._release = release
         self._raw: AsyncDBAPIConnection | None = None
+        self.placeholder = placeholder
 
     async def raw(self) -> AsyncDBAPIConnection:
         """La connessione asincrona del driver, aperta al primo utilizzo."""
@@ -167,6 +218,23 @@ class AsyncConnection:
         row = await (await self.execute(sql, params)).fetchone()
         return None if row is None else row[0]
 
+    async def insert(self, table: str, rows: Rows) -> int:
+        """Come :meth:`Connection.insert`."""
+        statements = _insert_statements(table, rows, self.placeholder)
+        for sql, params in statements:
+            await self.execute(sql, params)
+        return len(statements)
+
+    async def update(self, table: str, values: dict[str, Any], where: dict[str, Any]) -> int:
+        """Come :meth:`Connection.update`."""
+        sql, params = _update_statement(table, values, where, self.placeholder)
+        return int((await self.execute(sql, params)).rowcount)
+
+    async def delete(self, table: str, where: dict[str, Any]) -> int:
+        """Come :meth:`Connection.delete`."""
+        sql, params = _delete_statement(table, where, self.placeholder)
+        return int((await self.execute(sql, params)).rowcount)
+
     async def commit(self) -> None:
         if self._raw is not None:
             await self._raw.commit()
@@ -190,3 +258,59 @@ class AsyncConnection:
             except Exception:  # noqa: BLE001 - connessione rotta: il pool la scarta da solo
                 pass
             await self._release(raw)
+
+
+# -- l'SQL di insert, update e delete -------------------------------------------
+
+
+def quote(name: str) -> str:
+    """Un nome di tabella o colonna tra virgolette doppie: ``"users"``."""
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _insert_statements(table: str, rows: Rows, placeholder: str) -> list[tuple[str, list[Any]]]:
+    rows = [rows] if isinstance(rows, dict) else list(rows)
+    statements: list[tuple[str, list[Any]]] = []
+    for row in rows:
+        if not row:
+            raise ValueError(f"insert('{table}'): una riga senza colonne.")
+        columns = ", ".join(quote(column) for column in row)
+        marks = ", ".join(placeholder for _ in row)
+        sql = f"INSERT INTO {quote(table)} ({columns}) VALUES ({marks})"
+        statements.append((sql, list(row.values())))
+    return statements
+
+
+def _where(where: dict[str, Any], placeholder: str) -> tuple[str, list[Any]]:
+    if not where:
+        raise ValueError("where vuoto: per toccare tutte le righe scrivi l'SQL con db.execute(...).")
+    parts: list[str] = []
+    params: list[Any] = []
+    for column, value in where.items():
+        if value is None:
+            parts.append(f"{quote(column)} IS NULL")
+        elif isinstance(value, list | tuple | set | frozenset):
+            values = list(value)
+            if not values:
+                raise ValueError(f"where: la lista di '{column}' è vuota.")
+            parts.append(f"{quote(column)} IN ({', '.join(placeholder for _ in values)})")
+            params.extend(values)
+        else:
+            parts.append(f"{quote(column)} = {placeholder}")
+            params.append(value)
+    return " AND ".join(parts), params
+
+
+def _update_statement(
+    table: str, values: dict[str, Any], where: dict[str, Any], placeholder: str
+) -> tuple[str, list[Any]]:
+    if not values:
+        raise ValueError(f"update('{table}'): nessuna colonna da aggiornare.")
+    assignments = ", ".join(f"{quote(column)} = {placeholder}" for column in values)
+    condition, params = _where(where, placeholder)
+    return f"UPDATE {quote(table)} SET {assignments} WHERE {condition}", [*values.values(), *params]
+
+
+def _delete_statement(table: str, where: dict[str, Any], placeholder: str) -> tuple[str, list[Any]]:
+    condition, params = _where(where, placeholder)
+    return f"DELETE FROM {quote(table)} WHERE {condition}", params

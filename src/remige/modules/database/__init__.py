@@ -28,18 +28,29 @@ Impostazioni (variabili d'ambiente o ``.env``):
     ``MIGRATIONS_PATH``   cartella delle migrazioni (default ``database/migrations``)
     ``SEEDERS_PATH``      cartella dei seeder (default ``database/seeders``)
     ``SCHEMA_PATH``       cartella del file dello schema (default ``database/schema``)
+    ``IMPORTS_PATH``   cartella dei file SQL da importare (default ``database/imports``)
+    ``EXPORTS_PATH``   cartella dei file SQL esportati (default ``database/exports``)
     ``MIGRATIONS_TABLE``  tabella che registra le migrazioni eseguite (default ``migrations``)
+    ``STUBS_PATH``        modelli propri di ``make:migration``/``make:seeder`` (default ``stubs``)
 
-Il pacchetto è diviso in:
+Il pacchetto (struttura completa in ``docs/database.md``):
 
-- ``connection``: :class:`Connection` e :class:`AsyncConnection`, la connessione di una
+- ``provider.py``: :class:`DatabaseProvider`;
+- ``database.py``: :class:`Database`, che sa *come* connettersi (``singleton``), e i driver;
+- ``connection.py``: :class:`Connection` e :class:`AsyncConnection`, la connessione di una
   richiesta (``scoped``), sincrona o asincrona;
-- ``drivers``: :class:`Database`, che sa *come* connettersi (``app_singleton``), e i driver;
-- ``pool``: il pool di connessioni (``DB_POOL=true``), per PostgreSQL;
-- ``migrations/``: le migrazioni: :class:`Migration`, :class:`Migrator` e i
-  comandi ``migrate``, ``make:migration``, ``schema:dump``, ...;
-- ``seeders/``: i seeder (:class:`Seeder`) e i comandi ``db:seed`` e ``make:seeder``;
-- ``provider``: :class:`DatabaseProvider`.
+- ``pool.py``: il pool di connessioni (``DB_POOL=true``), per PostgreSQL;
+- ``schema/``: lo schema builder (:class:`Schema`, :class:`Table`, i dialetti dei database),
+  la lettura delle tabelle esistenti (:class:`TableInfo`, :func:`reflect`) e lo schema in un
+  file (``schema:dump``);
+- ``migrations/``: :class:`Migration`, :class:`Migrator`, :class:`MigrationRepository`,
+  :class:`MigrationCreator`, :class:`MigrationGenerator` (``schema:import``) e i modelli di
+  ``make:migration``;
+- ``seeders/``: :class:`Seeder`, :class:`SeederRunner`, :class:`SeederGenerator`
+  (``make:seeder --from-table``) e i modelli di ``make:seeder``;
+- ``data/``: schema e dati in SQL, per un database a scelta: :class:`DataExporter`
+  (``db:export``) e :class:`DataImporter` (``db:import``);
+- ``commands/``: i comandi ``migrate``, ``make:migration``, ``schema:dump``, ``db:seed``, ...
 
 Driver inclusi: SQLite (libreria standard) e PostgreSQL, che richiede l'extra
 ``pip install "remige[postgres]"``. L'SQL arriva al driver così com'è: i segnaposto
@@ -48,6 +59,28 @@ dei parametri sono quelli del driver (``?`` per SQLite, ``%s`` per PostgreSQL).
 
 from __future__ import annotations
 
+from .commands import (
+    DATA_COMMANDS,
+    DATABASE_COMMANDS,
+    MIGRATION_COMMANDS,
+    SEEDER_COMMANDS,
+    DataCommand,
+    DbExportCommand,
+    DbImportCommand,
+    MakeMigrationCommand,
+    MakeSeederCommand,
+    MigrateCommand,
+    MigrateFreshCommand,
+    MigrateRefreshCommand,
+    MigrateResetCommand,
+    MigrateRollbackCommand,
+    MigrateStatusCommand,
+    MigrationCommand,
+    SchemaDumpCommand,
+    SchemaImportCommand,
+    SeedCommand,
+    SeederCommand,
+)
 from .connection import (
     AsyncConnection,
     AsyncCursor,
@@ -56,7 +89,8 @@ from .connection import (
     DBAPIConnection,
     Params,
 )
-from .drivers import (
+from .data import DataExporter, DataImporter, SqlRecorder
+from .database import (
     AsyncDriver,
     Database,
     Driver,
@@ -66,19 +100,12 @@ from .drivers import (
     connect_sqlite_async,
 )
 from .migrations import (
-    MIGRATION_COMMANDS,
-    MakeMigrationCommand,
-    MigrateCommand,
-    MigrateFreshCommand,
-    MigrateRefreshCommand,
-    MigrateResetCommand,
-    MigrateRollbackCommand,
-    MigrateStatusCommand,
     Migration,
-    MigrationCommand,
+    MigrationCreator,
+    MigrationGenerator,
+    MigrationRepository,
     MigrationStatus,
     Migrator,
-    SchemaDumpCommand,
 )
 from .pool import (
     AsyncPool,
@@ -90,15 +117,20 @@ from .pool import (
     pool_postgres_async,
 )
 from .provider import DatabaseProvider
-from .seeders import (
-    DEFAULT_SEEDER,
-    SEEDER_COMMANDS,
-    MakeSeederCommand,
-    SeedCommand,
-    Seeder,
-    SeederCommand,
-    SeederRunner,
+from .schema import (
+    Column,
+    Dialect,
+    Expression,
+    ForeignKey,
+    Operation,
+    PostgresDialect,
+    Schema,
+    SQLiteDialect,
+    Table,
+    TableInfo,
+    reflect,
 )
+from .seeders import DEFAULT_SEEDER, Seeder, SeederGenerator, SeederRunner
 
 __all__ = [
     "AsyncConnection",
@@ -115,8 +147,24 @@ __all__ = [
     "connect_sqlite",
     "connect_postgres",
     "Migration",
+    "MigrationCreator",
+    "MigrationGenerator",
+    "MigrationRepository",
     "MigrationStatus",
     "Migrator",
+    "DATABASE_COMMANDS",
+    "DATA_COMMANDS",
+    "Schema",
+    "TableInfo",
+    "reflect",
+    "Table",
+    "Operation",
+    "Column",
+    "ForeignKey",
+    "Expression",
+    "Dialect",
+    "SQLiteDialect",
+    "PostgresDialect",
     "DatabaseProvider",
     "Pool",
     "AsyncPool",
@@ -135,7 +183,15 @@ __all__ = [
     "MigrateFreshCommand",
     "MigrationCommand",
     "SchemaDumpCommand",
+    "SchemaImportCommand",
+    "DataExporter",
+    "DataImporter",
+    "SqlRecorder",
+    "DataCommand",
+    "DbExportCommand",
+    "DbImportCommand",
     "Seeder",
+    "SeederGenerator",
     "SeederRunner",
     "DEFAULT_SEEDER",
     "SEEDER_COMMANDS",

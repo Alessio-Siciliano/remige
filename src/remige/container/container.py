@@ -14,7 +14,7 @@ Il Container è **condiviso** per tutta l'``Application`` e contiene solo stato
 sicuro da condividere: le registrazioni (sola lettura dopo il bootstrap) e gli
 ``app_singleton``. Lo stato ``scoped`` NON vive qui: vive nello
 :class:`~remige.container.scope.Scope` legato al contesto di esecuzione corrente
-(vedi :mod:`remige.container.context`).
+(vedi :mod:`remige.container.scope`).
 """
 
 from __future__ import annotations
@@ -214,7 +214,7 @@ class Container:
                 return self._resolve_singleton(binding, scope, resolution)
             if binding.scope == "scoped":
                 if scope is None:
-                    from .context import get_active_scope  # import pigro: evita cicli
+                    from .scope import get_active_scope  # import pigro: evita cicli
 
                     scope = get_active_scope()
                 active = scope

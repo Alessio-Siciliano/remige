@@ -217,7 +217,7 @@ async def request() -> None:
 await asyncio.gather(request(), request())         # different, isolated connections
 ```
 
-This guarantee is covered by a dedicated test: [`tests/test_concorrenza.py`](https://github.com/Alessio-Siciliano/remige/blob/main/tests/test_concorrenza.py).
+This guarantee is covered by a dedicated test: [`tests/container/test_scope.py`](https://github.com/Alessio-Siciliano/remige/blob/main/tests/container/test_scope.py).
 
 ## Built-in modules
 
@@ -281,23 +281,39 @@ from remige.modules.database import Connection, Migration
 
 class CreateUsersTable(Migration):
     def up(self, db: Connection) -> None:
-        db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
+        with self.schema.create("users") as table:
+            table.id()
+            table.string("email").unique()
+            table.foreign_id("team_id").nullable().references("teams").null_on_delete()
+            table.timestamps()
 
     def down(self, db: Connection) -> None:
-        db.execute("DROP TABLE users")
+        with self.schema.table("users") as table:
+            table.drop_if_exists()
 ```
+
+`self.schema` is the **schema builder**: tables, columns, indexes, keys and `CHECK` constraints in
+Python, with the SQL written for your database, so the same migration runs on SQLite (3.35+) and
+PostgreSQL (17+). Every change lives in a `with` block: columns can be added, renamed, changed
+(`table.text("bio").nullable().change()`) and dropped, and tables renamed or dropped. Partial,
+expression and full-text indexes, enums and any database type (`table.custom(...)`) are covered;
+on SQLite, changes it has no `ALTER TABLE` for are made by safely rebuilding the table, keeping
+data, indexes, triggers and constraints. Raw SQL is always one `db.execute(...)` away. Full guide:
+[`docs/schema.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/schema.md). How the module is organised, and how to add a
+database: [`docs/database.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/database.md).
 
 | Command | What it does |
 |---|---|
 | `remige make:migration name` | creates a migration, prefilled from the name (`create_x_table`, `add_y_to_x_table`) |
 | `remige migrate [--step] [--seed]` | runs pending migrations in a new batch (then the seeders) |
-| `remige migrate --pretend` | prints the SQL it would run, without running it |
+| `remige migrate --pretend [--output FILE] [--dialect D]` | prints the SQL it would run, or writes it to a ready-to-run file, even for another database |
 | `remige migrate:status` | shows which migrations ran, and in which batch |
-| `remige migrate:rollback [--step N] [--pretend]` | undoes the last batch (or the last N migrations) |
+| `remige migrate:rollback [--step N] [--pretend] [--output FILE]` | undoes the last batch (or the last N migrations) |
 | `remige migrate:reset` | undoes every migration |
 | `remige migrate:refresh [--step N] [--seed]` | undoes and re-runs |
 | `remige migrate:fresh [--seed]` | drops every table and re-runs everything |
 | `remige schema:dump [--prune]` | saves the current schema to `database/schema/`; an empty database loads it before the newer migrations |
+| `remige schema:import [--table T] [--file F]` | writes a migration from tables that already exist |
 
 Every command accepts `--path` (another folder) and, with `APP_ENV=production`, asks for
 confirmation unless `--force` is given. Each migration runs in a **transaction**: if it fails,
@@ -305,6 +321,42 @@ its changes are rolled back and the following ones do not run (on SQLite and Pos
 includes `CREATE`/`ALTER TABLE`). Full guide:
 [`docs/migrazioni.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/migrazioni.md). Try it with
 `cd examples && remige migrate --seed`.
+
+Data the application always needs (settings, roles, states), loaded **once per database**, go in
+a data migration, with `db.insert/update/delete` writing the right placeholders for each driver:
+
+```python
+class CreateSettingsTable(Migration):
+    def up(self, db: Connection) -> None:
+        with self.schema.create("settings") as table:
+            table.string("key", 100).primary()
+            table.text("value").nullable()
+        db.insert("settings", [{"key": "site.name", "value": "My shop"}, {"key": "vat", "value": "22"}])
+
+    def down(self, db: Connection) -> None:
+        with self.schema.table("settings") as table:
+            table.drop_if_exists()
+```
+
+### Import and export in SQL
+
+Everything the schema builder writes can be written **for any supported database**, and what
+already exists in SQL can be read back into Python:
+
+```text
+$ remige db:export                                         # database/exports/export_<date>_<time>.sql
+$ remige db:export backup.sql                              # schema and data, in database/exports/backup.sql
+$ remige db:export --per-table                             # one file per table, in a folder
+$ remige db:export prod.sql --dialect postgresql           # ...or for PostgreSQL, from SQLite
+$ remige db:import                                         # every .sql in database/imports, all or nothing
+$ remige db:import prod.sql                                # just database/imports/prod.sql
+$ remige migrate --pretend --output install.sql --dialect postgresql   # install script
+$ remige schema:import                                     # existing tables -> a migration
+$ remige make:seeder StatesSeeder --from-table states      # table rows -> a seeder
+```
+
+Guide: [`docs/dati.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/dati.md). Adding another SQL database (driver, dialect, table
+inspection): [`docs/nuovo-database.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/nuovo-database.md).
 
 ## Seeders
 
@@ -340,7 +392,12 @@ $ remige make:seeder UsersSeeder           # -> database/seeders/users_seeder.py
 $ remige db:seed                           # runs DatabaseSeeder
 $ remige db:seed --class UsersSeeder
 $ remige migrate:fresh --seed              # clean database, full of sample data
+$ remige make:seeder RolesSeeder --from-table roles   # a seeder with a table's rows
 ```
+
+Seeders can also load SQL files, one or a whole folder (`self.run_sql_file("cities.sql")`,
+`self.run_sql_file("catalog")`, from the seeders folder or `database/imports`), inside the same
+transaction.
 
 Guide: [`docs/seeder.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/seeder.md).
 
@@ -468,8 +525,9 @@ with app.override(Mailer, FakeMailer()), app.scope():
 - [x] **Async database connections**: `AsyncConnection` for `async def` endpoints.
 - [x] **Test overrides**: swap a service for a fake within a block, then restore it.
 - [x] **Connection pooling** for PostgreSQL: `DB_POOL=true`.
-- [ ] **Schema builder** for migrations (next version): tables, columns and indexes in Python,
-  with the SQL generated for SQLite and PostgreSQL.
+- [x] **Schema builder** for migrations and seeders: tables, columns, indexes, keys and
+  constraints in Python, for SQLite and PostgreSQL.
+- [ ] **Schema builder dialects** for MySQL/MariaDB, then SQL Server.
 - [ ] **More optional drivers**: Redis for the cache, MySQL, ...
 - [ ] **Async factories**: services created with `await` (e.g. `asyncpg.connect()`).
 

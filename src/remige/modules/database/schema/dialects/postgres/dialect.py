@@ -1,0 +1,322 @@
+"""Il :class:`PostgresDialect`: lo schema builder su PostgreSQL (17 o successivo).
+
+Ogni modifica ha il suo ``ALTER TABLE``, eseguito nella transazione della migrazione.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from typing import Any, ClassVar
+from urllib.parse import unquote, urlsplit
+
+from ......exceptions import MigrationError
+from ....database import without_password
+from ...column import Column
+from ...inspection import ColumnInfo, TableInfo
+from ...table import Operation, Table
+from ..base import Dialect
+from . import inspection
+
+
+class PostgresDialect(Dialect):
+    """Lo schema builder su PostgreSQL."""
+
+    name = "postgresql"
+
+    types: ClassVar[dict[str, str]] = {
+        "increments": "INTEGER",
+        "big_increments": "BIGINT",
+        "integer": "INTEGER",
+        "big_integer": "BIGINT",
+        "small_integer": "SMALLINT",
+        "tiny_integer": "SMALLINT",
+        "boolean": "BOOLEAN",
+        "string": "VARCHAR({length})",
+        "char": "CHAR({length})",
+        "text": "TEXT",
+        "medium_text": "TEXT",
+        "long_text": "TEXT",
+        "enum": "VARCHAR(255)",
+        "decimal": "NUMERIC({precision}, {scale})",
+        "float": "DOUBLE PRECISION",
+        "date": "DATE",
+        "time": "TIME{fsp}",
+        "datetime": "TIMESTAMP{fsp}",
+        "datetime_tz": "TIMESTAMPTZ{fsp}",
+        "year": "INTEGER",
+        "json": "JSONB",
+        "uuid": "UUID",
+        "binary": "BYTEA",
+        "ip_address": "INET",
+        "mac_address": "MACADDR",
+    }
+
+    #: i metodi degli indici di PostgreSQL (``USING ...``).
+    algorithms = ("btree", "hash", "gist", "spgist", "gin", "brin")
+
+    # -- lettura -------------------------------------------------------------
+
+    def has_table(self, table: str) -> bool:
+        return bool(
+            self.reader.fetch_value(
+                "SELECT count(*) FROM pg_tables WHERE schemaname = current_schema() AND tablename = %s",
+                (table,),
+            )
+        )
+
+    def columns(self, table: str) -> list[str]:
+        rows = self.reader.fetch_all(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = %s ORDER BY ordinal_position",
+            (table,),
+        )
+        return [row["column_name"] for row in rows]
+
+    def tables(self) -> list[str]:
+        rows = self.reader.fetch_all(
+            "SELECT tablename FROM pg_tables WHERE schemaname = current_schema() ORDER BY tablename"
+        )
+        return [row["tablename"] for row in rows]
+
+    def inspect(self, table: str) -> TableInfo:
+        return inspection.inspect_table(self.reader, table)
+
+    def abstract_type(self, column: ColumnInfo) -> tuple[str, dict[str, Any]]:
+        return inspection.abstract_type(column)
+
+    def portable_expression(self, sql: str) -> str:
+        return inspection.without_casts(sql)
+
+    def sync_auto_increment_sql(self, table: str, column: str) -> list[str]:
+        sequence = f"pg_get_serial_sequence({self.string(self.quote(table))}, {self.string(column)})"
+        name = self.quote(column)
+        return [f"SELECT setval({sequence}, coalesce(max({name}), 0) + 1, false) FROM {self.quote(table)}"]
+
+    def drop_all_tables(self) -> list[str]:
+        """Elimina tutte le tabelle dello schema corrente, con ``CASCADE`` (viste e chiavi che le usano)."""
+        tables = self.tables()
+        if tables:
+            self.execute(f"DROP TABLE IF EXISTS {self.quote_list(tables)} CASCADE")
+        return tables
+
+    # -- schema:dump: con pg_dump e psql --------------------------------------
+    # Serve il client ufficiale (es. ``apt install postgresql-client``) con una versione almeno
+    # pari a quella del server. La password passa nella variabile d'ambiente ``PGPASSWORD``, mai
+    # sulla riga di comando, dove la vedrebbe chiunque sul server con ``ps``.
+
+    def dump_schema(self, url: str) -> str:
+        return run_client(["pg_dump", "--schema-only", "--no-owner", "--no-privileges"], url).stdout
+
+    def load_schema(self, url: str, sql: str, file: str) -> None:
+        self.db.commit()  # chiude la transazione di lettura prima di lasciare il lavoro a psql
+        command = ["psql", "--quiet", "--no-psqlrc", "--single-transaction", "--set", "ON_ERROR_STOP=1"]
+        run_client([*command, "--file", file], url)
+
+    def schema_table(self, table: str) -> str:
+        """La tabella con il suo schema: ``pg_dump`` svuota il ``search_path``."""
+        return f'"{self.db.fetch_value("SELECT current_schema()")}"."{table}"'
+
+    # -- SQL -----------------------------------------------------------------
+
+    def column_sql(self, column: Column, creating: bool = False) -> str:
+        sql = f"{self.quote(column.name)} {self.type_sql(column)}"
+        if column.collation_name:
+            sql += f" COLLATE {self.quote(column.collation_name)}"
+        if column.auto_increment:
+            return sql + f" GENERATED BY DEFAULT AS IDENTITY{self._start(column)} PRIMARY KEY"
+        if column.generated is not None:
+            expression, stored = column.generated
+            sql += f" GENERATED ALWAYS AS ({expression}) {'STORED' if stored else 'VIRTUAL'}"
+        if not column.is_nullable:
+            sql += " NOT NULL"
+        return sql + self.default_sql(column) + self.enum_check_sql(column)
+
+    def _start(self, column: Column) -> str:
+        return f" (START WITH {int(column.start)})" if column.start is not None else ""
+
+    def table_prefix(self, options: set[str]) -> list[str]:
+        return [*super().table_prefix(options), *(["UNLOGGED"] if "unlogged" in options else [])]
+
+    def index_algorithm(self, algorithm: str) -> str:
+        if algorithm.lower() not in self.algorithms:
+            raise MigrationError(
+                f"Metodo d'indice '{algorithm}' non valido: usa uno tra {', '.join(self.algorithms)}."
+            )
+        return algorithm.lower()
+
+    def binary(self, value: bytes) -> str:
+        return f"'\\x{value.hex()}'::bytea"
+
+    def comments(self, definition: Table, table_name: str) -> None:
+        table = self.quote(table_name)
+        if definition.table_comment is not None:
+            self.execute(f"COMMENT ON TABLE {table} IS {self.string(definition.table_comment)}")
+        for column in definition.columns:
+            if column.comment_text is not None or column.is_change:
+                text = "NULL" if column.comment_text is None else self.string(column.comment_text)
+                self.execute(f"COMMENT ON COLUMN {table}.{self.quote(column.name)} IS {text}")
+
+    # -- modifiche -----------------------------------------------------------
+
+    def run_operations(self, table: str, operations: list[Operation]) -> None:
+        for operation in operations:
+            getattr(self, f"_{operation.kind}")(table, operation)
+
+    def _alter(self, table: str, action: str) -> None:
+        self.execute(f"ALTER TABLE {self.quote(table)} {action}")
+
+    def _add(self, table: str, operation: Operation) -> None:
+        assert operation.column is not None
+        self._alter(table, f"ADD COLUMN {self.column_sql(operation.column)}")
+
+    def _change(self, table: str, operation: Operation) -> None:
+        """La colonna prende la nuova definizione: tipo, ``NULL`` e default (commento in :meth:`comments`)."""
+        column = operation.column
+        assert column is not None
+        name = self.quote(column.name)
+        kind = self.type_sql(column)
+        identity = column.auto_increment and self._is_identity(table, column.name)
+        # il vincolo di un enum fa parte del tipo: si toglie prima di convertire, e si rimette dopo
+        check = self.enum_check_name(column)
+        if column.type == "enum" or self._has_constraint(table, check):
+            self._alter(table, f"DROP CONSTRAINT IF EXISTS {self.quote(check)}")
+        if not column.auto_increment:
+            # un'identità (es. un vecchio id) non ha un default da togliere: si toglie lei
+            self._alter(table, f"ALTER COLUMN {name} DROP IDENTITY IF EXISTS")
+        if column.generated is None and not identity:
+            # il vecchio default potrebbe non valere per il nuovo tipo: si toglie prima
+            self._alter(table, f"ALTER COLUMN {name} DROP DEFAULT")
+        using = column.using_expression or f"{name}::{kind}"
+        collate = f" COLLATE {self.quote(column.collation_name)}" if column.collation_name else ""
+        self._alter(table, f"ALTER COLUMN {name} TYPE {kind}{collate} USING {using}")
+        if column.auto_increment:
+            self._make_identity(table, column, identity)
+            return
+        if column.generated is not None:
+            self._alter(table, f"ALTER COLUMN {name} SET EXPRESSION AS ({column.generated[0]})")
+        self._alter(table, f"ALTER COLUMN {name} {'DROP' if column.is_nullable else 'SET'} NOT NULL")
+        if column.generated is None and column.has_default:
+            self._alter(table, f"ALTER COLUMN {name} SET{self.default_sql(column)}")
+        if column.type == "enum":
+            self._alter(table, f"ADD{self.enum_check_sql(column)}")
+
+    def _make_identity(self, table: str, column: Column, identity: bool) -> None:
+        """Con ``change()`` verso ``id()``/``increments()``: identità e chiave primaria, se mancano."""
+        name = self.quote(column.name)
+        if not identity:
+            self._alter(table, f"ALTER COLUMN {name} SET NOT NULL")
+            self._alter(table, f"ALTER COLUMN {name} ADD GENERATED BY DEFAULT AS IDENTITY")
+            # il contatore riparte dopo il valore più alto (o da starting_value, se più alto), non da 1
+            sequence = f"pg_get_serial_sequence({self.string(self.quote(table))}, {self.string(column.name)})"
+            start = f"coalesce(max({name}), 0) + 1"
+            if column.start is not None:
+                start = f"greatest({start}, {int(column.start)})"
+            self.execute(f"SELECT setval({sequence}, {start}, false) FROM {self.quote(table)}")
+        elif column.start is not None:
+            self._alter(table, f"ALTER COLUMN {name} RESTART WITH {int(column.start)}")
+        if not self._is_primary(table, column.name):
+            self._alter(table, f"ADD {self.primary_sql(table, [column.name], None)}")
+
+    def _is_identity(self, table: str, column: str) -> bool:
+        return bool(
+            self.reader.fetch_value(
+                "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() "
+                "AND table_name = %s AND column_name = %s AND is_identity = 'YES'",
+                (table, column),
+            )
+        )
+
+    def _has_constraint(self, table: str, name: str) -> bool:
+        return bool(
+            self.reader.fetch_value(
+                "SELECT count(*) FROM pg_constraint WHERE conrelid = to_regclass(%s) AND conname = %s",
+                (self.quote(table), name),
+            )
+        )
+
+    def _is_primary(self, table: str, column: str) -> bool:
+        return bool(
+            self.reader.fetch_value(
+                "SELECT count(*) FROM pg_index i JOIN pg_attribute a "
+                "ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) "
+                "WHERE i.indrelid = to_regclass(%s) AND i.indisprimary AND a.attname = %s",
+                (self.quote(table), column),
+            )
+        )
+
+    def _drop_column(self, table: str, operation: Operation) -> None:
+        self._alter(table, ", ".join(f"DROP COLUMN {self.quote(name)}" for name in operation.columns))
+
+    def _rename_column(self, table: str, operation: Operation) -> None:
+        assert operation.to is not None
+        old, new = self.quote(operation.columns[0]), self.quote(operation.to)
+        self._alter(table, f"RENAME COLUMN {old} TO {new}")
+
+    def _primary(self, table: str, operation: Operation) -> None:
+        self._alter(table, f"ADD {self.primary_sql(table, operation.columns, operation.name)}")
+
+    def _drop_primary(self, table: str, operation: Operation) -> None:
+        self._alter(table, f"DROP CONSTRAINT {self.quote(operation.name or f'{table}_pkey')}")
+
+    def _foreign(self, table: str, operation: Operation) -> None:
+        assert operation.foreign is not None
+        self._alter(table, f"ADD {self.foreign_sql(operation.foreign)}")
+
+    def _drop_foreign(self, table: str, operation: Operation) -> None:
+        assert operation.name is not None
+        self._alter(table, f"DROP CONSTRAINT {self.quote(operation.name)}")
+
+    def _unique(self, table: str, operation: Operation) -> None:
+        self.create_index(table, operation)
+
+    _index = _unique
+
+    def _fulltext(self, table: str, operation: Operation) -> None:
+        """Indice GIN su ``to_tsvector(lingua, a || ' ' || b)``.
+
+        Lo usano le ricerche scritte con la stessa espressione (``... @@ to_tsquery(...)``).
+        """
+        language = self.string(operation.expression or "simple")
+        text = " || ' ' || ".join(f"coalesce({self.quote(column)}, '')" for column in operation.columns)
+        self.create_index(
+            table,
+            Operation("index", operation.columns, operation.name, algorithm="gin"),
+            f"to_tsvector({language}, {text})",
+        )
+
+    def _check(self, table: str, operation: Operation) -> None:
+        self._alter(table, f"ADD {self.check_sql(operation)}")
+
+    def _drop_check(self, table: str, operation: Operation) -> None:
+        assert operation.name is not None
+        self._alter(table, f"DROP CONSTRAINT {self.quote(operation.name)}")
+
+    def _drop_index(self, table: str, operation: Operation) -> None:
+        assert operation.name is not None
+        self.drop_index(operation.name)
+
+    def _rename_index(self, table: str, operation: Operation) -> None:
+        assert operation.name is not None and operation.to is not None
+        self.execute(f"ALTER INDEX {self.quote(operation.name)} RENAME TO {self.quote(operation.to)}")
+
+
+def run_client(operation: list[str], url: str) -> subprocess.CompletedProcess[str]:
+    """Esegue ``pg_dump``/``psql`` sul database dell'URL, con la password nell'ambiente."""
+    parts = urlsplit(url)
+    env = dict(os.environ)
+    if parts.password is not None:
+        env["PGPASSWORD"] = unquote(parts.password)
+    target = without_password(url).replace(":***@", "@", 1)
+    try:
+        result = subprocess.run(  # noqa: S603 - comando fisso, URL passato come argomento
+            [*operation, "--dbname", target], capture_output=True, text=True, env=env, check=False
+        )
+    except FileNotFoundError:
+        raise MigrationError(
+            f"Serve il programma '{operation[0]}' del client PostgreSQL: installalo "
+            "(es. `apt install postgresql-client`) con la stessa versione del server."
+        ) from None
+    if result.returncode != 0:
+        raise MigrationError(f"'{operation[0]}' è fallito: {result.stderr.strip()}")
+    return result

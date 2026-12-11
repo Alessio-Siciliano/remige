@@ -81,3 +81,14 @@ def test_senza_l_extra_l_applicazione_non_parte() -> None:
     with pytest.raises(ConfigError, match=r"remige\[postgres\]") as errore:
         Application(providers=[DatabaseProvider], config=config)
     assert "segreta" not in str(errore.value)
+
+
+def test_sqlite_attiva_le_chiavi_esterne() -> None:
+    """SQLite le ignora se non si chiede a ogni connessione: il driver di Remige lo fa."""
+    db = Database("sqlite:///:memory:").connect()
+    assert db.fetch_value("PRAGMA foreign_keys") == 1
+    db.execute("CREATE TABLE teams (id INTEGER PRIMARY KEY)")
+    db.execute("CREATE TABLE users (team_id INTEGER REFERENCES teams (id))")
+    with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+        db.execute("INSERT INTO users VALUES (9)")
+    db.close()
