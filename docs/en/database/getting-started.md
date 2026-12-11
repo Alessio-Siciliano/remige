@@ -64,6 +64,12 @@ is visible to the others.
 
 ## Reading
 
+!!! tip "Without writing SQL"
+
+    For everyday queries there is the [query builder](query-builder.md):
+    `db.table("users").where("active", True).order_by("name").get()`. It works alongside
+    everything below, even in the same service.
+
 | Method | Returns |
 |---|---|
 | `fetch_all(sql, params)` | every row, as a list of `{column: value}` dictionaries |
@@ -74,6 +80,20 @@ is visible to the others.
 users = db.fetch_all("SELECT id, name FROM users WHERE active = ?", (True,))
 ada = db.fetch_one("SELECT * FROM users WHERE email = ?", ("ada@example.com",))
 total = db.fetch_value("SELECT count(*) FROM users")
+```
+
+With `into=` rows become objects, `Class(**row)`: a dataclass, a Pydantic model, ... (see
+[Rows as objects](query-builder.md#rows-as-objects)).
+
+```python
+@dataclass
+class User:
+    id: int
+    name: str
+
+
+users = db.fetch_all("SELECT id, name FROM users WHERE active = ?", (True,), into=User)  # list[User]
+ada = db.fetch_one("SELECT id, name FROM users WHERE id = ?", (1,), into=User)           # User | None
 ```
 
 ## Writing
@@ -226,6 +246,7 @@ builder, migrations and import/export on that database you need a dialect: see
 
 <div class="grid cards" markdown>
 
+-   **[Query builder](query-builder.md)**: queries in Python, without writing SQL.
 -   **[Transactions](transactions.md)**: commit and rollback with `@transactional`.
 -   **[Schema builder](schema.md)**: tables and columns in Python.
 -   **[Migrations](migrations.md)**: the schema, versioned alongside your code.

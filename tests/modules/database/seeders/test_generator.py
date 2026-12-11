@@ -126,7 +126,7 @@ class ConnessioneTipizzata(Connection):
         super().__init__(raw)
         self.tipi = tipi
 
-    def fetch_all(self, sql: str, params: Params = ()) -> list[dict[str, Any]]:
+    def fetch_all(self, sql: str, params: Params = (), *, into: Any = None) -> Any:
         righe = super().fetch_all(sql, params)
         if not sql.startswith('SELECT "'):
             return righe

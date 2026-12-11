@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol, overload
+
+if TYPE_CHECKING:
+    from .query import AsyncQuery, Query
 
 #: parametri di una query, posizionali o per nome, con i segnaposto del driver.
 Params = Sequence[Any] | dict[str, Any]
@@ -55,25 +58,50 @@ class Connection:
             cursor.execute(sql)
         return cursor
 
-    def fetch_all(self, sql: str, params: Params = ()) -> list[dict[str, Any]]:
-        """Tutte le righe del risultato, ognuna come ``{colonna: valore}``."""
+    @overload
+    def fetch_all(self, sql: str, params: Params = ()) -> list[dict[str, Any]]: ...
+    @overload
+    def fetch_all[T](self, sql: str, params: Params = (), *, into: Callable[..., T]) -> list[T]: ...
+    def fetch_all(
+        self, sql: str, params: Params = (), *, into: Callable[..., Any] | None = None
+    ) -> list[Any]:
+        """Tutte le righe del risultato, ognuna come ``{colonna: valore}``.
+
+        Con ``into`` ogni riga diventa un oggetto, ``into(**riga)``: una dataclass, un
+        modello Pydantic, ... ::
+
+            users = db.fetch_all("SELECT id, name FROM users", into=User)   # list[User]
+        """
         cursor = self.execute(sql, params)
         columns = [column[0] for column in cursor.description or ()]
-        return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
+        return _build([dict(zip(columns, row, strict=True)) for row in cursor.fetchall()], into)
 
-    def fetch_one(self, sql: str, params: Params = ()) -> dict[str, Any] | None:
-        """La prima riga del risultato come dizionario, o ``None`` se non ce ne sono."""
+    @overload
+    def fetch_one(self, sql: str, params: Params = ()) -> dict[str, Any] | None: ...
+    @overload
+    def fetch_one[T](self, sql: str, params: Params = (), *, into: Callable[..., T]) -> T | None: ...
+    def fetch_one(self, sql: str, params: Params = (), *, into: Callable[..., Any] | None = None) -> Any:
+        """La prima riga del risultato come dizionario (o come ``into``), o ``None`` se non ce ne sono."""
         cursor = self.execute(sql, params)
         row = cursor.fetchone()
         if row is None:
             return None
         columns = [column[0] for column in cursor.description or ()]
-        return dict(zip(columns, row, strict=True))
+        return _build_one(dict(zip(columns, row, strict=True)), into)
 
     def fetch_value(self, sql: str, params: Params = ()) -> Any:
         """Il primo valore della prima riga (es. ``SELECT count(*) ...``), o ``None``."""
         row = self.execute(sql, params).fetchone()
         return None if row is None else row[0]
+
+    def table(self, name: str) -> Query[dict[str, Any]]:
+        """Una query su una tabella, con il query builder::
+
+        db.table("users").where("active", True).order_by("name").get()
+        """
+        from .query import Query  # qui: query.py importa questo modulo
+
+        return Query(self, name)
 
     # -- scrivere senza SQL ---------------------------------------------------
 
@@ -198,25 +226,46 @@ class AsyncConnection:
         # senza parametri il driver non cerca segnaposto: `LIKE 'a%'` funziona
         return await raw.execute(sql, params or None)
 
-    async def fetch_all(self, sql: str, params: Params = ()) -> list[dict[str, Any]]:
-        """Tutte le righe del risultato, ognuna come ``{colonna: valore}``."""
+    @overload
+    async def fetch_all(self, sql: str, params: Params = ()) -> list[dict[str, Any]]: ...
+    @overload
+    async def fetch_all[T](self, sql: str, params: Params = (), *, into: Callable[..., T]) -> list[T]: ...
+    async def fetch_all(
+        self, sql: str, params: Params = (), *, into: Callable[..., Any] | None = None
+    ) -> list[Any]:
+        """Tutte le righe del risultato, ognuna come ``{colonna: valore}`` (o come ``into``)."""
         cursor = await self.execute(sql, params)
         columns = [column[0] for column in cursor.description or ()]
-        return [dict(zip(columns, row, strict=True)) for row in await cursor.fetchall()]
+        return _build([dict(zip(columns, row, strict=True)) for row in await cursor.fetchall()], into)
 
-    async def fetch_one(self, sql: str, params: Params = ()) -> dict[str, Any] | None:
-        """La prima riga del risultato come dizionario, o ``None`` se non ce ne sono."""
+    @overload
+    async def fetch_one(self, sql: str, params: Params = ()) -> dict[str, Any] | None: ...
+    @overload
+    async def fetch_one[T](self, sql: str, params: Params = (), *, into: Callable[..., T]) -> T | None: ...
+    async def fetch_one(
+        self, sql: str, params: Params = (), *, into: Callable[..., Any] | None = None
+    ) -> Any:
+        """La prima riga del risultato come dizionario (o come ``into``), o ``None``."""
         cursor = await self.execute(sql, params)
         row = await cursor.fetchone()
         if row is None:
             return None
         columns = [column[0] for column in cursor.description or ()]
-        return dict(zip(columns, row, strict=True))
+        return _build_one(dict(zip(columns, row, strict=True)), into)
 
     async def fetch_value(self, sql: str, params: Params = ()) -> Any:
         """Il primo valore della prima riga, o ``None``."""
         row = await (await self.execute(sql, params)).fetchone()
         return None if row is None else row[0]
+
+    def table(self, name: str) -> AsyncQuery[dict[str, Any]]:
+        """Una query su una tabella, con il query builder (vedi :meth:`Connection.table`)::
+
+        await db.table("users").where("active", True).order_by("name").get()
+        """
+        from .query import AsyncQuery  # qui: query.py importa questo modulo
+
+        return AsyncQuery(self, name)
 
     async def insert(self, table: str, rows: Rows) -> int:
         """Come :meth:`Connection.insert`."""
@@ -258,6 +307,17 @@ class AsyncConnection:
             except Exception:  # noqa: BLE001 - connessione rotta: il pool la scarta da solo
                 pass
             await self._release(raw)
+
+
+# -- righe come oggetti -----------------------------------------------------------
+
+
+def _build(rows: list[dict[str, Any]], into: Callable[..., Any] | None) -> list[Any]:
+    return rows if into is None else [into(**row) for row in rows]
+
+
+def _build_one(row: dict[str, Any], into: Callable[..., Any] | None) -> Any:
+    return row if into is None else into(**row)
 
 
 # -- l'SQL di insert, update e delete -------------------------------------------

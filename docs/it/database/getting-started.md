@@ -64,6 +64,12 @@ aperta da uno è vista dagli altri.
 
 ## Leggere
 
+!!! tip "Senza scrivere SQL"
+
+    Per le query di tutti i giorni c'è il [query builder](query-builder.md):
+    `db.table("users").where("active", True).order_by("name").get()`. Si usa insieme a
+    quello che segue, anche nello stesso servizio.
+
 | Metodo | Restituisce |
 |---|---|
 | `fetch_all(sql, params)` | tutte le righe, come lista di dizionari `{colonna: valore}` |
@@ -74,6 +80,20 @@ aperta da uno è vista dagli altri.
 utenti = db.fetch_all("SELECT id, name FROM users WHERE attivo = ?", (True,))
 ada = db.fetch_one("SELECT * FROM users WHERE email = ?", ("ada@example.com",))
 totale = db.fetch_value("SELECT count(*) FROM users")
+```
+
+Con `into=` le righe diventano oggetti, `Classe(**riga)`: una dataclass, un modello Pydantic,
+... (vedi [Righe come oggetti](query-builder.md#righe-come-oggetti)).
+
+```python
+@dataclass
+class Utente:
+    id: int
+    name: str
+
+
+utenti = db.fetch_all("SELECT id, name FROM users WHERE attivo = ?", (True,), into=Utente)  # list[Utente]
+ada = db.fetch_one("SELECT id, name FROM users WHERE id = ?", (1,), into=Utente)            # Utente | None
 ```
 
 ## Scrivere
@@ -223,6 +243,7 @@ l'import/export su quel database serve un dialetto: vedi
 
 <div class="grid cards" markdown>
 
+-   **[Query builder](query-builder.md)**: le query in Python, senza scrivere SQL.
 -   **[Transazioni](transactions.md)**: commit e rollback con `@transactional`.
 -   **[Schema builder](schema.md)**: tabelle e colonne in Python.
 -   **[Migrazioni](migrations.md)**: lo schema versionato con il codice.

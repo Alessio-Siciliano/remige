@@ -41,7 +41,7 @@ class Catalogo(FintoPostgres):
         self.letture.append((sql, params))
         return super().fetch_value(sql, params)
 
-    def fetch_all(self, sql: str, params: Any = ()) -> list[dict[str, Any]]:
+    def fetch_all(self, sql: str, params: Any = (), *, into: Any = None) -> Any:
         self.letture.append((sql, params))
         # pg_index prima di pg_attribute: la query degli indici nomina anche pg_attribute
         for pezzo in ("pg_index", "pg_constraint", "pg_attribute"):

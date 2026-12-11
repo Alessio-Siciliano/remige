@@ -7,6 +7,23 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 ## [Unreleased]
 
 ### Aggiunto
+- **Query builder** (`remige.modules.database.query`): `db.table("users")` su `Connection` e
+  `AsyncConnection` costruisce la query in Python, con i nomi tra virgolette e i valori sempre
+  come parametri. Comprende:
+  - `where` (anche con operatore, `None` come `IS NULL` e gruppi tra parentesi con una
+    funzione), `or_where`, `where_in`/`where_not_in`, `where_null`/`where_not_null`,
+    `where_between`, `where_column` e `where_raw`;
+  - `select` (con alias e funzioni di aggregazione), `select_raw`, `distinct`, `join`,
+    `left_join`, `group_by`, `having`, `order_by`, `latest`/`oldest`, `limit`, `offset`;
+  - `get`, `first`, `find`, `value`, `pluck`, `exists`, `count`/`sum`/`avg`/`min`/`max`,
+    `paginate` (una `Page` con `to_dict()` per le risposte JSON) e `chunk` per le tabelle grandi;
+  - `insert` (più righe in una sola `INSERT`), `insert_get_id` (`RETURNING`), `update`,
+    `increment`/`decrement`, `delete` e `truncate`; `update` e `delete` senza `where` sono un
+    errore;
+  - `to_sql()` per vedere l'SQL senza eseguirlo; nelle parti scritte a mano il segnaposto è
+    sempre `?`, tradotto in `%s` per PostgreSQL.
+- **Righe come oggetti**: `into(Classe)` nel query builder e `into=` in `fetch_all`/`fetch_one`
+  creano `Classe(**riga)` (dataclass, modelli Pydantic, ...), con i tipi per mypy.
 - **Il sito della documentazione**, in inglese (lingua predefinita) e in italiano (sotto `/it/`):
   <https://alessio-siciliano.github.io/remige/> (MkDocs Material). Una homepage, e le guide
   divise in sezioni: Per iniziare (installazione, il primo progetto, configurazione, struttura,

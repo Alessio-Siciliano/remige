@@ -39,6 +39,8 @@ Il pacchetto (struttura completa in ``docs/it/database/internals.md``):
 - ``database.py``: :class:`Database`, che sa *come* connettersi (``singleton``), e i driver;
 - ``connection.py``: :class:`Connection` e :class:`AsyncConnection`, la connessione di una
   richiesta (``scoped``), sincrona o asincrona;
+- ``query.py``: il query builder, ``db.table("users").where(...).get()`` (:class:`Query`,
+  :class:`AsyncQuery`, :class:`Page`);
 - ``pool.py``: il pool di connessioni (``DB_POOL=true``), per PostgreSQL;
 - ``schema/``: lo schema builder (:class:`Schema`, :class:`Table`, i dialetti dei database),
   la lettura delle tabelle esistenti (:class:`TableInfo`, :func:`reflect`) e lo schema in un
@@ -117,6 +119,7 @@ from .pool import (
     pool_postgres_async,
 )
 from .provider import DatabaseProvider
+from .query import AsyncQuery, BaseQuery, Conditions, Page, Query
 from .schema import (
     Column,
     Dialect,
@@ -137,6 +140,11 @@ __all__ = [
     "AsyncCursor",
     "AsyncDBAPIConnection",
     "AsyncDriver",
+    "AsyncQuery",
+    "BaseQuery",
+    "Conditions",
+    "Page",
+    "Query",
     "connect_sqlite_async",
     "connect_postgres_async",
     "Connection",

@@ -325,3 +325,31 @@ def test_schema_builder_tipi_vincoli_e_indici(app_postgres: Application) -> None
             db.rollback()
             db.execute(f'DROP TABLE IF EXISTS "{nome}"')
             db.commit()
+
+
+def test_query_builder(app_postgres: Application, tabella: str) -> None:
+    """Il query builder con i segnaposto %s, RETURNING, ilike e un % scritto a mano."""
+    with app_postgres.scope():
+        db = app_postgres.resolve(Connection)
+        users = db.table(tabella)
+        new_id = users.insert_get_id({"name": "Ada"})
+        assert users.insert([{"name": "bruno"}, {"name": "Carla"}]) == 2
+        assert new_id == 1
+        assert db.table(tabella).where("name", "ilike", "B%").pluck("name") == ["bruno"]
+        assert db.table(tabella).where_raw("name NOT LIKE 'C%'").where("id", ">", 0).count() == 2
+        assert db.table(tabella).where_raw("name LIKE 'A%'").value("name") == "Ada"
+        page = db.table(tabella).order_by("id").paginate(page=2, per_page=2)
+        assert ([row["name"] for row in page.items], page.total) == (["Carla"], 3)
+        assert db.table(tabella).where("id", new_id).update({"name": Expression("upper(name)")}) == 1
+        assert db.table(tabella).find(new_id) == {"id": 1, "name": "ADA"}
+        assert db.table(tabella).where_in("id", [2, 3]).delete() == 2
+        db.commit()
+
+
+async def test_query_builder_asincrono(app_postgres: Application, tabella: str) -> None:
+    async with app_postgres.scope_async():
+        db = app_postgres.resolve(AsyncConnection)
+        new_id = await db.table(tabella).insert_get_id({"name": "Ada"})
+        assert await db.table(tabella).where("id", new_id).value("name") == "Ada"
+        assert await db.table(tabella).where("name", "like", "A%").count() == 1
+        await db.commit()

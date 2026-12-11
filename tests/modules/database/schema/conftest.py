@@ -60,7 +60,7 @@ class FintoPostgres(Connection):
     def fetch_value(self, sql: str, params: Any = ()) -> Any:
         return next((valore for pezzo, valore in self.risposte.items() if pezzo in sql), 0)
 
-    def fetch_all(self, sql: str, params: Any = ()) -> list[dict[str, Any]]:
+    def fetch_all(self, sql: str, params: Any = (), *, into: Any = None) -> Any:
         return self.righe
 
 

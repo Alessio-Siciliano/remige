@@ -256,6 +256,21 @@ implementation and your services stay unchanged. NoSQL databases (MongoDB, ...) 
 through the database module, which is for SQL: they have different interfaces and will get
 their own modules.
 
+Queries can be written in SQL or with the **query builder**, which quotes names and always
+passes values as parameters; rows can come back as your own classes (dataclasses, Pydantic
+models, ...). See [Query builder](https://alessio-siciliano.github.io/remige/database/query-builder/).
+
+```python
+@dataclass
+class User:
+    id: int
+    name: str
+
+users = db.table("users").select("id", "name").where("active", True).order_by("name").into(User).get()
+page = db.table("posts").latest().paginate(page=2, per_page=20)    # page.items, page.total, ...
+db.table("posts").where("id", 7).increment("views")
+```
+
 With `DB_POOL=true` PostgreSQL connections come from a **pool** (`psycopg_pool`, included in the
 `postgres` extra): each request borrows an open connection and gives it back, instead of
 connecting every time.
@@ -525,6 +540,10 @@ with app.override(Mailer, FakeMailer()), app.scope():
 - [x] **Connection pooling** for PostgreSQL: `DB_POOL=true`.
 - [x] **Schema builder** for migrations and seeders: tables, columns, indexes, keys and
   constraints in Python, for SQLite and PostgreSQL.
+- [x] **Query builder**: `db.table("users").where(...).get()`, sync and async, with pagination
+  and rows as objects (`into(User)`).
+- [ ] **Events and listeners**, **queues and jobs** (`remige queue:work`) and the **scheduler**
+  (`remige schedule:run`).
 - [ ] **Schema builder dialects** for MySQL/MariaDB, then SQL Server.
 - [ ] **More optional drivers**: Redis for the cache, MySQL, ...
 - [ ] **Async factories**: services created with `await` (e.g. `asyncpg.connect()`).

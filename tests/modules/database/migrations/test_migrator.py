@@ -212,7 +212,7 @@ def test_fresh_su_postgres_usa_pg_tables_e_cascade(tmp_path: Path, monkeypatch: 
         def __init__(self) -> None:
             self.eseguite: list[str] = []
 
-        def fetch_all(self, sql: str, params: Params = ()) -> list[dict[str, Any]]:
+        def fetch_all(self, sql: str, params: Params = (), *, into: Any = None) -> Any:
             self.eseguite.append(sql)
             return [{"tablename": "users"}, {"tablename": 'strano"nome'}] if "pg_tables" in sql else []
 

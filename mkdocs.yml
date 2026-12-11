@@ -184,6 +184,7 @@ nav:
       - Console: basics/console.md
   - Database:
       - Connections and queries: database/getting-started.md
+      - Query builder: database/query-builder.md
       - Transactions: database/transactions.md
       - Schema builder: database/schema.md
       - Migrations: database/migrations.md
