@@ -1,0 +1,16 @@
+"""Migrazione: la tabella dei lucchetti dello scheduler (remige schedule:table)."""
+
+from remige.modules.database import Connection, Migration
+
+
+class CreateScheduleLocksTable(Migration):
+    def up(self, db: Connection) -> None:
+        # without_overlapping(): una riga per ogni lucchetto preso
+        with self.schema.create("{{ table }}") as table:
+            table.string("name").primary()
+            table.string("owner")
+            table.big_integer("expires_at").index()
+
+    def down(self, db: Connection) -> None:
+        with self.schema.table("{{ table }}") as table:
+            table.drop_if_exists()

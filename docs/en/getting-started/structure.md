@@ -8,6 +8,9 @@ storage. This is the recommended structure, which follows those defaults.
 my_project/
 ├── app/
 │   ├── commands/            # the project's remige commands (subclasses of Command)
+│   ├── events/              # events (remige make:event)
+│   ├── listeners/           # listeners (remige make:listener)
+│   ├── jobs/                # queue jobs (remige make:job)
 │   ├── services/            # the logic: classes with their dependencies in the constructor
 │   ├── repositories/        # data access
 │   └── models/              # models and DTOs
@@ -21,7 +24,7 @@ my_project/
 │   └── exports/             # generated SQL files (remige db:export), kept out of git
 ├── providers/               # the ServiceProviders: register services and commands
 ├── storage/                 # the application's files (STORAGE_ROOT)
-├── stubs/                   # your own templates for make:migration and make:seeder (optional)
+├── stubs/                   # your own templates for the make:* commands (optional)
 ├── tests/
 ├── .env                     # the settings, kept out of git
 ├── .env.example             # the keys of .env, with dummy values, in git
@@ -39,7 +42,10 @@ layout keeps **roles** apart:
   [`@transactional`](../database/transactions.md) where needed;
 - `repositories/` holds only the queries;
 - `commands/` holds the [commands](../basics/console.md), which ask for services in the
-  constructor and have no logic of their own.
+  constructor and have no logic of their own;
+- `events/` and `listeners/` hold the [events](../digging-deeper/events.md) and whoever reacts
+  to them, `jobs/` the [queue jobs](../digging-deeper/queues.md). The worker imports them by
+  name, so they must stay in modules (not in `__main__`).
 
 ### `bootstrap/app.py`
 

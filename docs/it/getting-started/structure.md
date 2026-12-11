@@ -8,6 +8,9 @@ struttura consigliata, che segue quei default.
 mio_progetto/
 ├── app/
 │   ├── commands/            # i comandi remige del progetto (sottoclassi di Command)
+│   ├── events/              # gli eventi (remige make:event)
+│   ├── listeners/           # i listener (remige make:listener)
+│   ├── jobs/                # i job della coda (remige make:job)
 │   ├── services/            # la logica: classi con le dipendenze nel costruttore
 │   ├── repositories/        # l'accesso ai dati
 │   └── models/              # modelli e DTO
@@ -21,7 +24,7 @@ mio_progetto/
 │   └── exports/             # file SQL generati (remige db:export), fuori da git
 ├── providers/               # i ServiceProvider: registrano servizi e comandi
 ├── storage/                 # i file dell'applicazione (STORAGE_ROOT)
-├── stubs/                   # i tuoi modelli per make:migration e make:seeder (facoltativa)
+├── stubs/                   # i tuoi modelli per i comandi make:* (facoltativa)
 ├── tests/
 ├── .env                     # le impostazioni, fuori da git
 ├── .env.example             # le chiavi di .env, con valori finti, in git
@@ -39,7 +42,10 @@ proposta tiene separati i **ruoli**:
   [`@transactional`](../database/transactions.md) dove serve;
 - `repositories/` contiene solo le query;
 - `commands/` contiene i [comandi](../basics/console.md), che chiedono i servizi nel
-  costruttore e non hanno logica loro.
+  costruttore e non hanno logica loro;
+- `events/` e `listeners/` contengono gli [eventi](../digging-deeper/events.md) e chi reagisce,
+  `jobs/` i [job della coda](../digging-deeper/queues.md). Il worker li importa per nome, quindi
+  devono stare in moduli (non in `__main__`).
 
 ### `bootstrap/app.py`
 

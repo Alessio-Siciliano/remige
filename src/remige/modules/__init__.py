@@ -9,6 +9,9 @@ implementazioni e un provider che le registra in base alle impostazioni:
 - ``remige.modules.archive``: ``ZipArchiver`` (si costruisce da solo con l'autowiring)
 - ``remige.modules.cache``: ``Cache`` (``CacheProvider``)
 - ``remige.modules.log``: ``logging.Logger`` (``LogProvider``)
+- ``remige.modules.events``: ``Events`` (``EventsProvider``)
+- ``remige.modules.queue``: ``Queue`` (``QueueProvider``)
+- ``remige.modules.schedule``: ``Schedule`` (``ScheduleProvider``)
 
 Per un nuovo modulo: un file qui dentro con interfaccia, implementazioni e
 provider, poi il provider in :data:`DEFAULT_PROVIDERS`.
@@ -23,8 +26,11 @@ if TYPE_CHECKING:
     from ..provider import ServiceProvider
     from .cache import CacheProvider
     from .database import DatabaseProvider
+    from .events import EventsProvider
     from .log import LogProvider
     from .mail import MailProvider
+    from .queue import QueueProvider
+    from .schedule import ScheduleProvider
     from .storage import StorageProvider
 
     #: i provider di tutti i moduli inclusi: ``Application(providers=[*DEFAULT_PROVIDERS, ...])``.
@@ -38,6 +44,9 @@ _PROVIDERS = {
     "StorageProvider": "storage",
     "CacheProvider": "cache",
     "LogProvider": "log",
+    "EventsProvider": "events",
+    "QueueProvider": "queue",
+    "ScheduleProvider": "schedule",
 }
 
 
@@ -63,4 +72,7 @@ __all__ = [
     "StorageProvider",
     "CacheProvider",
     "LogProvider",
+    "EventsProvider",
+    "QueueProvider",
+    "ScheduleProvider",
 ]

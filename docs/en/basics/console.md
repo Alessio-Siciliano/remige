@@ -88,7 +88,7 @@ New users: 42
 $ remige --help
 uso: remige <comando> [argomenti] [opzioni]
 
-Remige 0.1.0a3: i comandi dell'applicazione.
+Remige 0.1.0a4: i comandi dell'applicazione.
 
 opzioni:
   -h, --help            mostra questo aiuto ed esce
@@ -167,7 +167,8 @@ If a command raises a Remige error (e.g. missing configuration), `remige` prints
 
 ## Built-in commands
 
-`DatabaseProvider` (and therefore `DEFAULT_PROVIDERS`) adds 13 commands. The guides explain
+`DatabaseProvider`, `EventsProvider`, `QueueProvider` and `ScheduleProvider` (and therefore
+`DEFAULT_PROVIDERS`) add 27 commands. The guides explain
 the why; this is the complete reference: every argument, every option, the combinations that
 are allowed and those that are rejected.
 
@@ -177,6 +178,9 @@ are allowed and those that are rejected.
 | schema | `schema:dump`, `schema:import` | [Migrations §7-8](../database/migrations.md#7-the-schema-in-a-file-schemadump), [Import and export §5](../database/import-export.md#5-schemaimport-from-sql-to-migrations) |
 | seeders | `make:seeder`, `db:seed` | [Seeders](../database/seeding.md) |
 | import and export | `db:export`, `db:import` | [Import and export](../database/import-export.md) |
+| events | `event:list`, `make:event`, `make:listener` | [Events](../digging-deeper/events.md#commands) |
+| queues | `queue:work`, `queue:table`, `queue:failed`, `queue:retry`, `queue:forget`, `queue:flush`, `make:job` | [Queues and jobs](../digging-deeper/queues.md#commands) |
+| scheduler | `schedule:run`, `schedule:work`, `schedule:list`, `schedule:table` | [Task scheduling](../digging-deeper/scheduling.md#commands) |
 
 `remige --help` lists them all, together with yours. Your command names must not clash with
 the built-in ones.

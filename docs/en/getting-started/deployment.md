@@ -116,12 +116,46 @@ CMD ["sh", "-c", "remige migrate --force && uvicorn main:api --host 0.0.0.0 --po
     With several container replicas, run migrations **once** (in a deployment job, or a
     dedicated container) rather than at the startup of every replica.
 
+## The queue worker
+
+With `QUEUE_DRIVER=database` the [queue](../digging-deeper/queues.md) needs a worker running
+next to the web server: the same image, another command.
+
+```text
+remige queue:work --queue emails,default --max-time 3600
+```
+
+- restart it on every deployment, after the migrations: it loads the code only at startup;
+- give it a stop grace period longer than your slowest job: on `SIGTERM` it finishes the job
+  in progress before exiting;
+- with PostgreSQL you can run several replicas; with SQLite, one.
+
+Ready-made Docker Compose, Kubernetes and systemd configurations are in
+[Queues and jobs](../digging-deeper/queues.md#8-running-the-worker-in-production).
+
+## The scheduler
+
+If the application has [scheduled tasks](../digging-deeper/scheduling.md), something must run
+`remige schedule:run` every minute: a crontab line, a Kubernetes CronJob, or a container with
+`remige schedule:work`. Only **one** of them, otherwise every task runs more than once (or use
+`without_overlapping()`).
+
+```text
+* * * * *  cd /srv/my-project && .venv/bin/remige schedule:run
+```
+
+The containers' clock is usually in UTC: set `TZ` or `SCHEDULE_TIMEZONE` if the times are
+meant in another time zone ([details](../digging-deeper/scheduling.md#4-time-zone)).
+
 ## Checklist
 
 - [ ] `APP_ENV=production`
+- [ ] the time zone you want: containers are in UTC unless you set [`TZ`](configuration.md#the-time-zone-the-tz-variable)
 - [ ] settings from environment variables, no `.env` in the repository
 - [ ] `remige migrate --force` on every deployment, before the restart
 - [ ] `MAIL_DRIVER=smtp`, with STARTTLS or SSL
 - [ ] `STORAGE_ROOT` and `LOG_FILE` on a disk that survives deployments
 - [ ] `DB_POOL=true` with PostgreSQL, and `workers × DB_POOL_MAX` below `max_connections`
 - [ ] `database/exports/` and `storage/` kept out of git
+- [ ] with `QUEUE_DRIVER=database`: `remige queue:work` running, restarted on every deployment
+- [ ] with scheduled tasks: `schedule:run` every minute **or** `schedule:work`, in one place only

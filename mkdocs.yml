@@ -154,6 +154,9 @@ plugins:
             Web integration: Integrazione web
             Digging deeper: Approfondimenti
             Built-in modules: Moduli inclusi
+            Events: Eventi
+            Queues and jobs: Code e job
+            Task scheduling: Attività pianificate
             Storage and zip archives: Storage e archivi zip
             Logging: Log
             Connections and queries: Connessioni e query
@@ -194,6 +197,9 @@ nav:
       - Internals: database/internals.md
   - Digging deeper:
       - Built-in modules: digging-deeper/modules.md
+      - Events: digging-deeper/events.md
+      - Queues and jobs: digging-deeper/queues.md
+      - Task scheduling: digging-deeper/scheduling.md
       - Mail: digging-deeper/mail.md
       - Storage and zip archives: digging-deeper/storage.md
       - Cache: digging-deeper/cache.md

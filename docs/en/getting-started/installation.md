@@ -58,7 +58,7 @@ Installing Remige adds the `remige` command (its messages are in Italian):
 
 ```text
 $ remige --version
-Remige 0.1.0a3
+Remige 0.1.0a4
 $ remige --help
 uso: remige <comando> [argomenti] [opzioni]
 ...

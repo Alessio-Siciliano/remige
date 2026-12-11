@@ -93,6 +93,61 @@ if config.get_str("APP_ENV", "local") == "production":
     ...
 ```
 
+## The time zone: the `TZ` variable
+
+`TZ` is **not** a Remige setting: it is a **standard variable of Linux, macOS and other Unix
+systems**, which says which time zone a process lives in. Every program reads it on its own:
+the system, Python (`datetime.now()`, `time.localtime()`), the timestamps in the logs, and so
+also the [scheduler](../digging-deeper/scheduling.md), whose times are the server's.
+
+```bash
+$ date
+Fri Dec 11 17:30:00 UTC 2026
+$ TZ=Europe/Rome date
+Fri Dec 11 18:30:00 CET 2026
+```
+
+Without `TZ`, a program uses the system's time zone. On a computer that is usually yours; in
+**containers** (Docker, Kubernetes, Cloud Run) it is almost always **UTC**, one or two hours
+behind Italy. To change it, set `TZ` where the process starts:
+
+=== "Dockerfile"
+
+    ```dockerfile
+    ENV TZ=Europe/Rome
+    ```
+
+=== "Kubernetes"
+
+    ```yaml
+    env:
+      - name: TZ
+        value: Europe/Rome
+    ```
+
+=== "systemd"
+
+    ```ini
+    [Service]
+    Environment=TZ=Europe/Rome
+    ```
+
+=== "Terminal"
+
+    ```bash
+    TZ=Europe/Rome remige schedule:work
+    ```
+
+- The names are like `Europe/Rome`, `UTC`, `America/New_York`. Very small images may not have
+  the list of time zones: `pip install tzdata` adds it for Python.
+- `TZ` changes the time of the **whole** process. To change only the scheduler's times there
+  is `SCHEDULE_TIMEZONE`, a Remige setting.
+- It doesn't change the data already saved: the queue's times are Unix seconds, the same in
+  every time zone. The database has its own time zone setting (on PostgreSQL, `timezone`).
+- Many teams keep servers in UTC on purpose and only convert when showing times to people:
+  it avoids surprises with daylight saving time. Both choices are fine, as long as you know
+  which one you made.
+
 ## All settings
 
 ### Application
@@ -117,7 +172,7 @@ if config.get_str("APP_ENV", "local") == "production":
 | `SCHEMA_PATH` | `database/schema` | where `schema:dump` saves the schema |
 | `IMPORTS_PATH` | `database/imports` | the SQL files to load (`db:import`, `schema:import --file`, `run_sql_file`) |
 | `EXPORTS_PATH` | `database/exports` | the SQL files written (`db:export`, `--output`) |
-| `STUBS_PATH` | `stubs` | your own templates for `make:migration` and `make:seeder` |
+| `STUBS_PATH` | `stubs` | your own templates for the `make:*` commands |
 
 ### Mail
 
@@ -155,6 +210,35 @@ if config.get_str("APP_ENV", "local") == "production":
 | `LOG_FILE` | none | the file; without it, logs go to standard error |
 | `LOG_FORMAT` | `%(asctime)s %(levelname)-8s %(name)s: %(message)s` | the `logging` format |
 
+### Events
+
+| Setting | Default | What it does |
+|---|---|---|
+| `EVENTS_PATH` | `app/events` | the folder of `make:event` |
+| `LISTENERS_PATH` | `app/listeners` | the folder of `make:listener` |
+
+### Queues
+
+| Setting | Default | What it does |
+|---|---|---|
+| `QUEUE_DRIVER` | `sync` | `sync` (the job runs at once) or `database` (a table and `remige queue:work`) |
+| `QUEUE_NAME` | `default` | the queue of jobs that don't name one, and the one `queue:work` serves |
+| `QUEUE_TABLE` | `jobs` | the jobs table |
+| `QUEUE_FAILED_TABLE` | `failed_jobs` | the failed jobs table |
+| `QUEUE_RETRY_AFTER` | `90` | seconds after which a job taken by a worker that never finished it is available again |
+| `JOBS_PATH` | `app/jobs` | the folder of `make:job` |
+
+See [Queues and jobs](../digging-deeper/queues.md).
+
+### Scheduler
+
+| Setting | Default | What it does |
+|---|---|---|
+| `SCHEDULE_TIMEZONE` | the server's | the time zone of the tasks' times, e.g. `Europe/Rome` |
+| `SCHEDULE_TABLE` | `schedule_locks` | the locks table of `without_overlapping` (needs the database) |
+
+See [Task scheduling](../digging-deeper/scheduling.md).
+
 ### The CLI
 
 | Environment variable | What it does |
@@ -188,4 +272,11 @@ CACHE_DRIVER=memory
 
 LOG_LEVEL=INFO
 # LOG_FILE=storage/logs/app.log
+
+# Queue: "sync" in development, "database" + remige queue:work in production
+QUEUE_DRIVER=sync
+# QUEUE_RETRY_AFTER=90
+
+# Scheduler: the server's time zone unless set
+# SCHEDULE_TIMEZONE=Europe/Rome
 ```

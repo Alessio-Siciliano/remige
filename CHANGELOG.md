@@ -6,6 +6,8 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+## [0.1.0a4] - 2026-12-11
+
 ### Aggiunto
 - **Query builder** (`remige.modules.database.query`): `db.table("users")` su `Connection` e
   `AsyncConnection` costruisce la query in Python, con i nomi tra virgolette e i valori sempre
@@ -24,6 +26,52 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
     sempre `?`, tradotto in `%s` per PostgreSQL.
 - **Righe come oggetti**: `into(Classe)` nel query builder e `into=` in `fetch_all`/`fetch_one`
   creano `Classe(**riga)` (dataclass, modelli Pydantic, ...), con i tipi per mypy.
+- **Eventi e listener** (`remige.modules.events`): `events.dispatch(UtenteRegistrato(...))`
+  consegna l'evento ai listener (classi con `handle(evento)`, create dal container nello scope
+  corrente, o funzioni), collegati nel dizionario `listen` di un provider o con
+  `events.listen()`. Un listener collegato a una classe riceve anche le sue sottoclassi.
+  - `after_commit = True` sul listener: dentro `@transactional` parte dopo il commit, e con il
+    rollback non parte;
+  - `queued = True`: il listener gira in coda, con `tries`, `backoff`, `queue` e
+    `failed(evento, errore)`;
+  - `dispatch_async` per i listener `async`; `FakeEvents` per i test;
+  - comandi `event:list`, `make:event`, `make:listener` (`EVENTS_PATH`, `LISTENERS_PATH`).
+- **Code e job** (`remige.modules.queue`): un job è una dataclass sottoclasse di `Job`, con i
+  dati nei campi e le dipendenze nei parametri di `handle()`. `queue.push(job, delay=, queue=)`
+  dentro una transazione mette in coda dopo il commit.
+  - driver `sync` (default: esegue subito, in uno scope suo) e `database` (tabelle `jobs` e
+    `failed_jobs`; su PostgreSQL più worker con `FOR UPDATE SKIP LOCKED`);
+  - i job salvati come JSON, niente `pickle`: tipi semplici, date, `Decimal`, `UUID`, `Enum`,
+    dataclass annidate; un dato non salvabile è un errore già al `push`;
+  - `tries`, `backoff` (anche una lista per tentativo), `failed(errore)` e `QUEUE_RETRY_AFTER`
+    per i job di un worker caduto;
+  - comandi `queue:work` (`--queue` con priorità, `--once`, `--stop-when-empty`, `--max-jobs`,
+    `--max-time`; con `SIGTERM` finisce il job in corso), `queue:table`, `queue:failed`,
+    `queue:retry`, `queue:forget`, `queue:flush`, `make:job`; `FakeQueue` per i test;
+  - impostazioni `QUEUE_DRIVER`, `QUEUE_NAME`, `QUEUE_TABLE`, `QUEUE_FAILED_TABLE`,
+    `QUEUE_RETRY_AFTER`, `JOBS_PATH`.
+- **Scheduler** (`remige.modules.schedule`): le attività a orari fissi si scrivono nel metodo
+  `schedule(self, schedule)` di un provider, con `schedule.command("db:export backup.sql")`,
+  `schedule.call(Classe o funzione)` (dipendenze dal container) e `schedule.job(Job(...))`
+  (messo in coda).
+  - frequenze (`every_minute` ... `every_thirty_minutes`, `hourly`, `hourly_at`, `daily_at`,
+    `twice_daily`, `weekly_on`, `monthly_on`, `yearly`), giorni (`weekdays`, `weekends`,
+    `days`, `mondays` ...) e `cron("...")` con un parser cron proprio, senza dipendenze;
+  - condizioni `between`, `when`, `environments`; `timezone` per attività e
+    `SCHEDULE_TIMEZONE` (default: l'ora del server);
+  - `without_overlapping()`: mai due esecuzioni insieme, ovunque: sullo stesso server, tra
+    server diversi e tra un minuto e l'altro; finita, l'attività tiene il lucchetto fino alla
+    fine del suo minuto, così parte su un server solo. I lucchetti stanno in una tabella del database
+    (`schedule:table`, `SCHEDULE_TABLE`); senza database l'avvio si ferma e spiega cosa fare;
+  - comandi `schedule:run` (codice 1 se un'attività fallisce), `schedule:work` (resta acceso e
+    fa da cron; con `SIGTERM` aspetta le attività in corso), `schedule:list`, `schedule:table`;
+  - `Schedule.due(datetime)` per sapere, anche nei test, cosa parte a un certo orario.
+- `EventsProvider`, `QueueProvider` e `ScheduleProvider` in `DEFAULT_PROVIDERS`.
+- **Azioni dopo il commit**: `Scope.after_commit(funzione)` esegue la funzione al commit della
+  transazione `@transactional` più esterna (subito, se non c'è una transazione), e la scarta con
+  il rollback. Su questo si basano `after_commit` dei listener e il `push` dei job.
+- Le pagine del sito Eventi, Code e job e Attività pianificate, per chi non ha mai usato eventi,
+  code e cron, con esempi eseguibili.
 - **Il sito della documentazione**, in inglese (lingua predefinita) e in italiano (sotto `/it/`):
   <https://alessio-siciliano.github.io/remige/> (MkDocs Material). Una homepage, e le guide
   divise in sezioni: Per iniziare (installazione, il primo progetto, configurazione, struttura,

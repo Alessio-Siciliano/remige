@@ -88,6 +88,9 @@ Vedi [Moduli inclusi](../digging-deeper/modules.md#aggiungere-unimplementazione)
 | `StorageProvider` | `Storage` | [Storage](../digging-deeper/storage.md) |
 | `CacheProvider` | `Cache` | [Cache](../digging-deeper/cache.md) |
 | `LogProvider` | `logging.Logger` | [Log](../digging-deeper/logging.md) |
+| `EventsProvider` | `Events` e i comandi `event:list`, `make:event`, `make:listener` | [Eventi](../digging-deeper/events.md) |
+| `QueueProvider` | `Queue` e i comandi `queue:*`, `make:job` | [Code e job](../digging-deeper/queues.md) |
+| `ScheduleProvider` | `Schedule`, `Scheduler` e i comandi `schedule:*` | [Attività pianificate](../digging-deeper/scheduling.md) |
 
 `DEFAULT_PROVIDERS` li contiene tutti:
 

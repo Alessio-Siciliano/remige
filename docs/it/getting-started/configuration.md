@@ -91,6 +91,61 @@ if config.get_str("APP_ENV", "local") == "production":
     ...
 ```
 
+## Il fuso orario: la variabile `TZ`
+
+`TZ` **non** è un'impostazione di Remige: è una **variabile standard di Linux, macOS e degli
+altri sistemi Unix**, che dice in che fuso orario vive un processo. Ogni programma la legge da
+solo: il sistema, Python (`datetime.now()`, `time.localtime()`), gli orari nei log, e quindi
+anche lo [scheduler](../digging-deeper/scheduling.md), i cui orari sono quelli del server.
+
+```bash
+$ date
+Fri Dec 11 17:30:00 UTC 2026
+$ TZ=Europe/Rome date
+Fri Dec 11 18:30:00 CET 2026
+```
+
+Senza `TZ`, un programma usa il fuso del sistema. Sul tuo computer di solito è il tuo; nei
+**container** (Docker, Kubernetes, Cloud Run) è quasi sempre **UTC**, una o due ore indietro
+rispetto all'Italia. Per cambiarlo, imposta `TZ` dove parte il processo:
+
+=== "Dockerfile"
+
+    ```dockerfile
+    ENV TZ=Europe/Rome
+    ```
+
+=== "Kubernetes"
+
+    ```yaml
+    env:
+      - name: TZ
+        value: Europe/Rome
+    ```
+
+=== "systemd"
+
+    ```ini
+    [Service]
+    Environment=TZ=Europe/Rome
+    ```
+
+=== "Terminale"
+
+    ```bash
+    TZ=Europe/Rome remige schedule:work
+    ```
+
+- I nomi sono come `Europe/Rome`, `UTC`, `America/New_York`. Le immagini molto piccole possono
+  non avere l'elenco dei fusi: `pip install tzdata` lo aggiunge per Python.
+- `TZ` cambia l'ora di **tutto** il processo. Per cambiare solo gli orari dello scheduler c'è
+  `SCHEDULE_TIMEZONE`, un'impostazione di Remige.
+- Non cambia i dati già salvati: gli orari della coda sono secondi Unix, uguali in ogni fuso.
+  Il database ha una sua impostazione del fuso (su PostgreSQL, `timezone`).
+- Molti team tengono apposta i server in UTC e convertono solo quando mostrano gli orari alle
+  persone: si evitano sorprese con l'ora legale. Vanno bene tutte e due le scelte, basta
+  sapere quale hai fatto.
+
 ## Tutte le impostazioni
 
 ### Applicazione
@@ -115,7 +170,7 @@ if config.get_str("APP_ENV", "local") == "production":
 | `SCHEMA_PATH` | `database/schema` | dove `schema:dump` salva lo schema |
 | `IMPORTS_PATH` | `database/imports` | i file SQL da caricare (`db:import`, `schema:import --file`, `run_sql_file`) |
 | `EXPORTS_PATH` | `database/exports` | i file SQL scritti (`db:export`, `--output`) |
-| `STUBS_PATH` | `stubs` | i tuoi modelli per `make:migration` e `make:seeder` |
+| `STUBS_PATH` | `stubs` | i tuoi modelli per i comandi `make:*` |
 
 ### Mail
 
@@ -153,6 +208,35 @@ if config.get_str("APP_ENV", "local") == "production":
 | `LOG_FILE` | nessuno | il file; senza, scrive sullo standard error |
 | `LOG_FORMAT` | `%(asctime)s %(levelname)-8s %(name)s: %(message)s` | il formato di `logging` |
 
+### Eventi
+
+| Impostazione | Default | Cosa fa |
+|---|---|---|
+| `EVENTS_PATH` | `app/events` | la cartella di `make:event` |
+| `LISTENERS_PATH` | `app/listeners` | la cartella di `make:listener` |
+
+### Code
+
+| Impostazione | Default | Cosa fa |
+|---|---|---|
+| `QUEUE_DRIVER` | `sync` | `sync` (il job parte subito) o `database` (una tabella e `remige queue:work`) |
+| `QUEUE_NAME` | `default` | la coda dei job che non ne indicano una, e quella servita da `queue:work` |
+| `QUEUE_TABLE` | `jobs` | la tabella dei job |
+| `QUEUE_FAILED_TABLE` | `failed_jobs` | la tabella dei job falliti |
+| `QUEUE_RETRY_AFTER` | `90` | i secondi dopo i quali un job preso da un worker che non l'ha finito torna disponibile |
+| `JOBS_PATH` | `app/jobs` | la cartella di `make:job` |
+
+Vedi [Code e job](../digging-deeper/queues.md).
+
+### Scheduler
+
+| Impostazione | Default | Cosa fa |
+|---|---|---|
+| `SCHEDULE_TIMEZONE` | quello del server | il fuso degli orari delle attività, es. `Europe/Rome` |
+| `SCHEDULE_TABLE` | `schedule_locks` | la tabella dei lucchetti di `without_overlapping` (vuole il database) |
+
+Vedi [Attività pianificate](../digging-deeper/scheduling.md).
+
 ### La CLI
 
 | Variabile d'ambiente | Cosa fa |
@@ -186,4 +270,11 @@ CACHE_DRIVER=memory
 
 LOG_LEVEL=INFO
 # LOG_FILE=storage/logs/app.log
+
+# Coda: "sync" in sviluppo, "database" + remige queue:work in produzione
+QUEUE_DRIVER=sync
+# QUEUE_RETRY_AFTER=90
+
+# Scheduler: il fuso del server, se non indicato
+# SCHEDULE_TIMEZONE=Europe/Rome
 ```

@@ -1,0 +1,43 @@
+"""Il provider della coda: sceglie l'implementazione con ``QUEUE_DRIVER``."""
+
+from __future__ import annotations
+
+from ...application import Application
+from ...config import Config
+from ...exceptions import ConfigError
+from ...provider import ServiceProvider
+from .commands import QUEUE_COMMANDS
+from .queues import DatabaseQueue, Queue, SyncQueue
+
+
+class QueueProvider(ServiceProvider):
+    """Registra la :class:`Queue` scelta da ``QUEUE_DRIVER`` (singleton) e i comandi ``queue:*``."""
+
+    def register(self) -> None:
+        self.app.singleton(Queue, queue_from_config)
+
+    def boot(self) -> None:
+        # Crea subito la coda: un'impostazione sbagliata ferma l'avvio, non il primo job.
+        self.app.resolve(Queue)
+        self.app.console.add(*QUEUE_COMMANDS)
+
+
+def queue_from_config(config: Config, app: Application) -> Queue:
+    """Crea la :class:`Queue` indicata dalle impostazioni ``QUEUE_*``."""
+    driver = config.get_str("QUEUE_DRIVER", "sync").lower()
+    default_queue = config.get_str("QUEUE_NAME", "default")
+    if driver == "sync":
+        return SyncQueue(app, default_queue)
+    if driver == "database":
+        from ..database import Database
+
+        if not app.container.is_registered(Database):
+            raise ConfigError("QUEUE_DRIVER=database richiede il modulo database: aggiungi DatabaseProvider.")
+        return DatabaseQueue(
+            app.resolve(Database),
+            table=config.get_str("QUEUE_TABLE", "jobs"),
+            failed_table=config.get_str("QUEUE_FAILED_TABLE", "failed_jobs"),
+            retry_after=config.get_int("QUEUE_RETRY_AFTER", 90),
+            default_queue=default_queue,
+        )
+    raise ConfigError(f"QUEUE_DRIVER '{driver}' non valido. Ammessi: sync, database.")

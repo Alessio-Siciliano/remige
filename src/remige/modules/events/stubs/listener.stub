@@ -1,0 +1,14 @@
+"""Listener: {{ class }}."""
+
+{{ imports }}
+
+class {{ class }}:
+    # after_commit = True   # dentro @transactional: parte solo dopo il commit
+    # queued = True         # gira in coda, con `remige queue:work`
+
+    def __init__(self) -> None:
+        # le dipendenze si chiedono qui, come in ogni servizio
+        ...
+
+    def handle(self, event: {{ event }}) -> None:
+        ...

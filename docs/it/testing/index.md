@@ -90,6 +90,9 @@ def test_registrazione_manda_la_mail(app: Application) -> None:
 | Cache | `MemoryCache(clock=...)` | il tempo che passa, senza aspettare |
 | Log | `app.override(logging.Logger, logging.getLogger("test"))` + `caplog` | le righe scritte ([dettagli](../digging-deeper/logging.md#nei-test)) |
 | Database | `sqlite:///:memory:` | le righe, con `fetch_all` |
+| Eventi | `app.override(Events, FakeEvents())` | `assert_dispatched(...)` ([dettagli](../digging-deeper/events.md#10-nei-test-fakeevents)) |
+| Code | `app.override(Queue, FakeQueue())` | `assert_pushed(...)` ([dettagli](../digging-deeper/queues.md#9-nei-test-fakequeue)) |
+| Scheduler | `app.resolve(Schedule).due(datetime(...))` | quali attività partono a quell'ora ([dettagli](../digging-deeper/scheduling.md#9-nei-test)) |
 
 ## Il database nei test
 

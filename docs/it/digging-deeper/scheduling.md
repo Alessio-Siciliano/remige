@@ -1,0 +1,576 @@
+# Attività pianificate
+
+Certi lavori vanno fatti **a orari fissi**: un backup ogni notte alle 2, un report ogni lunedì
+alle 8, la pulizia delle sessioni scadute ogni 15 minuti. Il modo classico è il *crontab* del
+server, con una riga per ogni lavoro. Funziona, ma l'elenco sta sul server: non è nel
+repository, nessuno lo rivede, e si perde quando si cambia server.
+
+Con lo scheduler l'elenco sta **nel tuo codice**, in un provider:
+
+```python
+def schedule(self, schedule: Schedule) -> None:
+    schedule.command("db:export backup.sql").daily_at("02:00")
+    schedule.call(PulisciSessioniScadute).every_fifteen_minutes()
+    schedule.job(MandaReportSettimanale()).weekly_on("monday", "08:00")
+```
+
+e sul server c'è **una sola** riga, che non cambia mai: "ogni minuto, lancia
+`remige schedule:run`". Remige guarda l'elenco e fa partire quello che tocca in quel minuto.
+
+## Le parole, spiegate semplici
+
+| Parola | Cos'è |
+|---|---|
+| **attività** (*task*) | una cosa da fare a un certo orario: un comando `remige`, una classe, una funzione o un [job](queues.md) |
+| **schedule** ("programma") | l'elenco delle attività, ognuna con il suo orario. Lo scrivi nel metodo `schedule()` di un provider |
+| **frequenza** | quando parte un'attività: `daily_at("02:00")`, `every_fifteen_minutes()`, `weekly_on("monday", "08:00")`... |
+| **espressione cron** | la stessa cosa scritta nel formato classico di cron, cinque campi: `0 2 * * *` = "alle 02:00 ogni giorno" |
+| **`schedule:run`** | il comando che guarda l'orologio **una volta**, fa partire le attività di questo minuto ed esce |
+| **`schedule:work`** | il comando che **resta acceso** e fa quel controllo all'inizio di ogni minuto, da solo |
+
+## Un esempio completo
+
+Tre attività e qualche momento di un lunedì e di un martedì: per ogni momento, quali attività
+partono. Di solito questa domanda la fa `schedule:run` a ogni minuto; qui la facciamo noi, per
+vedere subito la risposta. Copia il codice in `app.py` e lancialo con `python app.py`.
+
+<!-- test: esegui e confronta -->
+```python title="app.py"
+from datetime import datetime
+
+from remige import Application, ScheduleProvider, ServiceProvider
+from remige.modules.schedule import Schedule
+
+
+class PulisciSessioniScadute:  # (1)!
+    def handle(self) -> None:
+        print("    sessioni scadute eliminate")
+
+
+def manda_report_settimanale() -> None:  # (2)!
+    print("    report settimanale inviato")
+
+
+def backup() -> None:
+    print("    backup fatto")
+
+
+class AppProvider(ServiceProvider):
+    def schedule(self, schedule: Schedule) -> None:  # (3)!
+        schedule.call(PulisciSessioniScadute).every_fifteen_minutes()
+        schedule.call(manda_report_settimanale).weekly_on("monday", "08:00")
+        schedule.call(backup).daily_at("02:00").name("backup notturno")  # (4)!
+
+
+app = Application(providers=[ScheduleProvider, AppProvider])
+schedule = app.resolve(Schedule)
+
+momenti = {
+    "lunedì 02:00": datetime(2026, 12, 14, 2, 0),
+    "lunedì 08:00": datetime(2026, 12, 14, 8, 0),
+    "lunedì 08:15": datetime(2026, 12, 14, 8, 15),
+    "lunedì 08:16": datetime(2026, 12, 14, 8, 16),
+    "martedì 08:00": datetime(2026, 12, 15, 8, 0),
+}
+for etichetta, momento in momenti.items():
+    da_fare = schedule.due(momento)  # (5)!
+    print(f"{etichetta}: {[task.title for task in da_fare] or 'niente da fare'}")
+    for task in da_fare:
+        task.run(app)  # (6)!
+```
+
+1.  Un'attività può essere una classe con un metodo `handle()`: la crea il container, quindi
+    può chiedere le sue dipendenze nel costruttore, come ogni servizio.
+2.  ... o una semplice funzione.
+3.  L'elenco delle attività: un metodo `schedule()` su uno qualsiasi dei tuoi provider. Remige
+    lo chiama all'avvio e gli passa lo `Schedule` da riempire.
+4.  `name()` è il nome mostrato nell'output e in `schedule:list`; senza, il nome della classe
+    o della funzione.
+5.  Le attività di quel minuto. In produzione è la domanda che `remige schedule:run` fa ogni
+    minuto, con l'ora vera.
+6.  Esegue l'attività, in uno scope suo.
+
+```text
+lunedì 02:00: ['PulisciSessioniScadute', 'backup notturno']
+    sessioni scadute eliminate
+    backup fatto
+lunedì 08:00: ['PulisciSessioniScadute', 'manda_report_settimanale']
+    sessioni scadute eliminate
+    report settimanale inviato
+lunedì 08:15: ['PulisciSessioniScadute']
+    sessioni scadute eliminate
+lunedì 08:16: niente da fare
+martedì 08:00: ['PulisciSessioniScadute']
+    sessioni scadute eliminate
+```
+
+## 1. Scrivere le attività
+
+Le attività si scrivono in un metodo `schedule(self, schedule)`, su uno qualsiasi dei tuoi
+provider. Più provider possono avere ognuno il suo: le attività si sommano. `ScheduleProvider`
+deve essere tra i provider (è in `DEFAULT_PROVIDERS`).
+
+```python title="providers/app_provider.py"
+from app.jobs.manda_report_settimanale import MandaReportSettimanale
+from app.tasks import PulisciSessioniScadute, avvisa_monitoraggio
+from remige import ServiceProvider
+from remige.modules.schedule import Schedule
+
+
+class AppProvider(ServiceProvider):
+    def schedule(self, schedule: Schedule) -> None:
+        # 1. un comando remige, con i suoi argomenti, come lo scriveresti tu
+        schedule.command("db:export backup.sql").daily_at("02:00")
+
+        # 2. una classe con handle(), o una funzione
+        schedule.call(PulisciSessioniScadute).every_fifteen_minutes()
+        schedule.call(avvisa_monitoraggio).every_five_minutes()
+
+        # 3. un job: non gira qui, va in coda e lo esegue un worker
+        schedule.job(MandaReportSettimanale(destinatari="team")).weekly_on("monday", "08:00")
+```
+
+| Metodo | Cosa esegue | Adatto a |
+|---|---|---|
+| `command("nome argomenti")` | un comando `remige`, tuo o incluso | cose che lanci anche a mano: backup, export, pulizie |
+| `call(Classe)` | `Classe(...).handle()`, creata dal container | lavori brevi scritti in Python |
+| `call(funzione)` | `funzione()` | cose piccolissime |
+| `job(Job(...), queue=None)` | mette il [job](queues.md) in coda | lavori **lunghi**: li esegue il worker, con i suoi tentativi |
+
+Una classe o una funzione può chiedere dipendenze come parametri, con il loro tipo, come un
+job:
+
+```python
+class PulisciSessioniScadute:
+    def __init__(self, db: Connection) -> None:
+        self.db = db
+
+    def handle(self) -> None:
+        self.db.table("sessions").where("expires_at", "<", int(time.time())).delete()
+        self.db.commit()
+
+
+def avvisa_monitoraggio(client: ClientMonitoraggio) -> None:
+    client.ping("mio-progetto")
+```
+
+!!! tip "Lavori lunghi: usa un job"
+
+    Le attività di un minuto girano **una dopo l'altra**. Un'attività che dura 20 minuti fa
+    aspettare quelle dopo. Se il lavoro è lungo, pianifica un **job**: lo scheduler lo mette
+    solo in coda (un millisecondo) e il resto lo fa un worker, che riprova se fallisce.
+
+## 2. Quando: le frequenze
+
+Senza una frequenza, un'attività parte **ogni minuto**.
+
+| Metodo | Quando |
+|---|---|
+| `every_minute()` | ogni minuto |
+| `every_two_minutes()`, `every_five_minutes()`, `every_ten_minutes()`, `every_fifteen_minutes()`, `every_thirty_minutes()` | ogni 2, 5, 10, 15, 30 minuti (alle :00, :15, :30, :45 per 15) |
+| `hourly()` | all'inizio di ogni ora |
+| `hourly_at(15)` | ogni ora alle :15 |
+| `every_two_hours()`, `every_six_hours()` | alle 00:00, 02:00, 04:00... / alle 00:00, 06:00, 12:00, 18:00 |
+| `daily()` | ogni giorno a mezzanotte |
+| `daily_at("02:30")` | ogni giorno alle 02:30 |
+| `twice_daily(1, 13)` | ogni giorno alle 01:00 e alle 13:00 |
+| `weekly()` | ogni domenica a mezzanotte |
+| `weekly_on("monday", "08:00")` | ogni lunedì alle 08:00 |
+| `monthly()` | il primo di ogni mese a mezzanotte |
+| `monthly_on(15, "03:00")` | il 15 di ogni mese alle 03:00 |
+| `yearly()` | il primo gennaio a mezzanotte |
+| `cron("*/10 8-18 * * 1-5")` | qualsiasi espressione cron (vedi sotto) |
+
+Per scegliere i **giorni della settimana**, combinali con un orario. I giorni si scrivono in
+inglese (`"monday"` o `"mon"`), come nelle espressioni cron:
+
+```python
+schedule.call(MandaPromemoria).weekdays().at("09:00")              # dal lunedì al venerdì alle 9
+schedule.call(Manutenzione).weekends().hourly()                    # ogni ora il sabato e la domenica
+schedule.call(Riunione).days("monday", "thursday").at("10:30")
+schedule.call(Fatture).mondays().at("07:00")                       # anche tuesdays() ... sundays()
+```
+
+!!! warning "Un giorno senza orario vuol dire ogni minuto di quel giorno"
+
+    `mondays()` da solo vuol dire "il lunedì", **ogni minuto**. Aggiungi sempre un orario
+    (`at("08:00")`) o una frequenza (`hourly()`), oppure usa `weekly_on("monday", "08:00")`.
+
+### Le espressioni cron
+
+Quando i metodi non bastano, `cron()` accetta i cinque campi classici:
+
+```text
+┌──────── minuto               (0-59)
+│ ┌────── ora                  (0-23)
+│ │ ┌──── giorno del mese      (1-31)
+│ │ │ ┌── mese                 (1-12, o jan-dec)
+│ │ │ │ ┌ giorno della settimana (0-7, o sun-sat; 0 e 7 sono tutti e due domenica)
+* * * * *
+```
+
+| In un campo | Vuol dire | Esempio | Quando |
+|---|---|---|---|
+| `*` | tutti i valori | `* * * * *` | ogni minuto |
+| un numero | quel valore | `30 2 * * *` | alle 02:30 ogni giorno |
+| `a-b` | da a fino a b | `0 9-18 * * *` | ogni ora dalle 9 alle 18 |
+| `a,b` | a e b | `0 8,20 * * *` | alle 08:00 e alle 20:00 |
+| `*/n` | ogni n | `*/10 * * * *` | ogni 10 minuti |
+| `a-b/n` | ogni n, da a fino a b | `0 8-18/2 * * mon-fri` | ogni 2 ore dalle 8 alle 18, nei giorni feriali |
+
+Sono accettati anche `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`. Un'espressione
+sbagliata ferma l'applicazione all'avvio, con un messaggio che indica il campo sbagliato: mai
+alle 2 di notte.
+
+## 3. Solo a volte: le condizioni
+
+```python
+schedule.call(SincronizzaOrdini).every_five_minutes().between("08:00", "20:00")  # solo in quella fascia
+schedule.call(PuliziaNotturna).hourly().between("22:00", "06:00")                # anche a cavallo della mezzanotte
+schedule.command("db:export backup.sql").daily_at("02:00").environments("production")
+schedule.call(MandaNewsletter).daily_at("10:00").when(lambda: newsletter_attiva())
+```
+
+| Metodo | L'attività parte solo se |
+|---|---|
+| `between("08:00", "20:00")` | l'ora è in quella fascia (estremi compresi) |
+| `environments("production", ...)` | `APP_ENV` è uno di questi: in sviluppo il backup non parte |
+| `when(funzione)` | `funzione()` restituisce `True`; viene chiamata solo quando è l'ora |
+
+## 4. Il fuso orario
+
+Gli orari sono quelli **del server** su cui gira lo scheduler: `daily_at("02:00")` vuol dire
+le 02:00 dell'orologio del server.
+
+!!! info "I server nel cloud sono spesso in UTC"
+
+    I container (Docker, Kubernetes, Cloud Run) di solito hanno l'orologio in **UTC**, una o
+    due ore indietro rispetto all'Italia. Lì `daily_at("02:00")` parte alle 03:00 o alle 04:00
+    italiane. Tre modi per scegliere il fuso, dal più ampio al più ristretto:
+
+    1. **`TZ`, la variabile del sistema.** `TZ` non è un'impostazione di Remige: è la
+       **variabile standard dei sistemi Linux e Unix** che ogni programma legge (Python, i
+       log, `date`...) per sapere in che fuso si trova. `TZ=Europe/Rome` nell'ambiente del
+       container (`ENV TZ=Europe/Rome` nel Dockerfile, o nel deployment di Kubernetes) mette
+       tutto il processo sull'ora italiana, scheduler compreso
+       ([di più su `TZ`](../getting-started/configuration.md#il-fuso-orario-la-variabile-tz)).
+    2. **`SCHEDULE_TIMEZONE=Europe/Rome`**, un'impostazione di Remige: solo gli orari dello
+       scheduler usano quel fuso, il resto del processo non cambia.
+    3. **`.timezone("Europe/Rome")`** su una singola attività.
+
+```python
+schedule.call(MandaReport).daily_at("08:00").timezone("Europe/Rome")    # le 8 in Italia
+schedule.call(SincronizzaConTokyo).daily_at("09:00").timezone("Asia/Tokyo")  # le 9 a Tokyo
+```
+
+I fusi si scrivono come `Europe/Rome`, `UTC`, `America/New_York`. Se il sistema non ha
+l'elenco dei fusi (certe immagini molto piccole), `pip install tzdata` lo aggiunge.
+
+!!! warning "L'ora legale"
+
+    Nei fusi con l'ora legale, l'ora tra le 02:00 e le 03:00 in primavera salta e in autunno
+    capita due volte: un'attività alle `02:30` il primo giorno non parte e il secondo parte due
+    volte. Per le attività giornaliere scegli un orario fuori da quell'ora (`01:30`, `03:30`),
+    o usa UTC.
+
+## 5. Mai due volte insieme: `without_overlapping`
+
+`without_overlapping()` vuol dire: **mai due esecuzioni di questa attività insieme, da nessuna
+parte**. Né sullo stesso server, né su server diversi, né tra un minuto e l'altro. Copre due
+situazioni:
+
+1. **L'attività dura più del suo intervallo.** Un'attività ogni 5 minuti che una volta ne
+   impiega 7: al giro dopo la precedente è ancora in corso, e ne girerebbero due copie insieme
+   (due sincronizzazioni contemporanee possono duplicare gli ordini).
+2. **Più copie dell'applicazione.** Con 3 server (o 3 pod di Kubernetes), ognuno con il suo
+   scheduler, ogni attività partirebbe 3 volte.
+
+Un esempio con tutte e due. "Sincronizza ordini" parte ogni 5 minuti, su 3 server, e a volte
+dura 7 minuti:
+
+```text
+10:00  il server 1, 2 e 3 vogliono farla partire
+       → la prende per primo il server 1; il 2 e il 3 la trovano presa e la saltano
+10:05  il server 1 è ancora al lavoro (finirà alle 10:07)
+       → nessuno la fa partire: il giro di prima non ha finito
+10:10  la sincronizzazione delle 10:00 è finita → riparte, su un server solo
+```
+
+```python
+schedule.call(SincronizzaOrdini).every_five_minutes().without_overlapping()
+```
+
+Come funziona: prima di partire, l'attività prende un **lucchetto**, una riga in una tabella
+del database che dice "questa è mia". Chi trova il lucchetto preso salta l'attività. Quando
+l'attività finisce, il lucchetto resta preso **fino alla fine di quel minuto**: così un server
+che arriva qualche secondo dopo non rifà un'attività che un altro server ha appena finito.
+
+!!! info "Perché il lucchetto resta chiuso fino al minuto successivo"
+
+    La soluzione più semplice sarebbe liberare il lucchetto appena l'attività finisce. Ma con
+    un'attività **molto veloce** resterebbe un buco. I server non partono mai esattamente
+    nello stesso istante: uno è indietro di qualche centinaio di millisecondi, perché è più
+    carico o perché il suo orologio è un po' sfasato.
+
+    ```text
+    senza la regola (lucchetto liberato a fine attività):
+    10:00:00.000  il server 1 prende il lucchetto ed esegue l'attività
+    10:00:00.050  il server 1 finisce e libera il lucchetto
+    10:00:00.200  il server 2 arriva in ritardo, trova il lucchetto libero → la esegue DI NUOVO  ✗
+
+    con la regola (lucchetto tenuto fino alla fine del minuto):
+    10:00:00.000  il server 1 prende il lucchetto ed esegue l'attività
+    10:00:00.050  il server 1 finisce: il lucchetto resta chiuso fino alle 10:00:59
+    10:00:00.200  il server 2 arriva in ritardo, trova il lucchetto preso → la salta  ✓
+    10:01:00.000  il lucchetto è libero: il giro delle 10:01 può partire, su un server solo
+    ```
+
+    Quindi, quando l'attività finisce, Remige non cancella il lucchetto: lo fa scadere alla
+    fine del minuto a cui l'attività appartiene (`10:00:59`). Al minuto dopo è di nuovo libero
+    e il giro successivo parte normalmente. Se l'attività finisce **dopo** il suo minuto
+    (un'attività lunga), non c'è niente da aspettare: il lucchetto viene liberato subito.
+
+| Il server 1 ha avviato l'attività, poi... | Risultato |
+|---|---|
+| il server 2 prova nello stesso minuto, mentre è in corso | saltata |
+| il server 3 prova al minuto dopo (l'attività è ancora in corso) | saltata |
+| lo stesso server 1 ci riprova mentre è in corso (es. cron **e** `schedule:work`) | saltata |
+| l'attività è finita, qualcuno riprova nello **stesso** minuto | saltata: in questo minuto è già stata fatta |
+| l'attività è finita, arriva il minuto dopo | parte, su un server solo |
+
+Il lucchetto si riconosce da **cosa** fa l'attività e **quando** (`db:export backup.sql` alle
+`0 2 * * *`): con lo stesso codice, è lo stesso su ogni server. Due conseguenze:
+
+- durante un deploy che **cambia** l'orario di un'attività, la versione vecchia e quella nuova
+  sono per qualche minuto due attività diverse. Fai il deploy fuori dall'orario
+  dell'attività, o ferma prima lo scheduler vecchio;
+- l'unico caso in cui il lucchetto si libera mentre l'attività è ancora in corso è dopo
+  `expires_after` minuti (default 1440, un giorno), la rete di sicurezza per un server
+  caduto. Tienilo più lungo dell'esecuzione più lunga dell'attività:
+  `without_overlapping(expires_after=180)` per un'attività che non dura mai più di 3 ore.
+
+**Vuole un database.** Il lucchetto deve stare in un posto comune a tutti i server: il database.
+Remige ha già tutto pronto; collegato il database, basta creare la tabella, una volta sola:
+
+```text
+$ remige schedule:table
+Creato: database/migrations/2026_12_11_175352_create_schedule_locks_table.py
+Ora: remige migrate
+$ remige migrate
+Eseguita: 2026_12_11_175352_create_schedule_locks_table
+```
+
+- Le attività **senza** `without_overlapping()` non hanno bisogno del database.
+- Se la usi senza il modulo database, l'applicazione si ferma all'avvio e dice cosa fare:
+  aggiungere `DatabaseProvider`, poi `schedule:table` e `migrate`.
+- Se manca la tabella, l'attività fallisce con le stesse istruzioni, e le altre vanno avanti.
+
+## 6. Far girare lo scheduler: `schedule:run` o `schedule:work`
+
+Questa è la parte che confonde di più, quindi andiamo passo passo.
+
+**Remige non si sveglia da solo.** L'elenco delle attività è solo un elenco: qualcuno deve
+guardare l'orologio **ogni minuto** e chiedere "cosa tocca adesso?". `remige schedule:run` è
+quella domanda: parte, guarda l'ora, esegue le attività di questo minuto ed **esce**.
+
+```text
+$ remige schedule:run          # lanciato alle 08:00
+2026-12-14 08:00:00  PulisciSessioniScadute                   in corso
+2026-12-14 08:00:00  PulisciSessioniScadute                   fatta (12 ms)
+2026-12-14 08:00:00  manda_report_settimanale                 in corso
+2026-12-14 08:00:00  manda_report_settimanale                 fatta (340 ms)
+$ remige schedule:run          # rilanciato alle 08:01
+Nessuna attività da eseguire alle 08:01.
+```
+
+Quindi qualcuno deve **lanciare `schedule:run` ogni minuto**. Chi lo fa dipende da dove sta
+l'applicazione:
+
+=== "Un server con cron (VM, VPS)"
+
+    I server Linux hanno **cron**, il programma di sistema che lancia comandi a orari fissi.
+    Basta una riga nel crontab (`crontab -e` per modificarlo):
+
+    ```text
+    * * * * *  cd /srv/mio-progetto && .venv/bin/remige schedule:run >> storage/logs/schedule.log 2>&1
+    ```
+
+    I cinque `*` vogliono dire "ogni minuto": cron lancia `schedule:run`, che esegue quello che
+    tocca ed esce. Questa riga non cambia mai: le attività nuove vanno nel codice.
+
+=== "Kubernetes (GKE)"
+
+    Un **CronJob** è il cron di Kubernetes: ogni minuto avvia un container che lancia
+    `schedule:run` e si ferma.
+
+    ```yaml title="scheduler.yaml"
+    apiVersion: batch/v1
+    kind: CronJob
+    metadata:
+      name: scheduler
+    spec:
+      schedule: "* * * * *"
+      concurrencyPolicy: Allow
+      jobTemplate:
+        spec:
+          template:
+            spec:
+              restartPolicy: Never
+              containers:
+                - name: scheduler
+                  image: registry.example.com/mio-progetto:1.4.0
+                  command: ["remige", "schedule:run"]
+                  envFrom:
+                    - secretRef: {name: mio-progetto-env}
+    ```
+
+    `schedule:run` esce con codice 1 se un'attività fallisce, così Kubernetes segna quel giro
+    come fallito.
+
+=== "Docker Compose, o dove non c'è cron"
+
+    Un container di solito fa girare un solo programma (il server web, per esempio) e **non ha
+    cron**. Qui serve `schedule:work`: un processo che **resta acceso e fa da cron**. Dorme
+    fino all'inizio del minuto dopo, fa esattamente quello che farebbe `schedule:run`, torna a
+    dormire, e così via.
+
+    ```yaml title="compose.yaml"
+    services:
+      web:
+        build: .
+        command: uvicorn main:api --host 0.0.0.0 --port 8000
+      worker:
+        build: .
+        command: remige queue:work
+      scheduler:
+        build: .                          # la stessa immagine
+        command: remige schedule:work     # al posto di cron
+        restart: unless-stopped
+    ```
+
+=== "In sviluppo"
+
+    Apri un terminale e lascia acceso `schedule:work`: vedi partire le attività, minuto per
+    minuto, senza toccare il crontab.
+
+    ```text
+    $ remige schedule:work
+    Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.
+    2026-12-14 10:15:00  PulisciSessioniScadute                   in corso
+    2026-12-14 10:15:00  PulisciSessioniScadute                   fatta (9 ms)
+    ^C
+    Arresto richiesto: aspetto le attività in corso.
+    Scheduler fermato.
+    ```
+
+Cosa fa `schedule:work`, minuto per minuto:
+
+```text
+10:14:37  parte, aspetta il minuto successivo
+10:15:00  esegue le attività delle 10:15 (in background)  → torna ad aspettare
+10:16:00  esegue le attività delle 10:16                  → torna ad aspettare
+   ...
+Ctrl+C    smette di lanciare minuti nuovi, aspetta che finiscano le attività in corso, esce
+```
+
+- Ogni minuto gira in background (in un thread suo): un'attività che dura 3 minuti non gli
+  fa saltare i minuti dopo. Per non far ripartire quella stessa attività mentre è ancora in
+  corso, usa `without_overlapping()`.
+- `Ctrl+C` o `SIGTERM` (quello che mandano Docker e Kubernetes per fermare un container) non
+  interrompono le attività a metà: aspetta che finiscano.
+- Come il worker della coda, riavvialo a ogni deploy: carica il tuo codice all'avvio.
+
+| Dove | Chi fa girare lo scheduler | Comando |
+|---|---|---|
+| un server con cron | una riga nel crontab, ogni minuto | `schedule:run` |
+| Kubernetes / GKE | un CronJob, ogni minuto | `schedule:run` |
+| Docker Compose, un PaaS senza cron | un servizio che resta acceso | `schedule:work` |
+| il tuo computer, mentre sviluppi | un terminale | `schedule:work` |
+
+!!! danger "O l'uno o l'altro, mai tutti e due"
+
+    Se cron lancia `schedule:run` **e** è acceso anche `schedule:work`, ogni attività parte due
+    volte. Lo stesso succede con 3 repliche di un container che fanno girare ognuna
+    `schedule:work`: ogni attività parte 3 volte. Fai girare lo scheduler in **un solo** posto,
+    oppure usa `without_overlapping()` sulle attività.
+
+!!! tip "Cloud Run"
+
+    Cloud Run non ha cron e ferma i container inattivi. Se usi già **Cloud Scheduler** con un
+    job per ogni attività, puoi continuare così (ogni job può lanciare il suo comando, es.
+    `remige db:export backup.sql`). Altrimenti un job di Cloud Scheduler può avviare ogni
+    minuto un Cloud Run job con `remige schedule:run`, così l'elenco resta nel codice.
+
+## 7. Vedere l'elenco: `schedule:list`
+
+```text
+$ remige schedule:list
+Quando        Prossima          Attività
+0 2 * * *     2026-12-15 02:00  backup notturno   (solo production)
+*/15 * * * *  2026-12-14 10:30  PulisciSessioniScadute
+0 8 * * 1     2026-12-21 08:00  MandaReportSettimanale   (Europe/Rome)
+*/5 * * * *   2026-12-14 10:20  SincronizzaOrdini   (tra le 08:00 e le 20:00, without_overlapping)
+```
+
+Per ogni attività: quando (come espressione cron), la prossima esecuzione e le opzioni. Comodo
+per controllare che `weekdays().at("09:00")` voglia dire quello che pensi.
+
+## 8. Output, errori e log
+
+Per ogni attività `schedule:run` scrive una riga quando parte e una quando finisce:
+
+| Stato | Vuol dire |
+|---|---|
+| `in corso` | è partita |
+| `fatta (12 ms)` | è finita, in quel tempo |
+| `FALLITA (40 ms): messaggio` | ha sollevato un'eccezione (scritta anche nel log, logger `remige.schedule`, con il traceback) |
+| `saltata (già in corso, o già fatta in questo minuto)` | `without_overlapping`: l'attività è in corso qui o su un altro server, o un altro server l'ha appena fatta |
+
+Un'attività fallita non ferma le altre. `schedule:run` esce con codice 1 se almeno un'attività è
+fallita, altrimenti 0. Un'attività saltata perché il server era spento (nessuno ha lanciato
+`schedule:run` alle 02:00) **non** viene recuperata dopo: come cron, lo scheduler guarda solo
+il minuto attuale.
+
+## 9. Nei test
+
+Lo `Schedule` si può chiedere anche nei test: "lunedì alle 8 cosa parte?" si controlla senza
+aspettare lunedì.
+
+```python
+from datetime import datetime
+
+from remige.modules.schedule import Schedule
+
+
+def test_il_report_parte_il_lunedi_mattina(app: Application) -> None:
+    schedule = app.resolve(Schedule)
+    lunedi_8 = datetime(2026, 12, 14, 8, 0)
+
+    titoli = [task.title for task in schedule.due(lunedi_8)]
+    assert "MandaReportSettimanale" in titoli
+    assert "MandaReportSettimanale" not in [task.title for task in schedule.due(lunedi_8.replace(hour=9))]
+
+
+def test_il_backup_parte_solo_in_produzione() -> None:
+    app = Application(providers=[ScheduleProvider, AppProvider], config=Config({"APP_ENV": "local"}))
+    assert app.resolve(Schedule).due(datetime(2026, 12, 14, 2, 0)) == []
+```
+
+Per testare **cosa** fa un'attività, chiama direttamente la sua classe o funzione, con
+dipendenze finte, come per ogni altra classe.
+
+## Impostazioni
+
+| Impostazione | Default | Cosa fa |
+|---|---|---|
+| `SCHEDULE_TIMEZONE` | quello del server | il fuso degli orari delle attività, es. `Europe/Rome` |
+| `SCHEDULE_TABLE` | `schedule_locks` | la tabella dei lucchetti di `without_overlapping` |
+
+## Comandi
+
+| Comando | Cosa fa |
+|---|---|
+| `remige schedule:run` | esegue le attività di questo minuto ed esce (da lanciare ogni minuto) |
+| `remige schedule:work` | resta acceso e lancia le attività all'inizio di ogni minuto (al posto di cron) |
+| `remige schedule:list` | elenca le attività, con il loro orario e la prossima esecuzione |
+| `remige schedule:table [--path CARTELLA]` | crea la migrazione della tabella dei lucchetti |

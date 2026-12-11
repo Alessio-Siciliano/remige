@@ -1,7 +1,7 @@
 # Included modules
 
 Remige includes the services almost every application needs: database, mail, storage, zip
-archives, cache and logging. They use only Python's standard library, so they add no
+archives, cache, logging, events, queues and the scheduler. They use only Python's standard library, so they add no
 dependencies, and they are loaded only when you use them.
 
 ## The same shape for all
@@ -21,6 +21,9 @@ Every module has:
 | `remige.modules.archive` | `ZipArchiver` | zip files in the storage | [Storage](storage.md#zip-archives) |
 | `remige.modules.cache` | `Cache` | `MemoryCache` | [Cache](cache.md) |
 | `remige.modules.log` | `logging.Logger` | standard error or file | [Logging](logging.md) |
+| `remige.modules.events` | `Events` | `Events`, `FakeEvents` | [Events](events.md) |
+| `remige.modules.queue` | `Queue` | `SyncQueue`, `DatabaseQueue`, `FakeQueue` (`QUEUE_DRIVER`) | [Queues and jobs](queues.md) |
+| `remige.modules.schedule` | `Schedule` | the tasks of the providers' `schedule()` method, run by `schedule:run` | [Task scheduling](scheduling.md) |
 
 ## Activating them
 

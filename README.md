@@ -250,6 +250,9 @@ app = Application(providers=DEFAULT_PROVIDERS)
 | `remige.modules.archive` | `ZipArchiver` | zip files in storage, protected against *zip slip* and *zip bombs* |
 | `remige.modules.cache` | `Cache` | in-memory with expiry (`CACHE_DRIVER`, `CACHE_TTL`) |
 | `remige.modules.log` | `logging.Logger` | standard error or file (`LOG_LEVEL`, `LOG_FILE`) |
+| `remige.modules.events` | `Events` | events and listeners, also after the commit or in the queue; `FakeEvents` for tests |
+| `remige.modules.queue` | `Queue` | jobs run at once or by `remige queue:work` (`QUEUE_DRIVER`); `FakeQueue` for tests |
+| `remige.modules.schedule` | `Schedule` | scheduled tasks in the code, run by `remige schedule:run` every minute or `remige schedule:work` |
 
 Every module is an interface: to use Redis, S3 or another SQL database, register your own
 implementation and your services stay unchanged. NoSQL databases (MongoDB, ...) do not go
@@ -531,7 +534,7 @@ with app.override(Mailer, FakeMailer()), app.scope():
 - [x] **Type-based autowiring**: dependencies resolved from constructor annotations.
 - [x] **ASGI integration**: middleware that opens a scope for every HTTP request.
 - [x] **`argparse` per command**: typed options and arguments in the CLI.
-- [x] **Built-in modules**: database, mail, storage, zip, cache, log.
+- [x] **Built-in modules**: database, mail, storage, zip, cache, log, events, queue, scheduler.
 - [x] **PostgreSQL driver** as an extra: `pip install "remige[postgres]"`.
 - [x] **Migrations**, with batches, rollback, `--pretend` and `schema:dump`.
 - [x] **Seeders**: `remige db:seed`, also after `migrate --seed`.
@@ -542,8 +545,13 @@ with app.override(Mailer, FakeMailer()), app.scope():
   constraints in Python, for SQLite and PostgreSQL.
 - [x] **Query builder**: `db.table("users").where(...).get()`, sync and async, with pagination
   and rows as objects (`into(User)`).
-- [ ] **Events and listeners**, **queues and jobs** (`remige queue:work`) and the **scheduler**
-  (`remige schedule:run`).
+- [x] **Events and listeners**: `events.dispatch(UserRegistered(...))`, listeners linked in a
+  provider's `listen` dictionary, also after the commit (`after_commit`) or in the queue
+  (`queued`).
+- [x] **Queues and jobs**: `queue.push(SendInvoice(order_id=7))`, run by `remige queue:work`,
+  with attempts, backoff and failed jobs.
+- [x] **Scheduler**: tasks at fixed times written in a provider's `schedule()` method, run by
+  `remige schedule:run` (cron, Kubernetes CronJob) or `remige schedule:work`.
 - [ ] **Schema builder dialects** for MySQL/MariaDB, then SQL Server.
 - [ ] **More optional drivers**: Redis for the cache, MySQL, ...
 - [ ] **Async factories**: services created with `await` (e.g. `asyncpg.connect()`).

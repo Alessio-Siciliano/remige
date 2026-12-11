@@ -1,0 +1,30 @@
+"""Migrazione: le tabelle della coda (remige queue:table)."""
+
+from remige.modules.database import Connection, Migration
+
+
+class CreateJobsTable(Migration):
+    def up(self, db: Connection) -> None:
+        # i job in attesa: QUEUE_DRIVER=database, eseguiti da `remige queue:work`
+        with self.schema.create("{{ table }}") as table:
+            table.big_increments("id")
+            table.string("queue").index()
+            table.long_text("payload")
+            table.integer("attempts").default(0)
+            table.big_integer("reserved_at").nullable()
+            table.big_integer("available_at")
+            table.big_integer("created_at")
+
+        # i job falliti dopo l'ultimo tentativo: `remige queue:failed`, `queue:retry`
+        with self.schema.create("{{ failed_table }}") as table:
+            table.big_increments("id")
+            table.string("queue")
+            table.long_text("payload")
+            table.long_text("exception")
+            table.big_integer("failed_at")
+
+    def down(self, db: Connection) -> None:
+        with self.schema.table("{{ failed_table }}") as table:
+            table.drop_if_exists()
+        with self.schema.table("{{ table }}") as table:
+            table.drop_if_exists()

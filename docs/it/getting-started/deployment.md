@@ -117,12 +117,46 @@ CMD ["sh", "-c", "remige migrate --force && uvicorn main:api --host 0.0.0.0 --po
     Con più repliche del container, esegui le migrazioni **una volta** (un job di deploy, o un
     container dedicato) invece che all'avvio di ogni replica.
 
+## Il worker della coda
+
+Con `QUEUE_DRIVER=database` la [coda](../digging-deeper/queues.md) vuole un worker acceso
+accanto al server web: la stessa immagine, un altro comando.
+
+```text
+remige queue:work --queue mail,default --max-time 3600
+```
+
+- riavvialo a ogni deploy, dopo le migrazioni: carica il codice solo all'avvio;
+- dagli un periodo di grazia allo stop più lungo del tuo job più lento: con `SIGTERM` finisce
+  il job in corso prima di uscire;
+- con PostgreSQL puoi avviarne più repliche; con SQLite, una.
+
+Configurazioni pronte per Docker Compose, Kubernetes e systemd sono in
+[Code e job](../digging-deeper/queues.md#8-il-worker-in-produzione).
+
+## Lo scheduler
+
+Se l'applicazione ha delle [attività pianificate](../digging-deeper/scheduling.md), qualcuno deve
+lanciare `remige schedule:run` ogni minuto: una riga nel crontab, un CronJob di Kubernetes, o un
+container con `remige schedule:work`. Uno **solo** di questi, altrimenti ogni attività parte più
+volte (oppure usa `without_overlapping()`).
+
+```text
+* * * * *  cd /srv/mio-progetto && .venv/bin/remige schedule:run
+```
+
+L'orologio dei container di solito è in UTC: imposta `TZ` o `SCHEDULE_TIMEZONE` se gli orari
+sono pensati in un altro fuso ([dettagli](../digging-deeper/scheduling.md#4-il-fuso-orario)).
+
 ## Lista di controllo
 
 - [ ] `APP_ENV=production`
+- [ ] il fuso orario che vuoi: i container sono in UTC se non imposti [`TZ`](configuration.md#il-fuso-orario-la-variabile-tz)
 - [ ] le impostazioni dalle variabili d'ambiente, nessun `.env` nel repository
 - [ ] `remige migrate --force` a ogni deploy, prima del riavvio
 - [ ] `MAIL_DRIVER=smtp`, con STARTTLS o SSL
 - [ ] `STORAGE_ROOT` e `LOG_FILE` su un disco che sopravvive ai deploy
 - [ ] `DB_POOL=true` con PostgreSQL, e `worker × DB_POOL_MAX` sotto `max_connections`
 - [ ] `database/exports/` e `storage/` fuori da git
+- [ ] con `QUEUE_DRIVER=database`: `remige queue:work` acceso, e riavviato a ogni deploy
+- [ ] con attività pianificate: `schedule:run` ogni minuto **oppure** `schedule:work`, in un posto solo

@@ -37,6 +37,33 @@ class Scope:
         self._instances: dict[type[Any], Any] = {}
         #: profondità delle transazioni aperte da ``@transactional``, per connessione.
         self.transaction_depth: dict[object, int] = {}
+        # le azioni rimandate a dopo il commit (listener ``after_commit``, job in coda)
+        self._after_commit: list[Callable[[], Any]] = []
+
+    @property
+    def in_transaction(self) -> bool:
+        """``True`` dentro un metodo ``@transactional`` (di qualsiasi connessione)."""
+        return bool(self.transaction_depth)
+
+    def after_commit(self, callback: Callable[[], Any]) -> None:
+        """Esegue ``callback`` dopo il commit della transazione in corso; con il rollback la scarta.
+
+        Fuori da una transazione la esegue subito. La usano i listener ``after_commit`` e la
+        coda: una mail o un job non partono per dati che il rollback ha annullato.
+        """
+        if self.in_transaction:
+            self._after_commit.append(callback)
+        else:
+            callback()
+
+    def take_after_commit(self) -> list[Callable[[], Any]]:
+        """Le azioni in attesa del commit, tolte dallo scope (le esegue ``@transactional``)."""
+        callbacks, self._after_commit = self._after_commit, []
+        return callbacks
+
+    def discard_after_commit(self) -> None:
+        """Scarta le azioni in attesa: la transazione è finita con un rollback."""
+        self._after_commit.clear()
 
     def get_or_create(self, key: type[Any], factory: Callable[[], Any]) -> Any:
         """Restituisce l'istanza ``scoped`` del servizio, creandola alla prima richiesta."""

@@ -91,6 +91,9 @@ def test_sign_up_sends_the_email(app: Application) -> None:
 | Cache | `MemoryCache(clock=...)` | time passing, without waiting |
 | Log | `app.override(logging.Logger, logging.getLogger("test"))` + `caplog` | the lines written ([details](../digging-deeper/logging.md#in-tests)) |
 | Database | `sqlite:///:memory:` | the rows, with `fetch_all` |
+| Events | `app.override(Events, FakeEvents())` | `assert_dispatched(...)` ([details](../digging-deeper/events.md#10-in-tests-fakeevents)) |
+| Queue | `app.override(Queue, FakeQueue())` | `assert_pushed(...)` ([details](../digging-deeper/queues.md#9-in-tests-fakequeue)) |
+| Scheduler | `app.resolve(Schedule).due(datetime(...))` | which tasks run at that time ([details](../digging-deeper/scheduling.md#9-in-tests)) |
 
 ## The database in tests
 

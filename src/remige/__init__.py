@@ -61,8 +61,11 @@ if TYPE_CHECKING:
         DEFAULT_PROVIDERS,
         CacheProvider,
         DatabaseProvider,
+        EventsProvider,
         LogProvider,
         MailProvider,
+        QueueProvider,
+        ScheduleProvider,
         StorageProvider,
     )
 
@@ -75,6 +78,9 @@ _FROM_MODULES = frozenset(
         "StorageProvider",
         "CacheProvider",
         "LogProvider",
+        "EventsProvider",
+        "QueueProvider",
+        "ScheduleProvider",
     }
 )
 
@@ -93,7 +99,7 @@ def __dir__() -> list[str]:
     return sorted([*globals(), *_FROM_MODULES])
 
 
-__version__ = "0.1.0a3"
+__version__ = "0.1.0a4"
 
 __all__ = [
     "Application",
@@ -104,6 +110,9 @@ __all__ = [
     "StorageProvider",
     "CacheProvider",
     "LogProvider",
+    "EventsProvider",
+    "QueueProvider",
+    "ScheduleProvider",
     "Command",
     "ConsoleApp",
     "Container",

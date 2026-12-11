@@ -7,7 +7,7 @@ from collections.abc import Awaitable
 
 import pytest
 
-from remige import Application, NoActiveScopeError, ScopeMismatchError, transactional
+from remige import Application, NoActiveScopeError, ScopeMismatchError, get_active_scope, transactional
 
 from .helpers import FakeResource
 
@@ -189,3 +189,53 @@ def test_commit_che_restituisce_un_future_in_metodo_sync(app_db: Application) ->
     app_db.scoped(CommitCheRestituisceFuture)
     with app_db.scope(), pytest.raises(TypeError):
         app_db.resolve(ServizioCommitFuture).esegui()
+
+
+# -- azioni dopo il commit (listener after_commit, job in coda) ------------------------------
+
+
+class Registro(FakeResource):
+    """Una seconda connessione, per le transazioni annidate su due risorse."""
+
+
+class DueRisorse:
+    def __init__(self, db: Connessione, registro: Registro) -> None:
+        self.db = db
+        self.registro = registro
+        self.fatto: list[str] = []
+
+    @transactional(Connessione)
+    def esterna(self) -> None:
+        self.interna()
+        assert self.fatto == []  # la transazione esterna è ancora aperta
+
+    @transactional(Registro)
+    def interna(self) -> None:
+        get_active_scope().after_commit(lambda: self.fatto.append("dopo"))
+
+    @transactional(Connessione)
+    async def esterna_async(self) -> None:
+        await self.interna_async()
+        assert self.fatto == []
+
+    @transactional(Registro)
+    async def interna_async(self) -> None:
+        get_active_scope().after_commit(lambda: self.fatto.append("dopo async"))
+
+
+def test_after_commit_aspetta_la_transazione_piu_esterna(app_db: Application) -> None:
+    app_db.scoped(Registro)
+    with app_db.scope():
+        servizio = app_db.resolve(DueRisorse)
+        servizio.esterna()
+        assert servizio.fatto == ["dopo"]
+        get_active_scope().after_commit(lambda: servizio.fatto.append("subito"))  # fuori: subito
+        assert servizio.fatto == ["dopo", "subito"]
+
+
+async def test_after_commit_async_con_azioni_sincrone(app_db: Application) -> None:
+    app_db.scoped(Registro)
+    async with app_db.scope_async():
+        servizio = app_db.resolve(DueRisorse)
+        await servizio.esterna_async()
+        assert servizio.fatto == ["dopo async"]

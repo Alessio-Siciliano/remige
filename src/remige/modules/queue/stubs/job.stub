@@ -1,0 +1,18 @@
+"""Job: {{ class }}."""
+
+from dataclasses import dataclass
+
+from remige.modules.queue import Job
+
+
+@dataclass
+class {{ class }}(Job):
+    # I dati del lavoro, salvati in coda: tipi semplici (id, testi, numeri, date).
+    # utente_id: int
+
+    # tries = 3      # quante volte provarlo prima di darlo per fallito
+    # backoff = 60   # secondi di attesa prima di riprovare
+
+    def handle(self) -> None:
+        # Le dipendenze si chiedono come parametri, es. def handle(self, db: Connection) -> None
+        ...

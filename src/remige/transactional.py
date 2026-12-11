@@ -58,12 +58,18 @@ def transactional(connection: Callable[..., Any]) -> Callable[[F], F]:
                     try:
                         result = await func(*args, **kwargs)
                         await call_async(conn, "commit")
-                        return result
                     except Exception:
                         await call_async(conn, "rollback")
+                        scope.discard_after_commit()
                         raise
                     finally:
                         _exit(scope, connection)
+                    if not scope.in_transaction:
+                        for callback in scope.take_after_commit():
+                            outcome = callback()
+                            if inspect.isawaitable(outcome):
+                                await outcome
+                    return result
                 try:
                     return await func(*args, **kwargs)
                 finally:
@@ -83,12 +89,15 @@ def transactional(connection: Callable[..., Any]) -> Callable[[F], F]:
                 try:
                     result = func(*args, **kwargs)
                     call_sync(conn, "commit")
-                    return result
                 except Exception:
                     call_sync(conn, "rollback")
+                    scope.discard_after_commit()
                     raise
                 finally:
                     _exit(scope, connection)
+                if not scope.in_transaction:
+                    _run_after_commit(scope, func)
+                return result
             try:
                 return func(*args, **kwargs)
             finally:
@@ -97,6 +106,18 @@ def transactional(connection: Callable[..., Any]) -> Callable[[F], F]:
         return wrapper  # type: ignore[return-value]
 
     return decorator
+
+
+def _run_after_commit(scope: Scope, func: Callable[..., Any]) -> None:
+    """Le azioni rimandate a dopo il commit, in un metodo sincrono: non possono essere async."""
+    for callback in scope.take_after_commit():
+        outcome = callback()
+        if inspect.isawaitable(outcome):
+            getattr(outcome, "close", lambda: None)()  # non partirà: niente avviso "never awaited"
+            raise AsyncResourceError(
+                f"Dopo il commit di `{func.__qualname__}` c'è un'azione async (un listener "
+                "`async def handle`): il metodo @transactional deve essere `async def`."
+            )
 
 
 def _connection(key: Callable[..., Any]) -> tuple[Scope, Any]:

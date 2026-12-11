@@ -1,0 +1,10 @@
+"""Evento: {{ class }}."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class {{ class }}:
+    """Cosa è successo. I campi sono i dati che servono a chi ascolta."""
+
+    # utente_id: int
