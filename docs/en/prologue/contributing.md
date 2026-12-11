@@ -1,0 +1,11 @@
+---
+title: Contributing
+---
+
+!!! note "Written in Italian"
+
+    The contributor guide is kept in Italian, like the code comments. In short: install with
+    `pip install -e ".[dev,docs]"`, run `pytest`, `ruff check .`, `mypy`, and
+    `mkdocs build --strict`; every change to a page goes in both `docs/it/` and `docs/en/`.
+
+--8<-- "CONTRIBUTING.md"

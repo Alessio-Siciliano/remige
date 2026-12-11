@@ -1,0 +1,204 @@
+# Il sito della documentazione di Remige: https://alessio-siciliano.github.io/remige/
+#
+#   pip install -e ".[docs]"
+#   mkdocs serve            # bozza su http://127.0.0.1:8000, si aggiorna a ogni modifica
+#   mkdocs build --strict   # come la CI: si ferma su link rotti e pagine fuori dal menu
+#
+# Le pagine sono in docs/<lingua>/ (en, it), con gli stessi nomi di file nelle due lingue.
+# L'inglese è la lingua predefinita (alla radice del sito), l'italiano è sotto /it/.
+
+site_name: Remige
+site_url: https://alessio-siciliano.github.io/remige/
+site_description: A modular, lightweight Python framework, with class-based dependency injection and context-isolated scopes.
+site_author: Alessio Siciliano
+repo_url: https://github.com/Alessio-Siciliano/remige
+repo_name: Alessio-Siciliano/remige
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; 2026 Alessio Siciliano · MIT
+
+theme:
+  name: material
+  custom_dir: docs/overrides
+  language: en
+  logo: assets/images/feather-white.svg
+  favicon: assets/images/feather.svg
+  icon:
+    repo: fontawesome/brands/github
+  font:
+    text: Inter
+    code: JetBrains Mono
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Dark theme
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Light theme
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - navigation.tracking
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - search.share
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+    - content.action.edit
+
+extra_css:
+  - assets/stylesheets/remige.css
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/Alessio-Siciliano/remige
+    - icon: fontawesome/brands/python
+      link: https://pypi.org/project/remige/
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - footnotes
+  - def_list
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+exclude_docs: |
+  /overrides/
+
+plugins:
+  - search
+  - i18n:
+      docs_structure: folder
+      fallback_to_default: true
+      reconfigure_material: true
+      languages:
+        - locale: en
+          name: English
+          default: true
+          build: true
+        - locale: it
+          name: Italiano
+          build: true
+          site_description: Un framework Python modulare e leggero, con dependency injection a classi e scope isolati per contesto.
+          theme:
+            palette:
+              - media: "(prefers-color-scheme: light)"
+                scheme: default
+                primary: custom
+                accent: custom
+                toggle:
+                  icon: material/weather-night
+                  name: Tema scuro
+              - media: "(prefers-color-scheme: dark)"
+                scheme: slate
+                primary: custom
+                accent: custom
+                toggle:
+                  icon: material/weather-sunny
+                  name: Tema chiaro
+          nav_translations:
+            Prologue: Prologo
+            Release notes: Novità
+            Contributing: Contribuire
+            Getting started: Per iniziare
+            Installation: Installazione
+            Your first project: Il primo progetto
+            Configuration: Configurazione
+            Directory structure: Struttura del progetto
+            Deployment: Deploy
+            Architecture: Architettura
+            Lifecycle: Ciclo di vita
+            Service container: Container dei servizi
+            Service providers: Service provider
+            Scopes and isolation: Scope e isolamento
+            The basics: Le basi
+            Web integration: Integrazione web
+            Digging deeper: Approfondimenti
+            Built-in modules: Moduli inclusi
+            Storage and zip archives: Storage e archivi zip
+            Logging: Log
+            Connections and queries: Connessioni e query
+            Transactions: Transazioni
+            Migrations: Migrazioni
+            Seeding: Seeder
+            Import and export: Import ed export
+            Adding a database: Aggiungere un database
+            Internals: Com'è fatto
+            Testing: Test
+            Testing an application: Testare un'applicazione
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Installation: getting-started/installation.md
+      - Your first project: getting-started/first-project.md
+      - Configuration: getting-started/configuration.md
+      - Directory structure: getting-started/structure.md
+      - Deployment: getting-started/deployment.md
+  - Architecture:
+      - Lifecycle: architecture/lifecycle.md
+      - Service container: architecture/container.md
+      - Service providers: architecture/providers.md
+      - Scopes and isolation: architecture/scopes.md
+  - The basics:
+      - Web integration: basics/web.md
+      - Console: basics/console.md
+  - Database:
+      - Connections and queries: database/getting-started.md
+      - Transactions: database/transactions.md
+      - Schema builder: database/schema.md
+      - Migrations: database/migrations.md
+      - Seeding: database/seeding.md
+      - Import and export: database/import-export.md
+      - Adding a database: database/new-database.md
+      - Internals: database/internals.md
+  - Digging deeper:
+      - Built-in modules: digging-deeper/modules.md
+      - Mail: digging-deeper/mail.md
+      - Storage and zip archives: digging-deeper/storage.md
+      - Cache: digging-deeper/cache.md
+      - Logging: digging-deeper/logging.md
+  - Testing:
+      - Testing an application: testing/index.md
+  - Prologue:
+      - Release notes: prologue/changelog.md
+      - Contributing: prologue/contributing.md

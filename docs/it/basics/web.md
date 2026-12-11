@@ -1,0 +1,154 @@
+# Integrazione web
+
+Remige non è un framework web: gestisce le **dipendenze**, e lascia richieste, routing e
+risposte al framework che preferisci. Il ponte è `RemigeMiddleware`, che apre uno **scope per
+ogni richiesta HTTP** (e per ogni connessione WebSocket). Funziona con qualsiasi framework
+ASGI (FastAPI, Starlette, Litestar, ...) e non aggiunge dipendenze a Remige.
+
+## Con FastAPI
+
+Un'API completa, in un file:
+
+```python title="main.py"
+import sqlite3
+from typing import Annotated
+
+from fastapi import Depends, FastAPI
+
+from remige import Application, resolve
+from remige.asgi import RemigeMiddleware
+
+
+class StatoService:
+    """Riceve nel costruttore la connessione della richiesta corrente."""
+
+    def __init__(self, db: sqlite3.Connection) -> None:
+        self.db = db
+
+    def tabelle(self) -> int:
+        return int(self.db.execute("SELECT count(*) FROM sqlite_master").fetchone()[0])
+
+
+app = Application()
+# una connessione per richiesta; check_same_thread=False perché FastAPI esegue
+# gli endpoint `def` in un thread, e Remige la chiude a fine richiesta
+app.scoped(sqlite3.Connection, lambda: sqlite3.connect("app.db", check_same_thread=False))
+
+api = FastAPI(title="Remige + FastAPI")
+api.add_middleware(RemigeMiddleware, application=app)  # (1)!
+
+Stato = Annotated[StatoService, Depends(lambda: resolve(StatoService))]  # (2)!
+
+
+@api.get("/")
+def index(stato: Stato) -> dict[str, int]:
+    return {"tabelle": stato.tabelle()}
+```
+
+1.  Uno scope Remige per ogni richiesta: aperto all'arrivo, chiuso a fine risposta (anche se
+    l'endpoint solleva un'eccezione).
+2.  Il ponte tra FastAPI e Remige: "per questo parametro, chiedi `StatoService` al container".
+    `resolve()` lo prende dallo scope che il middleware ha aperto per **questa** richiesta.
+
+```bash
+pip install fastapi uvicorn
+uvicorn main:api --reload
+```
+
+Apri `http://127.0.0.1:8000/`: risponde `{"tabelle": 0}`.
+
+### Un alias per ogni servizio
+
+Il `Depends(lambda: resolve(...))` si scrive una volta, in un modulo di alias:
+
+```python title="app/deps.py"
+from typing import Annotated
+
+from fastapi import Depends
+from remige import resolve
+
+Catalogo = Annotated[CatalogoService, Depends(lambda: resolve(CatalogoService))]
+Ordini = Annotated[OrdiniService, Depends(lambda: resolve(OrdiniService))]
+```
+
+```python
+@api.post("/ordini")
+def crea_ordine(ordini: Ordini, catalogo: Catalogo) -> dict[str, int]:
+    ...
+```
+
+Così FastAPI gestisce l'endpoint, e Remige costruisce i servizi con tutte le loro dipendenze.
+
+## Con Starlette (o un altro framework ASGI)
+
+Il middleware è ASGI puro: si aggiunge come qualsiasi middleware, e nell'endpoint i servizi si
+prendono con `resolve()`.
+
+```python
+from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from remige import resolve
+from remige.asgi import RemigeMiddleware
+
+
+async def prodotti(request: Request) -> JSONResponse:
+    catalogo = resolve(CatalogoService)
+    return JSONResponse(await catalogo.tutti())
+
+
+web = Starlette(
+    routes=[Route("/prodotti", prodotti)],
+    middleware=[Middleware(RemigeMiddleware, application=app)],
+)
+```
+
+## Cosa fa il middleware
+
+| Evento ASGI | Cosa fa Remige |
+|---|---|
+| `http`, `websocket` | la richiesta gira dentro `app.scope_async()`; a fine risposta le risorse `scoped` vengono chiuse, anche se l'endpoint solleva un'eccezione |
+| `lifespan` (spegnimento) | chiama `app.shutdown_async()`, che chiude gli `app_singleton` (pool, client HTTP, ...) |
+
+Per gestire tu lo spegnimento: `RemigeMiddleware(..., shutdown_on_lifespan=False)`.
+
+## Endpoint sincroni e thread
+
+FastAPI esegue gli endpoint `def` in un threadpool. Il contesto, e quindi lo scope, viene
+copiato nel thread: `resolve()` e `@transactional` funzionano. La connessione però può essere
+chiusa da un thread diverso da quello che l'ha aperta: il driver SQLite di Remige usa già
+`check_same_thread=False`, e con `sqlite3` diretto va passato a mano (come nell'esempio sopra).
+
+## `async def` o `def`?
+
+| Endpoint | Database | Perché |
+|---|---|---|
+| `async def` | `AsyncConnection` (`await db.fetch_all(...)`) | la query non blocca l'event loop |
+| `def` | `Connection` | gira già in un thread: una query bloccante va bene |
+
+```python
+from remige.modules.database import AsyncConnection
+
+
+class CatalogoService:
+    def __init__(self, db: AsyncConnection) -> None:
+        self.db = db
+
+    async def tutti(self) -> list[dict[str, object]]:
+        return await self.db.fetch_all("SELECT nome, prezzo FROM prodotti")
+```
+
+!!! danger "Una `Connection` sincrona in un `async def`"
+
+    Funziona, ma mentre la query gira ferma **tutte** le richieste del processo. È l'errore da
+    evitare: negli endpoint `async def` usa `AsyncConnection`. Vedi
+    [Connessioni asincrone](../database/getting-started.md#connessioni-asincrone).
+
+## Più processi
+
+Un server con più worker (`uvicorn --workers 4`) avvia più processi, ognuno con la sua
+`Application`: i singleton, la cache in memoria e il pool di connessioni sono **per processo**.
+Vedi [Deploy](../getting-started/deployment.md#il-server-web).

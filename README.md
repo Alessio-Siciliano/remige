@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/immagini/logo.svg" alt="Remige" width="520">
+  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/assets/images/logo.svg" alt="Remige" width="520">
 </p>
 
 <p align="center">
@@ -44,8 +44,9 @@
 - [Roadmap](#roadmap)
 - [Contributing](#contributing) · [Security](#security) · [License](#license)
 
-> The detailed guides in [`docs/`](https://github.com/Alessio-Siciliano/remige/tree/main/docs) and the
-> code comments are written in Italian.
+> 📖 **Documentation:** <https://alessio-siciliano.github.io/remige/> (in English and
+> [Italian](https://alessio-siciliano.github.io/remige/it/)), with guides, examples and the full
+> command reference. Code comments and CLI messages are in Italian.
 
 ## What it is
 
@@ -87,14 +88,12 @@ print(app.resolve(Welcome).greeting.text())           # -> Hello from Remige!
 
 ## Installation
 
-> Not yet published on PyPI. For now, from source:
-
 ```bash
-git clone https://github.com/Alessio-Siciliano/remige.git
-cd remige
-pip install -e .
-pip install -e ".[postgres]"    # with the PostgreSQL driver
+pip install remige
+pip install "remige[postgres]"    # with the PostgreSQL driver
 ```
+
+Remige is in alpha (`0.1.0aN`): the API may still change between versions.
 
 Requires **Python 3.12+** (tested up to 3.15). Without extras, Remige has no dependencies.
 
@@ -136,7 +135,7 @@ container builds them on its own by resolving their constructors.
 ## Architecture
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/immagini/architettura.svg" alt="Remige architecture" width="760">
+  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/assets/images/architettura.svg" alt="Remige architecture" width="760">
 </p>
 
 - **`Application`** owns the **`Container`**, loads the **`ServiceProvider`s** and runs the
@@ -145,7 +144,7 @@ container builds them on its own by resolving their constructors.
 - Each execution opens a **`Scope`**, made active in the **`contextvar`** of the current context:
   that is where `scoped` instances live.
 
-Details in [`docs/concetti.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/concetti.md).
+Details in [Service container](https://alessio-siciliano.github.io/remige/architecture/container/).
 
 ## Services and dependencies
 
@@ -196,7 +195,7 @@ async/threads. Remige avoids this by binding the **scope** to the execution cont
 requests never share the same `scoped` instances.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/immagini/scope-lifecycle.svg" alt="Scope lifecycle" width="820">
+  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/assets/images/scope-lifecycle.svg" alt="Scope lifecycle" width="820">
 </p>
 
 Two requests in parallel, each with its own connection:
@@ -224,7 +223,7 @@ This guarantee is covered by a dedicated test: [`tests/container/test_scope.py`]
 Remige ships with database, mail, storage, zip archives, cache and log, using only the standard
 library. Enable them through their providers and configure them with settings (`.env` file or
 environment variables). They are loaded lazily: you only pay for what you use. See
-[`docs/moduli.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/moduli.md).
+[Built-in modules](https://alessio-siciliano.github.io/remige/digging-deeper/modules/).
 
 ```python
 from remige import DEFAULT_PROVIDERS, Application
@@ -299,8 +298,8 @@ PostgreSQL (17+). Every change lives in a `with` block: columns can be added, re
 expression and full-text indexes, enums and any database type (`table.custom(...)`) are covered;
 on SQLite, changes it has no `ALTER TABLE` for are made by safely rebuilding the table, keeping
 data, indexes, triggers and constraints. Raw SQL is always one `db.execute(...)` away. Full guide:
-[`docs/schema.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/schema.md). How the module is organised, and how to add a
-database: [`docs/database.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/database.md).
+[Schema builder](https://alessio-siciliano.github.io/remige/database/schema/). How the module is organised, and how to add a
+database: [Database internals](https://alessio-siciliano.github.io/remige/database/internals/).
 
 | Command | What it does |
 |---|---|
@@ -319,8 +318,8 @@ Every command accepts `--path` (another folder) and, with `APP_ENV=production`, 
 confirmation unless `--force` is given. Each migration runs in a **transaction**: if it fails,
 its changes are rolled back and the following ones do not run (on SQLite and PostgreSQL this
 includes `CREATE`/`ALTER TABLE`). Full guide:
-[`docs/migrazioni.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/migrazioni.md). Try it with
-`cd examples && remige migrate --seed`.
+[Migrations](https://alessio-siciliano.github.io/remige/database/migrations/). A step-by-step project is in
+[Your first project](https://alessio-siciliano.github.io/remige/getting-started/first-project/).
 
 Data the application always needs (settings, roles, states), loaded **once per database**, go in
 a data migration, with `db.insert/update/delete` writing the right placeholders for each driver:
@@ -355,8 +354,8 @@ $ remige schema:import                                     # existing tables -> 
 $ remige make:seeder StatesSeeder --from-table states      # table rows -> a seeder
 ```
 
-Guide: [`docs/dati.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/dati.md). Adding another SQL database (driver, dialect, table
-inspection): [`docs/nuovo-database.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/nuovo-database.md).
+Guide: [Import and export](https://alessio-siciliano.github.io/remige/database/import-export/). Adding another SQL database (driver, dialect, table
+inspection): [Adding a database](https://alessio-siciliano.github.io/remige/database/new-database/).
 
 ## Seeders
 
@@ -399,14 +398,14 @@ Seeders can also load SQL files, one or a whole folder (`self.run_sql_file("citi
 `self.run_sql_file("catalog")`, from the seeders folder or `database/imports`), inside the same
 transaction.
 
-Guide: [`docs/seeder.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/seeder.md).
+Guide: [Seeding](https://alessio-siciliano.github.io/remige/database/seeding/).
 
 ## Transactions
 
 `@transactional` is Remige's only decorator, because it adds *behaviour* around a method instead
 of injecting dependencies: `commit()` at the end, `rollback()` and re-raise on exception. It
 also works with async drivers (on `async def` methods), and nested transactions join the outer
-one. See [`docs/transazioni.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/transazioni.md).
+one. See [Transactions](https://alessio-siciliano.github.io/remige/database/transactions/).
 
 ```python
 class AccountService:
@@ -424,7 +423,7 @@ class AccountService:
 Every application can add **its own commands** (data imports, reports, cleanups, ...) and run
 them with `remige`, next to the built-in ones. Every command is a subclass of `Command`:
 arguments and options via `argparse`, dependencies in the constructor, execution inside an
-isolated scope. See [`docs/cli.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/cli.md).
+isolated scope. See [Console](https://alessio-siciliano.github.io/remige/basics/console/).
 
 ```python
 class UsersReportCommand(Command):
@@ -458,8 +457,7 @@ $ python -m remige --help     # same thing
 ## Web integration
 
 `RemigeMiddleware` opens a scope for every HTTP request, with any ASGI framework (FastAPI,
-Starlette, Litestar, ...). See [`docs/web.md`](https://github.com/Alessio-Siciliano/remige/blob/main/docs/web.md) and
-[`examples/03_fastapi.py`](https://github.com/Alessio-Siciliano/remige/blob/main/examples/03_fastapi.py).
+Starlette, Litestar, ...). See [Web integration](https://alessio-siciliano.github.io/remige/basics/web/), with a complete FastAPI example.
 
 ```python
 api = FastAPI()
@@ -492,7 +490,7 @@ my_project/
 └── main.py              # web / worker entry point
 ```
 
-Runnable examples in [`examples/`](https://github.com/Alessio-Siciliano/remige/tree/main/examples).
+More on each folder in [Directory structure](https://alessio-siciliano.github.io/remige/getting-started/structure/).
 
 ## Tests
 

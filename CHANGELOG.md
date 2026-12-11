@@ -1,10 +1,26 @@
 # Changelog
 
 Tutte le modifiche rilevanti a questo progetto sono documentate qui.
-Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
+Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/)
 e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
+
+### Aggiunto
+- **Il sito della documentazione**, in inglese (lingua predefinita) e in italiano (sotto `/it/`):
+  <https://alessio-siciliano.github.io/remige/> (MkDocs Material). Una homepage, e le guide
+  divise in sezioni: Per iniziare (installazione, il primo progetto, configurazione, struttura,
+  deploy), Architettura (ciclo di vita, container, provider, scope), Le basi (web, console),
+  Database, Approfondimenti (moduli, mail, storage, cache, log) e Test.
+- `pip install -e ".[docs]"` installa MkDocs; `mkdocs serve` mostra il sito in locale.
+- Il workflow `docs.yml` costruisce il sito con `--strict` (link e ancore rotti fermano la
+  build), controlla i link esterni e pubblica su GitHub Pages a ogni push su `main`.
+- `tests/test_docs.py`: ogni blocco `python` delle pagine deve essere codice valido, gli esempi
+  completi vengono eseguiti, e le due lingue devono avere le stesse pagine e gli stessi esempi.
+
+### Rimosso
+- La cartella `examples/`: gli esempi sono nelle pagine del sito, controllati dai test.
+- Le guide `docs/*.md`: il loro contenuto è nel sito (`docs/it/`, `docs/en/`).
 
 ## [0.1.0a3] - 2026-12-11
 

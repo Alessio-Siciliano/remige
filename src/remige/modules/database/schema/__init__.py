@@ -17,7 +17,7 @@ Si usa nelle migrazioni (``self.schema``), nei seeder e ovunque serva modificare
   (``schema:import``, ``db:export --dialect``);
 - ``dialects/``: l'SQL di ogni database, una cartella per database.
 
-Guide: ``docs/schema.md`` (l'uso), ``docs/database.md`` (com'è fatto).
+Guide: ``docs/it/database/schema.md`` (l'uso), ``docs/it/database/internals.md`` (com'è fatto).
 """
 
 from __future__ import annotations

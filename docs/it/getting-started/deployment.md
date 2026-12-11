@@ -1,0 +1,128 @@
+# Deploy
+
+Cosa cambia quando l'applicazione va in produzione: impostazioni, migrazioni, server web e
+risorse.
+
+## Le impostazioni di produzione
+
+In produzione le impostazioni arrivano dalle **variabili d'ambiente** del server (o del
+container, o del servizio di hosting), non da un file `.env` nel repository.
+
+```ini
+APP_ENV=production
+DATABASE_URL=postgresql://app:password-segreta@db.interno:5432/negozio
+DB_POOL=true
+MAIL_DRIVER=smtp
+MAIL_HOST=smtp.example.com
+MAIL_USERNAME=noreply@example.com
+MAIL_PASSWORD=...
+MAIL_FROM=noreply@example.com
+LOG_LEVEL=WARNING
+LOG_FILE=/var/log/negozio/app.log
+STORAGE_ROOT=/srv/negozio/storage
+```
+
+Controlla che:
+
+- `APP_ENV=production`, così i comandi pericolosi chiedono conferma (sotto);
+- `MAIL_DRIVER=smtp`: con `log` le email finiscono nel log e non partono;
+- `STORAGE_ROOT` sia una cartella che sopravvive ai deploy (un volume, non la cartella del
+  codice);
+- PostgreSQL sia installato con l'extra: `pip install "remige[postgres]"`.
+
+Un'impostazione mancante o sbagliata ferma l'avvio con un `ConfigError`: il deploy fallisce
+subito, non alla prima richiesta.
+
+## Le migrazioni nel deploy
+
+Le migrazioni si eseguono a ogni deploy, **prima** di avviare la nuova versione del codice:
+
+```bash
+pip install -r requirements.txt
+remige migrate --force          # le migrazioni in sospeso, senza domande
+# poi riavvia il server web e i worker
+```
+
+Le migrazioni già eseguite vengono saltate: lanciare `migrate` quando non c'è niente da fare
+non cambia nulla.
+
+### Le conferme in produzione
+
+Con `APP_ENV=production` i comandi che modificano il database (`migrate`, `migrate:rollback`,
+`migrate:reset`, `migrate:refresh`, `migrate:fresh`, `db:seed`, `db:import`) chiedono
+conferma:
+
+```text
+$ remige migrate
+Siamo in produzione (APP_ENV=production). Procedere? [s/N]
+```
+
+In uno script di deploy non c'è nessuno che risponde: senza terminale il comando rifiuta e
+chiede `--force`. Così un `migrate:fresh` lanciato per sbaglio sul server non cancella le
+tabelle.
+
+### Controllare l'SQL prima
+
+Se l'SQL deve essere approvato (da un DBA, o in un ambiente senza accesso diretto),
+`--pretend --output` lo scrive in un file, pronto da eseguire:
+
+```bash
+remige migrate --pretend --output deploy-2026-12-11.sql
+```
+
+Vedi [Import ed export](../database/import-export.md#4-migrate-pretend-output-le-migrazioni-in-sql).
+
+## Il server web
+
+Remige non è un server: si usa con un server ASGI (uvicorn, hypercorn, granian) e il framework
+che preferisci, tramite `RemigeMiddleware` ([Integrazione web](../basics/web.md)).
+
+```bash
+uvicorn main:api --host 0.0.0.0 --port 8000 --workers 4
+```
+
+Ogni worker è un processo con la sua `Application`, i suoi singleton e, con `DB_POOL=true`, il
+suo pool. Allo spegnimento del server `RemigeMiddleware` chiude tutto
+(`app.shutdown_async()`).
+
+### Quante connessioni al database?
+
+Con il pool ogni processo tiene al massimo `DB_POOL_MAX` connessioni:
+
+| Worker | `DB_POOL_MAX` | Connessioni al massimo |
+|---|---|---|
+| 4 | 10 | 40 |
+| 8 | 10 | 80 |
+| 8 | 20 | 160 ⚠️ |
+
+Confronta il totale con `max_connections` di PostgreSQL (100 di default), lasciando spazio ai
+comandi `remige`, ai worker in coda e agli strumenti di amministrazione.
+
+## Un esempio con Docker
+
+```dockerfile title="Dockerfile"
+FROM python:3.13-slim
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt   # contiene remige[postgres]
+COPY . .
+
+ENV APP_ENV=production
+CMD ["sh", "-c", "remige migrate --force && uvicorn main:api --host 0.0.0.0 --port 8000 --workers 4"]
+```
+
+!!! tip "Più repliche"
+
+    Con più repliche del container, esegui le migrazioni **una volta** (un job di deploy, o un
+    container dedicato) invece che all'avvio di ogni replica.
+
+## Lista di controllo
+
+- [ ] `APP_ENV=production`
+- [ ] le impostazioni dalle variabili d'ambiente, nessun `.env` nel repository
+- [ ] `remige migrate --force` a ogni deploy, prima del riavvio
+- [ ] `MAIL_DRIVER=smtp`, con STARTTLS o SSL
+- [ ] `STORAGE_ROOT` e `LOG_FILE` su un disco che sopravvive ai deploy
+- [ ] `DB_POOL=true` con PostgreSQL, e `worker × DB_POOL_MAX` sotto `max_connections`
+- [ ] `database/exports/` e `storage/` fuori da git

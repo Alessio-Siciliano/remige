@@ -21,7 +21,7 @@ Il nome del file inizia con data e ora, quindi l'ordine alfabetico è l'ordine d
 esecuzione. Le migrazioni eseguite sono registrate nella tabella ``migrations``
 (impostazione ``MIGRATIONS_TABLE``), insieme al *batch*: tutte quelle eseguite da uno
 stesso ``migrate`` formano un batch, e ``rollback`` annulla l'ultimo batch. Guida
-completa: ``docs/migrazioni.md``.
+completa: ``docs/it/database/migrations.md``.
 
 Ogni migrazione gira in una transazione: se fallisce, le sue modifiche sono annullate
 e quelle successive non partono. Su SQLite e PostgreSQL questo vale anche per

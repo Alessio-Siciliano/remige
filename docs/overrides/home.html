@@ -1,0 +1,35 @@
+{#-
+  La homepage: la parte alta (hero) con i testi presi dal front matter di index.md
+  (uno per lingua), poi il contenuto Markdown della pagina, a tutta larghezza.
+-#}
+{% extends "main.html" %}
+
+{% block tabs %}
+  {{ super() }}
+  <section class="rm-hero">
+    <div class="rm-hero__inner md-grid">
+      <div class="rm-hero__text">
+        <p class="rm-hero__eyebrow">{{ page.meta.eyebrow }}</p>
+        <h1 class="rm-hero__title">{{ page.meta.hero_title }}</h1>
+        <p class="rm-hero__tagline">{{ page.meta.hero_tagline }}</p>
+        <div class="rm-hero__actions">
+          <a href="{{ page.meta.primary_link | url }}" class="md-button md-button--primary">{{ page.meta.primary_label }}</a>
+          <a href="{{ page.meta.secondary_link | url }}" class="md-button">{{ page.meta.secondary_label }}</a>
+        </div>
+        <div class="rm-hero__install" title="{{ page.meta.install_hint }}">
+          <span class="rm-hero__prompt">$</span>
+          <code>pip install remige</code>
+        </div>
+      </div>
+      <div class="rm-hero__art" aria-hidden="true">
+        <img src="{{ 'assets/images/feather.svg' | url }}" alt="">
+      </div>
+    </div>
+  </section>
+{% endblock %}
+
+{% block content %}
+  <div class="rm-home">
+    {{ page.content }}
+  </div>
+{% endblock %}

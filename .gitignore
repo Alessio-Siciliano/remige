@@ -61,3 +61,6 @@ Thumbs.db
 .env.*
 !.env.example
 storage/
+
+# il sito della documentazione costruito da mkdocs build
+/site/

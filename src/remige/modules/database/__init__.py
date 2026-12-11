@@ -33,7 +33,7 @@ Impostazioni (variabili d'ambiente o ``.env``):
     ``MIGRATIONS_TABLE``  tabella che registra le migrazioni eseguite (default ``migrations``)
     ``STUBS_PATH``        modelli propri di ``make:migration``/``make:seeder`` (default ``stubs``)
 
-Il pacchetto (struttura completa in ``docs/database.md``):
+Il pacchetto (struttura completa in ``docs/it/database/internals.md``):
 
 - ``provider.py``: :class:`DatabaseProvider`;
 - ``database.py``: :class:`Database`, che sa *come* connettersi (``singleton``), e i driver;

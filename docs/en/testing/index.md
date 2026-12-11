@@ -1,0 +1,165 @@
+# Testing an application
+
+Remige is built to be tested. Dependencies live in the constructor, so a service can be tested
+even **without the container**, by passing it fake objects by hand. When you need the whole
+application, `app.override()` replaces a service just for the duration of a block.
+
+The examples use [pytest](https://docs.pytest.org/), but they apply to any tool.
+
+## Without the container
+
+The simplest way: build the service by hand.
+
+```python
+class FakeMailer:
+    def __init__(self) -> None:
+        self.sent: list[str] = []
+
+    def send(self, message: Message) -> None:
+        self.sent.append(message.to)
+
+
+def test_welcome_sends_the_email() -> None:
+    mailer = FakeMailer()
+    Welcome(mailer).send("ada@example.com", "Ada")   # no Application
+    assert mailer.sent == ["ada@example.com"]
+```
+
+This is fine for a service's logic. When scopes, transactions or many dependencies come into
+play, the real application is the better choice.
+
+## An application for tests
+
+A fixture creates an application with a hand-written
+[`Config`](../getting-started/configuration.md#a-config-written-by-hand): no `.env`, no files on
+disk, no real emails.
+
+```python title="tests/conftest.py"
+import pytest
+
+from providers.app_provider import AppProvider
+from remige import DEFAULT_PROVIDERS, Application, Config
+
+
+@pytest.fixture
+def app() -> Application:
+    config = Config(
+        {
+            "APP_ENV": "testing",
+            "DATABASE_URL": "sqlite:///:memory:",
+            "MAIL_DRIVER": "log",
+            "STORAGE_DRIVER": "memory",
+        }
+    )
+    application = Application(providers=[*DEFAULT_PROVIDERS, AppProvider], config=config)
+    yield application
+    application.shutdown()
+```
+
+Every test gets a new application: singletons, cache and in-memory storage do not leak from one
+test to the next.
+
+## Replacing a service: `override`
+
+`app.override(Type, obj)` replaces a service **only inside the `with` block**: whoever asks for
+it (even indirectly, through autowiring) receives the fake object. On exit the real one comes
+back.
+
+```python
+from remige.modules.mail import FakeMailer, Mailer
+
+
+def test_sign_up_sends_the_email(app: Application) -> None:
+    fake = FakeMailer()
+    with app.override(Mailer, fake), app.scope():
+        app.resolve(SignUp).register("ada@example.com")
+    assert fake.sent_to("ada@example.com")
+```
+
+- The object keeps the original service's scope: an `override` of `Connection` applies to the
+  scope, and `@transactional` keeps working.
+- Remige does not close it and does not cache it: it belongs to the test.
+- If the type is not a `Protocol`, the object must be an instance of it (`TypeError` otherwise).
+- `with app.override(...) as fake:` returns the object, handy for creating it on the fly.
+
+## Fakes for the included modules
+
+| Module | For tests | What you check |
+|---|---|---|
+| Mail | `FakeMailer` | `sent`, `sent_to(address)` |
+| Storage | `MemoryStorage`, or `STORAGE_DRIVER=memory` | `get_text(...)`, `files(...)` |
+| Cache | `MemoryCache(clock=...)` | time passing, without waiting |
+| Log | `app.override(logging.Logger, logging.getLogger("test"))` + `caplog` | the lines written ([details](../digging-deeper/logging.md#in-tests)) |
+| Database | `sqlite:///:memory:` | the rows, with `fetch_all` |
+
+## The database in tests
+
+With `DATABASE_URL=sqlite:///:memory:` every connection has a new, empty database: every scope
+starts from scratch. Inside the scope create the tables with the migrations, then test the code.
+
+```python
+from remige.modules.database import Connection, Migrator
+
+
+def test_catalog(app: Application) -> None:
+    with app.scope():
+        app.resolve(Migrator).migrate()          # the project's tables
+        catalog = app.resolve(Catalog)
+        catalog.add("Pencil", 120)
+        assert catalog.all() == [{"name": "Pencil", "price": 120}]
+```
+
+The scope keeps a single connection open, so the in-memory database lives for the whole test.
+For starting data use a [seeder](../database/seeding.md#7-in-tests):
+
+```python
+from remige.modules.database import SeederRunner
+
+with app.scope():
+    app.resolve(Migrator).migrate()
+    app.resolve(SeederRunner).seed("CatalogSeeder")
+```
+
+!!! tip "Real PostgreSQL only where needed"
+
+    Keep everyday tests on in-memory SQLite: they are fast and need no server. Put the tests for
+    PostgreSQL-specific SQL aside (for example in `tests/integration`, with a pytest marker) and
+    run them against a real database, in CI or when needed.
+
+## Commands
+
+A command is a class like any other: you build it with its dependencies and call `handle()`.
+
+```python
+import argparse
+
+
+def test_add_product(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
+    with app.scope():
+        app.resolve(Migrator).migrate()
+        command = app.resolve(AddProductCommand)
+        code = command.handle(argparse.Namespace(name="Pencil", price=120))
+    assert code == 0
+    assert "Pencil: 1.20 €" in capsys.readouterr().out
+```
+
+To test argument parsing too there is `app.console.run(["catalog:add", "Pencil", "--price",
+"120"])`, which returns the exit code. It opens **its own** scope, like `remige`: use a file
+database (for example `sqlite:///{tmp_path}/test.db` with the `tmp_path` fixture), because an
+in-memory one would vanish with the test's connection.
+
+## Async code
+
+With [pytest-asyncio](https://pytest-asyncio.readthedocs.io/) `async def` tests use
+`scope_async()`:
+
+```python
+import pytest
+
+
+@pytest.mark.asyncio
+async def test_catalog_async(app: Application) -> None:
+    async with app.scope_async():
+        products = await app.resolve(AsyncCatalog).all()
+    assert products == []
+```

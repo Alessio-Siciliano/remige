@@ -32,14 +32,14 @@ jobs:
       - name: Lint (ruff)
         run: |
           ruff check .
-          ruff format --check src tests examples
+          ruff format --check src tests
 
       - name: Tipi (mypy strict)
         run: |
           mypy
-          mypy --strict tests  # non examples/: sono esempi, con dipendenze loro (FastAPI, ...)
+          mypy --strict tests
 
-      - name: Test con copertura (pytest)
+      - name: Test con copertura (pytest), compresi gli esempi della documentazione
         run: pytest --cov --cov-report=xml --cov-report=term
 
       - name: Upload coverage reports to Codecov

@@ -51,11 +51,29 @@ REMIGE_TEST_POSTGRES_URL=postgresql://postgres:remige@localhost:55432/postgres \
     pytest -m integration tests/integration
 ```
 
+## Documentazione
+
+La documentazione è un sito ([MkDocs](https://www.mkdocs.org/) con il tema Material), in
+italiano e in inglese: le pagine sono in `docs/it/` e `docs/en/`, con gli stessi nomi di file.
+
+```bash
+pip install -e ".[docs]"
+mkdocs serve                 # bozza su http://127.0.0.1:8000, si aggiorna a ogni modifica
+mkdocs build --strict        # come la CI: si ferma su link e ancore rotti
+pytest tests/test_docs.py    # gli esempi di codice della documentazione
+```
+
+- Una modifica a una pagina va fatta **in entrambe le lingue**.
+- Gli esempi sono nelle pagine, non in file a parte. Ogni blocco `python` deve essere codice
+  valido; un blocco preceduto da `<!-- test: esegui -->` è un programma completo, e il test lo
+  esegue davvero.
+- Il menu e i titoli tradotti sono in `mkdocs.yml`; la homepage usa `docs/overrides/home.html`.
+
 ## Stile del codice
 
 - `ruff check .` per il linting e `ruff format .` per la formattazione.
 - `mypy` per i tipi (il progetto punta a `strict`).
-- Commenti e documentazione in italiano; messaggi di commit in stile
+- Commenti in italiano, documentazione in italiano e inglese; messaggi di commit in stile
   [Conventional Commits](https://www.conventionalcommits.org/it/) (es. `feat: ...`, `fix: ...`).
 
 ## Linee guida

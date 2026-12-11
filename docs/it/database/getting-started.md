@@ -1,0 +1,231 @@
+# Connessioni e query
+
+Il modulo database di Remige è per i **database SQL**: SQLite (incluso in Python), PostgreSQL
+(con l'extra `postgres`) e qualsiasi database con un driver DB-API 2.0 (PEP 249), lo standard
+dei driver Python di MySQL, SQL Server, Oracle. I database NoSQL (MongoDB, Redis, ...) hanno
+interfacce diverse e non passano da qui.
+
+## Configurazione
+
+Basta un'impostazione:
+
+```ini title=".env"
+DATABASE_URL=sqlite:///database.sqlite3
+```
+
+| Database | `DATABASE_URL` | Driver |
+|---|---|---|
+| SQLite, file relativo | `sqlite:///database.sqlite3` | `sqlite3`, incluso |
+| SQLite, percorso assoluto | `sqlite:////var/lib/app/db.sqlite3` | |
+| SQLite, in memoria | `sqlite:///:memory:` | |
+| PostgreSQL | `postgresql://utente:password@host:5432/nome` | psycopg 3: `pip install "remige[postgres]"` |
+
+Il modulo si attiva con `DatabaseProvider` (incluso in `DEFAULT_PROVIDERS`).
+
+!!! warning "`sqlite:///:memory:`"
+
+    Ogni connessione ha un database **nuovo e vuoto**: due richieste non vedono gli stessi
+    dati. Va bene nei test, non in un'applicazione.
+
+Su SQLite Remige attiva sempre le **chiavi esterne** (`PRAGMA foreign_keys = ON`): una riga
+che punta a una riga inesistente fallisce con `IntegrityError`, come su PostgreSQL.
+
+## La connessione
+
+Nel costruttore si chiede `Connection`:
+
+| Chiedi | Scope | Cos'è |
+|---|---|---|
+| `Connection` | `scoped` | la connessione della richiesta, aperta al primo uso e chiusa alla fine |
+| `AsyncConnection` | `scoped` | la stessa cosa, con `await` ([sotto](#connessioni-asincrone)) |
+| `Database` | `app_singleton` | sa come connettersi; non tiene connessioni aperte |
+
+```python
+from typing import Any
+
+from remige import transactional
+from remige.modules.database import Connection
+
+
+class UtenteRepository:
+    def __init__(self, db: Connection) -> None:
+        self.db = db
+
+    def tutti(self) -> list[dict[str, Any]]:
+        return self.db.fetch_all("SELECT id, name FROM users")   # [{"id": 1, "name": "Ada"}, ...]
+
+    @transactional(Connection)
+    def crea(self, nome: str) -> None:
+        self.db.execute("INSERT INTO users (name) VALUES (?)", (nome,))
+```
+
+Tutti i servizi della stessa richiesta ricevono la **stessa** connessione: una transazione
+aperta da uno è vista dagli altri.
+
+## Leggere
+
+| Metodo | Restituisce |
+|---|---|
+| `fetch_all(sql, params)` | tutte le righe, come lista di dizionari `{colonna: valore}` |
+| `fetch_one(sql, params)` | la prima riga, o `None` |
+| `fetch_value(sql, params)` | il primo valore della prima riga, o `None` |
+
+```python
+utenti = db.fetch_all("SELECT id, name FROM users WHERE attivo = ?", (True,))
+ada = db.fetch_one("SELECT * FROM users WHERE email = ?", ("ada@example.com",))
+totale = db.fetch_value("SELECT count(*) FROM users")
+```
+
+## Scrivere
+
+`execute(sql, params)` esegue qualsiasi istruzione. Per le operazioni più comuni non serve
+nemmeno l'SQL: `insert`, `update` e `delete` usano il segnaposto giusto per il driver e
+restituiscono il numero di righe toccate.
+
+```python
+db.insert("users", {"name": "Ada", "email": "ada@example.com"})          # una riga
+db.insert("users", [{"name": "Alan"}, {"name": "Grace", "admin": True}])  # più righe
+db.update("users", {"admin": True}, {"id": 3})                          # ... WHERE id = 3
+db.update("orders", {"stato": "annullato"}, {"id": [4, 5, 6]})          # ... WHERE id IN (4, 5, 6)
+db.delete("sessions", {"scadenza": None})                                # ... WHERE scadenza IS NULL
+```
+
+| Valore nel `where` | Diventa |
+|---|---|
+| un valore | `colonna = ?` |
+| `None` | `colonna IS NULL` |
+| una lista | `colonna IN (...)` |
+| più chiavi | unite con `AND` |
+
+!!! tip "Niente tabelle svuotate per sbaglio"
+
+    `update` e `delete` vogliono sempre una condizione: con un `where` vuoto sollevano un
+    errore. Per svuotare davvero una tabella: `db.execute("DELETE FROM sessions")`.
+
+Le modifiche diventano definitive con `commit()` (o con [`@transactional`](transactions.md)).
+`rollback()` le annulla; la connessione originale del driver è in `db.raw`.
+
+## I segnaposto dei parametri
+
+L'SQL arriva al driver così com'è, quindi i segnaposto sono quelli del driver:
+
+=== "SQLite"
+
+    ```python
+    db.execute("INSERT INTO users (name) VALUES (?)", (nome,))
+    ```
+
+=== "PostgreSQL"
+
+    ```python
+    db.execute("INSERT INTO users (name) VALUES (%s)", (nome,))
+    ```
+
+`insert`, `update` e `delete` li scelgono da soli: il codice che li usa gira su entrambi.
+
+!!! danger "Mai i valori dentro l'SQL"
+
+    Passa sempre i valori come parametri, mai con le f-string: `f"... WHERE name = '{nome}'"` è
+    una SQL injection.
+
+## Connessioni asincrone
+
+Negli endpoint `async def` usa **`AsyncConnection`**: stessi metodi di `Connection`, con
+`await`, così la query non blocca l'event loop (e quindi le altre richieste).
+
+```python
+from typing import Any
+
+from remige.modules.database import AsyncConnection
+
+
+class UtenteRepository:
+    def __init__(self, db: AsyncConnection) -> None:
+        self.db = db
+
+    async def tutti(self) -> list[dict[str, Any]]:
+        return await self.db.fetch_all("SELECT id, name FROM users")
+
+    async def crea(self, nome: str) -> None:
+        await self.db.insert("users", {"name": nome})
+        await self.db.commit()
+```
+
+- La connessione si apre al primo `await` e si chiude a fine scope (`scope_async`).
+- PostgreSQL usa il driver asincrono di psycopg; SQLite esegue `sqlite3` in un thread.
+- Regola pratica: endpoint `async def` → `AsyncConnection`; endpoint `def` → `Connection`.
+
+## Pool di connessioni
+
+Senza pool ogni richiesta apre una connessione e la chiude alla fine. Con PostgreSQL in rete
+aprirla costa (connessione, autenticazione, TLS): con il **pool** l'applicazione tiene aperte
+alcune connessioni e le **presta** alle richieste, che le restituiscono alla fine.
+
+```ini title=".env"
+DB_POOL=true
+DB_POOL_MIN=1        # connessioni sempre aperte
+DB_POOL_MAX=10       # al massimo: oltre, le richieste aspettano una connessione libera
+DB_POOL_TIMEOUT=30   # secondi di attesa, poi errore
+```
+
+Il codice non cambia: chiedi `Connection` o `AsyncConnection` come sempre.
+
+- Usa `psycopg_pool`, già nell'extra `remige[postgres]`: controlla ogni connessione prima di
+  prestarla (scarta quelle cadute, per esempio dopo un riavvio del server) e le rinnova ogni ora.
+- A fine richiesta Remige fa **rollback** prima di restituirla: le modifiche senza commit non
+  passano alla richiesta successiva.
+- Il pool si apre alla prima richiesta e si chiude con l'applicazione (`app.shutdown()`, o
+  `await app.shutdown_async()` per quello asincrono; con `RemigeMiddleware` è automatico).
+- Ogni processo tiene al massimo `DB_POOL_MAX` connessioni: con 4 worker e `DB_POOL_MAX=10`
+  sono 40, da confrontare con `max_connections` di PostgreSQL (100 di default).
+- SQLite non ha pool: aprire un file locale costa pochissimo. `DB_POOL=true` con SQLite ferma
+  l'avvio con un errore chiaro.
+
+## Altri database
+
+Per un database senza driver incluso basta una funzione che riceve l'URL e restituisce una
+connessione DB-API, registrata nel `register()` di un provider:
+
+```python
+from urllib.parse import urlsplit
+
+import pymysql
+
+from remige import ServiceProvider
+from remige.modules.database import Database
+
+
+def connect_mysql(url: str) -> pymysql.Connection:
+    parti = urlsplit(url)
+    return pymysql.connect(
+        host=parti.hostname,
+        user=parti.username,
+        password=parti.password,
+        database=parti.path.lstrip("/"),
+    )
+
+
+class MysqlProvider(ServiceProvider):
+    def register(self) -> None:
+        Database.register_driver(
+            "mysql",                                   # DATABASE_URL=mysql://...
+            connect_mysql,
+            requires=("pymysql", "pip install pymysql"),  # controllato all'avvio
+        )
+```
+
+`register_driver` accetta anche `async_driver=`, `pool=`, `async_pool=`, `pool_requires=` e `placeholder=` (il
+segnaposto per `insert`/`update`/`delete`). Per avere anche lo schema builder, le migrazioni e
+l'import/export su quel database serve un dialetto: vedi
+[Aggiungere un database](new-database.md).
+
+## E poi
+
+<div class="grid cards" markdown>
+
+-   **[Transazioni](transactions.md)**: commit e rollback con `@transactional`.
+-   **[Schema builder](schema.md)**: tabelle e colonne in Python.
+-   **[Migrazioni](migrations.md)**: lo schema versionato con il codice.
+-   **[Seeder](seeding.md)**: dati iniziali e di prova.
+
+</div>

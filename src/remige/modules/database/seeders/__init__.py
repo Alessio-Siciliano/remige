@@ -12,7 +12,7 @@ Ogni seeder è una sottoclasse di :class:`Seeder` in ``database/seeders/`` (impo
             self.call(UtentiSeeder)
 
 Tutti i seeder di un ``db:seed`` girano in un'unica transazione: se uno fallisce, non
-resta nulla. Guida completa: ``docs/seeder.md``.
+resta nulla. Guida completa: ``docs/it/database/seeding.md``.
 
 Il pacchetto è diviso in:
 
