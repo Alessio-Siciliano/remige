@@ -363,15 +363,19 @@ class PostgresCheRegistra(Connection):
         self.annullata = True
 
 
-def migrator_postgres(db: Connection, tmp_path: Path) -> Migrator:
+def migrator_postgres(db: Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Migrator:
+    # la connessione è finta: psycopg non serve, anche se non è installato (come nella CI)
+    monkeypatch.setattr(Database, "requirements", {})
     database = Database("postgresql://utente@localhost/db")
     return Migrator(db, Config({"MIGRATIONS_PATH": str(tmp_path)}), database)
 
 
-def test_sql_per_postgresql_si_legge_in_uno_schema_temporaneo(tmp_path: Path) -> None:
+def test_sql_per_postgresql_si_legge_in_uno_schema_temporaneo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     db = PostgresCheRegistra()
     sql = "BEGIN; CREATE TABLE t (id int); COMMIT;"
-    with migrator_postgres(db, tmp_path)._load_sql(sql, "postgres", "f.sql") as dialetto:
+    with migrator_postgres(db, tmp_path, monkeypatch)._load_sql(sql, "postgres", "f.sql") as dialetto:
         assert isinstance(dialetto, PostgresDialect)
     assert db.sql == [
         "CREATE SCHEMA remige_schema_import",
@@ -381,9 +385,9 @@ def test_sql_per_postgresql_si_legge_in_uno_schema_temporaneo(tmp_path: Path) ->
     assert db.annullata  # niente resta nel database
 
 
-def test_sql_per_postgresql_con_errori(tmp_path: Path) -> None:
+def test_sql_per_postgresql_con_errori(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     db = PostgresCheRegistra(fallisce="CREATE TABLE")
-    migrator = migrator_postgres(db, tmp_path)
+    migrator = migrator_postgres(db, tmp_path, monkeypatch)
     with pytest.raises(MigrationError, match=r"f\.sql: sintassi"):
         with migrator._load_sql("CREATE TABLE t (", "postgresql", "f.sql"):
             pass
