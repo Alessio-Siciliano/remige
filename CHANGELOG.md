@@ -13,8 +13,9 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   deploy), Architettura (ciclo di vita, container, provider, scope), Le basi (web, console),
   Database, Approfondimenti (moduli, mail, storage, cache, log) e Test.
 - `pip install -e ".[docs]"` installa MkDocs; `mkdocs serve` mostra il sito in locale.
-- Il workflow `docs.yml` costruisce il sito con `--strict` (link e ancore rotti fermano la
-  build), controlla i link esterni e pubblica su GitHub Pages a ogni push su `main`.
+- Il workflow CI, dopo test e integrazione, costruisce anche il sito con `--strict` (link e
+  ancore rotti fermano la build) e controlla i link esterni; a ogni push su `main` lo pubblica su
+  GitHub Pages.
 - `tests/test_docs.py`: ogni blocco `python` delle pagine deve essere codice valido, gli esempi
   completi vengono eseguiti, e le due lingue devono avere le stesse pagine e gli stessi esempi.
 

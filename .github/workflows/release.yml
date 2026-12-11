@@ -24,6 +24,10 @@ jobs:
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
+      # chiesti dal job "deploy" di ci.yml, che però su un tag non parte: il sito si
+      # pubblica solo da main
+      pages: write
+      id-token: write
 
   build:
     name: Build
