@@ -126,6 +126,7 @@ def test_con_fastapi(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None
     progetto = cartella / "api"
     assert file_in(progetto) == sorted([*FILE_DI_BASE, *FASTAPI_FILES])
     assert "RemigeMiddleware" in (progetto / "main.py").read_text()
+    assert 'api.mount("/health", health_app(app))' in (progetto / "main.py").read_text()
     assert "uvicorn main:api --reload" in (progetto / "README.md").read_text()
     pyproject = tomllib.loads((progetto / "pyproject.toml").read_text())
     assert pyproject["project"]["dependencies"][1:] == ["fastapi>=0.110", "uvicorn>=0.30"]
@@ -265,4 +266,4 @@ def test_i_test_del_progetto_con_fastapi_passano(tmp_path: Path) -> None:
     create_project(tmp_path / "api", "api", fastapi=True, postgres=True)
     risultato = pytest_nel_progetto(tmp_path / "api")
     assert risultato.returncode == 0, risultato.stdout + risultato.stderr
-    assert "2 passed" in risultato.stdout
+    assert "3 passed" in risultato.stdout

@@ -32,6 +32,14 @@ Make sure that:
 A missing or wrong setting stops startup with a `ConfigError`: the deployment fails right
 away, not on the first request.
 
+!!! tip "Passwords and keys in Kubernetes"
+
+    Secret values (`DATABASE_URL` with the password, `MAIL_PASSWORD`, `APP_KEY`,
+    `HEALTH_TOKEN`) go in a Kubernetes **Secret**, not in the Deployment's YAML: the container
+    gets them as environment variables with `secretKeyRef` or `envFrom`. The full steps, with
+    the `APP_KEY` example and how to change it with a `rollout restart`, are in
+    [Passwords, signing and encryption](../digging-deeper/security.md#in-kubernetes-gke-the-key-in-a-secret).
+
 ## Migrations during deployment
 
 Run migrations on every deployment, **before** starting the new version of the code:

@@ -33,6 +33,14 @@ Controlla che:
 Un'impostazione mancante o sbagliata ferma l'avvio con un `ConfigError`: il deploy fallisce
 subito, non alla prima richiesta.
 
+!!! tip "Password e chiavi in Kubernetes"
+
+    I valori segreti (`DATABASE_URL` con la password, `MAIL_PASSWORD`, `APP_KEY`,
+    `HEALTH_TOKEN`) vanno in un **Secret** di Kubernetes, non nello YAML del Deployment: il
+    container li riceve come variabili d'ambiente con `secretKeyRef` o `envFrom`. I passi
+    completi, con l'esempio di `APP_KEY` e come cambiarla con un `rollout restart`, sono in
+    [Password, firme e cifratura](../digging-deeper/security.md#in-kubernetes-gke-la-chiave-in-un-secret).
+
 ## Le migrazioni nel deploy
 
 Le migrazioni si eseguono a ogni deploy, **prima** di avviare la nuova versione del codice:

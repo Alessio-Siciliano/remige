@@ -138,7 +138,7 @@ lanci i test. Se `pytest` passa, è tutto a posto.
 | `remige new .` | il progetto nella cartella in cui sei, se è vuota (una cartella con solo `.git` va bene) |
 | `remige new progetti/negozio` | la cartella `negozio/` dentro `progetti/` |
 | `remige new negozio --postgres` | `.env` già con PostgreSQL, e la dipendenza `remige[postgres]` |
-| `remige new negozio --fastapi` | in più `main.py`, un'API web con FastAPI e `RemigeMiddleware`, e il suo test |
+| `remige new negozio --fastapi` | in più `main.py`, un'API web con FastAPI, `RemigeMiddleware` e i controlli di salute, e il suo test |
 
 Le opzioni si combinano: `remige new negozio --postgres --fastapi`.
 
@@ -181,6 +181,9 @@ Creato il progetto in negozio/: 15 file.
 un endpoint d'esempio: apri `http://127.0.0.1:8000/` e risponde
 `{"app": "Negozio", "stato": "ok"}`. Come aggiungere i tuoi servizi agli endpoint è spiegato in
 [Integrazione web](../basics/web.md).
+
+Ha già anche i controlli di salute per Kubernetes e il monitoraggio: `/health/livez`,
+`/health/readyz` e `/health/healthz` (vedi [Salute dell'applicazione](../digging-deeper/health.md)).
 
 ### Le regole
 

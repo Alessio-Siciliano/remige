@@ -7,3 +7,10 @@ def test_la_home_risponde() -> None:
     risposta = TestClient(api).get("/")
     assert risposta.status_code == 200
     assert risposta.json()["stato"] == "ok"
+
+
+def test_i_controlli_di_salute() -> None:
+    client = TestClient(api)
+    assert client.get("/health/livez").json() == {"status": "ok"}
+    # /readyz dice 503 se il database non risponde: qui basta che risponda con il suo report
+    assert client.get("/health/readyz").json()["status"] in ("ok", "fail")

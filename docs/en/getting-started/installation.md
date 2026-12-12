@@ -139,7 +139,7 @@ and run the tests. If `pytest` passes, everything is in place.
 | `remige new .` | the project in the folder you are in, if it is empty (a folder with only `.git` is fine) |
 | `remige new projects/shop` | the `shop/` folder inside `projects/` |
 | `remige new shop --postgres` | `.env` already set up for PostgreSQL, and the `remige[postgres]` dependency |
-| `remige new shop --fastapi` | also `main.py`, a web API with FastAPI and `RemigeMiddleware`, and its test |
+| `remige new shop --fastapi` | also `main.py`, a web API with FastAPI, `RemigeMiddleware` and the health checks, and its test |
 
 The options can be combined: `remige new shop --postgres --fastapi`.
 
@@ -183,6 +183,9 @@ Creato il progetto in shop/: 15 file.
 an example endpoint: open `http://127.0.0.1:8000/` and it answers
 `{"app": "Shop", "stato": "ok"}`. How to use your own services in the endpoints is explained in
 [Web integration](../basics/web.md).
+
+It also already has the health checks for Kubernetes and monitoring: `/health/livez`,
+`/health/readyz` and `/health/healthz` (see [Application health](../digging-deeper/health.md)).
 
 ### The rules
 

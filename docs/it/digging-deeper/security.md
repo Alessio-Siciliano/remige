@@ -334,6 +334,69 @@ APP_KEY=hJ3kQ9zV1m0yT8rX2pL5wN7cB4dF6gA0sE2uI9oK1jM
     smettono di valere (poco male: se ne mandano altri) ma **i dati cifrati sono persi per
     sempre**: conservala anche in un posto sicuro, come un gestore di password.
 
+### In Kubernetes (GKE): la chiave in un Secret
+
+In un container non c'è un `.env` da modificare, e non deve esserci: la chiave arriva come
+**variabile d'ambiente**, che per Remige ha la precedenza su `.env`. In Kubernetes il posto
+giusto per un valore segreto è un **Secret**.
+
+**1. Crea la chiave e il Secret** (dal tuo computer, una volta sola):
+
+```text
+$ remige key:generate --show
+APP_KEY=hJ3kQ9zV1m0yT8rX2pL5wN7cB4dF6gA0sE2uI9oK1jM
+$ kubectl create secret generic negozio-chiavi \
+    --from-literal=APP_KEY=hJ3kQ9zV1m0yT8rX2pL5wN7cB4dF6gA0sE2uI9oK1jM
+secret/negozio-chiavi created
+```
+
+**2. Passala al container** nel Deployment, con `secretKeyRef`: il valore non compare nello
+YAML, quindi lo YAML può stare nel repository.
+
+```yaml title="web.yaml (un pezzo)"
+containers:
+  - name: web
+    image: europe-docker.pkg.dev/mio-progetto/app/negozio:1.4.0
+    env:
+      - name: APP_ENV
+        value: production
+      - name: APP_KEY
+        valueFrom:
+          secretKeyRef: {name: negozio-chiavi, key: APP_KEY}
+      - name: APP_PREVIOUS_KEYS          # facoltativa: c'è solo durante un cambio di chiave
+        valueFrom:
+          secretKeyRef: {name: negozio-chiavi, key: APP_PREVIOUS_KEYS, optional: true}
+```
+
+Metti le stesse righe nel Deployment del worker e dello scheduler: **tutti** i processi devono
+avere la stessa chiave, altrimenti un link firmato dall'app web non si verifica nel worker.
+(Se il Secret contiene già tutte le impostazioni, `envFrom: [{secretRef: {name: ...}}]` le
+passa tutte insieme.)
+
+**3. Per cambiarla** ([§6](#6-cambiare-la-chiave)), aggiorni il Secret e riavvii: le variabili
+d'ambiente si leggono solo all'avvio del container, quindi un Secret cambiato non basta da solo.
+
+```text
+$ remige key:generate --show
+APP_KEY=Zq81nVt...la-nuova
+$ kubectl create secret generic negozio-chiavi \
+    --from-literal=APP_KEY=Zq81nVt...la-nuova \
+    --from-literal=APP_PREVIOUS_KEYS=hJ3kQ9zV...la-vecchia \
+    --dry-run=client -o yaml | kubectl apply -f -
+$ kubectl rollout restart deployment/negozio-web deployment/negozio-worker
+```
+
+Durante il riavvio convivono pod con la chiave vecchia e pod con quella nuova: va bene, perché
+i nuovi leggono ancora la vecchia (`APP_PREVIOUS_KEYS`). Quando i link firmati con la vecchia
+sono scaduti, togli `APP_PREVIOUS_KEYS` dal Secret allo stesso modo, e riavvia.
+
+!!! tip "Con Secret Manager di Google"
+
+    Se tieni i segreti in Secret Manager, non serve copiarli a mano: il driver CSI di Secret
+    Manager per GKE, o External Secrets Operator, li sincronizza in un Secret di Kubernetes, e
+    il Deployment resta uguale. Per Remige non cambia niente: riceve sempre una variabile
+    d'ambiente.
+
 ### `Keys(current, previous=())`
 
 `Signer` ed `Encrypter` ricevono le chiavi in un oggetto `Keys`, che `SecurityProvider` crea da
@@ -726,7 +789,7 @@ togli la chiave vecchia da `APP_PREVIOUS_KEYS`.
 
 In produzione, dove la chiave sta tra i segreti della piattaforma, il procedimento è lo stesso a
 mano: `remige key:generate --show` per la nuova, la vecchia in `APP_PREVIOUS_KEYS`, poi un
-riavvio.
+riavvio ([i passi in Kubernetes](#in-kubernetes-gke-la-chiave-in-un-secret)).
 
 ## 7. Impostazioni
 

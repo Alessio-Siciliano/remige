@@ -21,6 +21,7 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
     web; in produzione i dettagli solo con `HEALTH_TOKEN`.
   - `--health-port` per `queue:work` e `schedule:work`: gli stessi indirizzi, con un battito
     che dice se il ciclo gira ancora.
+  - `remige new --fastapi` monta già `health_app` su `/health`.
 - **`remige schedule:prune`**: cancella le righe delle attività tolte dal codice (con conferma
   in produzione); `schedule:list` avvisa quando ce ne sono.
 - **Password, firme e cifratura** (`remige.modules.security`, `SecurityProvider` in
@@ -42,7 +43,7 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   `remige[postgres]`; `--fastapi` aggiunge `main.py` con `RemigeMiddleware` e il suo test.
   `remige new .` usa la cartella corrente. Non sovrascrive mai niente e non carica
   l'applicazione, quindi funziona anche fuori da un progetto.
-- Documentazione: le pagine "Salute dell'applicazione" (con gli YAML per GKE) e "Password, firme e cifratura"; la sezione "Creare un progetto" in Installazione; "Un progetto vero" del primo
+- Documentazione: le pagine "Salute dell'applicazione" (con gli YAML per GKE) e "Password, firme e cifratura" (con `APP_KEY` in un Secret di Kubernetes e il cambio con `rollout restart`); la sezione "Creare un progetto" in Installazione; "Un progetto vero" del primo
   progetto parte da `remige new`.
 
 ### Cambiato
