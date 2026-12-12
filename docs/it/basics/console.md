@@ -162,8 +162,8 @@ Se un comando solleva un errore di Remige (es. configurazione mancante), `remige
 
 ## Comandi inclusi
 
-`DatabaseProvider`, `EventsProvider`, `QueueProvider` e `ScheduleProvider` (e quindi
-`DEFAULT_PROVIDERS`) aggiungono 27 comandi. Le guide spiegano
+`DatabaseProvider`, `EventsProvider`, `QueueProvider`, `ScheduleProvider` e `SecurityProvider`
+(e quindi `DEFAULT_PROVIDERS`) aggiungono 28 comandi. Le guide spiegano
 il perché; qui c'è il riferimento completo: ogni argomento, ogni opzione, le combinazioni
 ammesse e quelle rifiutate.
 
@@ -176,6 +176,7 @@ ammesse e quelle rifiutate.
 | eventi | `event:list`, `make:event`, `make:listener` | [Eventi](../digging-deeper/events.md#comandi) |
 | code | `queue:work`, `queue:table`, `queue:failed`, `queue:retry`, `queue:forget`, `queue:flush`, `make:job` | [Code e job](../digging-deeper/queues.md#comandi) |
 | scheduler | `schedule:run`, `schedule:work`, `schedule:list`, `schedule:table` | [Attività pianificate](../digging-deeper/scheduling.md#comandi) |
+| sicurezza | `key:generate` | [Password, firme e cifratura](../digging-deeper/security.md#3-la-chiave-segreta-app_key) |
 
 `remige --help` li elenca tutti, insieme ai tuoi. I nomi dei tuoi comandi non devono
 coincidere con quelli inclusi.

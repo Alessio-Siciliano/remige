@@ -13,6 +13,8 @@ def app() -> Iterator[Application]:
     config = Config(
         {
             "APP_ENV": "testing",
+            "APP_KEY": "chiave-solo-per-i-test-lunga-almeno-32-caratteri",
+            "HASH_SCRYPT_N": "1024",  # password veloci da calcolare: solo nei test
             "DATABASE_URL": "sqlite:///:memory:",
             "MAIL_DRIVER": "log",
             "STORAGE_DRIVER": "memory",

@@ -94,6 +94,7 @@ def test_registrazione_manda_la_mail(app: Application) -> None:
 | Eventi | `app.override(Events, FakeEvents())` | `assert_dispatched(...)` ([dettagli](../digging-deeper/events.md#10-nei-test-fakeevents)) |
 | Code | `app.override(Queue, FakeQueue())` | `assert_pushed(...)` ([dettagli](../digging-deeper/queues.md#9-nei-test-fakequeue)) |
 | Scheduler | `app.resolve(Schedule).due(datetime(...))` | quali attività partono a quell'ora ([dettagli](../digging-deeper/scheduling.md#9-nei-test)) |
+| Sicurezza | `APP_KEY` qualsiasi e `HASH_SCRYPT_N=1024`; `Signer(..., clock=...)` | password veloci, link che scadono senza aspettare ([dettagli](../digging-deeper/security.md#8-nei-test)) |
 
 ## Il database nei test
 

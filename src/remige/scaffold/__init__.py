@@ -92,6 +92,7 @@ def title_of(name: str) -> str:
 
 def _values(name: str, *, postgres: bool, fastapi: bool) -> dict[str, str]:
     from .. import __version__
+    from ..modules.security import generate_key
 
     database = re.sub(r"[^a-z0-9_]", "_", name.lower())
     if postgres:
@@ -118,6 +119,7 @@ def _values(name: str, *, postgres: bool, fastapi: bool) -> dict[str, str]:
         )
     return {
         "name": name,
+        "app_key": generate_key(),
         "title": title_of(name),
         "database": database_lines,
         "database_example": example_lines,

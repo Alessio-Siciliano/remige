@@ -1,8 +1,9 @@
 # Moduli inclusi
 
 Remige include i servizi che servono quasi a ogni applicazione: database, mail, storage, archivi
-zip, cache, log, eventi, code e scheduler. Usano solo la libreria standard di Python, quindi non aggiungono dipendenze, e
-si caricano solo quando li usi.
+zip, cache, log, eventi, code, scheduler, password e firme. Usano solo la libreria standard di
+Python, quindi non aggiungono dipendenze (l'unica eccezione, facoltativa, è la cifratura), e si
+caricano solo quando li usi.
 
 ## La stessa forma per tutti
 
@@ -24,6 +25,7 @@ Ogni modulo ha:
 | `remige.modules.events` | `Events` | `Events`, `FakeEvents` | [Eventi](events.md) |
 | `remige.modules.queue` | `Queue` | `SyncQueue`, `DatabaseQueue`, `FakeQueue` (`QUEUE_DRIVER`) | [Code e job](queues.md) |
 | `remige.modules.schedule` | `Schedule` | le attività del metodo `schedule()` dei provider, lanciate da `schedule:run` | [Attività pianificate](scheduling.md) |
+| `remige.modules.security` | `Hasher`, `Signer`, `Encrypter` | scrypt, HMAC; AES-GCM con `remige[crypto]` | [Password, firme e cifratura](security.md) |
 
 ## Attivarli
 

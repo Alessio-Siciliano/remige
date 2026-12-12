@@ -91,6 +91,7 @@ print(app.resolve(Welcome).greeting.text())           # -> Hello from Remige!
 ```bash
 pip install remige
 pip install "remige[postgres]"    # with the PostgreSQL driver
+pip install "remige[crypto]"      # with data encryption (cryptography)
 ```
 
 Remige is in alpha (`0.1.0aN`): the API may still change between versions.
@@ -262,6 +263,7 @@ app = Application(providers=DEFAULT_PROVIDERS)
 | `remige.modules.events` | `Events` | events and listeners, also after the commit or in the queue; `FakeEvents` for tests |
 | `remige.modules.queue` | `Queue` | jobs run at once or by `remige queue:work` (`QUEUE_DRIVER`); `FakeQueue` for tests |
 | `remige.modules.schedule` | `Schedule` | scheduled tasks in the code, run by `remige schedule:run` every minute or `remige schedule:work` |
+| `remige.modules.security` | `Hasher`, `Signer`, `Encrypter` | passwords with scrypt, signed and expiring links with HMAC (`APP_KEY`, `remige key:generate`); encryption with the `crypto` extra |
 
 Every module is an interface: to use Redis, S3 or another SQL database, register your own
 implementation and your services stay unchanged. NoSQL databases (MongoDB, ...) do not go
@@ -563,6 +565,9 @@ with app.override(Mailer, FakeMailer()), app.scope():
   `remige schedule:run` (cron, Kubernetes CronJob) or `remige schedule:work`.
 - [x] **`remige new`**: a new project with folders, settings, dependencies and a first test,
   optionally with PostgreSQL (`--postgres`) and a FastAPI app (`--fastapi`).
+- [x] **Passwords, signing and encryption**: `Hasher` (scrypt), `Signer` (HMAC, with expiry
+  and a required `purpose`) from the standard library, `Encrypter` (AES-GCM) with the `crypto`
+  extra; `remige key:generate` with key rotation.
 - [ ] **Schema builder dialects** for MySQL/MariaDB, then SQL Server.
 - [ ] **More optional drivers**: Redis for the cache, MySQL, ...
 - [ ] **Async factories**: services created with `await` (e.g. `asyncpg.connect()`).

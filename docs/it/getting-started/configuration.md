@@ -237,6 +237,16 @@ Vedi [Code e job](../digging-deeper/queues.md).
 
 Vedi [Attività pianificate](../digging-deeper/scheduling.md).
 
+### Sicurezza
+
+| Impostazione | Default | Cosa fa |
+|---|---|---|
+| `APP_KEY` | nessuno | la chiave per firmare e cifrare, almeno 32 caratteri (`remige key:generate`); serve solo a `Signer` ed `Encrypter` |
+| `APP_PREVIOUS_KEYS` | nessuna | le chiavi vecchie, separate da virgole: valide solo per rileggere |
+| `HASH_SCRYPT_N` | `16384` | il costo di scrypt per le password (`1024` nei test) |
+
+Vedi [Password, firme e cifratura](../digging-deeper/security.md).
+
 ### La CLI
 
 | Variabile d'ambiente | Cosa fa |
@@ -248,6 +258,8 @@ Vedi [Attività pianificate](../digging-deeper/scheduling.md).
 ```ini title=".env.example"
 APP_NAME="La mia app"
 APP_ENV=local
+# La chiave per firmare e cifrare: remige key:generate la crea in .env (mai in git)
+APP_KEY=
 
 # Database (PostgreSQL: pip install "remige[postgres]")
 DATABASE_URL=sqlite:///database.sqlite3

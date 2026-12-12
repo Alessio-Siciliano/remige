@@ -159,6 +159,7 @@ plugins:
             Task scheduling: Attività pianificate
             Storage and zip archives: Storage e archivi zip
             Logging: Log
+            Passwords, signing and encryption: Password, firme e cifratura
             Connections and queries: Connessioni e query
             Transactions: Transazioni
             Migrations: Migrazioni
@@ -204,6 +205,7 @@ nav:
       - Storage and zip archives: digging-deeper/storage.md
       - Cache: digging-deeper/cache.md
       - Logging: digging-deeper/logging.md
+      - Passwords, signing and encryption: digging-deeper/security.md
   - Testing:
       - Testing an application: testing/index.md
   - Prologue:

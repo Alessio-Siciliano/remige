@@ -7,6 +7,18 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 ## [Unreleased]
 
 ### Aggiunto
+- **Password, firme e cifratura** (`remige.modules.security`, `SecurityProvider` in
+  `DEFAULT_PROVIDERS`):
+  - `Hasher`: password con `hashlib.scrypt` (`hash`, `verify`, `needs_rehash`); `verify(password,
+    None)` dura quanto un controllo vero, per non rivelare quali utenti esistono; costo in
+    `HASH_SCRYPT_N`.
+  - `Signer`: testi e dati JSON firmati con HMAC-SHA256 (`sign`/`unsign`, `dumps`/`loads`), con
+    scadenza (`expires_in`) e `purpose` obbligatorio; `BadSignature` e `SignatureExpired`.
+  - `Encrypter`: cifratura AES-256-GCM (`encrypt`/`decrypt`, `encrypt_json`/`decrypt_json`) con
+    il nuovo extra `remige[crypto]`; `DecryptionError`.
+  - `APP_KEY`, da cui `Signer` ed `Encrypter` ricavano chiavi distinte (HKDF); `APP_PREVIOUS_KEYS`
+    per cambiarla senza rompere niente. Comando `remige key:generate` (`--show`, `--rotate`,
+    `--force`). `remige new` crea già la chiave nel `.env` del progetto.
 - **`remige new`**: crea un progetto nuovo, pronto da installare, migrare e testare: `app/`,
   `bootstrap/app.py`, un provider con esempi commentati (servizi, comandi, eventi, attività
   pianificate), `tests/` con una fixture `app` e un primo test, `.env`, `.env.example`,
@@ -14,7 +26,7 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   `remige[postgres]`; `--fastapi` aggiunge `main.py` con `RemigeMiddleware` e il suo test.
   `remige new .` usa la cartella corrente. Non sovrascrive mai niente e non carica
   l'applicazione, quindi funziona anche fuori da un progetto.
-- Documentazione: la sezione "Creare un progetto" in Installazione; "Un progetto vero" del primo
+- Documentazione: la pagina "Password, firme e cifratura"; la sezione "Creare un progetto" in Installazione; "Un progetto vero" del primo
   progetto parte da `remige new`.
 
 ## [0.1.0a4] - 2026-12-11

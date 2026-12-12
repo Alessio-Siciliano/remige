@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tomllib
@@ -70,6 +71,9 @@ def test_i_file_del_progetto(cartella: Path) -> None:
     env = (progetto / ".env").read_text()
     assert "APP_NAME=Mio negozio\n" in env
     assert "DATABASE_URL=sqlite:///database.sqlite3\n" in env
+    chiave = re.search(r"^APP_KEY=(\S+)$", env, re.MULTILINE)
+    assert chiave is not None and len(chiave[1]) == 43
+    assert "\nAPP_KEY=\n" in (progetto / ".env.example").read_text()  # nessuna chiave vera in git
     assert (
         "# DATABASE_URL=postgresql://utente:password@localhost:5432/mio_negozio"
         in (progetto / ".env.example").read_text()
@@ -89,6 +93,16 @@ def test_i_file_del_progetto(cartella: Path) -> None:
         "bootstrap",
         "providers",
     ]
+
+
+def test_ogni_progetto_ha_la_sua_chiave(cartella: Path) -> None:
+    create_project(cartella / "uno", "uno")
+    create_project(cartella / "due", "due")
+    chiavi = {
+        re.findall(r"^APP_KEY=(.*)$", (cartella / nome / ".env").read_text(), re.MULTILINE)[0]
+        for nome in ("uno", "due")
+    }
+    assert len(chiavi) == 2
 
 
 def test_con_postgres(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:

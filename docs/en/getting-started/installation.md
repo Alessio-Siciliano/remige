@@ -73,6 +73,7 @@ If `remige` is not on your `PATH` (for example in a virtualenv that isn't activa
 |---|---|
 | `remige` | container, scopes, providers, CLI, built-in modules (SQLite database, mail, storage, zip, cache, logging), ASGI middleware |
 | `remige[postgres]` | `psycopg[binary,pool]`: PostgreSQL, sync and async, with pooling |
+| `remige[crypto]` | `cryptography`: data encryption with [`Encrypter`](../digging-deeper/security.md#5-encrypted-data-encrypter) |
 
 Remige doesn't install a web framework: the ASGI middleware works with the one you already
 use (FastAPI, Starlette, Litestar, ...). See [Web integration](../basics/web.md).

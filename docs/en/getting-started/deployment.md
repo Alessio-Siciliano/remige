@@ -152,6 +152,7 @@ meant in another time zone ([details](../digging-deeper/scheduling.md#4-time-zon
 - [ ] `APP_ENV=production`
 - [ ] the time zone you want: containers are in UTC unless you set [`TZ`](configuration.md#the-time-zone-the-tz-variable)
 - [ ] settings from environment variables, no `.env` in the repository
+- [ ] if you use signing or encryption: a production `APP_KEY`, different from the development one, as a secret (`remige key:generate --show`)
 - [ ] `remige migrate --force` on every deployment, before the restart
 - [ ] `MAIL_DRIVER=smtp`, with STARTTLS or SSL
 - [ ] `STORAGE_ROOT` and `LOG_FILE` on a disk that survives deployments

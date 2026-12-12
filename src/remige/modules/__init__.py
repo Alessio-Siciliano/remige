@@ -12,6 +12,7 @@ implementazioni e un provider che le registra in base alle impostazioni:
 - ``remige.modules.events``: ``Events`` (``EventsProvider``)
 - ``remige.modules.queue``: ``Queue`` (``QueueProvider``)
 - ``remige.modules.schedule``: ``Schedule`` (``ScheduleProvider``)
+- ``remige.modules.security``: ``Hasher``, ``Signer``, ``Encrypter`` (``SecurityProvider``)
 
 Per un nuovo modulo: un file qui dentro con interfaccia, implementazioni e
 provider, poi il provider in :data:`DEFAULT_PROVIDERS`.
@@ -31,6 +32,7 @@ if TYPE_CHECKING:
     from .mail import MailProvider
     from .queue import QueueProvider
     from .schedule import ScheduleProvider
+    from .security import SecurityProvider
     from .storage import StorageProvider
 
     #: i provider di tutti i moduli inclusi: ``Application(providers=[*DEFAULT_PROVIDERS, ...])``.
@@ -47,6 +49,7 @@ _PROVIDERS = {
     "EventsProvider": "events",
     "QueueProvider": "queue",
     "ScheduleProvider": "schedule",
+    "SecurityProvider": "security",
 }
 
 
@@ -75,4 +78,5 @@ __all__ = [
     "EventsProvider",
     "QueueProvider",
     "ScheduleProvider",
+    "SecurityProvider",
 ]

@@ -73,6 +73,7 @@ fa la stessa cosa.
 |---|---|
 | `remige` | container, scope, provider, CLI, moduli inclusi (database SQLite, mail, storage, zip, cache, log), middleware ASGI |
 | `remige[postgres]` | `psycopg[binary,pool]`: PostgreSQL, sincrono e asincrono, con il pool |
+| `remige[crypto]` | `cryptography`: la cifratura dei dati con [`Encrypter`](../digging-deeper/security.md#5-dati-cifrati-encrypter) |
 
 Remige non installa un framework web: il middleware ASGI funziona con quello che usi già
 (FastAPI, Starlette, Litestar, ...). Vedi [Integrazione web](../basics/web.md).

@@ -153,6 +153,7 @@ sono pensati in un altro fuso ([dettagli](../digging-deeper/scheduling.md#4-il-f
 - [ ] `APP_ENV=production`
 - [ ] il fuso orario che vuoi: i container sono in UTC se non imposti [`TZ`](configuration.md#il-fuso-orario-la-variabile-tz)
 - [ ] le impostazioni dalle variabili d'ambiente, nessun `.env` nel repository
+- [ ] se usi firme o cifratura: una `APP_KEY` di produzione, diversa da quella di sviluppo, come segreto (`remige key:generate --show`)
 - [ ] `remige migrate --force` a ogni deploy, prima del riavvio
 - [ ] `MAIL_DRIVER=smtp`, con STARTTLS o SSL
 - [ ] `STORAGE_ROOT` e `LOG_FILE` su un disco che sopravvive ai deploy

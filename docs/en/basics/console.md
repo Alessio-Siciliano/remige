@@ -167,8 +167,8 @@ If a command raises a Remige error (e.g. missing configuration), `remige` prints
 
 ## Built-in commands
 
-`DatabaseProvider`, `EventsProvider`, `QueueProvider` and `ScheduleProvider` (and therefore
-`DEFAULT_PROVIDERS`) add 27 commands. The guides explain
+`DatabaseProvider`, `EventsProvider`, `QueueProvider`, `ScheduleProvider` and `SecurityProvider`
+(and therefore `DEFAULT_PROVIDERS`) add 28 commands. The guides explain
 the why; this is the complete reference: every argument, every option, the combinations that
 are allowed and those that are rejected.
 
@@ -181,6 +181,7 @@ are allowed and those that are rejected.
 | events | `event:list`, `make:event`, `make:listener` | [Events](../digging-deeper/events.md#commands) |
 | queues | `queue:work`, `queue:table`, `queue:failed`, `queue:retry`, `queue:forget`, `queue:flush`, `make:job` | [Queues and jobs](../digging-deeper/queues.md#commands) |
 | scheduler | `schedule:run`, `schedule:work`, `schedule:list`, `schedule:table` | [Task scheduling](../digging-deeper/scheduling.md#commands) |
+| security | `key:generate` | [Passwords, signing and encryption](../digging-deeper/security.md#3-the-secret-key-app_key) |
 
 `remige --help` lists them all, together with yours. Your command names must not clash with
 the built-in ones.

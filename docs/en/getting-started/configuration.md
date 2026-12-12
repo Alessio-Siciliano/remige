@@ -239,6 +239,16 @@ See [Queues and jobs](../digging-deeper/queues.md).
 
 See [Task scheduling](../digging-deeper/scheduling.md).
 
+### Security
+
+| Setting | Default | What it does |
+|---|---|---|
+| `APP_KEY` | none | the key for signing and encrypting, at least 32 characters (`remige key:generate`); only `Signer` and `Encrypter` need it |
+| `APP_PREVIOUS_KEYS` | none | the old keys, separated by commas: valid only for reading back |
+| `HASH_SCRYPT_N` | `16384` | the scrypt cost for passwords (`1024` in tests) |
+
+See [Passwords, signing and encryption](../digging-deeper/security.md).
+
 ### The CLI
 
 | Environment variable | What it does |
@@ -250,6 +260,8 @@ See [Task scheduling](../digging-deeper/scheduling.md).
 ```ini title=".env.example"
 APP_NAME="My app"
 APP_ENV=local
+# The key for signing and encrypting: remige key:generate creates it in .env (never in git)
+APP_KEY=
 
 # Database (PostgreSQL: pip install "remige[postgres]")
 DATABASE_URL=sqlite:///database.sqlite3
