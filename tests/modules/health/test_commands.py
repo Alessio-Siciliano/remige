@@ -124,7 +124,8 @@ def chiedi(porta: int, percorso: str) -> int:
         with urllib.request.urlopen(f"http://127.0.0.1:{porta}{percorso}", timeout=5) as risposta:  # noqa: S310
             return int(risposta.status)
     except urllib.error.HTTPError as errore:
-        return errore.code
+        with errore:  # chiuderla: da Python 3.14 una risposta lasciata aperta dà un ResourceWarning
+            return errore.code
 
 
 def test_queue_work_con_health_port(

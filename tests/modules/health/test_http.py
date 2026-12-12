@@ -88,7 +88,8 @@ def chiedi(url: str, metodo: str = "GET", token: str | None = None) -> tuple[int
             assert risposta.headers["Cache-Control"] == "no-store"
             return risposta.status, risposta.read()
     except urllib.error.HTTPError as errore:
-        return errore.code, errore.read()
+        with errore:  # chiuderla: da Python 3.14 una risposta lasciata aperta dà un ResourceWarning
+            return errore.code, errore.read()
 
 
 def test_il_server_dei_worker() -> None:
