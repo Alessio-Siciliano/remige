@@ -298,8 +298,8 @@ minutes:
 schedule.call(SyncOrders).every_five_minutes().without_overlapping()
 ```
 
-How it works: before starting, the task takes a **lock**, a row in a database table that says
-"this is mine". Whoever finds the lock taken skips the task. When the task ends, the lock
+How it works: before starting, the task takes a **lock**: it writes in its row of the
+[tasks table](#8-what-it-remembers-the-tasks-table) "this is mine, until 10:07". Whoever finds the lock taken skips the task. When the task ends, the lock
 stays taken **until the end of that minute**: so a server that arrives a few seconds late
 doesn't run again a task that another server has just finished.
 
@@ -352,10 +352,10 @@ table, once:
 
 ```text
 $ remige schedule:table
-Creato: database/migrations/2026_12_11_175352_create_schedule_locks_table.py
+Creato: database/migrations/2026_12_11_175352_create_scheduled_tasks_table.py
 Ora: remige migrate
 $ remige migrate
-Eseguita: 2026_12_11_175352_create_schedule_locks_table
+Eseguita: 2026_12_11_175352_create_scheduled_tasks_table
 ```
 
 - Tasks **without** `without_overlapping()` don't need a database.
@@ -363,6 +363,9 @@ Eseguita: 2026_12_11_175352_create_schedule_locks_table
   what to do: add `DatabaseProvider`, then `schedule:table` and `migrate`.
 - If the table is missing, the task fails with the same instructions, and the others carry
   on.
+
+The same table also remembers how the last run of each task went: see
+[section 8](#8-what-it-remembers-the-tasks-table).
 
 ## 6. Running the scheduler: `schedule:run` or `schedule:work`
 
@@ -513,7 +516,102 @@ Quando        Prossima          Attività
 For each task: when (as a cron expression), the next run and the options. Handy for checking
 that `weekdays().at("09:00")` means what you think.
 
-## 8. Output, errors and logs
+With a database, at the end of the list `schedule:list` also warns about two things: if the
+[tasks table](#8-what-it-remembers-the-tasks-table) is missing, and if there are rows of tasks
+you removed from the code:
+
+```text
+2 righe di attività che non esistono più: remige schedule:prune
+```
+
+## 8. What it remembers: the tasks table
+
+With a database, the scheduler keeps a table, `scheduled_tasks`, with **one row per task**.
+It is not a history: each row only says how the **last** run went, and it is rewritten at
+every run. It is used for two things:
+
+1. the **locks** of `without_overlapping()` ([section 5](#5-never-twice-at-once-without_overlapping));
+2. knowing whether the scheduler **is really running**: that's what
+   [`remige health`](../digging-deeper/health.md#scheduler) looks at.
+
+| Column | What it holds | Example |
+|---|---|---|
+| `task_key` | which task it is: a code derived from what it does and when | `9f2c41d0a7b3e5f81c6d2a40` |
+| `title` | the name, as in `schedule:list` | `nightly backup` |
+| `expression` | when, as a cron expression | `0 2 * * *` |
+| `created_at` | when the scheduler saw it for the first time | 14/12 at 10:15 |
+| `last_due_at` | the last time it was due, and the scheduler came by | 15/12 at 02:00 |
+| `last_run_at` | the last time it actually started | 15/12 at 02:00 |
+| `last_status` | how it went: `in corso` (running), `fatta` (done) or `fallita` (failed) | `fatta` |
+| `last_duration_ms` | how long it took, in milliseconds | `48210` |
+| `last_error` | the error message, if it failed | `disk full` |
+| `locked_by`, `locked_until` | the lock: who is running it, and until when | `web-7f9c:12:a1b2c3d4` |
+
+Times are stored as Unix seconds (integers), as in the queue: they work the same on every
+database.
+
+**`last_due_at` and `last_run_at` are not the same thing.** `last_due_at` says the scheduler
+came by at the right time; `last_run_at` says the task started. They usually match, but a task
+with `between()` or `when()` can be "visited" without starting, because the condition said no.
+To tell whether the scheduler is running, `last_due_at` is what counts.
+
+**Every server writes the same row.** With 3 copies of the application, the task has a single
+row: all of them record that they came by, and only the one that takes the lock runs it.
+
+### Without a database, or without the table
+
+| Situation | The tasks | The state |
+|---|---|---|
+| no database | run normally; `without_overlapping()` stops the startup | nothing is remembered, and `remige health` doesn't check the scheduler |
+| the database is there, the table is not | the ones without `without_overlapping()` run; the ones with it fail and say how to create the table | not saved; `remige health` and `schedule:list` report it (not the log at every run) |
+| database and table | run | saved at every run |
+
+### Tasks removed from the code: `schedule:prune`
+
+When you remove a task from the code (or change its time, which makes it another task for the
+scheduler), its row stays in the table. It does no harm, but `schedule:list` points it out. To
+delete them:
+
+```text
+$ remige schedule:prune
+Righe di attività che non esistono più:
+  0 9 * * 1      send_newsletter
+  0 2 * * *      old backup
+Cancellate: 2.
+```
+
+- It only deletes rows of tasks that are **not** in the current code, and never one with a
+  closed lock (a task still running, maybe on the old version during a deployment).
+- With `APP_ENV=production` it asks for confirmation; in an automated deployment, without a
+  terminal, it needs `--force`.
+- Remige doesn't delete them by itself: during a deployment the old and the new version run
+  together for a few minutes, and deleting "the other version's" rows by itself would mean
+  removing the locks of someone who is working.
+
+!!! warning "If you come from 0.1.0a4"
+
+    Up to 0.1.0a4 the locks were in another table, `schedule_locks`. Now everything is in
+    `scheduled_tasks`. Create the new table and, when you like, remove the old one:
+
+    ```text
+    $ remige schedule:table
+    $ remige make:migration drop_schedule_locks_table
+    $ remige migrate
+    ```
+
+    In the `drop_schedule_locks_table` migration, `up()` removes the old table:
+
+    ```python
+    def up(self, db: Connection) -> None:
+        with self.schema.table("schedule_locks") as table:
+            table.drop_if_exists()
+    ```
+
+    If you had `SCHEDULE_TABLE=schedule_locks` in `.env`, remove it (or set it to
+    `scheduled_tasks`): with the old table's name the scheduler doesn't find the new columns
+    and says so, with the instructions.
+
+## 9. Output, errors and logs
 
 For every task `schedule:run` writes one line when it starts and one when it ends:
 
@@ -529,7 +627,7 @@ failed, 0 otherwise. A task that was skipped because the server was down (nobody
 `schedule:run` at 02:00) is **not** recovered later: like cron, the scheduler only looks at
 the current minute.
 
-## 9. In tests
+## 10. In tests
 
 The `Schedule` can be asked for in tests too: "on Monday at 8, what runs?" is checked without
 waiting until Monday.
@@ -562,13 +660,14 @@ as with any other class.
 | Setting | Default | What it does |
 |---|---|---|
 | `SCHEDULE_TIMEZONE` | the server's | the time zone of the tasks' times, e.g. `Europe/Rome` |
-| `SCHEDULE_TABLE` | `schedule_locks` | the locks table of `without_overlapping` |
+| `SCHEDULE_TABLE` | `scheduled_tasks` | the tasks table: state of the last run and locks of `without_overlapping` |
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `remige schedule:run` | runs the tasks of this minute and exits (to be called every minute) |
-| `remige schedule:work` | stays on and runs the tasks at the start of every minute (instead of cron) |
+| `remige schedule:work [--health-port PORTA]` | stays on and runs the tasks at the start of every minute (instead of cron); with `--health-port` it answers [Kubernetes probes](health.md#6-the-worker-and-the-scheduler-health-port) |
 | `remige schedule:list` | lists the tasks, with their time and next run |
-| `remige schedule:table [--path CARTELLA]` | creates the migration for the locks table |
+| `remige schedule:table [--path CARTELLA]` | creates the migration for the tasks table |
+| `remige schedule:prune [--force]` | deletes the rows of tasks that are no longer in the code |

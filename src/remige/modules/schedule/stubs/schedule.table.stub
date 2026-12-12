@@ -1,15 +1,23 @@
-"""Migrazione: la tabella dei lucchetti dello scheduler (remige schedule:table)."""
+"""Migrazione: la tabella delle attività pianificate (remige schedule:table)."""
 
 from remige.modules.database import Connection, Migration
 
 
-class CreateScheduleLocksTable(Migration):
+class CreateScheduledTasksTable(Migration):
     def up(self, db: Connection) -> None:
-        # without_overlapping(): una riga per ogni lucchetto preso
+        # una riga per attività: il suo stato e il lucchetto di without_overlapping()
         with self.schema.create("{{ table }}") as table:
-            table.string("name").primary()
-            table.string("owner")
-            table.big_integer("expires_at").index()
+            table.string("task_key").primary()  # chi è: cosa fa e quando, uguale su ogni server
+            table.string("title")  # il nome leggibile
+            table.string("expression")  # l'orario, in formato cron
+            table.big_integer("created_at")  # quando è comparsa la prima volta
+            table.big_integer("last_due_at").nullable()  # l'ultima volta che toccava a lei
+            table.big_integer("last_run_at").nullable()  # l'ultima volta che è partita
+            table.string("last_status").nullable()  # in corso, fatta o fallita
+            table.integer("last_duration_ms").nullable()  # quanto è durata
+            table.text("last_error").nullable()  # perché è fallita
+            table.string("locked_by").nullable()  # chi la sta eseguendo (without_overlapping)
+            table.big_integer("locked_until").nullable()  # fino a quando il lucchetto è chiuso
 
     def down(self, db: Connection) -> None:
         with self.schema.table("{{ table }}") as table:

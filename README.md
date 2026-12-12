@@ -264,6 +264,7 @@ app = Application(providers=DEFAULT_PROVIDERS)
 | `remige.modules.queue` | `Queue` | jobs run at once or by `remige queue:work` (`QUEUE_DRIVER`); `FakeQueue` for tests |
 | `remige.modules.schedule` | `Schedule` | scheduled tasks in the code, run by `remige schedule:run` every minute or `remige schedule:work` |
 | `remige.modules.security` | `Hasher`, `Signer`, `Encrypter` | passwords with scrypt, signed and expiring links with HMAC (`APP_KEY`, `remige key:generate`); encryption with the `crypto` extra |
+| `remige.modules.health` | `Health` | `remige health` and `/livez`, `/readyz`, `/healthz` for Kubernetes: database, storage, cache, queue, scheduler and your own checks |
 
 Every module is an interface: to use Redis, S3 or another SQL database, register your own
 implementation and your services stay unchanged. NoSQL databases (MongoDB, ...) do not go

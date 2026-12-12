@@ -114,6 +114,9 @@ def test_schedule_work(
         def stop(self) -> None:
             avviati.append("stop")
 
+        def alive(self) -> bool:
+            return True
+
         def run(self) -> int:
             gestore = _segnali[0][1]
             gestore(signal.SIGTERM, None)  # come se arrivasse SIGTERM
@@ -150,7 +153,7 @@ def test_schedule_list_vuoto(capsys: pytest.CaptureFixture[str]) -> None:
 def test_schedule_table(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     app = app_con(MIGRATIONS_PATH=str(tmp_path / "migrazioni"), SCHEDULE_TABLE="lucchetti")
     assert app.console.run(["schedule:table"]) == 0
-    (file,) = (tmp_path / "migrazioni").glob("*_create_schedule_locks_table.py")
+    (file,) = (tmp_path / "migrazioni").glob("*_create_scheduled_tasks_table.py")
     assert 'self.schema.create("lucchetti")' in file.read_text()
     assert capsys.readouterr().out.endswith("Ora: remige migrate\n")
 
@@ -163,10 +166,90 @@ def test_schedule_table(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
     assert mio.read_text() == "# la mia: lucchetti\n"
 
 
-def test_con_il_database_i_lucchetti_ci_sono(tmp_path: Path) -> None:
+def test_con_il_database_la_tabella_c_e(tmp_path: Path) -> None:
     app = Application(
         providers=[DatabaseProvider, ScheduleProvider],
         config=Config({"DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}"}),
     )
-    locks = app.resolve(Scheduler).locks
-    assert locks is not None and locks.table == "schedule_locks"
+    store = app.resolve(Scheduler).store
+    assert store is not None and store.table == "scheduled_tasks"
+
+
+def app_con_tabella(tmp_path: Path, *providers: type[ServiceProvider], **impostazioni: str) -> Application:
+    impostazioni = {
+        "DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}",
+        "MIGRATIONS_PATH": str(tmp_path / "migrazioni"),
+        **impostazioni,
+    }
+    app = Application(providers=[DatabaseProvider, ScheduleProvider, *providers], config=Config(impostazioni))
+    app.resolve(Scheduler).clock = lambda: LUNEDI_8
+    assert app.console.run(["schedule:table"]) == 0
+    assert app.console.run(["migrate", "--force"]) == 0
+    return app
+
+
+def attivita_tolta(app: Application) -> None:
+    """Una riga di un'attività che nel codice non c'è più."""
+    store = app.resolve(Scheduler).store
+    assert store is not None
+    store.acquire("vecchia", 0, now=1000, title="manda_newsletter", expression="0 9 * * 1")
+
+
+def test_schedule_list_avvisa_delle_righe_tolte(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    app = app_con_tabella(tmp_path, Attivita)
+    capsys.readouterr()
+    assert app.console.run(["schedule:list"]) == 0
+    assert "attività che non esistono" not in capsys.readouterr().out
+    attivita_tolta(app)
+    assert app.console.run(["schedule:list"]) == 0
+    assert capsys.readouterr().out.endswith(
+        "\n1 riga di attività che non esistono più: remige schedule:prune\n"
+    )
+
+
+def test_schedule_list_avvisa_se_la_tabella_manca(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    app = Application(
+        providers=[DatabaseProvider, ScheduleProvider, Attivita],
+        config=Config({"DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}"}),
+    )
+    assert app.console.run(["schedule:list"]) == 0
+    assert "\nAttenzione: La tabella delle attività 'scheduled_tasks' non risponde" in capsys.readouterr().out
+
+
+def test_schedule_prune(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    app = app_con_tabella(tmp_path, Attivita, AltreAttivita)
+    assert app.console.run(["schedule:run"]) == 0  # registra le righe delle attività del codice
+    capsys.readouterr()
+    assert app.console.run(["schedule:prune"]) == 0
+    assert capsys.readouterr().out == "Niente da pulire: ogni riga è di un'attività che esiste.\n"
+
+    attivita_tolta(app)
+    assert app.console.run(["schedule:prune"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "Righe di attività che non esistono più:",
+        "  0 9 * * 1      manda_newsletter",
+        "Cancellate: 1.",
+    ]
+    store = app.resolve(Scheduler).store
+    assert store is not None and len(store.states()) == 4  # quelle del codice restano
+
+
+def test_schedule_prune_in_produzione_chiede(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    app = app_con_tabella(tmp_path, APP_ENV="production")
+    attivita_tolta(app)
+    capsys.readouterr()
+    assert app.console.run(["schedule:prune"]) == 1  # niente terminale: non può chiedere
+    assert capsys.readouterr().out.endswith("usa --force per procedere.\nNon ho cancellato niente.\n")
+    assert app.console.run(["schedule:prune", "--force"]) == 0
+    assert capsys.readouterr().out.endswith("Cancellate: 1.\n")
+
+
+def test_schedule_prune_senza_tabella(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert app_con().console.run(["schedule:prune"]) == 0
+    assert "senza database" in capsys.readouterr().out
+    app = Application(
+        providers=[DatabaseProvider, ScheduleProvider],
+        config=Config({"DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}"}),
+    )
+    assert app.console.run(["schedule:prune"]) == 1
+    assert "remige schedule:table" in capsys.readouterr().out

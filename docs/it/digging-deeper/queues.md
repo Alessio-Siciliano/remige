@@ -305,7 +305,7 @@ tra i [job falliti](#6-job-falliti).
 
 ```text
 remige queue:work [--queue CODE] [--sleep SECONDI] [--once] [--stop-when-empty]
-                  [--max-jobs N] [--max-time SECONDI]
+                  [--max-jobs N] [--max-time SECONDI] [--health-port PORTA]
 ```
 
 | Opzione | Cosa fa |
@@ -316,6 +316,7 @@ remige queue:work [--queue CODE] [--sleep SECONDI] [--once] [--stop-when-empty]
 | `--stop-when-empty` | esce quando non c'è più niente da fare (comodo negli script e in CI) |
 | `--max-jobs 1000` | esce dopo questo numero di job |
 | `--max-time 3600` | esce dopo questi secondi |
+| `--health-port 8081` | risponde a `/livez`, `/readyz` e `/healthz` su questa porta, per le sonde di Kubernetes ([dettagli](health.md#6-il-worker-e-lo-scheduler-health-port)) |
 
 Il worker esegue i job **uno alla volta**, ognuno in uno scope suo (la sua connessione, i suoi
 servizi `scoped`), come se fosse una richiesta. L'eccezione di un job non ferma il worker:
@@ -421,9 +422,12 @@ volta sola, all'avvio).
           containers:
             - name: worker
               image: registry.example.com/mio-progetto:1.4.0
-              command: ["remige", "queue:work", "--max-time", "3600"]
+              command: ["remige", "queue:work", "--max-time", "3600", "--health-port", "8081"]
               envFrom:
                 - secretRef: {name: mio-progetto-env}
+              livenessProbe:                         # il ciclo gira ancora?
+                httpGet: {path: /livez, port: 8081}
+                periodSeconds: 30
     ```
 
 === "systemd"

@@ -6,6 +6,8 @@ import argparse
 import re
 import signal
 import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from types import FrameType
 from typing import Any
@@ -64,6 +66,7 @@ class QueueWorkCommand(_DatabaseQueueCommand):
         parser.add_argument(
             "--max-time", type=float, default=0, metavar="SECONDI", help="esce dopo questi secondi"
         )
+        add_health_port(parser)
 
     def run(self, queue: DatabaseQueue, args: argparse.Namespace) -> int:
         names = [name.strip() for name in (args.queue or queue.default_queue).split(",") if name.strip()]
@@ -75,11 +78,49 @@ class QueueWorkCommand(_DatabaseQueueCommand):
             max_time=args.max_time,
         )
         worker = Worker(self.app, queue)
-        _on_stop_signals(worker.stop)
-        print(f"Worker avviato sulle code: {', '.join(names)}. Ctrl+C per fermarlo.")
-        processed = worker.run(options)
+        with health_server(self.app, args.health_port, worker.alive, worker.stop) as stop:
+            _on_stop_signals(stop)
+            print(f"Worker avviato sulle code: {', '.join(names)}. Ctrl+C per fermarlo.")
+            processed = worker.run(options)
         print(f"Worker fermato: {processed} job " + ("eseguito." if processed == 1 else "eseguiti."))
         return 0
+
+
+def add_health_port(parser: argparse.ArgumentParser) -> None:
+    """L'opzione ``--health-port``, comune a ``queue:work`` e ``schedule:work``."""
+    parser.add_argument(
+        "--health-port",
+        type=int,
+        metavar="PORTA",
+        help="risponde a /livez, /readyz e /healthz su questa porta (per le sonde di Kubernetes)",
+    )
+
+
+@contextmanager
+def health_server(
+    app: Application, port: int | None, alive: Callable[[], bool], stop: Callable[[], None]
+) -> Iterator[Callable[[], None]]:
+    """Con ``port``, accende il server dei controlli di salute per la durata del blocco.
+
+    Restituisce la funzione da chiamare all'arresto: chiama ``stop`` e, da lì, ``/readyz``
+    risponde 503.
+    """
+    if port is None:
+        yield stop
+        return
+    from ..health import start_health_server
+
+    server = start_health_server(app, port, alive)
+    print(f"Controlli di salute su :{server.port} (/livez, /readyz, /healthz).")
+
+    def stopping() -> None:
+        server.endpoints.health.drain()
+        stop()
+
+    try:
+        yield stopping
+    finally:
+        server.stop()
 
 
 def _on_stop_signals(stop: Any, message: str = "Arresto richiesto: finisco il job in corso.") -> None:

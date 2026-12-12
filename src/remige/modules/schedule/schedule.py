@@ -267,14 +267,34 @@ class Task(ABC):
 
     def is_due(self, now: datetime, environment: str = "local", default_zone: tzinfo | None = None) -> bool:
         """``True`` se l'attività deve partire nel minuto di ``now``."""
-        if self._environments and environment not in self._environments:
+        return self.is_scheduled(now, environment, default_zone) and self.conditions_met(now, default_zone)
+
+    def runs_in(self, environment: str) -> bool:
+        """``True`` se l'attività vale in questo ambiente (vedi :meth:`environments`)."""
+        return not self._environments or environment in self._environments
+
+    def is_scheduled(
+        self, now: datetime, environment: str = "local", default_zone: tzinfo | None = None
+    ) -> bool:
+        """``True`` se nel minuto di ``now`` tocca a lei, prima di guardare ``between`` e ``when``."""
+        if not self.runs_in(environment):
             return False
+        return Cron.parse(self.expression).matches(_in_zone(now, self._timezone or default_zone))
+
+    def conditions_met(self, now: datetime, default_zone: tzinfo | None = None) -> bool:
+        """``True`` se ``between`` e le condizioni di ``when`` le permettono di partire adesso."""
         local = _in_zone(now, self._timezone or default_zone)
-        if not Cron.parse(self.expression).matches(local):
-            return False
         if self._between is not None and not _inside(local.time(), *self._between):
             return False
         return all(condition() for condition in self._conditions)
+
+    def last_scheduled(self, before: datetime, default_zone: tzinfo | None = None) -> datetime:
+        """L'ultimo minuto, fino a ``before`` compreso, in cui toccava a lei (senza ``between`` e ``when``).
+
+        Raises:
+            ValueError: se non scatta mai.
+        """
+        return Cron.parse(self.expression).last_before(_in_zone(before, self._timezone or default_zone))
 
     def next_run(self, now: datetime, default_zone: tzinfo | None = None) -> datetime:
         """Il prossimo minuto in cui partirà (senza contare ``between`` e ``when``)."""

@@ -1,4 +1,4 @@
-"""I lucchetti dello scheduler su un PostgreSQL vero: più server nello stesso minuto, un giro alla volta."""
+"""Lo stato e i lucchetti dello scheduler su un PostgreSQL vero: più server nello stesso minuto."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import pytest
 
 from remige import Application, Config, DatabaseProvider, ScheduleProvider
 from remige.modules.database import Connection, Database
-from remige.modules.schedule import Schedule, ScheduleLocks, Scheduler
+from remige.modules.schedule import Schedule, Scheduler, ScheduleStore
 
 MINUTO = datetime(2026, 12, 14, 8, 0)
 
@@ -23,7 +23,7 @@ def app(postgres_url: str, tmp_path: Path) -> Iterator[Application]:
     config = Config(
         {
             "DATABASE_URL": postgres_url,
-            "SCHEDULE_TABLE": f"schedule_locks_{suffisso}",
+            "SCHEDULE_TABLE": f"scheduled_tasks_{suffisso}",
             "MIGRATIONS_PATH": str(tmp_path / "migrations"),
             "MIGRATIONS_TABLE": f"migrations_{suffisso}",
         }
@@ -42,13 +42,13 @@ def app(postgres_url: str, tmp_path: Path) -> Iterator[Application]:
 def test_dieci_server_insieme_la_fa_uno_solo(app: Application) -> None:
     eseguite: list[int] = []
     pronti = threading.Barrier(10)
-    tabella = app.resolve(Scheduler).locks.table  # type: ignore[union-attr]
+    tabella = app.resolve(Scheduler).store.table  # type: ignore[union-attr]
 
     def server(numero: int) -> None:
         schedule = Schedule()
         schedule.call(lambda: eseguite.append(numero)).every_minute().without_overlapping().name("backup")
-        locks = ScheduleLocks(app.resolve(Database), tabella)
-        scheduler = Scheduler(app, schedule, locks, output=lambda riga: None, clock=lambda: MINUTO)
+        store = ScheduleStore(app.resolve(Database), tabella)
+        scheduler = Scheduler(app, schedule, store, output=lambda riga: None, clock=lambda: MINUTO)
         pronti.wait()  # partono tutti nello stesso istante
         scheduler.run(MINUTO)
 
@@ -58,10 +58,12 @@ def test_dieci_server_insieme_la_fa_uno_solo(app: Application) -> None:
     for thread in threads:
         thread.join()
     assert len(eseguite) == 1
+    (stato,) = ScheduleStore(app.resolve(Database), tabella).states().values()
+    assert (stato.title, stato.last_status, stato.last_due_at) == ("backup", "fatta", int(MINUTO.timestamp()))
 
 
 def test_without_overlapping_tra_due_processi(app: Application) -> None:
-    tabella = app.resolve(Scheduler).locks.table  # type: ignore[union-attr]
+    tabella = app.resolve(Scheduler).store.table  # type: ignore[union-attr]
     dentro = threading.Event()
     via = threading.Event()
     stati: list[str] = []
@@ -73,8 +75,8 @@ def test_without_overlapping_tra_due_processi(app: Application) -> None:
     def server(attivita: Callable[[], None]) -> None:
         schedule = Schedule()
         schedule.call(attivita).every_minute().without_overlapping().name("sincronizza")
-        locks = ScheduleLocks(app.resolve(Database), tabella)
-        scheduler = Scheduler(app, schedule, locks, output=lambda riga: None, clock=lambda: MINUTO)
+        store = ScheduleStore(app.resolve(Database), tabella)
+        scheduler = Scheduler(app, schedule, store, output=lambda riga: None, clock=lambda: MINUTO)
         stati.extend(r.status for r in scheduler.run(MINUTO))
 
     primo = threading.Thread(target=server, args=(lenta,))

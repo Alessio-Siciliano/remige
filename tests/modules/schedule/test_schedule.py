@@ -168,6 +168,13 @@ def test_next_run() -> None:
     assert prossima == datetime(2026, 12, 12, 8, 0, tzinfo=ZoneInfo("Europe/Rome"))
 
 
+def test_last_scheduled() -> None:
+    assert attivita().daily_at("08:00").last_scheduled(LUNEDI_8 + timedelta(hours=3)) == LUNEDI_8
+    adesso = datetime(2026, 12, 14, 7, 30, tzinfo=UTC)  # le 8:30 a Roma
+    ultima = attivita().daily_at("08:00").timezone("Europe/Rome").last_scheduled(adesso)
+    assert ultima == datetime(2026, 12, 14, 8, 0, tzinfo=ZoneInfo("Europe/Rome"))
+
+
 def test_nome_opzioni_e_chiave() -> None:
     task = Schedule().command("db:export backup.sql").daily_at("02:00")
     assert task.title == task.description == "db:export backup.sql"

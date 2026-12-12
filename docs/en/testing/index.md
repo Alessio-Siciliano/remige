@@ -94,7 +94,8 @@ def test_sign_up_sends_the_email(app: Application) -> None:
 | Database | `sqlite:///:memory:` | the rows, with `fetch_all` |
 | Events | `app.override(Events, FakeEvents())` | `assert_dispatched(...)` ([details](../digging-deeper/events.md#10-in-tests-fakeevents)) |
 | Queue | `app.override(Queue, FakeQueue())` | `assert_pushed(...)` ([details](../digging-deeper/queues.md#9-in-tests-fakequeue)) |
-| Scheduler | `app.resolve(Schedule).due(datetime(...))` | which tasks run at that time ([details](../digging-deeper/scheduling.md#9-in-tests)) |
+| Scheduler | `app.resolve(Schedule).due(datetime(...))` | which tasks run at that time ([details](../digging-deeper/scheduling.md#10-in-tests)) |
+| Health | `app.resolve(Health).run()` | `report.ready`: the app starts and its services answer ([details](../digging-deeper/health.md#9-in-tests)) |
 | Security | any `APP_KEY` and `HASH_SCRYPT_N=1024`; `Signer(..., clock=...)` | fast passwords, links that expire without waiting ([details](../digging-deeper/security.md#8-in-tests)) |
 
 ## The database in tests

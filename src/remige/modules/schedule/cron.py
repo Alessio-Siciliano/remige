@@ -128,6 +128,28 @@ class Cron:
                 return moment.replace(tzinfo=when.tzinfo)
         raise ValueError(f"L'espressione cron '{self.expression}' non scatta mai.")
 
+    def last_before(self, when: datetime) -> datetime:
+        """L'ultimo minuto, fino a ``when`` compreso, in cui l'espressione scatta (stesso fuso di ``when``).
+
+        Raises:
+            ValueError: se non scatta mai.
+        """
+        moment = when.replace(second=0, microsecond=0, tzinfo=None)
+        limit = moment.year - SEARCH_YEARS
+        minute = timedelta(minutes=1)
+        while moment.year >= limit:
+            if moment.month not in self.months:
+                moment = moment.replace(day=1, hour=0, minute=0) - minute  # l'ultimo minuto del mese prima
+            elif not self.day_matches(moment.date()):
+                moment = datetime.combine(moment.date(), datetime.min.time()) - minute
+            elif moment.hour not in self.hours:
+                moment = moment.replace(minute=0) - minute
+            elif moment.minute not in self.minutes:
+                moment -= minute
+            else:
+                return moment.replace(tzinfo=when.tzinfo)
+        raise ValueError(f"L'espressione cron '{self.expression}' non scatta mai.")
+
     def __str__(self) -> str:
         return self.expression
 

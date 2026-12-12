@@ -14,16 +14,17 @@ Kubernetes), oppure ``remige schedule:work``, che resta acceso e fa da cron.
 Impostazioni (variabili d'ambiente o ``.env``):
 
     ``SCHEDULE_TIMEZONE``  il fuso degli orari, es. ``Europe/Rome`` (default: quello del server)
-    ``SCHEDULE_TABLE``     la tabella dei lucchetti di ``without_overlapping``
-                           (default ``schedule_locks``; vuole il database)
+    ``SCHEDULE_TABLE``     la tabella con lo stato delle attività e i lucchetti di
+                           ``without_overlapping`` (default ``scheduled_tasks``; vuole il database)
 
 Il pacchetto:
 
 - ``cron.py``: :class:`Cron`, le espressioni cron;
 - ``schedule.py``: :class:`Schedule` e le attività (:class:`Task`);
 - ``runner.py``: :class:`Scheduler` (``schedule:run``) e :class:`ScheduleWorker` (``schedule:work``);
-- ``locks.py``: :class:`ScheduleLocks`, i lucchetti nel database;
-- ``commands.py``: ``schedule:run``, ``schedule:work``, ``schedule:list``, ``schedule:table``.
+- ``state.py``: :class:`ScheduleStore`, lo stato delle attività e i lucchetti nel database;
+- ``commands.py``: ``schedule:run``, ``schedule:work``, ``schedule:list``, ``schedule:table``,
+  ``schedule:prune``.
 """
 
 from __future__ import annotations
@@ -34,14 +35,15 @@ from ...provider import ServiceProvider
 from .commands import (
     SCHEDULE_COMMANDS,
     ScheduleListCommand,
+    SchedulePruneCommand,
     ScheduleRunCommand,
     ScheduleTableCommand,
     ScheduleWorkCommand,
 )
 from .cron import Cron
-from .locks import LockTableError, ScheduleLocks
 from .runner import Scheduler, ScheduleWorker, TaskResult
 from .schedule import CallTask, CommandTask, JobTask, Schedule, Task
+from .state import ScheduleStore, ScheduleTableError, TaskState
 
 
 class ScheduleProvider(ServiceProvider):
@@ -74,13 +76,17 @@ def schedule_from_providers(app: Application, config: Config) -> Schedule:
 
 
 def scheduler_from_app(app: Application, config: Config) -> Scheduler:
-    """Lo :class:`Scheduler`, con i lucchetti nel database se c'è il modulo database."""
+    """Lo :class:`Scheduler`, con lo stato e i lucchetti nel database se c'è il modulo database."""
+    return Scheduler(app, app.resolve(Schedule), store_from_app(app, config))
+
+
+def store_from_app(app: Application, config: Config) -> ScheduleStore | None:
+    """Lo :class:`ScheduleStore` sulla tabella ``SCHEDULE_TABLE``, o ``None`` senza database."""
     from ..database import Database
 
-    locks = None
-    if app.container.is_registered(Database):
-        locks = ScheduleLocks(app.resolve(Database), config.get_str("SCHEDULE_TABLE", "schedule_locks"))
-    return Scheduler(app, app.resolve(Schedule), locks)
+    if not app.container.is_registered(Database):
+        return None
+    return ScheduleStore(app.resolve(Database), config.get_str("SCHEDULE_TABLE", "scheduled_tasks"))
 
 
 __all__ = [
@@ -89,16 +95,18 @@ __all__ = [
     "CommandTask",
     "Cron",
     "JobTask",
-    "LockTableError",
     "Schedule",
     "ScheduleListCommand",
-    "ScheduleLocks",
     "ScheduleProvider",
+    "SchedulePruneCommand",
     "ScheduleRunCommand",
+    "ScheduleStore",
+    "ScheduleTableError",
     "ScheduleTableCommand",
     "ScheduleWorkCommand",
     "ScheduleWorker",
     "Scheduler",
     "Task",
     "TaskResult",
+    "TaskState",
 ]

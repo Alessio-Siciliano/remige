@@ -235,7 +235,7 @@ See [Queues and jobs](../digging-deeper/queues.md).
 | Setting | Default | What it does |
 |---|---|---|
 | `SCHEDULE_TIMEZONE` | the server's | the time zone of the tasks' times, e.g. `Europe/Rome` |
-| `SCHEDULE_TABLE` | `schedule_locks` | the locks table of `without_overlapping` (needs the database) |
+| `SCHEDULE_TABLE` | `scheduled_tasks` | the tasks table: state of the last run and locks of `without_overlapping` (needs the database) |
 
 See [Task scheduling](../digging-deeper/scheduling.md).
 
@@ -248,6 +248,18 @@ See [Task scheduling](../digging-deeper/scheduling.md).
 | `HASH_SCRYPT_N` | `16384` | the scrypt cost for passwords (`1024` in tests) |
 
 See [Passwords, signing and encryption](../digging-deeper/security.md).
+
+### Health
+
+| Setting | Default | What it does |
+|---|---|---|
+| `HEALTH_TIMEOUT` | `5` | maximum seconds for a health check |
+| `HEALTH_TOKEN` | none | in production, whoever sends it (`Authorization: Bearer ...`) sees the details of `/readyz` and `/healthz` |
+| `HEALTH_QUEUE_MAX_WAIT` | `300` | seconds beyond which a waiting job is late |
+| `HEALTH_SCHEDULE_MAX_DELAY` | `180` | seconds of tolerance for the scheduler's tasks |
+| `HEALTH_MAIL` | `false` | `true` to check the SMTP server too |
+
+See [Application health](../digging-deeper/health.md).
 
 ### The CLI
 
@@ -291,4 +303,7 @@ QUEUE_DRIVER=sync
 
 # Scheduler: the server's time zone unless set
 # SCHEDULE_TIMEZONE=Europe/Rome
+
+# Health: in production, the token to see the details of /healthz
+# HEALTH_TOKEN=
 ```

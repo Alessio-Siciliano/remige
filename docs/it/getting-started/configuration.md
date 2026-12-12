@@ -233,7 +233,7 @@ Vedi [Code e job](../digging-deeper/queues.md).
 | Impostazione | Default | Cosa fa |
 |---|---|---|
 | `SCHEDULE_TIMEZONE` | quello del server | il fuso degli orari delle attività, es. `Europe/Rome` |
-| `SCHEDULE_TABLE` | `schedule_locks` | la tabella dei lucchetti di `without_overlapping` (vuole il database) |
+| `SCHEDULE_TABLE` | `scheduled_tasks` | la tabella delle attività: stato dell'ultimo giro e lucchetti di `without_overlapping` (vuole il database) |
 
 Vedi [Attività pianificate](../digging-deeper/scheduling.md).
 
@@ -246,6 +246,18 @@ Vedi [Attività pianificate](../digging-deeper/scheduling.md).
 | `HASH_SCRYPT_N` | `16384` | il costo di scrypt per le password (`1024` nei test) |
 
 Vedi [Password, firme e cifratura](../digging-deeper/security.md).
+
+### Salute
+
+| Impostazione | Default | Cosa fa |
+|---|---|---|
+| `HEALTH_TIMEOUT` | `5` | secondi al massimo per un controllo di salute |
+| `HEALTH_TOKEN` | nessuno | in produzione, chi lo manda (`Authorization: Bearer ...`) vede i dettagli di `/readyz` e `/healthz` |
+| `HEALTH_QUEUE_MAX_WAIT` | `300` | secondi oltre i quali un job in attesa è in ritardo |
+| `HEALTH_SCHEDULE_MAX_DELAY` | `180` | secondi di tolleranza per le attività dello scheduler |
+| `HEALTH_MAIL` | `false` | `true` per controllare anche il server SMTP |
+
+Vedi [Salute dell'applicazione](../digging-deeper/health.md).
 
 ### La CLI
 
@@ -289,4 +301,7 @@ QUEUE_DRIVER=sync
 
 # Scheduler: il fuso del server, se non indicato
 # SCHEDULE_TIMEZONE=Europe/Rome
+
+# Salute: in produzione, il token per vedere i dettagli di /healthz
+# HEALTH_TOKEN=
 ```

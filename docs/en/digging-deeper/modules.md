@@ -26,6 +26,7 @@ Every module has:
 | `remige.modules.queue` | `Queue` | `SyncQueue`, `DatabaseQueue`, `FakeQueue` (`QUEUE_DRIVER`) | [Queues and jobs](queues.md) |
 | `remige.modules.schedule` | `Schedule` | the tasks of the providers' `schedule()` method, run by `schedule:run` | [Task scheduling](scheduling.md) |
 | `remige.modules.security` | `Hasher`, `Signer`, `Encrypter` | scrypt, HMAC; AES-GCM with `remige[crypto]` | [Passwords, signing and encryption](security.md) |
+| `remige.modules.health` | `Health` | the checks of the modules present and those of the providers' `health()` method; `remige health`, `/livez`, `/readyz`, `/healthz` | [Application health](health.md) |
 
 ## Activating them
 

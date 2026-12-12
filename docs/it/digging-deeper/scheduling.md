@@ -300,8 +300,9 @@ dura 7 minuti:
 schedule.call(SincronizzaOrdini).every_five_minutes().without_overlapping()
 ```
 
-Come funziona: prima di partire, l'attività prende un **lucchetto**, una riga in una tabella
-del database che dice "questa è mia". Chi trova il lucchetto preso salta l'attività. Quando
+Come funziona: prima di partire, l'attività prende un **lucchetto**: scrive nella sua riga
+della [tabella delle attività](#8-cosa-ricorda-la-tabella-delle-attivita) "questa è mia, fino
+alle 10:07". Chi trova il lucchetto preso salta l'attività. Quando
 l'attività finisce, il lucchetto resta preso **fino alla fine di quel minuto**: così un server
 che arriva qualche secondo dopo non rifà un'attività che un altro server ha appena finito.
 
@@ -354,16 +355,19 @@ Remige ha già tutto pronto; collegato il database, basta creare la tabella, una
 
 ```text
 $ remige schedule:table
-Creato: database/migrations/2026_12_11_175352_create_schedule_locks_table.py
+Creato: database/migrations/2026_12_11_175352_create_scheduled_tasks_table.py
 Ora: remige migrate
 $ remige migrate
-Eseguita: 2026_12_11_175352_create_schedule_locks_table
+Eseguita: 2026_12_11_175352_create_scheduled_tasks_table
 ```
 
 - Le attività **senza** `without_overlapping()` non hanno bisogno del database.
 - Se la usi senza il modulo database, l'applicazione si ferma all'avvio e dice cosa fare:
   aggiungere `DatabaseProvider`, poi `schedule:table` e `migrate`.
 - Se manca la tabella, l'attività fallisce con le stesse istruzioni, e le altre vanno avanti.
+
+La stessa tabella ricorda anche com'è andato l'ultimo giro di ogni attività: lo racconta la
+[sezione 8](#8-cosa-ricorda-la-tabella-delle-attivita).
 
 ## 6. Far girare lo scheduler: `schedule:run` o `schedule:work`
 
@@ -515,7 +519,103 @@ Quando        Prossima          Attività
 Per ogni attività: quando (come espressione cron), la prossima esecuzione e le opzioni. Comodo
 per controllare che `weekdays().at("09:00")` voglia dire quello che pensi.
 
-## 8. Output, errori e log
+Con il database, in fondo all'elenco `schedule:list` avvisa anche di due cose: se la
+[tabella delle attività](#8-cosa-ricorda-la-tabella-delle-attivita) manca, e se ci sono righe
+di attività che hai tolto dal codice:
+
+```text
+2 righe di attività che non esistono più: remige schedule:prune
+```
+
+## 8. Cosa ricorda: la tabella delle attività
+
+Con il database, lo scheduler tiene una tabella, `scheduled_tasks`, con **una riga per ogni
+attività**. Non è uno storico: ogni riga dice solo com'è andato l'**ultimo** giro, e viene
+riscritta a ogni giro. Serve a due cose:
+
+1. i **lucchetti** di `without_overlapping()` ([sezione 5](#5-mai-due-volte-insieme-without_overlapping));
+2. sapere se lo scheduler **sta girando davvero**: è quello che guarda
+   [`remige health`](../digging-deeper/health.md#scheduler).
+
+| Colonna | Cosa contiene | Esempio |
+|---|---|---|
+| `task_key` | chi è l'attività: un codice ricavato da cosa fa e quando | `9f2c41d0a7b3e5f81c6d2a40` |
+| `title` | il nome, come in `schedule:list` | `backup notturno` |
+| `expression` | quando, come espressione cron | `0 2 * * *` |
+| `created_at` | quando lo scheduler l'ha vista per la prima volta | 14/12 alle 10:15 |
+| `last_due_at` | l'ultima volta che toccava a lei, e lo scheduler è passato | 15/12 alle 02:00 |
+| `last_run_at` | l'ultima volta che è partita davvero | 15/12 alle 02:00 |
+| `last_status` | com'è andata: `in corso`, `fatta` o `fallita` | `fatta` |
+| `last_duration_ms` | quanto è durata, in millisecondi | `48210` |
+| `last_error` | il messaggio dell'errore, se è fallita | `disco pieno` |
+| `locked_by`, `locked_until` | il lucchetto: chi la sta eseguendo, e fino a quando | `web-7f9c:12:a1b2c3d4` |
+
+I tempi sono salvati come secondi Unix (numeri interi), come nella coda: funzionano uguali su
+ogni database.
+
+**`last_due_at` e `last_run_at` non sono la stessa cosa.** `last_due_at` dice che lo scheduler
+è passato all'orario giusto; `last_run_at` dice che l'attività è partita. Di solito coincidono,
+ma un'attività con `between()` o `when()` può essere "passata" senza partire, perché la
+condizione diceva di no. Per capire se lo scheduler gira conta `last_due_at`.
+
+**Ogni server scrive la stessa riga.** Con 3 copie dell'applicazione, la riga dell'attività è
+una sola: tutti segnano che sono passati, e solo chi prende il lucchetto la esegue.
+
+### Senza database, o senza la tabella
+
+| Situazione | Le attività | Lo stato |
+|---|---|---|
+| nessun database | partono normalmente; `without_overlapping()` ferma l'avvio | non viene ricordato niente, e `remige health` non controlla lo scheduler |
+| il database c'è, la tabella no | partono quelle senza `without_overlapping()`; quelle con falliscono e dicono come creare la tabella | non viene salvato; lo segnalano `remige health` e `schedule:list` (non il log a ogni giro) |
+| database e tabella | partono | salvato a ogni giro |
+
+### Attività tolte dal codice: `schedule:prune`
+
+Quando togli un'attività dal codice (o ne cambi l'orario, che per lo scheduler la rende
+un'altra attività), la sua riga resta nella tabella. Non dà fastidio, ma `schedule:list` lo fa
+notare. Per cancellarle:
+
+```text
+$ remige schedule:prune
+Righe di attività che non esistono più:
+  0 9 * * 1      manda_newsletter
+  0 2 * * *      backup vecchio
+Cancellate: 2.
+```
+
+- Cancella solo le righe di attività che **non** sono nel codice attuale, e mai una con il
+  lucchetto chiuso (un'attività ancora in corso, magari sulla versione vecchia durante un
+  deploy).
+- Con `APP_ENV=production` chiede conferma; in un deploy automatico, senza terminale, serve
+  `--force`.
+- Remige non le cancella da solo: durante un deploy la versione vecchia e quella nuova girano
+  insieme per qualche minuto, e cancellare da soli le righe "dell'altra versione" vorrebbe dire
+  togliere i lucchetti a chi sta lavorando.
+
+!!! warning "Se vieni dalla 0.1.0a4"
+
+    Fino alla 0.1.0a4 i lucchetti stavano in un'altra tabella, `schedule_locks`. Ora è tutto in
+    `scheduled_tasks`. Crea la tabella nuova e, quando vuoi, togli la vecchia:
+
+    ```text
+    $ remige schedule:table
+    $ remige make:migration drop_schedule_locks_table
+    $ remige migrate
+    ```
+
+    Nella migrazione `drop_schedule_locks_table`, `up()` toglie la tabella vecchia:
+
+    ```python
+    def up(self, db: Connection) -> None:
+        with self.schema.table("schedule_locks") as table:
+            table.drop_if_exists()
+    ```
+
+    Se avevi `SCHEDULE_TABLE=schedule_locks` nel `.env`, toglilo (o mettilo a
+    `scheduled_tasks`): con il nome della tabella vecchia lo scheduler non trova le colonne
+    nuove e lo dice, con le istruzioni.
+
+## 9. Output, errori e log
 
 Per ogni attività `schedule:run` scrive una riga quando parte e una quando finisce:
 
@@ -531,7 +631,7 @@ fallita, altrimenti 0. Un'attività saltata perché il server era spento (nessun
 `schedule:run` alle 02:00) **non** viene recuperata dopo: come cron, lo scheduler guarda solo
 il minuto attuale.
 
-## 9. Nei test
+## 10. Nei test
 
 Lo `Schedule` si può chiedere anche nei test: "lunedì alle 8 cosa parte?" si controlla senza
 aspettare lunedì.
@@ -564,13 +664,14 @@ dipendenze finte, come per ogni altra classe.
 | Impostazione | Default | Cosa fa |
 |---|---|---|
 | `SCHEDULE_TIMEZONE` | quello del server | il fuso degli orari delle attività, es. `Europe/Rome` |
-| `SCHEDULE_TABLE` | `schedule_locks` | la tabella dei lucchetti di `without_overlapping` |
+| `SCHEDULE_TABLE` | `scheduled_tasks` | la tabella delle attività: stato dell'ultimo giro e lucchetti di `without_overlapping` |
 
 ## Comandi
 
 | Comando | Cosa fa |
 |---|---|
 | `remige schedule:run` | esegue le attività di questo minuto ed esce (da lanciare ogni minuto) |
-| `remige schedule:work` | resta acceso e lancia le attività all'inizio di ogni minuto (al posto di cron) |
+| `remige schedule:work [--health-port PORTA]` | resta acceso e lancia le attività all'inizio di ogni minuto (al posto di cron); con `--health-port` risponde alle [sonde di Kubernetes](health.md#6-il-worker-e-lo-scheduler-health-port) |
 | `remige schedule:list` | elenca le attività, con il loro orario e la prossima esecuzione |
-| `remige schedule:table [--path CARTELLA]` | crea la migrazione della tabella dei lucchetti |
+| `remige schedule:table [--path CARTELLA]` | crea la migrazione della tabella delle attività |
+| `remige schedule:prune [--force]` | cancella le righe delle attività che non sono più nel codice |

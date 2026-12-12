@@ -305,7 +305,7 @@ to warn someone, or mark the order. It can be `async def`. The job then ends up 
 
 ```text
 remige queue:work [--queue CODE] [--sleep SECONDI] [--once] [--stop-when-empty]
-                  [--max-jobs N] [--max-time SECONDI]
+                  [--max-jobs N] [--max-time SECONDI] [--health-port PORTA]
 ```
 
 | Option | What it does |
@@ -316,6 +316,7 @@ remige queue:work [--queue CODE] [--sleep SECONDI] [--once] [--stop-when-empty]
 | `--stop-when-empty` | exits when there is nothing left to do (useful in scripts and in CI) |
 | `--max-jobs 1000` | exits after this many jobs |
 | `--max-time 3600` | exits after this many seconds |
+| `--health-port 8081` | answers `/livez`, `/readyz` and `/healthz` on this port, for Kubernetes probes ([details](health.md#6-the-worker-and-the-scheduler-health-port)) |
 
 The worker runs the jobs **one at a time**, each in a scope of its own (its own connection,
 its own `scoped` services), as if it were a request. A job's exception does not stop the
@@ -422,9 +423,12 @@ at startup).
           containers:
             - name: worker
               image: registry.example.com/my-project:1.4.0
-              command: ["remige", "queue:work", "--max-time", "3600"]
+              command: ["remige", "queue:work", "--max-time", "3600", "--health-port", "8081"]
               envFrom:
                 - secretRef: {name: my-project-env}
+              livenessProbe:                         # is the loop still running?
+                httpGet: {path: /livez, port: 8081}
+                periodSeconds: 30
     ```
 
 === "systemd"

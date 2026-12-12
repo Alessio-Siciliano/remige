@@ -62,6 +62,7 @@ if TYPE_CHECKING:
         CacheProvider,
         DatabaseProvider,
         EventsProvider,
+        HealthProvider,
         LogProvider,
         MailProvider,
         QueueProvider,
@@ -83,6 +84,7 @@ _FROM_MODULES = frozenset(
         "QueueProvider",
         "ScheduleProvider",
         "SecurityProvider",
+        "HealthProvider",
     }
 )
 
@@ -116,6 +118,7 @@ __all__ = [
     "QueueProvider",
     "ScheduleProvider",
     "SecurityProvider",
+    "HealthProvider",
     "Command",
     "ConsoleApp",
     "Container",

@@ -13,6 +13,11 @@ Esempio con FastAPI::
     api = FastAPI()
     api.add_middleware(RemigeMiddleware, application=app)
 
+Per i controlli di salute di Kubernetes (``/livez``, ``/readyz``, ``/healthz``) c'è
+:func:`health_app`, da montare nella tua app::
+
+    api.mount("/health", health_app(app))
+
 Attenzione al nome: in ASGI anche il dizionario della richiesta si chiama
 "scope". Qui lo chiamiamo ``asgi_scope`` per non confonderlo con lo
 :class:`~remige.container.Scope` di Remige.
@@ -20,6 +25,7 @@ Attenzione al nome: in ASGI anche il dizionario della richiesta si chiama
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable, MutableMapping
 from typing import TYPE_CHECKING, Any
 
@@ -87,3 +93,61 @@ class RemigeMiddleware:
             await send(message)
 
         return wrapped_send
+
+
+def health_app(application: Application) -> ASGIApp:
+    """Un'app ASGI con ``/livez``, ``/readyz`` e ``/healthz``, da montare dove vuoi.
+
+    Con FastAPI o Starlette::
+
+        api.mount("/health", health_app(app))   # /health/livez, /health/readyz, /health/healthz
+
+    Conta solo l'ultimo pezzo del percorso, quindi funziona montata ovunque (anche da sola, come
+    app principale di un server). Accetta ``GET`` e ``HEAD``. I controlli girano in un thread,
+    senza fermare il ciclo di eventi; ``/livez`` risponde subito, senza controllare niente.
+
+    Raises:
+        ConfigError: se manca ``HealthProvider``.
+    """
+    from .modules.health import health_of
+    from .modules.health.http import HealthEndpoints, body
+
+    health = health_of(application)
+    endpoints = HealthEndpoints(health, application.config)
+
+    async def app(asgi_scope: ASGIScope, receive: Receive, send: Send) -> None:
+        if asgi_scope["type"] == "lifespan":  # da sola, come app principale: si chiude e basta
+            while (await receive())["type"] != "lifespan.shutdown":
+                await send({"type": "lifespan.startup.complete"})
+            health.drain()
+            await send({"type": "lifespan.shutdown.complete"})
+            return
+        if asgi_scope["type"] != "http":
+            return
+        method = asgi_scope.get("method", "GET")
+        if method not in ("GET", "HEAD"):
+            status, content = 405, {"status": "fail", "detail": "solo GET e HEAD"}
+        else:
+            headers = dict(asgi_scope.get("headers") or [])
+            raw = headers.get(b"authorization")
+            authorization = raw.decode("latin-1") if raw else None
+            path = str(asgi_scope.get("path", ""))
+            if path.rstrip("/").endswith("livez"):
+                status, content = endpoints.respond(path)
+            else:  # i controlli possono bloccare (database, rete): in un thread
+                status, content = await asyncio.to_thread(endpoints.respond, path, authorization)
+        data = body(content)
+        await send(
+            {
+                "type": "http.response.start",
+                "status": status,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(data)).encode()),
+                    (b"cache-control", b"no-store"),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": b"" if method == "HEAD" else data})
+
+    return app

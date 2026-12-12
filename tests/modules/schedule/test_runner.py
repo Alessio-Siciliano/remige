@@ -1,4 +1,4 @@
-"""Lo scheduler che esegue: attività del minuto, errori, lucchetti nel database, schedule:work."""
+"""Lo scheduler che esegue: attività del minuto, errori, stato e lucchetti nel database, schedule:work."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import pytest
 from remige import Application, Config, DatabaseProvider, ScheduleProvider, ServiceProvider
 from remige.exceptions import ConfigError
 from remige.modules.database import Database
-from remige.modules.schedule import Schedule, ScheduleLocks, Scheduler, ScheduleWorker
+from remige.modules.schedule import Schedule, Scheduler, ScheduleStore, ScheduleTableError, ScheduleWorker
 
 from ..queue.sample import LOG
 
@@ -35,9 +35,9 @@ def rompi() -> None:
     raise RuntimeError("servizio giù")
 
 
-def scheduler(schedule: Schedule, locks: ScheduleLocks | None = None) -> tuple[Scheduler, list[str]]:
+def scheduler(schedule: Schedule, store: ScheduleStore | None = None) -> tuple[Scheduler, list[str]]:
     righe: list[str] = []
-    return Scheduler(Application(), schedule, locks, output=righe.append, clock=lambda: LUNEDI_8), righe
+    return Scheduler(Application(), schedule, store, output=righe.append, clock=lambda: LUNEDI_8), righe
 
 
 def test_esegue_le_attivita_del_minuto_e_un_errore_non_ferma_le_altre() -> None:
@@ -91,7 +91,7 @@ def app(tmp_path: Path) -> Application:
         {
             "DATABASE_URL": f"sqlite:///{tmp_path / 'app.sqlite3'}",
             "MIGRATIONS_PATH": str(tmp_path / "migrations"),
-            "SCHEDULE_TABLE": "lucchetti",
+            "SCHEDULE_TABLE": "attivita",
         }
     )
     app = Application(providers=[DatabaseProvider, ScheduleProvider], config=config)
@@ -100,31 +100,73 @@ def app(tmp_path: Path) -> Application:
     return app
 
 
-def locks(app: Application) -> ScheduleLocks:
-    return ScheduleLocks(app.resolve(Database), "lucchetti")
+def store(app: Application) -> ScheduleStore:
+    return ScheduleStore(app.resolve(Database), "attivita")
 
 
-def test_i_lucchetti(app: Application) -> None:
-    mio, altro = locks(app), locks(app)
-    assert mio.owner != altro.owner
-    assert mio.acquire("backup", 60, now=1000)
-    assert not altro.acquire("backup", 60, now=1030)
-    altro.release("backup")  # non è suo: resta
-    assert not mio.acquire("backup", 60, now=1030)
-    mio.release("backup")
-    assert altro.acquire("backup", 60, now=1031)
-    assert mio.acquire("backup", 60, now=1091)  # scaduto: chi l'ha preso si è fermato
-
-
-def test_la_tabella_mancante_si_spiega(tmp_path: Path) -> None:
-    database = Database(f"sqlite:///{tmp_path / 'vuoto.sqlite3'}")
-    with pytest.raises(Exception, match="La tabella 'schedule_locks' esiste\\? .*remige schedule:table"):
-        ScheduleLocks(database).acquire("backup", 60)
+def test_ricorda_lo_stato_di_ogni_attivita(app: Application) -> None:
     schedule = Schedule()
+    schedule.call(lambda: scrivi("ok")).every_minute().name("va")
+    schedule.call(rompi).every_minute().name("rotta")
+    schedule.call(lambda: scrivi("mai")).daily_at("03:00").name("di notte")
+    runner, _ = server(app, schedule, Ora())
+    assert [r.status for r in runner.run(LUNEDI_8)] == ["fatto", "fallito"]
+
+    minuto = int(LUNEDI_8.timestamp())
+    stati = {stato.title: stato for stato in store(app).states().values()}
+    assert set(stati) == {"va", "rotta", "di notte"}  # anche quella che non toccava
+    va, rotta, notte = stati["va"], stati["rotta"], stati["di notte"]
+    assert (va.created_at, va.last_due_at, va.last_run_at) == (minuto, minuto, minuto)
+    assert (va.last_status, va.last_error, va.expression) == ("fatta", None, "* * * * *")
+    assert va.last_duration_ms is not None and va.last_duration_ms >= 0
+    assert (rotta.last_status, rotta.last_error) == ("fallita", "servizio giù")
+    assert (notte.created_at, notte.last_due_at, notte.last_run_at, notte.last_status) == (
+        minuto,
+        None,
+        None,
+        None,
+    )
+    assert va.locked_by is None and not va.locked(minuto)  # senza without_overlapping: niente lucchetto
+
+
+def test_toccava_ma_le_condizioni_no(app: Application) -> None:
+    schedule = Schedule()
+    schedule.call(lambda: scrivi("mai")).every_minute().when(lambda: False)
+    runner, _ = server(app, schedule, Ora())
+    assert runner.run(LUNEDI_8) == []
+    (stato,) = store(app).states().values()  # è passato di qui: lo scheduler gira
+    assert stato.last_due_at == int(LUNEDI_8.timestamp()) and stato.last_run_at is None
+
+
+def test_la_tabella_mancante(tmp_path: Path) -> None:
+    database = Database(f"sqlite:///{tmp_path / 'vuoto.sqlite3'}")
+    spiegazione = "La tabella delle attività 'scheduled_tasks' non risponde .*remige schedule:table"
+    with pytest.raises(ScheduleTableError, match=spiegazione):
+        ScheduleStore(database).acquire("backup", 60, now=1000)
+
+    # senza without_overlapping parte lo stesso: lo stato semplicemente non si salva
+    schedule = Schedule()
+    schedule.call(lambda: scrivi("parte")).every_minute()
     schedule.call(lambda: scrivi("mai")).every_minute().without_overlapping()
-    runner, righe = scheduler(schedule, ScheduleLocks(database))
-    assert [r.status for r in runner.run()] == ["fallito"] and LOG == []
-    assert "remige schedule:table" in righe[0]
+    runner, righe = scheduler(schedule, ScheduleStore(database))
+    assert [r.status for r in runner.run()] == ["fatto", "fallito"] and LOG == ["parte"]
+    assert "remige schedule:table" in righe[-1]
+
+
+def test_un_interruzione_passa_cosi_com_e(tmp_path: Path) -> None:
+    tabella = ScheduleStore(Database(f"sqlite:///{tmp_path / 'db.sqlite3'}"))
+    with pytest.raises(KeyboardInterrupt), tabella._connection():
+        raise KeyboardInterrupt
+
+
+def test_la_tabella_della_versione_vecchia(tmp_path: Path) -> None:
+    database = Database(f"sqlite:///{tmp_path / 'vecchio.sqlite3'}")
+    db = database.connect()
+    db.execute("CREATE TABLE scheduled_tasks (key VARCHAR(255) PRIMARY KEY, owner VARCHAR(255))")
+    db.commit()
+    db.close()
+    with pytest.raises(ScheduleTableError, match="ed è quella di questa versione\\?"):
+        ScheduleStore(database).acquire("backup", 60, now=1000)
 
 
 class Ora:
@@ -140,7 +182,7 @@ class Ora:
 def server(app: Application, schedule: Schedule, ora: Ora) -> tuple[Scheduler, list[str]]:
     """Una copia dell'applicazione: il suo scheduler, con i suoi lucchetti, sullo stesso database."""
     righe: list[str] = []
-    return Scheduler(app, schedule, locks(app), output=righe.append, clock=ora), righe
+    return Scheduler(app, schedule, store(app), output=righe.append, clock=ora), righe
 
 
 def test_without_overlapping_un_giro_alla_volta(app: Application) -> None:
@@ -162,7 +204,7 @@ def test_without_overlapping_un_giro_alla_volta(app: Application) -> None:
 
     # un altro processo la sta ancora eseguendo
     ora.adesso = LUNEDI_8 + timedelta(minutes=2)
-    assert locks(app).acquire(f"{task.key}:in-corso", 600, now=int(ora.adesso.timestamp()))
+    assert store(app).acquire(task.key, 600, now=int(ora.adesso.timestamp()))
     assert [r.status for r in runner.run(ora.adesso)] == ["saltato"]
     assert LOG == ["sincronizza", "sincronizza"]
 
@@ -252,7 +294,7 @@ def test_without_overlapping_mai_e_ovunque(app: Application) -> None:
 
 
 def test_tenuto_fino_alla_fine_del_minuto_o_liberato(app: Application) -> None:
-    mio, altro = locks(app), locks(app)
+    mio, altro = store(app), store(app)
     assert mio.acquire("backup", 600, now=1000)
     mio.release("backup", keep_until=1059, now=1010)  # finita presto: resta fino a fine minuto
     assert not altro.acquire("backup", 600, now=1058)
@@ -261,11 +303,36 @@ def test_tenuto_fino_alla_fine_del_minuto_o_liberato(app: Application) -> None:
     assert mio.acquire("backup", 600, now=1200)
 
 
-def test_lo_scheduler_del_container_usa_i_lucchetti(app: Application) -> None:
+def test_i_lucchetti(app: Application) -> None:
+    mio, altro = store(app), store(app)
+    assert mio.owner != altro.owner
+    assert mio.acquire("backup", 60, now=1000)
+    assert not altro.acquire("backup", 60, now=1030)
+    altro.release("backup", keep_until=0, now=1030)  # non è suo: resta
+    assert not mio.acquire("backup", 60, now=1030)
+    mio.release("backup", keep_until=0, now=1030)
+    assert altro.acquire("backup", 60, now=1031)
+    assert mio.acquire("backup", 60, now=1091)  # scaduto: chi l'ha preso si è fermato
+    (stato,) = mio.states().values()
+    assert (stato.locked_by, stato.locked_until, stato.locked(1150)) == (mio.owner, 1151, True)
+
+
+def test_le_righe_delle_attivita_tolte(app: Application) -> None:
+    tabella = store(app)
+    for chiave in ("resta", "tolta", "tolta-in-corso"):
+        tabella.acquire(chiave, 0, now=1000, title=chiave, expression="* * * * *")
+    tabella.acquire("tolta-in-corso", 600, now=1000)
+    assert [s.key for s in tabella.stale(["resta"], now=1010)] == ["tolta"]  # quella in corso no
+    assert [s.key for s in tabella.prune(["resta"], now=1010)] == ["tolta"]
+    assert sorted(tabella.states()) == ["resta", "tolta-in-corso"]
+    assert tabella.prune(["resta"], now=1010) == []
+
+
+def test_lo_scheduler_del_container_usa_la_tabella(app: Application) -> None:
     runner = app.resolve(Scheduler)
-    assert isinstance(runner.locks, ScheduleLocks) and runner.locks.table == "lucchetti"
+    assert isinstance(runner.store, ScheduleStore) and runner.store.table == "attivita"
     assert app.resolve(Scheduler) is runner
-    assert Application(providers=[ScheduleProvider]).resolve(Scheduler).locks is None
+    assert Application(providers=[ScheduleProvider]).resolve(Scheduler).store is None
 
 
 # -- schedule:work ------------------------------------------------------------------------------

@@ -101,3 +101,27 @@ def test_next_after_tiene_il_fuso() -> None:
 def test_un_espressione_che_non_scatta_mai() -> None:
     with pytest.raises(ValueError, match="non scatta mai"):
         Cron.parse("0 0 31 2 *").next_after(datetime(2026, 12, 11))
+
+
+@pytest.mark.parametrize(
+    ("espressione", "da", "ultima"),
+    [
+        ("* * * * *", datetime(2026, 12, 11, 10, 0, 30), datetime(2026, 12, 11, 10, 0)),
+        ("0 2 * * *", datetime(2026, 12, 11, 10, 0), datetime(2026, 12, 11, 2, 0)),
+        ("0 2 * * *", datetime(2026, 12, 11, 1, 59), datetime(2026, 12, 10, 2, 0)),
+        ("0 8 * * mon", datetime(2026, 12, 11, 10, 0), datetime(2026, 12, 7, 8, 0)),
+        ("0 0 1 * *", datetime(2026, 12, 11, 10, 0), datetime(2026, 12, 1, 0, 0)),
+        ("0 0 1 3 *", datetime(2026, 12, 11, 10, 0), datetime(2026, 3, 1, 0, 0)),
+        ("0 0 29 2 *", datetime(2026, 12, 11, 10, 0), datetime(2024, 2, 29, 0, 0)),
+        ("15 */6 * * *", datetime(2026, 12, 11, 10, 0), datetime(2026, 12, 11, 6, 15)),
+    ],
+)
+def test_last_before(espressione: str, da: datetime, ultima: datetime) -> None:
+    assert Cron.parse(espressione).last_before(da) == ultima
+
+
+def test_last_before_tiene_il_fuso_e_non_scatta_mai() -> None:
+    adesso = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
+    assert Cron.parse("0 2 * * *").last_before(adesso) == datetime(2026, 12, 11, 2, 0, tzinfo=UTC)
+    with pytest.raises(ValueError, match="non scatta mai"):
+        Cron.parse("0 0 31 2 *").last_before(adesso)

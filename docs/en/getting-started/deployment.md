@@ -147,6 +147,24 @@ If the application has [scheduled tasks](../digging-deeper/scheduling.md), somet
 The containers' clock is usually in UTC: set `TZ` or `SCHEDULE_TIMEZONE` if the times are
 meant in another time zone ([details](../digging-deeper/scheduling.md#4-time-zone)).
 
+## Health checks
+
+Kubernetes, the load balancer and monitoring want to ask the app "are you OK?". Remige
+answers on three paths, to mount in your web app:
+
+```python
+api.mount("/health", health_app(app))  # /health/livez, /health/readyz, /health/healthz
+```
+
+- `/livez` for the `livenessProbe`: it checks nothing, so a stopped database doesn't get the
+  containers restarted;
+- `/readyz` for the `readinessProbe`: only the critical checks (database, storage);
+- `/healthz` for you and for monitoring: everything, queue and scheduler included.
+
+The worker and `schedule:work` have the same paths with `--health-port 8081`. The complete
+YAML for GKE, with `preStop` so no requests are lost during deployments, is in
+[Application health](../digging-deeper/health.md#7-in-kubernetes-gke-step-by-step).
+
 ## Checklist
 
 - [ ] `APP_ENV=production`
@@ -160,3 +178,4 @@ meant in another time zone ([details](../digging-deeper/scheduling.md#4-time-zon
 - [ ] `database/exports/` and `storage/` kept out of git
 - [ ] with `QUEUE_DRIVER=database`: `remige queue:work` running, restarted on every deployment
 - [ ] with scheduled tasks: `schedule:run` every minute **or** `schedule:work`, in one place only
+- [ ] in Kubernetes: `livenessProbe` on `/livez`, `readinessProbe` on `/readyz`, a `preStop` of a few seconds; `HEALTH_TOKEN` among the secrets if you want the details of `/healthz`

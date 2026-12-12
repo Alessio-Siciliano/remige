@@ -7,6 +7,22 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 ## [Unreleased]
 
 ### Aggiunto
+- **Salute dell'applicazione** (`remige.modules.health`, `HealthProvider` in
+  `DEFAULT_PROVIDERS`):
+  - `remige health` (`--ready`, `--only`, `--json`): esegue i controlli tutti insieme, ognuno
+    con un tempo massimo (`HEALTH_TIMEOUT`); esce con 1 solo se un controllo critico fallisce.
+  - I controlli dei moduli presenti: `database` (`SELECT 1`, avvisa se ci sono migrazioni da
+    eseguire) e `storage`, critici; `cache`; `queue` (job in ritardo, bloccati a metà, falliti)
+    e `scheduler` (attività non partite o fallite), che avvisano soltanto; `mail` con
+    `HEALTH_MAIL=true`.
+  - I tuoi controlli nel metodo `health()` dei provider: `health.check(nome, ClasseOFunzione,
+    critical=..., timeout=...)`, con `Result.ok`, `Result.warn`, `Result.fail`.
+  - `health_app(app)` in `remige.asgi`: `/livez`, `/readyz` e `/healthz` da montare nell'app
+    web; in produzione i dettagli solo con `HEALTH_TOKEN`.
+  - `--health-port` per `queue:work` e `schedule:work`: gli stessi indirizzi, con un battito
+    che dice se il ciclo gira ancora.
+- **`remige schedule:prune`**: cancella le righe delle attività tolte dal codice (con conferma
+  in produzione); `schedule:list` avvisa quando ce ne sono.
 - **Password, firme e cifratura** (`remige.modules.security`, `SecurityProvider` in
   `DEFAULT_PROVIDERS`):
   - `Hasher`: password con `hashlib.scrypt` (`hash`, `verify`, `needs_rehash`); `verify(password,
@@ -26,8 +42,18 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   `remige[postgres]`; `--fastapi` aggiunge `main.py` con `RemigeMiddleware` e il suo test.
   `remige new .` usa la cartella corrente. Non sovrascrive mai niente e non carica
   l'applicazione, quindi funziona anche fuori da un progetto.
-- Documentazione: la pagina "Password, firme e cifratura"; la sezione "Creare un progetto" in Installazione; "Un progetto vero" del primo
+- Documentazione: le pagine "Salute dell'applicazione" (con gli YAML per GKE) e "Password, firme e cifratura"; la sezione "Creare un progetto" in Installazione; "Un progetto vero" del primo
   progetto parte da `remige new`.
+
+### Cambiato
+- **Lo scheduler ha una tabella sola, `scheduled_tasks`**, al posto di `schedule_locks`: una
+  riga per attività, con com'è andato l'ultimo giro (`last_due_at`, `last_run_at`,
+  `last_status`, `last_duration_ms`, `last_error`) e il lucchetto di `without_overlapping()`.
+  Lo stato si scrive a ogni giro e lo usa `remige health`; senza la tabella le attività senza
+  `without_overlapping()` partono lo stesso. `SCHEDULE_TABLE` ora vale `scheduled_tasks`.
+  **Da 0.1.0a4:** `remige schedule:table` e `remige migrate`; poi, quando vuoi, una migrazione
+  che toglie `schedule_locks`. `ScheduleLocks` e `LockTableError` diventano `ScheduleStore` e
+  `ScheduleTableError`.
 
 ## [0.1.0a4] - 2026-12-11
 

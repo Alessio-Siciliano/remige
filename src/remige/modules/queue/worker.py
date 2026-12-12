@@ -62,10 +62,20 @@ class Worker:
         self.clock = clock
         self.sleeper = sleeper
         self._stop = False
+        #: l'ultima volta che il ciclo è passato a guardare la coda (secondi Unix).
+        self.heartbeat = clock()
 
     def stop(self) -> None:
         """Chiede di fermarsi dopo il job in corso (lo usa il segnale SIGTERM)."""
         self._stop = True
+
+    def alive(self) -> bool:
+        """``True`` se il ciclo è passato da poco: entro ``retry_after`` + 60 secondi.
+
+        Un job più lungo di ``retry_after`` torna comunque disponibile per un altro worker, quindi
+        oltre quel limite questo worker è da considerare bloccato (lo usa ``/livez``).
+        """
+        return self.clock() - self.heartbeat <= self.queue.retry_after + 60
 
     def run(self, options: WorkerOptions) -> int:
         """Esegue i job finché non è il momento di fermarsi; restituisce quanti ne ha eseguiti."""
@@ -74,6 +84,7 @@ class Worker:
         db = self.queue.database.connect()
         try:
             while not self._stop:
+                self.heartbeat = self.clock()
                 if options.max_time and self.clock() - started >= options.max_time:
                     break
                 reserved = self.queue.reserve(db, options.queues, int(self.clock()))

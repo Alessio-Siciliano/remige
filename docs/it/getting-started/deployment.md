@@ -148,6 +148,24 @@ volte (oppure usa `without_overlapping()`).
 L'orologio dei container di solito è in UTC: imposta `TZ` o `SCHEDULE_TIMEZONE` se gli orari
 sono pensati in un altro fuso ([dettagli](../digging-deeper/scheduling.md#4-il-fuso-orario)).
 
+## I controlli di salute
+
+Kubernetes, il bilanciatore di carico e il monitoraggio vogliono chiedere all'app "stai bene?".
+Remige risponde su tre indirizzi, da montare nella tua app web:
+
+```python
+api.mount("/health", health_app(app))  # /health/livez, /health/readyz, /health/healthz
+```
+
+- `/livez` per la `livenessProbe`: non controlla niente, così un database fermo non fa
+  riavviare i container;
+- `/readyz` per la `readinessProbe`: solo i controlli critici (database, storage);
+- `/healthz` per te e per il monitoraggio: tutto, coda e scheduler compresi.
+
+Il worker e `schedule:work` hanno gli stessi indirizzi con `--health-port 8081`. Gli YAML
+completi per GKE, con `preStop` per non perdere richieste durante i deploy, sono in
+[Salute dell'applicazione](../digging-deeper/health.md#7-in-kubernetes-gke-passo-passo).
+
 ## Lista di controllo
 
 - [ ] `APP_ENV=production`
@@ -161,3 +179,4 @@ sono pensati in un altro fuso ([dettagli](../digging-deeper/scheduling.md#4-il-f
 - [ ] `database/exports/` e `storage/` fuori da git
 - [ ] con `QUEUE_DRIVER=database`: `remige queue:work` acceso, e riavviato a ogni deploy
 - [ ] con attività pianificate: `schedule:run` ogni minuto **oppure** `schedule:work`, in un posto solo
+- [ ] in Kubernetes: `livenessProbe` su `/livez`, `readinessProbe` su `/readyz`, un `preStop` di qualche secondo; `HEALTH_TOKEN` tra i segreti se vuoi i dettagli di `/healthz`
