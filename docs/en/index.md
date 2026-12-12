@@ -1,6 +1,7 @@
 ---
 template: home.html
 title: Remige
+head_title: Light as a feather, strong as a wing
 hide:
   - navigation
   - toc

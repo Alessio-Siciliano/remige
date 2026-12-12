@@ -1,6 +1,7 @@
 ---
 template: home.html
 title: Remige
+head_title: Leggero come una piuma, solido come un'ala
 hide:
   - navigation
   - toc
