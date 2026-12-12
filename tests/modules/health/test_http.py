@@ -114,7 +114,9 @@ def test_start_health_server_e_senza_provider() -> None:
         assert stato == 503 and b"checks" in corpo
     finally:
         server.stop()
-    with pytest.raises(ConfigError, match="vogliono HealthProvider"):
+    with pytest.raises(
+        ConfigError, match="ma il modulo salute non è attivo.\nPer attivarlo aggiungi HealthProvider"
+    ):
         start_health_server(Application(), 0, lambda: True)
 
 
@@ -177,5 +179,7 @@ def test_health_app_da_sola_gestisce_il_lifespan() -> None:
 
 
 def test_health_app_senza_provider() -> None:
-    with pytest.raises(ConfigError, match="vogliono HealthProvider"):
+    with pytest.raises(
+        ConfigError, match="ma il modulo salute non è attivo.\nPer attivarlo aggiungi HealthProvider"
+    ):
         health_app(Application())

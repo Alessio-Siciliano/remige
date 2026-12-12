@@ -518,12 +518,17 @@ class MyDbProvider(ServiceProvider):
 
 ```python
 # bootstrap/app.py
-from remige import Application
-from remige.modules import DEFAULT_PROVIDERS
-
 from app.providers.mydb import MyDbProvider
+from providers.app_provider import AppProvider
+from remige import Application, DatabaseProvider
 
-app = Application(providers=[MyDbProvider, *DEFAULT_PROVIDERS])
+ENABLED_PROVIDERS = [
+    MyDbProvider,      # before DatabaseProvider
+    DatabaseProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
 ```
 
 The provider goes **before** `DatabaseProvider`, which checks `DATABASE_URL` and the driver at

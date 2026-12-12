@@ -93,8 +93,9 @@ in-memory database. That's isolation between requests, the heart of Remige
 ## A real project
 
 In a real application the pieces live in different folders, the database is a file (or
-PostgreSQL), tables are created by migrations, and the built-in modules already provide the
-connection.
+PostgreSQL), tables are created by migrations, and Remige's database module already provides
+the connection. In Remige **no module is on by itself**: you turn the database on yourself, in
+step 2.
 
 ### 1. The project, with `remige new`
 
@@ -107,7 +108,6 @@ Ora:
   python -m venv .venv
   source .venv/bin/activate        # su Windows: .venv\Scripts\activate
   pip install -e ".[dev]"
-  remige migrate
   pytest
 ```
 
@@ -121,7 +121,7 @@ shop/
 │   ├── commands.py          # (you add it) the project's remige commands
 │   └── services.py          # (you add it) the logic
 ├── bootstrap/
-│   └── app.py               # creates the Application: remige finds it on its own
+│   └── app.py               # creates the Application and picks the modules: remige finds it on its own
 ├── database/
 │   └── migrations/          # created by remige make:migration
 ├── providers/
@@ -137,19 +137,59 @@ shop/
 Everything about `remige new`, with the `--postgres` and `--fastapi` options, is in
 [Installation](installation.md#creating-a-project-remige-new).
 
-### 2. The settings
+### 2. Turning the database on
 
-`remige new` has already written the `.env` file, with an SQLite database in the project
-folder:
+The project you just created has no modules on: the `ENABLED_PROVIDERS` list in
+`bootstrap/app.py` only contains your `AppProvider`. The catalog needs the database: add
+`DatabaseProvider` to the list, **before** `AppProvider`:
+
+```python title="bootstrap/app.py"
+"""Where the application is born: the remige command, the web server and the workers use this `app`."""
+
+from providers.app_provider import AppProvider
+from remige import Application, DatabaseProvider
+
+ENABLED_PROVIDERS = [
+    DatabaseProvider,  # the DATABASE_URL database
+    AppProvider,  # yours: the project's services and commands
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+and in the `.env` file, which `remige new` has already written, say which database to use: an
+SQLite file in the project folder.
 
 ```ini title=".env"
 APP_NAME=Shop
 APP_ENV=local
+APP_KEY=...
 DATABASE_URL=sqlite:///database.sqlite3
-MAIL_DRIVER=log
 ```
 
-Every setting is listed in [Configuration](configuration.md).
+From now on `remige --help` also shows the database commands (`make:migration`, `migrate`...)
+and services can ask for `Connection`. Had you forgotten `DatabaseProvider`, the first service
+asking for the connection would stop with a message saying what to do ("non è attivo" means
+"is not on"; Remige's messages are in Italian):
+
+```text
+'Connection' è richiesto da 'Catalog', ma il modulo database non è attivo.
+Per attivarlo aggiungi DatabaseProvider ai provider dell'applicazione, in bootstrap/app.py:
+
+    from remige import DatabaseProvider
+
+    ENABLED_PROVIDERS = [
+        ...,
+        DatabaseProvider,
+    ]
+
+Guida: https://alessio-siciliano.github.io/remige/it/database/getting-started/
+```
+
+With `remige new shop --postgres` the database is already on, with PostgreSQL. How to turn on
+the other modules (mail, cache, queue...) is in
+[Built-in modules](../digging-deeper/modules.md#enabling-modules); every setting is listed in
+[Configuration](configuration.md).
 
 ### 3. The table, with a migration
 
@@ -242,8 +282,8 @@ class AddProductCommand(Command):
 
 ### 6. The provider and the application
 
-In the provider created by `remige new`, add the command in `boot()` (the other methods stay
-as they are):
+In the provider created by `remige new`, add the command in `boot()` (`register()` stays as it
+is):
 
 ```python title="providers/app_provider.py"
 from app.commands import AddProductCommand
@@ -255,17 +295,9 @@ class AppProvider(ServiceProvider):
         self.app.console.add(AddProductCommand)
 ```
 
-`bootstrap/app.py` doesn't need touching: it already uses this provider.
-
-```python title="bootstrap/app.py"
-from providers.app_provider import AppProvider
-from remige import DEFAULT_PROVIDERS, Application
-
-app = Application(providers=[*DEFAULT_PROVIDERS, AppProvider])
-```
-
-`DEFAULT_PROVIDERS` enables the [built-in modules](../digging-deeper/modules.md): database,
-mail, storage, cache, logging. `Catalog` doesn't need registering: it's a concrete class.
+`bootstrap/app.py` doesn't need touching again: `AppProvider` is already in the list, after
+`DatabaseProvider` (step 2). `Catalog` doesn't need registering: it's a concrete class, and the
+container builds it on its own, passing it the database module's `Connection`.
 
 ### 7. Try it
 

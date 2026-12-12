@@ -70,9 +70,15 @@ class Scheduler:
             return
         for task in self.schedule.tasks:
             if task.needs_locks:
+                from .._activation import inactive
+
+                reason = (
+                    f"L'attività '{task.title}' usa without_overlapping(), che tiene il lucchetto "
+                    "nel database"
+                )
                 raise ConfigError(
-                    f"L'attività '{task.title}' usa without_overlapping(), che vuole il database: aggiungi "
-                    "DatabaseProvider, poi lancia una volta remige schedule:table e remige migrate."
+                    inactive(self.app, "database", reason)
+                    + "\nPoi, una volta: remige schedule:table e remige migrate."
                 )
 
     def run(self, now: datetime | None = None) -> list[TaskResult]:

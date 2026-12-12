@@ -348,3 +348,23 @@ def test_parametro_senza_annotazione_ma_con_default(app: Application) -> None:
 
 def test_opzionale_senza_default_non_registrato_riceve_none(app: Application) -> None:
     assert app.resolve(ConMailerObbligatorioOpzionale).mailer is None
+
+
+def test_un_container_da_solo_costruisce_le_classi_concrete() -> None:
+    # Senza un'Application non c'è nessun gancio explain_missing: l'autowiring funziona come sempre.
+    container = Container()
+    assert container.explain_missing is None
+    assert isinstance(container.resolve(Repository), Repository)
+
+
+def test_un_gancio_che_non_spiega_niente_lascia_costruire() -> None:
+    container = Container()
+    chieste: list[object] = []
+
+    def nessuna_spiegazione(key: Any, requested_by: str | None) -> str | None:
+        chieste.append(key)
+        return None
+
+    container.explain_missing = nessuna_spiegazione
+    assert isinstance(container.resolve(Repository), Repository)
+    assert Repository in chieste

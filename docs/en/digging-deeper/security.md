@@ -18,6 +18,28 @@ If you're in a hurry, this is the gist:
 Remige's messages are in Italian; the examples show them as they are, with the meaning next to
 them.
 
+## Enabling it
+
+The module is **off** until you add `SecurityProvider` to the application's providers. In a project
+created with `remige new` the list is `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, SecurityProvider
+
+ENABLED_PROVIDERS = [
+    SecurityProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+With `SecurityProvider` you can ask for `Hasher`, `Signer` and `Encrypter`, and `remige`
+gets `key:generate`. `Signer` and `Encrypter` need `APP_KEY` (which `remige new` already writes
+to `.env`). Without it, a service asking for one of the three stops with a message saying to
+add `SecurityProvider`.
+
 ## 1. The concepts, before the code
 
 Every term on this page, explained with an everyday example.
@@ -125,11 +147,11 @@ guessed, and guesses the signature one piece at a time (a *timing attack*). Remi
 
 <!-- test: esegui e confronta -->
 ```python
-from remige import DEFAULT_PROVIDERS, Application, Config
+from remige import Application, Config, SecurityProvider
 from remige.modules.security import Hasher
 
 config = Config({"DATABASE_URL": "sqlite:///:memory:", "HASH_SCRYPT_N": "1024"})
-app = Application(providers=DEFAULT_PROVIDERS, config=config)
+app = Application(providers=[SecurityProvider], config=config)
 hasher = app.resolve(Hasher)
 
 stored = hasher.hash("correct-horse-battery-staple")  # this goes in the database
@@ -425,11 +447,11 @@ Any key shorter than 32 characters raises `ConfigError`.
 
 <!-- test: esegui e confronta -->
 ```python
-from remige import DEFAULT_PROVIDERS, Application, Config
+from remige import Application, Config, SecurityProvider
 from remige.modules.security import BadSignature, Signer
 
 config = Config({"DATABASE_URL": "sqlite:///:memory:", "APP_KEY": "a-test-key-at-least-32-characters-long"})
-app = Application(providers=DEFAULT_PROVIDERS, config=config)
+app = Application(providers=[SecurityProvider], config=config)
 signer = app.resolve(Signer)
 
 token = signer.dumps({"user": 7}, purpose="reset-password", expires_in=3600)
@@ -571,13 +593,13 @@ reset the hash is different, and the old link no longer matches.
 
 <!-- test: esegui e confronta -->
 ```python
-from remige import DEFAULT_PROVIDERS, Application, Config
+from remige import Application, Config, SecurityProvider
 from remige.modules.security import Hasher, Signer
 
 config = Config(
     {"DATABASE_URL": "sqlite:///:memory:", "APP_KEY": "a-test-key-at-least-32-characters-long", "HASH_SCRYPT_N": "1024"}
 )
-app = Application(providers=DEFAULT_PROVIDERS, config=config)
+app = Application(providers=[SecurityProvider], config=config)
 hasher, signer = app.resolve(Hasher), app.resolve(Signer)
 user = {"id": 7, "password": hasher.hash("old")}
 
@@ -649,11 +671,11 @@ Without it, asking for `Encrypter` gives the error
 
 <!-- test: esegui e confronta -->
 ```python
-from remige import DEFAULT_PROVIDERS, Application, Config
+from remige import Application, Config, SecurityProvider
 from remige.modules.security import DecryptionError, Encrypter
 
 config = Config({"DATABASE_URL": "sqlite:///:memory:", "APP_KEY": "a-test-key-at-least-32-characters-long"})
-app = Application(providers=DEFAULT_PROVIDERS, config=config)
+app = Application(providers=[SecurityProvider], config=config)
 encrypter = app.resolve(Encrypter)
 
 encrypted = encrypter.encrypt("sk_live_51H8xyz")  # this goes in the database
@@ -820,7 +842,7 @@ An `APP_KEY` (or a key in `APP_PREVIOUS_KEYS`) that is too short, or a wrong `HA
 stops the startup with a `ConfigError`: better now than at the first login.
 
 `SecurityProvider` registers the three services as `app_singleton` (one for the whole
-application) and adds the `key:generate` command. It's included in `DEFAULT_PROVIDERS`.
+application) and adds the `key:generate` command. It has to be enabled: see [Enabling it](#enabling-it).
 
 ## 8. In tests
 

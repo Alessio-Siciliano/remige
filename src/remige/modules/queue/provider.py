@@ -32,7 +32,9 @@ def queue_from_config(config: Config, app: Application) -> Queue:
         from ..database import Database
 
         if not app.container.is_registered(Database):
-            raise ConfigError("QUEUE_DRIVER=database richiede il modulo database: aggiungi DatabaseProvider.")
+            from .._activation import inactive
+
+            raise ConfigError(inactive(app, "database", "QUEUE_DRIVER=database salva i job nel database"))
         return DatabaseQueue(
             app.resolve(Database),
             table=config.get_str("QUEUE_TABLE", "jobs"),

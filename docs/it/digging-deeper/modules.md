@@ -2,8 +2,8 @@
 
 Remige include i servizi che servono quasi a ogni applicazione: database, mail, storage, archivi
 zip, cache, log, eventi, code, scheduler, password e firme. Usano solo la libreria standard di
-Python, quindi non aggiungono dipendenze (l'unica eccezione, facoltativa, è la cifratura), e si
-caricano solo quando li usi.
+Python, quindi non aggiungono dipendenze (l'unica eccezione, facoltativa, è la cifratura), e
+**nessuno è acceso finché non lo scegli tu**: vedi [Attivare i moduli](#attivare-i-moduli).
 
 ## La stessa forma per tutti
 
@@ -12,7 +12,8 @@ Ogni modulo ha:
 - un'**interfaccia** (una classe astratta) da chiedere nel costruttore dei tuoi servizi;
 - una o più **implementazioni** pronte, scelte dalle impostazioni;
 - un'implementazione **finta o in memoria** per i test;
-- un **provider** che lo attiva.
+- un **provider** che lo attiva: finché non lo aggiungi ai provider dell'applicazione, il
+  modulo è spento.
 
 | Modulo | Chiedi nel costruttore | Implementazioni | Guida |
 |---|---|---|---|
@@ -20,7 +21,7 @@ Ogni modulo ha:
 | `remige.modules.mail` | `Mailer` | `SmtpMailer`, `LogMailer`, `FakeMailer` | [Mail](mail.md) |
 | `remige.modules.storage` | `Storage` | `LocalStorage`, `MemoryStorage` | [Storage](storage.md) |
 | `remige.modules.archive` | `ZipArchiver` | zip nello storage | [Storage](storage.md#archivi-zip) |
-| `remige.modules.cache` | `Cache` | `MemoryCache` | [Cache](cache.md) |
+| `remige.modules.cache` | `Cache` | `MemoryCache`, `DatabaseCache` | [Cache](cache.md) |
 | `remige.modules.log` | `logging.Logger` | standard error o file | [Log](logging.md) |
 | `remige.modules.events` | `Events` | `Events`, `FakeEvents` | [Eventi](events.md) |
 | `remige.modules.queue` | `Queue` | `SyncQueue`, `DatabaseQueue`, `FakeQueue` (`QUEUE_DRIVER`) | [Code e job](queues.md) |
@@ -28,15 +29,136 @@ Ogni modulo ha:
 | `remige.modules.security` | `Hasher`, `Signer`, `Encrypter` | scrypt, HMAC; AES-GCM con `remige[crypto]` | [Password, firme e cifratura](security.md) |
 | `remige.modules.health` | `Health` | i controlli dei moduli presenti e quelli del metodo `health()` dei provider; `remige health`, `/livez`, `/readyz`, `/healthz` | [Salute dell'applicazione](health.md) |
 
-## Attivarli
+## Attivare i moduli
+
+**Nessun modulo è acceso da solo.** Un'applicazione Remige appena creata ha solo il container,
+la configurazione e la console: niente database, niente mail, niente comandi. Ogni modulo si
+accende aggiungendo il suo **provider** alla lista dei provider dell'applicazione. Così:
+
+- l'applicazione fa solo quello che hai scelto, e lo vedi in un posto solo;
+- `remige --help` mostra solo i comandi dei moduli che usi;
+- all'avvio si controllano solo le impostazioni dei moduli accesi (un `MAIL_HOST` mancante
+  non ferma un'app che non manda email);
+- niente parte "da solo": nessun controllo, nessuna attività, nessun lucchetto che non hai
+  chiesto.
+
+### Dove si aggiungono
+
+In un progetto creato con `remige new` la lista è `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, CacheProvider, DatabaseProvider, MailProvider
+
+ENABLED_PROVIDERS = [
+    DatabaseProvider,  # il database di DATABASE_URL
+    MailProvider,  # le email
+    CacheProvider,  # la cache
+    AppProvider,  # il tuo: i servizi e i comandi del progetto
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+`ENABLED_PROVIDERS` è solo una lista Python: il nome è una convenzione di `remige new`, e
+`Application(providers=[...])` accetta qualsiasi lista. Mettila dove nasce l'applicazione, così
+il comando `remige`, il server web, i worker e i test usano gli stessi moduli (il `conftest.py`
+creato da `remige new` la importa da lì).
+
+**L'ordine.** Prima l'avvio chiama `register()` di tutti i provider, poi `boot()` di tutti: un
+modulo può quindi usare un servizio di un altro modulo anche se viene prima nella lista.
+L'ordine conta solo quando due provider registrano lo stesso servizio: vince l'ultimo. Per
+questo i provider dei moduli vanno all'inizio e i tuoi in fondo: un tuo provider può
+sostituire un servizio di un modulo (vedi [Aggiungere un'implementazione](#aggiungere-unimplementazione)).
+
+### Il provider di ogni modulo
+
+| Modulo | Provider da aggiungere | Cosa aggiunge | Guida |
+|---|---|---|---|
+| database | `DatabaseProvider` | `Connection`, `AsyncConnection`, `Database`, `Schema`; i comandi delle migrazioni, dei seeder, di import ed export | [Connessioni e query](../database/getting-started.md#attivarlo) |
+| mail | `MailProvider` | `Mailer` | [Mail](mail.md#attivarlo) |
+| storage | `StorageProvider` | `Storage` (e quindi `ZipArchiver`) | [Storage](storage.md#attivarlo) |
+| cache | `CacheProvider` | `Cache`; `cache:table`, `cache:clear`, `cache:prune` | [Cache](cache.md#attivarla) |
+| log | `LogProvider` | `logging.Logger`, configurato da `LOG_*` | [Log](logging.md#attivarlo) |
+| eventi | `EventsProvider` | `Events`; il dizionario `listen` dei provider; `event:list`, `make:event`, `make:listener` | [Eventi](events.md#attivarlo) |
+| coda | `QueueProvider` | `Queue`; `queue:*`, `make:job` | [Code e job](queues.md#attivarlo) |
+| scheduler | `ScheduleProvider` | `Schedule`, `Scheduler`; il metodo `schedule()` dei provider; `schedule:*` | [Attività pianificate](scheduling.md#attivarlo) |
+| sicurezza | `SecurityProvider` | `Hasher`, `Signer`, `Encrypter`; `key:generate` | [Password, firme e cifratura](security.md#attivarlo) |
+| salute | `HealthProvider` | `Health`; il metodo `health()` dei provider; `health`; `health_app()` e `--health-port` | [Salute dell'applicazione](health.md#attivarlo) |
+
+Tutti i provider si importano da `remige` (`from remige import MailProvider`). Importarli
+costa poco: ogni modulo si carica solo quando si usa uno dei suoi nomi.
+
+### Quando un modulo non è attivo
+
+Se il codice usa un modulo che non hai acceso, Remige si ferma con un messaggio che dice
+**quale provider aggiungere, in quale file** e dov'è la guida. Il file è quello in cui hai
+creato l'`Application`: Remige se lo ricorda (`app.defined_in`). Succede in tre casi.
+
+**1. Un servizio chiede qualcosa di un modulo spento**, nel costruttore o con `app.resolve()`:
 
 ```python
-from remige import DEFAULT_PROVIDERS, Application, DatabaseProvider, MailProvider
-
-app = Application(providers=DEFAULT_PROVIDERS)                    # tutti
-app = Application(providers=[DatabaseProvider, MailProvider])     # solo alcuni
-app = Application(providers=[*DEFAULT_PROVIDERS, MioProvider])    # tutti più i tuoi
+class Cambi:
+    def __init__(self, cache: Cache) -> None:  # ma CacheProvider non è tra i provider
+        self.cache = cache
 ```
+
+```text
+'Cache' è richiesto da 'Cambi', ma il modulo cache non è attivo.
+Per attivarlo aggiungi CacheProvider ai provider dell'applicazione, in bootstrap/app.py:
+
+    from remige import CacheProvider
+
+    ENABLED_PROVIDERS = [
+        ...,
+        CacheProvider,
+    ]
+
+Guida: https://alessio-siciliano.github.io/remige/it/digging-deeper/cache/
+```
+
+L'errore è un `ServiceNotRegisteredError` e arriva quando il servizio viene costruito (alla
+prima richiesta che lo usa, o all'avvio se un provider lo costruisce nel `boot()`). Un
+parametro facoltativo non dà errore: con `cache: Cache | None` il servizio riceve `None`, con
+`cache: Cache | None = None` resta il default.
+
+**2. Un tuo provider usa un modulo spento**: ha il metodo `schedule()` senza
+`ScheduleProvider`, il dizionario `listen` senza `EventsProvider`, o il metodo `health()` senza
+`HealthProvider`. Qui l'errore arriva **all'avvio**, in `Application(...)`: senza, le attività
+non partirebbero mai e i listener non ascolterebbero niente, in silenzio.
+
+```text
+AppProvider ha schedule(), ma il modulo scheduler non è attivo.
+Per attivarlo aggiungi ScheduleProvider ai provider dell'applicazione, in bootstrap/app.py:
+...
+```
+
+**3. Un modulo ne vuole un altro**, per come l'hai configurato:
+
+| Cosa | Vuole | Errore |
+|---|---|---|
+| `CACHE_DRIVER=database` | `DatabaseProvider` | all'avvio |
+| `QUEUE_DRIVER=database` | `DatabaseProvider` | all'avvio |
+| un'attività con `without_overlapping()` | `DatabaseProvider` (e la tabella di `schedule:table`) | all'avvio |
+| `schedule.job(...)` | `QueueProvider` | quando l'attività parte |
+| un listener con `queued = True` | `QueueProvider` | al `dispatch` |
+| `health_app()`, `--health-port` | `HealthProvider` | quando li usi |
+| `ZipArchiver` | `StorageProvider` | quando viene costruito |
+
+Gli errori di configurazione sono dei `ConfigError`: `remige` li mostra come messaggi, senza
+traceback.
+
+Alcuni moduli invece **si adattano** a quelli accesi, senza errori: `remige health` controlla
+solo i moduli attivi; lo scheduler senza database funziona ma non ricorda niente tra un giro e
+l'altro; `LogMailer` scrive nel logger dell'applicazione se c'è `LogProvider`, altrimenti nel
+logger `remige.mail`.
+
+### Fuori da un progetto
+
+Il comando `remige` cerca l'applicazione in `bootstrap/app.py`, `app.py` o `main.py` (o dove
+dice `--app`). Se non la trova non ne inventa una: in una cartella che non è un progetto
+funzionano solo `remige new`, `remige --help` e `remige --version`. Vedi
+[Console](../basics/console.md#eseguirlo-con-remige).
 
 Le impostazioni si controllano all'avvio: un `DATABASE_URL` senza driver, `MAIL_HOST` mancante o
 un `LOG_LEVEL` sbagliato fermano `Application(...)` con un `ConfigError`. Tutte le impostazioni
@@ -52,7 +174,16 @@ l'email potrebbe partire davvero o finire nel log. Lo decidono le impostazioni.
 ```python
 import logging
 
-from remige import DEFAULT_PROVIDERS, Application, Config, transactional
+from remige import (
+    Application,
+    CacheProvider,
+    Config,
+    DatabaseProvider,
+    LogProvider,
+    MailProvider,
+    StorageProvider,
+    transactional,
+)
 from remige.modules.archive import ZipArchiver
 from remige.modules.cache import Cache
 from remige.modules.database import Connection
@@ -118,7 +249,9 @@ config = Config(
         "MAIL_DRIVER": "log",   # l'email finisce nel log invece di partire
     }
 )
-app = Application(providers=DEFAULT_PROVIDERS, config=config)
+# i moduli che usa: database, storage (anche per lo zip), mail, cache e log
+providers = [DatabaseProvider, StorageProvider, MailProvider, CacheProvider, LogProvider]
+app = Application(providers=providers, config=config)
 
 with app.scope():   # un solo scope: il database in memoria vive con la sua connessione
     export = app.resolve(ExportUtenti)
@@ -146,8 +279,6 @@ storage, un altro database) scrivi una classe che la implementa e registrala al 
 inclusa, in un tuo provider:
 
 ```python
-from typing import Any
-
 import redis
 
 from remige import Config, ServiceProvider
@@ -156,12 +287,17 @@ from remige.modules.cache import Cache
 
 class RedisCache(Cache):
     def __init__(self, config: Config) -> None:
+        super().__init__(default_ttl=config.get_float("CACHE_TTL", None))
         self.redis = redis.Redis.from_url(config.require("REDIS_URL"))
 
-    def get(self, key: str, default: Any = None) -> Any: ...
-    def set(self, key: str, value: Any, ttl: float | None = None) -> None: ...
-    def delete(self, key: str) -> bool: ...
-    def clear(self) -> None: ...
+    # le operazioni di base, su testo JSON: il resto (many, remember, lock, async) c'è già
+    def _read(self, keys: list[str], now: float) -> dict[str, str]: ...
+    def _write(self, items: dict[str, str], expires_at: float | None) -> None: ...
+    def _add(self, key: str, text: str, expires_at: float | None, now: float) -> bool: ...
+    def _increment(self, key: str, by: int, expires_at: float | None, now: float) -> int: ...
+    def _delete(self, key: str, text: str | None = None) -> bool: ...
+    def _clear(self) -> None: ...
+    def _prune(self, now: float) -> int: ...
 
 
 class CacheRedisProvider(ServiceProvider):
@@ -169,8 +305,14 @@ class CacheRedisProvider(ServiceProvider):
         self.app.singleton(Cache, RedisCache)
 
 
-app = Application(providers=[*DEFAULT_PROVIDERS, CacheRedisProvider])
+ENABLED_PROVIDERS = [
+    CacheRedisProvider,  # al posto di CacheProvider: registra Cache con RedisCache
+    AppProvider,
+]
 ```
 
-I servizi che chiedono `Cache` non cambiano. Il provider registrato **dopo** vince: vedi
+Per la cache, i metodi da scrivere sono spiegati in [Cache](cache.md#un-altro-driver). I
+servizi che chiedono `Cache` non cambiano. Qui `CacheRedisProvider` prende il posto di
+`CacheProvider`; se tieni anche `CacheProvider` (per i comandi `cache:*`), metti il tuo
+**dopo**: se due provider registrano lo stesso servizio vince l'ultimo. Vedi
 [Service provider](../architecture/providers.md#sostituire-un-servizio-di-un-altro-provider).

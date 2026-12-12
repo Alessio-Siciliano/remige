@@ -28,6 +28,33 @@ Stato: pronta, con avvisi: queue
 The command's messages are in Italian, like every Remige message: `attenzione` means
 "warning", `FALLITO` "failed", and the last line "ready, with warnings: queue".
 
+## Enabling it
+
+The module is **off** until you add `HealthProvider` to the application's providers. In a project
+created with `remige new` the list is `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, HealthProvider
+
+ENABLED_PROVIDERS = [
+    HealthProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+With `HealthProvider` you can ask for `Health`, providers can have the `health()` method,
+`remige` gets the `health` command, and `health_app()` (the HTTP endpoints) and the workers'
+`--health-port` work. Remige's checks only cover the modules that are on: without
+`DatabaseProvider` there's no `database` check, and so on.
+
+Without `HealthProvider`, a provider with the `health()` method stops `Application(...)` at
+startup, and `health_app()` and `--health-port` stop with a message saying to add it. Health
+checks are optional: `remige new --fastapi` doesn't turn them on, nor mount `/health` (how to do
+it is in [section 4](#4-in-your-web-app-health_app)).
+
 ## The words, in plain terms
 
 | Word | What it is |
@@ -130,7 +157,8 @@ case.
 ### cache
 
 It saves a key, reads it back and deletes it. It's not critical: without a cache the app is
-slower, not stopped.
+slower, not stopped. It's only there if you also enabled the cache with `CacheProvider`
+([Cache](cache.md#enabling-it)).
 
 ### queue
 
@@ -249,15 +277,15 @@ $ remige health --only queue --json
 ## 4. In your web app: `health_app`
 
 `health_app(app)` is a small ASGI app with the three paths. You **mount** it inside your web
-app, under the prefix you like:
+app, under the prefix you like. `remige new --fastapi` doesn't do it for you, because health
+checks are optional: you need `HealthProvider` in `ENABLED_PROVIDERS` (see
+[Enabling it](#enabling-it)) and these two lines in `main.py`:
 
 ```python title="main.py"
 from fastapi import FastAPI
 
-from remige import DEFAULT_PROVIDERS, Application
+from bootstrap.app import app
 from remige.asgi import RemigeMiddleware, health_app
-
-app = Application(providers=[*DEFAULT_PROVIDERS])
 
 api = FastAPI()
 api.add_middleware(RemigeMiddleware, application=app)
@@ -266,6 +294,8 @@ api.mount("/health", health_app(app))  # (1)!
 
 1.  From here: `/health/livez`, `/health/readyz` and `/health/healthz`. With Starlette it's
     the same: `Mount("/health", app=health_app(app))` in the `routes`.
+
+With `DatabaseProvider`, `StorageProvider` and `HealthProvider` enabled:
 
 ```text
 $ curl -i localhost:8000/health/readyz
@@ -284,8 +314,8 @@ How it behaves:
 - the checks run in a thread, so they don't stop other requests while they wait for the
   database. `/livez` answers straight away, without a thread and without checking anything;
 - the answers have `cache-control: no-store`: no proxy should remember an old answer;
-- if `HealthProvider` is missing (it's in `DEFAULT_PROVIDERS`), `health_app()` stops straight
-  away and says so.
+- if `HealthProvider` is missing, `health_app()` stops straight away and says to add it, and in
+  which file.
 
 !!! tip "Outside authentication"
 

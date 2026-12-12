@@ -8,31 +8,33 @@ Un progetto [Remige](https://alessio-siciliano.github.io/remige/it/).
 python -m venv .venv
 source .venv/bin/activate        # su Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-remige migrate
-pytest
+{{ readme_steps }}pytest
 ```
 
 Le impostazioni sono in `.env` (fuori da git); `.env.example` ne elenca le chiavi.
 {{ readme_extra }}
-## I comandi di tutti i giorni
+## I moduli
+
+I moduli attivi sono nella lista `ENABLED_PROVIDERS` di `bootstrap/app.py`: nessun modulo di
+Remige è acceso da solo. Per usarne uno (database, mail, storage, cache, eventi, coda,
+scheduler, sicurezza, controlli di salute) aggiungi il suo provider a quella lista, come
+spiega la [guida del modulo](https://alessio-siciliano.github.io/remige/it/digging-deeper/modules/).
+Se il codice usa un modulo spento, l'errore dice quale provider aggiungere.
+
+## I comandi
 
 | Comando | Cosa fa |
 |---|---|
-| `remige --help` | tutti i comandi, anche quelli del progetto |
-| `remige make:migration create_prodotti_table` | una nuova migrazione, in `database/migrations/` |
-| `remige migrate` | crea o aggiorna le tabelle |
-| `remige make:event OrdineCreato` | un evento, in `app/events/` |
-| `remige make:job InviaFattura` | un job della coda, in `app/jobs/` |
-| `remige schedule:list` | le attività pianificate |
-| `pytest` | i test |
+| `remige --help` | tutti i comandi: quelli dei moduli attivi e quelli del progetto |
+{{ readme_commands }}| `pytest` | i test |
 
 ## Le cartelle
 
 | Cartella | Cosa contiene |
 |---|---|
 | `app/` | il codice dell'applicazione: servizi, comandi, eventi, job |
-| `bootstrap/app.py` | dove nasce l'applicazione: `remige` la trova da solo |
-| `providers/` | i provider: servizi, comandi, eventi e attività pianificate |
+| `bootstrap/app.py` | dove nasce l'applicazione e quali moduli usa: `remige` la trova da solo |
+| `providers/` | i tuoi provider: servizi e comandi del progetto |
 | `tests/` | i test, con un'applicazione nuova per ognuno (`tests/conftest.py`) |
 
 Le altre (`database/migrations/`, `storage/`, ...) nascono da sole quando servono.

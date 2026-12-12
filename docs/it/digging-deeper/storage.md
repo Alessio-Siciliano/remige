@@ -4,6 +4,28 @@ Lo storage salva e legge i file dell'applicazione (report, caricamenti, esportaz
 un'interfaccia sola: oggi su disco o in memoria, domani su un servizio cloud, senza cambiare il
 codice che lo usa.
 
+## Attivarlo
+
+Il modulo è **spento** finché non aggiungi `StorageProvider` ai provider dell'applicazione. In un
+progetto creato con `remige new` la lista è `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, StorageProvider
+
+ENABLED_PROVIDERS = [
+    StorageProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+Con `StorageProvider` puoi chiedere `Storage`, scelto da `STORAGE_DRIVER` (`local`, una
+cartella su disco, o `memory`), e `ZipArchiver`, che lavora sullo stesso storage e non va
+registrato. Senza, un servizio che chiede `Storage` o `ZipArchiver` si ferma con un messaggio
+che dice di aggiungere `StorageProvider`.
+
 ## Lo storage
 
 ```python

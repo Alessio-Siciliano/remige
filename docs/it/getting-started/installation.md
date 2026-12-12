@@ -119,26 +119,32 @@ Ora:
   python -m venv .venv
   source .venv/bin/activate        # su Windows: .venv\Scripts\activate
   pip install -e ".[dev]"
-  remige migrate
   pytest
 ```
 
 Poi esegui i passi che stampa, uno alla volta: entri nella cartella, crei un ambiente virtuale
-(`.venv`) e lo attivi, installi il progetto con gli strumenti di sviluppo, crei le tabelle e
-lanci i test. Se `pytest` passa, è tutto a posto.
+(`.venv`) e lo attivi, installi il progetto con gli strumenti di sviluppo e lanci i test. Se
+`pytest` passa, è tutto a posto.
 
 !!! tip "Con uv"
 
-    Al posto di `venv` e `pip`: `uv sync --extra dev`, poi `uv run remige migrate` e
-    `uv run pytest`.
+    Al posto di `venv` e `pip`: `uv sync --extra dev`, poi `uv run pytest` (e `uv run remige
+    ...` per ogni comando).
+
+Il progetto parte **leggero**: nessun modulo di Remige è attivo, nemmeno il database. In
+`bootstrap/app.py` c'è la lista `ENABLED_PROVIDERS`, con il solo `AppProvider` (il tuo); ogni
+modulo che ti serve (database, mail, cache, coda, scheduler...) si accende aggiungendo lì il suo
+provider, come spiega la sua guida. Il primo che quasi tutti aggiungono è il database: lo fa il
+passo 2 del [Primo progetto](first-project.md#2-attivare-il-database), o direttamente
+`--postgres`. Tutti i moduli e come si attivano: [Attivare i moduli](../digging-deeper/modules.md#attivare-i-moduli).
 
 | Comando | Cosa crea |
 |---|---|
-| `remige new negozio` | la cartella `negozio/`, con un database SQLite |
+| `remige new negozio` | la cartella `negozio/`, senza moduli attivi |
 | `remige new .` | il progetto nella cartella in cui sei, se è vuota (una cartella con solo `.git` va bene) |
 | `remige new progetti/negozio` | la cartella `negozio/` dentro `progetti/` |
-| `remige new negozio --postgres` | `.env` già con PostgreSQL, e la dipendenza `remige[postgres]` |
-| `remige new negozio --fastapi` | in più `main.py`, un'API web con FastAPI, `RemigeMiddleware` e i controlli di salute, e il suo test |
+| `remige new negozio --postgres` | in più il modulo database attivo (`DatabaseProvider` in `ENABLED_PROVIDERS`), `.env` già con PostgreSQL, la dipendenza `remige[postgres]` e un test che lancia le migrazioni; tra i passi stampati c'è anche `remige migrate` |
+| `remige new negozio --fastapi` | in più `main.py`, un'API web con FastAPI e `RemigeMiddleware`, e il suo test |
 
 Le opzioni si combinano: `remige new negozio --postgres --fastapi`.
 
@@ -148,11 +154,11 @@ Le opzioni si combinano: `remige new negozio --postgres --fastapi`.
 negozio/
 ├── app/                     # il tuo codice: servizi, comandi, eventi, job
 ├── bootstrap/
-│   └── app.py               # dove nasce l'applicazione: remige la trova da solo
+│   └── app.py               # dove nasce l'applicazione, con ENABLED_PROVIDERS: remige la trova da solo
 ├── providers/
-│   └── app_provider.py      # servizi, comandi, eventi e attività pianificate, con esempi
+│   └── app_provider.py      # i tuoi servizi e comandi, con esempi
 ├── tests/
-│   ├── conftest.py          # un'applicazione nuova per ogni test, con il database in memoria
+│   ├── conftest.py          # un'applicazione nuova per ogni test, con le impostazioni dei test
 │   └── test_app.py          # un primo test, che passa
 ├── .env                     # le impostazioni di questa macchina, fuori da git
 ├── .env.example             # le stesse chiavi con valori finti, da mettere in git
@@ -182,8 +188,10 @@ un endpoint d'esempio: apri `http://127.0.0.1:8000/` e risponde
 `{"app": "Negozio", "stato": "ok"}`. Come aggiungere i tuoi servizi agli endpoint è spiegato in
 [Integrazione web](../basics/web.md).
 
-Ha già anche i controlli di salute per Kubernetes e il monitoraggio: `/health/livez`,
-`/health/readyz` e `/health/healthz` (vedi [Salute dell'applicazione](../digging-deeper/health.md)).
+I controlli di salute per Kubernetes e il monitoraggio (`/health/livez`, `/health/readyz`,
+`/health/healthz`) **non** ci sono: sono facoltativi. Per aggiungerli bastano `HealthProvider` in
+`ENABLED_PROVIDERS` e due righe in `main.py`: vedi
+[Salute dell'applicazione](../digging-deeper/health.md#4-nella-tua-app-web-health_app).
 
 ### Le regole
 

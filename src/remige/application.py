@@ -4,7 +4,7 @@ A differenza di un Singleton globale, l'``Application`` è istanziabile: puoi
 avere più applicazioni isolate nello stesso processo Python (utile nei test e
 per configurazioni multiple).
 
-Esempio::
+Nessun modulo è attivo da solo: si attivano elencando i loro provider::
 
     app = Application(providers=[DatabaseProvider, MailProvider])
 
@@ -14,6 +14,8 @@ Esempio::
 
 from __future__ import annotations
 
+import os
+import sys
 from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Iterable
 from contextlib import asynccontextmanager, contextmanager
 from typing import Any, ParamSpec, TypeVar
@@ -21,6 +23,7 @@ from typing import Any, ParamSpec, TypeVar
 from .config import Config
 from .console import ConsoleApp
 from .container import Container, Scope, ScopeType, activate_scope
+from .exceptions import ConfigError
 from .provider import ServiceProvider
 
 T = TypeVar("T")
@@ -41,11 +44,16 @@ class Application:
         """Crea l'applicazione.
 
         Args:
-            providers: i provider da caricare (es. ``DEFAULT_PROVIDERS``).
+            providers: i provider da caricare: quelli dei moduli da attivare (es.
+                ``DatabaseProvider``) e i tuoi. Nessun modulo è attivo se non è qui.
             config: le impostazioni. Se omesse, :meth:`Config.load` legge ``.env`` (se
                 esiste) e le variabili d'ambiente.
         """
+        #: il file in cui è stata creata l'applicazione (es. ``bootstrap/app.py``): lo citano i
+        #: messaggi che dicono di aggiungere un provider. ``None`` se non è un file.
+        self.defined_in = _caller_file()
         self.container = Container()
+        self.container.explain_missing = self._explain_missing
         #: le impostazioni dell'applicazione, iniettabili come ``Config``.
         self.config = config if config is not None else Config.load()
         #: interfaccia CLI: ``app.console.add(MioComando)``.
@@ -72,6 +80,7 @@ class Application:
         self.providers.append(provider)
         if self._booted:
             provider.boot()
+            self._check_modules()
         return provider
 
     def boot(self) -> None:
@@ -79,8 +88,22 @@ class Application:
         if self._booted:
             return
         self._booted = True
+        self._check_modules()
         for provider in self.providers:
             provider.boot()
+
+    def _check_modules(self) -> None:
+        """Un provider usa un modulo non attivo (``schedule()``, ``listen``, ``health()``)? Errore."""
+        from .modules._activation import check_hooks
+
+        message = check_hooks(self)
+        if message is not None:
+            raise ConfigError(message)
+
+    def _explain_missing(self, key: Any, requested_by: str | None) -> str | None:
+        from .modules._activation import missing_service
+
+        return missing_service(self, key, requested_by)
 
     # -- registrazione (scorciatoie verso il Container) ----------------------
 
@@ -184,3 +207,15 @@ class Application:
     async def shutdown_async(self) -> None:
         """Versione ``async`` di :meth:`shutdown`, per i client con chiusura asincrona."""
         await self.container.aclose_singletons()
+
+
+def _caller_file() -> str | None:
+    """Il file che ha creato l'``Application``, relativo alla cartella corrente se ci sta dentro."""
+    filename = sys._getframe(2).f_code.co_filename  # 0: questa funzione, 1: __init__
+    if filename.startswith("<"):
+        return None  # python -c, una console interattiva
+    try:
+        relative = os.path.relpath(filename)
+    except ValueError:  # su Windows, un altro disco
+        return filename
+    return filename if relative.startswith("..") else relative

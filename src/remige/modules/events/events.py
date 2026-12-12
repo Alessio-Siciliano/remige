@@ -115,10 +115,9 @@ class Events:
         if not isinstance(listener, type):
             raise TypeError("Solo un listener a classe può andare in coda (queued = True), non una funzione.")
         if not self.app.container.is_registered(Queue):
-            raise TypeError(
-                f"Il listener {_name(listener)} ha queued = True, ma la coda non è attiva: "
-                "aggiungi QueueProvider."
-            )
+            from .._activation import inactive
+
+            raise TypeError(inactive(self.app, "coda", f"Il listener {_name(listener)} ha queued = True"))
         queue = self.app.resolve(Queue)
         queue.push(CallQueuedListener(class_path(listener, queue.same_process), event))
 

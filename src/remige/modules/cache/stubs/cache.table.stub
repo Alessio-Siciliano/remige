@@ -1,0 +1,16 @@
+"""Migrazione: la tabella della cache (remige cache:table)."""
+
+from remige.modules.database import Connection, Migration
+
+
+class CreateCacheTable(Migration):
+    def up(self, db: Connection) -> None:
+        # una riga per chiave: CACHE_DRIVER=database, condivisa da tutti i processi e i pod
+        with self.schema.create("{{ table }}") as table:
+            table.string("key").primary()  # la chiave: trovarla è immediato
+            table.long_text("value")  # il valore, come testo JSON
+            table.big_integer("expires_at").nullable()  # quando scade, in millisecondi Unix (NULL: mai)
+
+    def down(self, db: Connection) -> None:
+        with self.schema.table("{{ table }}") as table:
+            table.drop_if_exists()

@@ -12,6 +12,29 @@ aggiungere una reazione non lo tocca.
 self.events.dispatch(UtenteRegistrato(utente_id=utente_id, email=email))
 ```
 
+## Attivarlo
+
+Il modulo è **spento** finché non aggiungi `EventsProvider` ai provider dell'applicazione. In un
+progetto creato con `remige new` la lista è `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, EventsProvider
+
+ENABLED_PROVIDERS = [
+    EventsProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+Con `EventsProvider` puoi chiedere `Events`, i provider possono avere il dizionario
+`listen`, e `remige` ha `event:list`, `make:event` e `make:listener`. Senza, un provider con un
+dizionario `listen` non vuoto ferma `Application(...)` all'avvio con un messaggio che dice di
+aggiungere `EventsProvider` (altrimenti i listener non ascolterebbero niente, in silenzio). I
+listener con `queued = True` vogliono anche `QueueProvider`.
+
 ## Le parole, spiegate semplici
 
 Se non hai mai usato gli eventi, queste sono le cinque parole che incontrerai in questa
@@ -256,7 +279,8 @@ class AppProvider(ServiceProvider):
   progetto grande ogni area (utenti, ordini, fatturazione) tiene i suoi.
 - Il dizionario viene controllato all'avvio dell'applicazione: un listener senza `handle`
   ferma subito `Application(...)`, non al primo evento.
-- `EventsProvider` deve essere tra i provider (è in `DEFAULT_PROVIDERS`).
+- `EventsProvider` deve essere tra i provider ([Attivarlo](#attivarlo)): se un provider ha
+  `listen` e manca, `Application(...)` si ferma subito invece di ignorare i listener.
 
 Si può anche collegare a mano, per esempio nel `boot()` di un provider:
 
@@ -346,8 +370,9 @@ class MandaMailDiBenvenuto:
         ...  # tutti i tentativi sono falliti: avvisa qualcuno
 ```
 
-- Serve `QueueProvider` (è in `DEFAULT_PROVIDERS`) e, in produzione, `QUEUE_DRIVER=database`
-  con `remige queue:work` acceso. Tutto sulle code è in [Code e job](queues.md).
+- Serve anche `QueueProvider` tra i provider (senza, il primo `dispatch` dell'evento si ferma
+  e dice di aggiungerlo) e, in produzione, `QUEUE_DRIVER=database` con `remige queue:work`
+  acceso. Tutto sulle code è in [Code e job](queues.md).
 - Dentro una transazione va in coda **dopo il commit**, come ogni job: `after_commit` è
   implicito.
 - L'evento viene salvato in coda come JSON, quindi i suoi campi devono essere

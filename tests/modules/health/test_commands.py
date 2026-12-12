@@ -215,7 +215,9 @@ def test_senza_health_provider_lo_dice(tmp_path: Path, monkeypatch: pytest.Monke
     from remige.exceptions import ConfigError
 
     app = Application(providers=[ScheduleProvider, Attivita], config=Config({}))
-    with pytest.raises(ConfigError, match="vogliono HealthProvider"):
+    with pytest.raises(
+        ConfigError, match="ma il modulo salute non è attivo.\nPer attivarlo aggiungi HealthProvider"
+    ):
         app.console.run(["schedule:work", "--health-port", "0"])
 
 

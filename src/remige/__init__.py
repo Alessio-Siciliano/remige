@@ -3,8 +3,9 @@
 Dependency injection a classi: le dipendenze si dichiarano nel costruttore e il
 Container le risolve dai tipi, con scope isolati per contesto (``contextvars``).
 
-Moduli inclusi in ``remige.modules`` (database, mail, storage, archive, cache, log),
-da attivare con i loro provider o tutti insieme con ``DEFAULT_PROVIDERS``.
+Moduli inclusi in ``remige.modules`` (database, mail, storage, cache, log, eventi, code,
+scheduler, sicurezza, salute): nessuno è attivo da solo, si attivano con i loro provider
+(``Application(providers=[DatabaseProvider, ...])``).
 
 Esempio minimo::
 
@@ -58,7 +59,6 @@ from .transactional import transactional
 
 if TYPE_CHECKING:
     from .modules import (
-        DEFAULT_PROVIDERS,
         CacheProvider,
         DatabaseProvider,
         EventsProvider,
@@ -74,7 +74,6 @@ if TYPE_CHECKING:
 #: nomi dei moduli inclusi, caricati solo al primo uso (vedi ``remige.modules``).
 _FROM_MODULES = frozenset(
     {
-        "DEFAULT_PROVIDERS",
         "DatabaseProvider",
         "MailProvider",
         "StorageProvider",
@@ -108,7 +107,6 @@ __version__ = "0.1.0a5"
 __all__ = [
     "Application",
     "Config",
-    "DEFAULT_PROVIDERS",
     "DatabaseProvider",
     "MailProvider",
     "StorageProvider",

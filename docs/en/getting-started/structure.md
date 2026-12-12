@@ -58,10 +58,20 @@ Where the application is born. `remige` finds it on its own (see
 
 ```python title="bootstrap/app.py"
 from providers.app_provider import AppProvider
-from remige import DEFAULT_PROVIDERS, Application
+from remige import Application, DatabaseProvider
 
-app = Application(providers=[*DEFAULT_PROVIDERS, AppProvider])
+ENABLED_PROVIDERS = [
+    DatabaseProvider,  # the modules you use (here just the database)
+    AppProvider,       # yours
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
 ```
+
+`ENABLED_PROVIDERS` is the list of enabled modules: `remige new` creates it with just
+`AppProvider` (plus `DatabaseProvider` with `--postgres`), and every module is turned on by adding
+its provider here. `tests/conftest.py` imports it too, so the tests have the same modules as the
+application. See [Enabling modules](../digging-deeper/modules.md#enabling-modules).
 
 The web server and the workers import the same `app`, so they all share the same
 configuration.

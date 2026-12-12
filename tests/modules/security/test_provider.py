@@ -2,17 +2,13 @@ from __future__ import annotations
 
 import pytest
 
-from remige import DEFAULT_PROVIDERS, Application, Config
+from remige import Application, Config
 from remige.exceptions import ConfigError
 from remige.modules.security import Encrypter, Hasher, SecurityProvider, Signer
 
 
 def app(**valori: str) -> Application:
     return Application(providers=[SecurityProvider], config=Config(valori))
-
-
-def test_nei_provider_di_default() -> None:
-    assert SecurityProvider in DEFAULT_PROVIDERS
 
 
 def test_servizi_singleton() -> None:

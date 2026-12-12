@@ -4,6 +4,29 @@ Il modulo mail invia email con un'interfaccia sola, `Mailer`, e implementazioni 
 impostazioni: in sviluppo le email finiscono nel log, in produzione partono via SMTP, nei test
 restano in una lista.
 
+## Attivarlo
+
+Il modulo è **spento** finché non aggiungi `MailProvider` ai provider dell'applicazione. In un
+progetto creato con `remige new` la lista è `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, MailProvider
+
+ENABLED_PROVIDERS = [
+    MailProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+Con `MailProvider` puoi chiedere `Mailer`, scelto da `MAIL_DRIVER` (`log` di default: le
+email finiscono nel log). All'avvio controlla le impostazioni `MAIL_*`: con `MAIL_DRIVER=smtp`
+e `MAIL_HOST` mancante, `Application(...)` si ferma subito. Senza, un servizio che chiede
+`Mailer` si ferma con un messaggio che dice di aggiungere `MailProvider`. Se c'è anche
+`LogProvider`, `LogMailer` scrive nel log dell'applicazione.
+
 ## Inviare un'email
 
 ```python

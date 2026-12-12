@@ -98,7 +98,7 @@ Remige is in alpha (`0.1.0aN`): the API may still change between versions.
 
 Requires **Python 3.12+** (tested up to 3.15). Without extras, Remige has no dependencies.
 
-To start a new project, ready to install, migrate and test:
+To start a new project, ready to install and test:
 
 ```bash
 pipx install remige               # once, as a command-line tool (or: uv tool install remige)
@@ -230,13 +230,17 @@ This guarantee is covered by a dedicated test: [`tests/container/test_scope.py`]
 
 ## Built-in modules
 
-Remige ships with database, mail, storage, zip archives, cache and log, using only the standard
-library. Enable them through their providers and configure them with settings (`.env` file or
-environment variables). They are loaded lazily: you only pay for what you use. See
-[Built-in modules](https://alessio-siciliano.github.io/remige/digging-deeper/modules/).
+Remige ships with database, mail, storage, zip archives, cache, log, events, queues, a
+scheduler, security and health checks, using only the standard library. **None of them is on by
+itself**: a module is enabled by adding its provider to the application's providers (in a
+project created with `remige new`, the `ENABLED_PROVIDERS` list in `bootstrap/app.py`), and
+configured with settings (`.env` file or environment variables). A service that asks for a
+module that isn't enabled stops with a message saying which provider to add, and in which file.
+Modules are loaded lazily: you only pay for what you use. See
+[Enabling modules](https://alessio-siciliano.github.io/remige/digging-deeper/modules/#enabling-modules).
 
 ```python
-from remige import DEFAULT_PROVIDERS, Application
+from remige import Application, DatabaseProvider, MailProvider
 from remige.modules.database import Connection
 from remige.modules.mail import Mailer, Message
 
@@ -249,7 +253,7 @@ class Welcome:
         user = self.db.fetch_one("SELECT name, email FROM users WHERE id = ?", (user_id,))
         self.mailer.send(Message(to=user["email"], subject="Welcome!", text=f"Hi {user['name']}!"))
 
-app = Application(providers=DEFAULT_PROVIDERS)
+app = Application(providers=[DatabaseProvider, MailProvider])
 ```
 
 | Module | Ask for in the constructor | Implementations (chosen by settings) |
@@ -258,7 +262,7 @@ app = Application(providers=DEFAULT_PROVIDERS)
 | `remige.modules.mail` | `Mailer` | SMTP, log (`MAIL_DRIVER`); `FakeMailer` for tests |
 | `remige.modules.storage` | `Storage` | disk, memory (`STORAGE_DRIVER`) |
 | `remige.modules.archive` | `ZipArchiver` | zip files in storage, protected against *zip slip* and *zip bombs* |
-| `remige.modules.cache` | `Cache` | in-memory with expiry (`CACHE_DRIVER`, `CACHE_TTL`) |
+| `remige.modules.cache` | `Cache` | in memory or in a database table shared by every pod (`CACHE_DRIVER`, `CACHE_TTL`, `CACHE_TABLE`): `many`, `remember`, atomic `add`/`increment`, locks, async; `cache:table`, `cache:clear`, `cache:prune` |
 | `remige.modules.log` | `logging.Logger` | standard error or file (`LOG_LEVEL`, `LOG_FILE`) |
 | `remige.modules.events` | `Events` | events and listeners, also after the commit or in the queue; `FakeEvents` for tests |
 | `remige.modules.queue` | `Queue` | jobs run at once or by `remige queue:work` (`QUEUE_DRIVER`); `FakeQueue` for tests |
@@ -514,7 +518,7 @@ my_project/
 │   └── schema/          # schema snapshot (remige schema:dump), optional
 ├── providers/           # ServiceProviders: register services in the container
 ├── bootstrap/
-│   └── app.py           # creates the Application with its providers
+│   └── app.py           # creates the Application with ENABLED_PROVIDERS, the enabled modules
 ├── storage/             # application files (STORAGE_ROOT)
 ├── .env                 # settings: DATABASE_URL, MAIL_*, ... (kept out of git)
 └── main.py              # web / worker entry point
@@ -566,6 +570,8 @@ with app.override(Mailer, FakeMailer()), app.scope():
   `remige schedule:run` (cron, Kubernetes CronJob) or `remige schedule:work`.
 - [x] **`remige new`**: a new project with folders, settings, dependencies and a first test,
   optionally with PostgreSQL (`--postgres`) and a FastAPI app (`--fastapi`).
+- [x] **Modules off until enabled**: `ENABLED_PROVIDERS` in `bootstrap/app.py`, with explicit
+  errors naming the provider to add and the file.
 - [x] **Passwords, signing and encryption**: `Hasher` (scrypt), `Signer` (HMAC, with expiry
   and a required `purpose`) from the standard library, `Encrypter` (AES-GCM) with the `crypto`
   extra; `remige key:generate` with key rotation.

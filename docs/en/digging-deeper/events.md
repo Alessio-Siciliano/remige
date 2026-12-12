@@ -12,6 +12,29 @@ adding a reaction doesn't touch it.
 self.events.dispatch(UserRegistered(user_id=user_id, email=email))
 ```
 
+## Enabling it
+
+The module is **off** until you add `EventsProvider` to the application's providers. In a project
+created with `remige new` the list is `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, EventsProvider
+
+ENABLED_PROVIDERS = [
+    EventsProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+With `EventsProvider` you can ask for `Events`, providers can have the `listen` dict, and
+`remige` gets `event:list`, `make:event` and `make:listener`. Without it, a provider with a
+non-empty `listen` dict stops `Application(...)` at startup with a message saying to add
+`EventsProvider` (otherwise the listeners would listen to nothing, silently). Listeners with
+`queued = True` also need `QueueProvider`.
+
 ## The words, in plain terms
 
 If you have never used events, these are the five words you will meet on this page:
@@ -253,7 +276,8 @@ class AppProvider(ServiceProvider):
   each area (users, orders, billing) keeps its own.
 - The dictionary is checked when the application starts: a listener without `handle`
   stops `Application(...)` straight away, not at the first event.
-- `EventsProvider` must be among the providers (it is in `DEFAULT_PROVIDERS`).
+- `EventsProvider` must be among the providers ([Enabling it](#enabling-it)): if a provider has
+  `listen` and it's missing, `Application(...)` stops right away instead of ignoring the listeners.
 
 You can also link by hand, for example in a provider's `boot()`:
 
@@ -343,8 +367,9 @@ class SendWelcomeEmail:
         ...  # all the attempts have failed: warn someone
 ```
 
-- It needs `QueueProvider` (it is in `DEFAULT_PROVIDERS`) and, in production,
-  `QUEUE_DRIVER=database` with `remige queue:work` running. Everything about queues is in
+- It also needs `QueueProvider` among the providers (without it, the event's first `dispatch`
+  stops and says to add it) and, in production, `QUEUE_DRIVER=database` with
+  `remige queue:work` running. Everything about queues is in
   [Queues and jobs](queues.md).
 - Inside a transaction it is queued **after the commit**, like any job: `after_commit` is
   implicit.

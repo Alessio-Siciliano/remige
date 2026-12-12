@@ -1,6 +1,7 @@
 """Il percorso di una classe (``app.jobs.invia_report:InviaReport``) e il ritorno alla classe.
 
-Serve a salvare un job o un listener in coda come testo, e a ritrovare la classe nel worker.
+Serve a salvare come testo un job o un listener in coda, o un valore nella cache, e a ritrovare
+la classe in un altro processo.
 """
 
 from __future__ import annotations
@@ -21,13 +22,13 @@ def class_path(cls: type[Any], same_process: bool = False) -> str:
     """
     if "<locals>" in cls.__qualname__:
         raise TypeError(
-            f"{cls.__qualname__} è definita dentro una funzione: il worker non potrebbe importarla. "
-            "Spostala al livello del modulo."
+            f"{cls.__qualname__} è definita dentro una funzione: un altro processo (il worker, un "
+            "altro pod) non potrebbe importarla. Spostala al livello del modulo."
         )
     if cls.__module__ == "__main__" and not same_process:
         raise TypeError(
-            f"{cls.__qualname__} è definita nello script avviato (__main__): il worker non potrebbe "
-            "importarla. Spostala in un modulo, es. app/jobs/."
+            f"{cls.__qualname__} è definita nello script avviato (__main__): un altro processo (il "
+            "worker, un altro pod) non potrebbe importarla. Spostala in un modulo, es. app/."
         )
     return f"{cls.__module__}:{cls.__qualname__}"
 

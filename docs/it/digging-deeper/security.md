@@ -15,6 +15,28 @@ Se hai fretta, la sostanza è questa:
 
 `Signer` ed `Encrypter` hanno bisogno di una chiave segreta, `APP_KEY` ([§3](#3-la-chiave-segreta-app_key)).
 
+## Attivarlo
+
+Il modulo è **spento** finché non aggiungi `SecurityProvider` ai provider dell'applicazione. In un
+progetto creato con `remige new` la lista è `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, SecurityProvider
+
+ENABLED_PROVIDERS = [
+    SecurityProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+Con `SecurityProvider` puoi chiedere `Hasher`, `Signer` ed `Encrypter`, e `remige` ha
+`key:generate`. `Signer` ed `Encrypter` vogliono `APP_KEY` (che `remige new` scrive già nel
+`.env`). Senza, un servizio che chiede uno dei tre si ferma con un messaggio che dice di
+aggiungere `SecurityProvider`.
+
 ## 1. I concetti, prima del codice
 
 Ogni termine di questa pagina, spiegato con un esempio della vita di tutti i giorni.
@@ -124,11 +146,11 @@ costante**: il confronto dura uguale, giusto o sbagliato che sia.
 
 <!-- test: esegui e confronta -->
 ```python
-from remige import DEFAULT_PROVIDERS, Application, Config
+from remige import Application, Config, SecurityProvider
 from remige.modules.security import Hasher
 
 config = Config({"DATABASE_URL": "sqlite:///:memory:", "HASH_SCRYPT_N": "1024"})
-app = Application(providers=DEFAULT_PROVIDERS, config=config)
+app = Application(providers=[SecurityProvider], config=config)
 hasher = app.resolve(Hasher)
 
 salvata = hasher.hash("cavallo-batteria-graffetta")  # questa va nel database
@@ -417,11 +439,11 @@ Ogni chiave più corta di 32 caratteri solleva `ConfigError`.
 
 <!-- test: esegui e confronta -->
 ```python
-from remige import DEFAULT_PROVIDERS, Application, Config
+from remige import Application, Config, SecurityProvider
 from remige.modules.security import BadSignature, Signer
 
 config = Config({"DATABASE_URL": "sqlite:///:memory:", "APP_KEY": "chiave-di-prova-lunga-almeno-32-caratteri"})
-app = Application(providers=DEFAULT_PROVIDERS, config=config)
+app = Application(providers=[SecurityProvider], config=config)
 signer = app.resolve(Signer)
 
 token = signer.dumps({"utente": 7}, purpose="reset-password", expires_in=3600)
@@ -559,13 +581,13 @@ Dopo il reset l'hash è diverso, e il vecchio link non corrisponde più.
 
 <!-- test: esegui e confronta -->
 ```python
-from remige import DEFAULT_PROVIDERS, Application, Config
+from remige import Application, Config, SecurityProvider
 from remige.modules.security import Hasher, Signer
 
 config = Config(
     {"DATABASE_URL": "sqlite:///:memory:", "APP_KEY": "chiave-di-prova-lunga-almeno-32-caratteri", "HASH_SCRYPT_N": "1024"}
 )
-app = Application(providers=DEFAULT_PROVIDERS, config=config)
+app = Application(providers=[SecurityProvider], config=config)
 hasher, signer = app.resolve(Hasher), app.resolve(Signer)
 utente = {"id": 7, "password": hasher.hash("vecchia")}
 
@@ -636,11 +658,11 @@ Senza, chiedere `Encrypter` dà l'errore `Encrypter usa cryptography: pip instal
 
 <!-- test: esegui e confronta -->
 ```python
-from remige import DEFAULT_PROVIDERS, Application, Config
+from remige import Application, Config, SecurityProvider
 from remige.modules.security import DecryptionError, Encrypter
 
 config = Config({"DATABASE_URL": "sqlite:///:memory:", "APP_KEY": "chiave-di-prova-lunga-almeno-32-caratteri"})
-app = Application(providers=DEFAULT_PROVIDERS, config=config)
+app = Application(providers=[SecurityProvider], config=config)
 encrypter = app.resolve(Encrypter)
 
 cifrato = encrypter.encrypt("sk_live_51H8xyz")  # questo va nel database
@@ -803,7 +825,7 @@ Una `APP_KEY` (o una chiave in `APP_PREVIOUS_KEYS`) troppo corta, o un `HASH_SCR
 sbagliato, fermano l'avvio con un `ConfigError`: meglio subito che al primo login.
 
 `SecurityProvider` registra i tre servizi come `app_singleton` (uno per tutta l'applicazione) e
-aggiunge il comando `key:generate`. È incluso in `DEFAULT_PROVIDERS`.
+aggiunge il comando `key:generate`. Va attivato: vedi [Attivarlo](#attivarlo).
 
 ## 8. Nei test
 

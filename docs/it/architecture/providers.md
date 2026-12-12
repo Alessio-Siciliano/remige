@@ -47,13 +47,25 @@ class ReportProvider(ServiceProvider):
 
 ## Registrare i provider
 
-I provider si passano all'`Application`, nell'ordine in cui vanno caricati:
+I provider si passano all'`Application`, nell'ordine in cui vanno caricati. In un progetto
+creato con `remige new` la lista si chiama `ENABLED_PROVIDERS` e sta in `bootstrap/app.py`:
+contiene i provider dei moduli di Remige che usi (qui il database) e i tuoi.
 
 ```python title="bootstrap/app.py"
-from remige import DEFAULT_PROVIDERS, Application
+from remige import Application, DatabaseProvider
 
-app = Application(providers=[*DEFAULT_PROVIDERS, NegozioProvider, ReportProvider])
+ENABLED_PROVIDERS = [
+    DatabaseProvider,  # un modulo di Remige
+    NegozioProvider,   # i tuoi
+    ReportProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
 ```
+
+Nessun modulo di Remige è acceso da solo: se un servizio chiede `Database` e `DatabaseProvider`
+non è nella lista, l'avvio si ferma con un messaggio che dice quale provider aggiungere e in
+quale file. Vedi [Attivare i moduli](../digging-deeper/modules.md#attivare-i-moduli).
 
 L'avvio fa:
 
@@ -74,8 +86,11 @@ class CacheRedisProvider(ServiceProvider):
         self.app.singleton(Cache, RedisCache)   # al posto della MemoryCache inclusa
 
 
-app = Application(providers=[*DEFAULT_PROVIDERS, CacheRedisProvider])
+app = Application(providers=[CacheProvider, CacheRedisProvider])
 ```
+
+`CacheRedisProvider` viene dopo `CacheProvider`, quindi la sua `Cache` vince. Per questo i
+provider dei moduli vanno prima dei tuoi.
 
 Vedi [Moduli inclusi](../digging-deeper/modules.md#aggiungere-unimplementazione).
 
@@ -86,20 +101,23 @@ Vedi [Moduli inclusi](../digging-deeper/modules.md#aggiungere-unimplementazione)
 | `DatabaseProvider` | `Connection`, `AsyncConnection`, `Database`, `Schema` e i comandi del database | [Database](../database/getting-started.md) |
 | `MailProvider` | `Mailer` | [Mail](../digging-deeper/mail.md) |
 | `StorageProvider` | `Storage` | [Storage](../digging-deeper/storage.md) |
-| `CacheProvider` | `Cache` | [Cache](../digging-deeper/cache.md) |
+| `CacheProvider` | `Cache` e i comandi `cache:*` | [Cache](../digging-deeper/cache.md) |
 | `LogProvider` | `logging.Logger` | [Log](../digging-deeper/logging.md) |
 | `EventsProvider` | `Events` e i comandi `event:list`, `make:event`, `make:listener` | [Eventi](../digging-deeper/events.md) |
 | `QueueProvider` | `Queue` e i comandi `queue:*`, `make:job` | [Code e job](../digging-deeper/queues.md) |
 | `ScheduleProvider` | `Schedule`, `Scheduler` e i comandi `schedule:*` | [Attività pianificate](../digging-deeper/scheduling.md) |
+| `SecurityProvider` | `Hasher`, `Signer`, `Encrypter` e il comando `key:generate` | [Password, firme e cifratura](../digging-deeper/security.md) |
+| `HealthProvider` | `Health` e il comando `health` | [Salute dell'applicazione](../digging-deeper/health.md) |
 
-`DEFAULT_PROVIDERS` li contiene tutti:
+**Nessuno è attivo da solo**: ognuno c'è solo se lo metti nella lista. Si importano tutti da
+`remige`, e importarli non carica niente finché non li usi.
 
 ```python
-from remige import DEFAULT_PROVIDERS, Application, DatabaseProvider, MailProvider
+from remige import Application, DatabaseProvider, MailProvider
 
-app = Application(providers=DEFAULT_PROVIDERS)                    # tutti
-app = Application(providers=[DatabaseProvider, MailProvider])     # solo alcuni
-app = Application(providers=[*DEFAULT_PROVIDERS, MioProvider])    # tutti più i tuoi
+app = Application(providers=[DatabaseProvider, MailProvider])               # solo questi due
+app = Application(providers=[DatabaseProvider, MailProvider, MioProvider])  # più i tuoi
+app = Application()                                                         # nessun modulo
 ```
 
 ## Come organizzarli

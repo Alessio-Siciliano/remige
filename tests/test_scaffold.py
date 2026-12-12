@@ -60,7 +60,6 @@ def test_crea_il_progetto(cartella: Path, capsys: pytest.CaptureFixture[str]) ->
         "  python -m venv .venv\n"
         "  source .venv/bin/activate        # su Windows: .venv\\Scripts\\activate\n"
         '  pip install -e ".[dev]"\n'
-        "  remige migrate\n"
         "  pytest\n"
     )
 
@@ -70,7 +69,7 @@ def test_i_file_del_progetto(cartella: Path) -> None:
     progetto = cartella / "mio-negozio"
     env = (progetto / ".env").read_text()
     assert "APP_NAME=Mio negozio\n" in env
-    assert "DATABASE_URL=sqlite:///database.sqlite3\n" in env
+    assert "DATABASE_URL" not in env  # nessun modulo attivo: niente database
     chiave = re.search(r"^APP_KEY=(\S+)$", env, re.MULTILINE)
     assert chiave is not None and len(chiave[1]) == 43
     assert "\nAPP_KEY=\n" in (progetto / ".env.example").read_text()  # nessuna chiave vera in git
@@ -81,7 +80,15 @@ def test_i_file_del_progetto(cartella: Path) -> None:
     assert ".env\n" in (progetto / ".gitignore").read_text()
     assert (progetto / "README.md").read_text().startswith("# Mio negozio\n")
     assert "uvicorn" not in (progetto / "README.md").read_text()
-    assert "AppProvider" in (progetto / "bootstrap" / "app.py").read_text()
+    bootstrap = (progetto / "bootstrap" / "app.py").read_text()
+    assert (
+        "ENABLED_PROVIDERS = [\n    AppProvider,  # il tuo: i servizi e i comandi del progetto\n]\n"
+        in bootstrap
+    )
+    assert "app = Application(providers=ENABLED_PROVIDERS)\n" in bootstrap
+    assert "DatabaseProvider" not in bootstrap
+    assert "    def schedule" not in (progetto / "providers" / "app_provider.py").read_text()
+    assert "remige migrate" not in (progetto / "README.md").read_text()
     assert (progetto / "bootstrap" / "__init__.py").read_text() == ""
 
     pyproject = tomllib.loads((progetto / "pyproject.toml").read_text())
@@ -116,9 +123,15 @@ def test_con_postgres(cartella: Path, capsys: pytest.CaptureFixture[str]) -> Non
         "DATABASE_URL=postgresql://utente:password@localhost:5432/negozio\n"
         in (progetto / ".env.example").read_text()
     )
+    bootstrap = (progetto / "bootstrap" / "app.py").read_text()
+    assert "from remige import Application, DatabaseProvider\n" in bootstrap
+    assert "    DatabaseProvider,  # il database di DATABASE_URL (PostgreSQL)\n    AppProvider," in bootstrap
+    assert "remige migrate\n" in (progetto / "README.md").read_text()
     pyproject = tomllib.loads((progetto / "pyproject.toml").read_text())
     assert pyproject["project"]["dependencies"] == [f"remige[postgres]>={__version__}"]
-    assert "# crea il database in PostgreSQL e controlla DATABASE_URL in .env\n" in capsys.readouterr().out
+    uscita = capsys.readouterr().out
+    assert "# crea il database in PostgreSQL e controlla DATABASE_URL in .env\n" in uscita
+    assert uscita.endswith("  remige migrate\n  pytest\n")
 
 
 def test_con_fastapi(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -126,7 +139,8 @@ def test_con_fastapi(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None
     progetto = cartella / "api"
     assert file_in(progetto) == sorted([*FILE_DI_BASE, *FASTAPI_FILES])
     assert "RemigeMiddleware" in (progetto / "main.py").read_text()
-    assert 'api.mount("/health", health_app(app))' in (progetto / "main.py").read_text()
+    assert "health" not in (progetto / "main.py").read_text()  # i controlli di salute sono facoltativi
+    assert "HealthProvider" not in (progetto / "bootstrap" / "app.py").read_text()
     assert "uvicorn main:api --reload" in (progetto / "README.md").read_text()
     pyproject = tomllib.loads((progetto / "pyproject.toml").read_text())
     assert pyproject["project"]["dependencies"][1:] == ["fastapi>=0.110", "uvicorn>=0.30"]
@@ -213,10 +227,7 @@ def test_aiuto_e_argomenti_sbagliati(cartella: Path, capsys: pytest.CaptureFixtu
 
 def test_compare_nell_aiuto_di_remige(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--help"]) == 0
-    assert (
-        "  new                 Crea un progetto nuovo, pronto da installare e testare\n"
-        in capsys.readouterr().out
-    )
+    assert "  new    Crea un progetto nuovo, pronto da installare e testare\n" in capsys.readouterr().out
 
 
 def test_un_comando_new_del_progetto_resta_nell_aiuto(
@@ -250,14 +261,33 @@ def test_i_test_del_progetto_passano(tmp_path: Path) -> None:
     assert "1 passed" in risultato.stdout
 
 
-def test_remige_nel_progetto(tmp_path: Path) -> None:
-    create_project(tmp_path / "negozio", "negozio")
-    risultato = subprocess.run(
-        [sys.executable, "-m", "remige", "migrate"], cwd=tmp_path / "negozio", capture_output=True, text=True
+def remige_nel(progetto: Path, *argomenti: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "remige", *argomenti], cwd=progetto, capture_output=True, text=True
     )
+
+
+def test_remige_nel_progetto(tmp_path: Path) -> None:
+    """Il progetto di base non ha moduli: niente comandi del database."""
+    create_project(tmp_path / "negozio", "negozio")
+    aiuto = remige_nel(tmp_path / "negozio", "--help")
+    assert aiuto.returncode == 0, aiuto.stderr
+    assert "migrate" not in aiuto.stdout
+    assert remige_nel(tmp_path / "negozio", "migrate").returncode == 2  # comando sconosciuto
+
+
+def test_remige_nel_progetto_con_il_database(tmp_path: Path) -> None:
+    create_project(tmp_path / "negozio", "negozio", postgres=True)
+    env = tmp_path / "negozio" / ".env"  # SQLite al posto di PostgreSQL, per non servire un server
+    env.write_text(
+        env.read_text().replace(
+            "postgresql://postgres:postgres@localhost:5432/negozio", "sqlite:///db.sqlite3"
+        )
+    )
+    risultato = remige_nel(tmp_path / "negozio", "migrate")
     assert risultato.returncode == 0, risultato.stderr
     assert risultato.stdout == "Nessuna migrazione da eseguire.\n"
-    assert (tmp_path / "negozio" / "database.sqlite3").exists()
+    assert (tmp_path / "negozio" / "db.sqlite3").exists()
 
 
 def test_i_test_del_progetto_con_fastapi_passano(tmp_path: Path) -> None:
@@ -266,4 +296,4 @@ def test_i_test_del_progetto_con_fastapi_passano(tmp_path: Path) -> None:
     create_project(tmp_path / "api", "api", fastapi=True, postgres=True)
     risultato = pytest_nel_progetto(tmp_path / "api")
     assert risultato.returncode == 0, risultato.stdout + risultato.stderr
-    assert "3 passed" in risultato.stdout
+    assert "2 passed" in risultato.stdout

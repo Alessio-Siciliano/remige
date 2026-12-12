@@ -37,8 +37,8 @@ disk, no real emails.
 ```python title="tests/conftest.py"
 import pytest
 
-from providers.app_provider import AppProvider
-from remige import DEFAULT_PROVIDERS, Application, Config
+from bootstrap.app import ENABLED_PROVIDERS
+from remige import Application, Config
 
 
 @pytest.fixture
@@ -51,13 +51,15 @@ def app() -> Application:
             "STORAGE_DRIVER": "memory",
         }
     )
-    application = Application(providers=[*DEFAULT_PROVIDERS, AppProvider], config=config)
+    application = Application(providers=ENABLED_PROVIDERS, config=config)
     yield application
     application.shutdown()
 ```
 
 Every test gets a new application: singletons, cache and in-memory storage do not leak from one
-test to the next. A project created with [`remige new`](../getting-started/installation.md#creating-a-project-remige-new)
+test to the next. The providers are the same as in `bootstrap/app.py` (`ENABLED_PROVIDERS`), so
+the tests have the same modules as the application; the settings of a module that isn't enabled
+are simply ignored. A project created with [`remige new`](../getting-started/installation.md#creating-a-project-remige-new)
 already has this fixture, in `tests/conftest.py`.
 
 ## Replacing a service: `override`
@@ -89,7 +91,7 @@ def test_sign_up_sends_the_email(app: Application) -> None:
 |---|---|---|
 | Mail | `FakeMailer` | `sent`, `sent_to(address)` |
 | Storage | `MemoryStorage`, or `STORAGE_DRIVER=memory` | `get_text(...)`, `files(...)` |
-| Cache | `MemoryCache(clock=...)` | time passing, without waiting |
+| Cache | `MemoryCache(clock=...)`; `DatabaseCache` on SQLite for `add` and locks across processes | time passing, without waiting ([details](../digging-deeper/cache.md#in-tests)) |
 | Log | `app.override(logging.Logger, logging.getLogger("test"))` + `caplog` | the lines written ([details](../digging-deeper/logging.md#in-tests)) |
 | Database | `sqlite:///:memory:` | the rows, with `fetch_all` |
 | Events | `app.override(Events, FakeEvents())` | `assert_dispatched(...)` ([details](../digging-deeper/events.md#10-in-tests-fakeevents)) |

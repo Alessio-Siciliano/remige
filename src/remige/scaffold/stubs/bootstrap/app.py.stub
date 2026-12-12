@@ -1,6 +1,15 @@
 """Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
 
 from providers.app_provider import AppProvider
-from remige import DEFAULT_PROVIDERS, Application
+from remige import Application{{ provider_imports }}
 
-app = Application(providers=[*DEFAULT_PROVIDERS, AppProvider])
+# I moduli attivi. Nessun modulo di Remige è acceso da solo: per usarne uno (database, mail,
+# cache, coda, scheduler...) aggiungi qui il suo provider, come spiega la guida del modulo:
+# https://alessio-siciliano.github.io/remige/it/digging-deeper/modules/
+# I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
+# l'ultimo, così AppProvider può sostituirne uno con il tuo.
+ENABLED_PROVIDERS = [
+{{ providers }}    AppProvider,  # il tuo: i servizi e i comandi del progetto
+]
+
+app = Application(providers=ENABLED_PROVIDERS)

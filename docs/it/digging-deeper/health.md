@@ -24,6 +24,33 @@ scheduler  ok             2 ms  4 attività in orario
 Stato: pronta, con avvisi: queue
 ```
 
+## Attivarlo
+
+Il modulo è **spento** finché non aggiungi `HealthProvider` ai provider dell'applicazione. In un
+progetto creato con `remige new` la lista è `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, HealthProvider
+
+ENABLED_PROVIDERS = [
+    HealthProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+Con `HealthProvider` puoi chiedere `Health`, i provider possono avere il metodo `health()`,
+`remige` ha il comando `health`, e funzionano `health_app()` (gli indirizzi HTTP) e
+`--health-port` dei worker. I controlli di Remige riguardano solo i moduli attivi: senza
+`DatabaseProvider` non c'è il controllo `database`, e così via.
+
+Senza `HealthProvider`, un provider con il metodo `health()` ferma `Application(...)` all'avvio,
+e `health_app()` e `--health-port` si fermano con un messaggio che dice di aggiungerlo. I
+controlli di salute sono facoltativi: `remige new --fastapi` non li attiva, e non monta
+`/health` (come farlo è nella [sezione 4](#4-nella-tua-app-web-health_app)).
+
 ## Le parole, spiegate semplici
 
 | Parola | Cos'è |
@@ -123,7 +150,8 @@ problema suo, e un altro pod può lavorare al suo posto. È il caso tipico di un
 ### cache
 
 Salva una chiave, la rilegge e la cancella. Non è critico: senza cache l'app è più lenta, non
-ferma.
+ferma. C'è solo se hai attivato anche la cache con `CacheProvider`
+([Cache](cache.md#attivarla)).
 
 ### queue
 
@@ -240,15 +268,15 @@ $ remige health --only queue --json
 ## 4. Nella tua app web: `health_app`
 
 `health_app(app)` è una piccola app ASGI con i tre indirizzi. Si **monta** dentro la tua app
-web, sotto il prefisso che preferisci:
+web, sotto il prefisso che preferisci. `remige new --fastapi` non lo fa per te, perché i controlli
+di salute sono facoltativi: servono `HealthProvider` in `ENABLED_PROVIDERS` (vedi
+[Attivarlo](#attivarlo)) e queste due righe nel `main.py`:
 
 ```python title="main.py"
 from fastapi import FastAPI
 
-from remige import DEFAULT_PROVIDERS, Application
+from bootstrap.app import app
 from remige.asgi import RemigeMiddleware, health_app
-
-app = Application(providers=[*DEFAULT_PROVIDERS])
 
 api = FastAPI()
 api.add_middleware(RemigeMiddleware, application=app)
@@ -257,6 +285,8 @@ api.mount("/health", health_app(app))  # (1)!
 
 1.  Da qui: `/health/livez`, `/health/readyz` e `/health/healthz`. Con Starlette è uguale:
     `Mount("/health", app=health_app(app))` nelle `routes`.
+
+Con `DatabaseProvider`, `StorageProvider` e `HealthProvider` attivi:
 
 ```text
 $ curl -i localhost:8000/health/readyz
@@ -276,8 +306,8 @@ Come si comporta:
   database. `/livez` risponde subito, senza thread e senza controllare niente;
 - le risposte hanno `cache-control: no-store`: nessun proxy deve ricordarsi una risposta
   vecchia;
-- se manca `HealthProvider` (è in `DEFAULT_PROVIDERS`), `health_app()` si ferma subito e lo
-  dice.
+- se manca `HealthProvider`, `health_app()` si ferma subito e dice di aggiungerlo, e in quale
+  file.
 
 !!! tip "Fuori dall'autenticazione"
 

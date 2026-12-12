@@ -185,5 +185,6 @@ YAML for GKE, with `preStop` so no requests are lost during deployments, is in
 - [ ] `DB_POOL=true` with PostgreSQL, and `workers × DB_POOL_MAX` below `max_connections`
 - [ ] `database/exports/` and `storage/` kept out of git
 - [ ] with `QUEUE_DRIVER=database`: `remige queue:work` running, restarted on every deployment
+- [ ] if you use the cache (`CacheProvider`) with several processes or pods: `CACHE_DRIVER=database` (`remige cache:table`, `remige migrate`) and `cache:prune` in the scheduler, hourly
 - [ ] with scheduled tasks: `schedule:run` every minute **or** `schedule:work`, in one place only
 - [ ] in Kubernetes: `livenessProbe` on `/livez`, `readinessProbe` on `/readyz`, a `preStop` of a few seconds; `HEALTH_TOKEN` among the secrets if you want the details of `/healthz`

@@ -30,6 +30,17 @@ class PayloadError(TypeError):
     """Un valore che non si può mettere in coda, o un testo che non è un job valido."""
 
 
+class UnsupportedValue(PayloadError):
+    """Un valore di un tipo che non si può scrivere come testo (una connessione, un client...)."""
+
+    def __init__(self, message: str, where: str, kind: str) -> None:
+        super().__init__(message)
+        #: dove si trova il valore, es. ``job.cliente``.
+        self.where = where
+        #: il nome del suo tipo.
+        self.kind = kind
+
+
 def dumps(value: Any, same_process: bool = False) -> str:
     """Il valore come testo JSON. Solleva :class:`PayloadError` per un tipo non ammesso.
 
@@ -92,9 +103,11 @@ def encode(value: Any, where: str, same_process: bool = False) -> Any:
             if field.init
         }
         return {TAG: "dataclass", "class": _path(type(value), where, same_process), "fields": fields}
-    raise PayloadError(
+    raise UnsupportedValue(
         f"{where}: un valore di tipo {type(value).__qualname__} non si può mettere in coda. "
-        "Usa tipi semplici (id, testi, numeri, date): i servizi si chiedono in handle()."
+        "Usa tipi semplici (id, testi, numeri, date): i servizi si chiedono in handle().",
+        where,
+        type(value).__qualname__,
     )
 
 

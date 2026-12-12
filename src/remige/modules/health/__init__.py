@@ -1,6 +1,6 @@
 """I controlli di salute: ``remige health``, e ``/livez``, ``/readyz``, ``/healthz`` per Kubernetes.
 
-Attivalo con :class:`HealthProvider` (incluso in ``DEFAULT_PROVIDERS``). Remige controlla da
+Attivalo con :class:`HealthProvider` (nella lista dei provider dell'applicazione). Remige controlla da
 solo i suoi moduli; i tuoi controlli si aggiungono nel metodo ``health()`` di un provider::
 
     class AppProvider(ServiceProvider):
@@ -104,8 +104,10 @@ def health_of(app: Application) -> Health:
         ConfigError: se manca :class:`HealthProvider`.
     """
     if not app.container.is_registered(Health):
+        from .._activation import inactive
+
         raise ConfigError(
-            "I controlli di salute vogliono HealthProvider (è in DEFAULT_PROVIDERS): aggiungilo."
+            inactive(app, "salute", "Servono i controlli di salute (health_app, --health-port)")
         )
     return app.resolve(Health)
 

@@ -517,12 +517,17 @@ class MioDbProvider(ServiceProvider):
 
 ```python
 # bootstrap/app.py
-from remige import Application
-from remige.modules import DEFAULT_PROVIDERS
-
 from app.providers.miodb import MioDbProvider
+from providers.app_provider import AppProvider
+from remige import Application, DatabaseProvider
 
-app = Application(providers=[MioDbProvider, *DEFAULT_PROVIDERS])
+ENABLED_PROVIDERS = [
+    MioDbProvider,     # prima di DatabaseProvider
+    DatabaseProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
 ```
 
 Il provider va **prima** di `DatabaseProvider`, che all'avvio controlla `DATABASE_URL` e il driver.

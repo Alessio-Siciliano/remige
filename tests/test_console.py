@@ -12,8 +12,9 @@ from pathlib import Path
 
 import pytest
 
+import remige
 from remige import Application, Command
-from remige.console import load_app, main
+from remige.console import ApplicationNotFound, load_app, main
 from remige.modules.database import DatabaseProvider
 
 from .helpers import FakeResource
@@ -333,7 +334,8 @@ def test_applicazione_indicata_sbagliata(
 
 def test_un_main_py_senza_application_viene_saltato(progetto: Path) -> None:
     (progetto / "main.py").write_text("app = 'non sono un Application'\n")
-    assert any(type(p).__name__ == "DatabaseProvider" for p in load_app().providers)
+    with pytest.raises(ApplicationNotFound):
+        load_app()
 
 
 def test_errore_vero_nel_file_dell_app_non_viene_nascosto(progetto: Path) -> None:
@@ -342,13 +344,47 @@ def test_errore_vero_nel_file_dell_app_non_viene_nascosto(progetto: Path) -> Non
         load_app()
 
 
-def test_senza_app_usa_i_moduli_inclusi(progetto: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """In un progetto nuovo `remige migrate` funziona con il solo .env."""
+DB_APP_PY = """
+from remige import Application, DatabaseProvider
+
+app = Application(providers=[DatabaseProvider])
+"""
+
+
+def test_fuori_da_un_progetto_nessun_comando(progetto: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Senza un'applicazione remige non ne inventa una: anche con un .env, migrate non parte."""
     (progetto / ".env").write_text(f"DATABASE_URL=sqlite:///{progetto / 'db.sqlite3'}\n")
+    assert main(["migrate"]) == 1
+    errore = capsys.readouterr().err
+    assert errore.startswith("Errore: Nessuna applicazione trovata in questa cartella")
+    assert "bootstrap/app.py, app.py, main.py" in errore
+    assert "remige new" in errore and "remige --app modulo:app" in errore
+    assert not (progetto / "db.sqlite3").exists()
+
+
+@pytest.mark.parametrize("argomenti", [[], ["--help"], ["-h"]])
+def test_fuori_da_un_progetto_l_aiuto_mostra_solo_new(
+    progetto: Path, capsys: pytest.CaptureFixture[str], argomenti: list[str]
+) -> None:
+    assert main(argomenti) == 0
+    uscita = capsys.readouterr().out
+    assert "new    Crea un progetto nuovo" in uscita
+    assert "migrate" not in uscita
+
+
+def test_fuori_da_un_progetto_la_versione(progetto: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--version"]) == 0
+    assert remige.__version__ in capsys.readouterr().out
+
+
+def test_con_un_app_che_attiva_il_database_migrate_funziona(
+    progetto: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (progetto / ".env").write_text(f"DATABASE_URL=sqlite:///{progetto / 'db.sqlite3'}\n")
+    (progetto / "app.py").write_text(DB_APP_PY)
     (progetto / "database" / "migrations").mkdir(parents=True)
     (progetto / "database" / "migrations" / "2026_01_01_000000_crea_utenti.py").write_text(MIGRAZIONE)
-    app = load_app()
-    assert any(isinstance(p, DatabaseProvider) for p in app.providers)
+    assert any(isinstance(p, DatabaseProvider) for p in load_app().providers)
     assert main(["migrate"]) == 0
     assert "Eseguita: 2026_01_01_000000_crea_utenti" in capsys.readouterr().out
     assert main(["migrate:status"]) == 0
@@ -359,12 +395,14 @@ def test_gli_errori_di_remige_sono_messaggi_senza_traceback(
     progetto: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     (progetto / ".env").write_text("DATABASE_URL=mysql://db/app\n")  # nessun driver: ConfigError all'avvio
+    (progetto / "app.py").write_text(DB_APP_PY)
     assert main(["migrate"]) == 1
     errore = capsys.readouterr().err
     assert errore.startswith("Errore: ") and "mysql" in errore
 
 
 def test_help_mostra_il_nome_remige(progetto: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (progetto / "app.py").write_text(DB_APP_PY)
     assert main(["--help"]) == 0
     uscita = capsys.readouterr().out
     assert uscita.startswith("uso: remige <comando> [argomenti] [opzioni]\n")
@@ -374,6 +412,7 @@ def test_help_mostra_il_nome_remige(progetto: Path, capsys: pytest.CaptureFixtur
 
 
 def test_python_m_remige(progetto: Path) -> None:
+    (progetto / "app.py").write_text(DB_APP_PY)
     risultato = subprocess.run(
         [sys.executable, "-m", "remige", "--help"], capture_output=True, text=True, check=True, cwd=progetto
     )
@@ -381,4 +420,5 @@ def test_python_m_remige(progetto: Path) -> None:
 
 
 def test_load_app_restituisce_un_application(progetto: Path) -> None:
+    (progetto / "app.py").write_text(DB_APP_PY)
     assert isinstance(load_app(), Application)

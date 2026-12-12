@@ -56,10 +56,10 @@ Le tue impostazioni non vanno dichiarate da nessuna parte: aggiungile a `.env` e
 test, in uno script) si scrive la `Config` a mano: allora `.env` non viene letto.
 
 ```python
-from remige import DEFAULT_PROVIDERS, Application, Config
+from remige import Application, Config, DatabaseProvider, MailProvider
 
 config = Config({"DATABASE_URL": "sqlite:///:memory:", "MAIL_DRIVER": "log"})
-app = Application(providers=DEFAULT_PROVIDERS, config=config)
+app = Application(providers=[DatabaseProvider, MailProvider], config=config)
 ```
 
 `Config.load(env_file=".env.test")` legge un altro file (o nessuno, con `env_file=None`), e poi
@@ -67,7 +67,7 @@ l'ambiente.
 
 ## Le impostazioni si controllano all'avvio
 
-Ogni provider dei moduli inclusi crea il suo servizio quando l'applicazione parte. Un
+Ogni provider dei moduli attivi crea il suo servizio quando l'applicazione parte. Un
 `DATABASE_URL` senza driver, `MAIL_HOST` mancante con `MAIL_DRIVER=smtp` o un `LOG_LEVEL`
 sbagliato fermano `Application(...)` con un `ConfigError` chiaro, invece di far fallire la
 prima richiesta di un utente:
@@ -148,6 +148,10 @@ rispetto all'Italia. Per cambiarlo, imposta `TZ` dove parte il processo:
 
 ## Tutte le impostazioni
 
+Ogni gruppo vale solo se il suo modulo è attivo, cioè se il suo provider è in
+`ENABLED_PROVIDERS` ([Attivare i moduli](../digging-deeper/modules.md#attivare-i-moduli)): per
+esempio, senza `MailProvider` le impostazioni `MAIL_*` non vengono lette né controllate.
+
 ### Applicazione
 
 | Impostazione | Default | Cosa fa |
@@ -196,8 +200,12 @@ rispetto all'Italia. Per cambiarlo, imposta `TZ` dove parte il processo:
 
 | Impostazione | Default | Cosa fa |
 |---|---|---|
-| `CACHE_DRIVER` | `memory` | la cache in memoria del processo |
+| `CACHE_DRIVER` | `memory` | `memory` (nella memoria del processo) o `database` (in una tabella, condivisa da tutti i processi e i pod) |
 | `CACHE_TTL` | nessuna scadenza | la durata predefinita, in secondi |
+| `CACHE_TABLE` | `cache` | la tabella di `CACHE_DRIVER=database`; impostala prima di `remige cache:table` |
+
+Valgono solo con `CacheProvider` tra i provider. Vedi
+[Cache](../digging-deeper/cache.md#attivarla).
 
 ### Log
 

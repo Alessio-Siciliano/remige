@@ -27,6 +27,28 @@ scritta).
 2026-12-11 09:15:02,114 INFO     negozio: Ordine 42 confermato
 ```
 
+## Attivarlo
+
+Il modulo è **spento** finché non aggiungi `LogProvider` ai provider dell'applicazione. In un
+progetto creato con `remige new` la lista è `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, LogProvider
+
+ENABLED_PROVIDERS = [
+    LogProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+Con `LogProvider` puoi chiedere `logging.Logger`: il logger dell'applicazione, configurato
+da `LOG_*` (un `LOG_LEVEL` sbagliato ferma l'avvio). Senza, un servizio che chiede
+`logging.Logger` si ferma con un messaggio che dice di aggiungere `LogProvider`; un parametro
+con un default (`log: logging.Logger | None = None`) resta invece al default.
+
 ## Impostazioni
 
 | Impostazione | Default | Cosa fa |

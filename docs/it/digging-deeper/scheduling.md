@@ -17,6 +17,33 @@ def schedule(self, schedule: Schedule) -> None:
 e sul server c'è **una sola** riga, che non cambia mai: "ogni minuto, lancia
 `remige schedule:run`". Remige guarda l'elenco e fa partire quello che tocca in quel minuto.
 
+## Attivarlo
+
+Il modulo è **spento** finché non aggiungi `ScheduleProvider` ai provider dell'applicazione. In un
+progetto creato con `remige new` la lista è `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, DatabaseProvider, ScheduleProvider
+
+ENABLED_PROVIDERS = [
+    DatabaseProvider,
+    ScheduleProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+Con `ScheduleProvider` il metodo `schedule()` dei provider viene letto, e `remige` ha
+`schedule:run`, `schedule:work`, `schedule:list`, `schedule:table` e `schedule:prune`. Senza, un
+provider con il metodo `schedule()` ferma `Application(...)` all'avvio con un messaggio che dice
+di aggiungere `ScheduleProvider` (altrimenti le attività non partirebbero mai, in silenzio).
+
+`DatabaseProvider` non è obbligatorio, ma serve per `without_overlapping()` e perché lo
+scheduler ricordi le esecuzioni (la tabella di `schedule:table`); `schedule.job(...)` vuole
+anche `QueueProvider`.
+
 ## Le parole, spiegate semplici
 
 | Parola | Cos'è |
@@ -108,7 +135,8 @@ martedì 08:00: ['PulisciSessioniScadute']
 
 Le attività si scrivono in un metodo `schedule(self, schedule)`, su uno qualsiasi dei tuoi
 provider. Più provider possono avere ognuno il suo: le attività si sommano. `ScheduleProvider`
-deve essere tra i provider (è in `DEFAULT_PROVIDERS`).
+deve essere tra i provider ([Attivarlo](#attivarlo)): se un provider ha `schedule()` e manca,
+`Application(...)` si ferma subito invece di ignorare le attività in silenzio.
 
 ```python title="providers/app_provider.py"
 from app.jobs.manda_report_settimanale import MandaReportSettimanale

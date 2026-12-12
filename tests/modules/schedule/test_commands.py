@@ -99,7 +99,10 @@ def test_schedule_run_e_work_senza_database_per_i_lucchetti(capsys: pytest.Captu
     app.resolve(Schedule).call(saluta).without_overlapping()  # aggiunta dopo l'avvio
     assert app.console.run(["schedule:run"]) == 1
     assert app.console.run(["schedule:work"]) == 1
-    assert capsys.readouterr().out.count("vuole il database") == 2
+    assert (
+        capsys.readouterr().out.count("tiene il lucchetto nel database, ma il modulo database non è attivo")
+        == 2
+    )
 
 
 def test_schedule_work(

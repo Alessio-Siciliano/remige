@@ -4,6 +4,29 @@ The mail module sends email through a single interface, `Mailer`, with implement
 the settings: in development emails end up in the log, in production they go out via SMTP, in
 tests they stay in a list.
 
+## Enabling it
+
+The module is **off** until you add `MailProvider` to the application's providers. In a project
+created with `remige new` the list is `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, MailProvider
+
+ENABLED_PROVIDERS = [
+    MailProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+With `MailProvider` you can ask for `Mailer`, chosen by `MAIL_DRIVER` (`log` by default:
+emails end up in the log). At startup it checks the `MAIL_*` settings: with `MAIL_DRIVER=smtp`
+and no `MAIL_HOST`, `Application(...)` stops right away. Without it, a service asking for
+`Mailer` stops with a message saying to add `MailProvider`. If `LogProvider` is there too,
+`LogMailer` writes to the application log.
+
 ## Sending an email
 
 ```python

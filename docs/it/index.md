@@ -93,7 +93,7 @@ class Registrazione:
 `resolve()` legge i tipi, crea le dipendenze (e le loro dipendenze) e te le collega.
 
 ```python
-app = Application(providers=DEFAULT_PROVIDERS)
+app = Application(providers=[DatabaseProvider, MailProvider])
 
 with app.scope():                                   # una "richiesta"
     app.resolve(Registrazione).registra("ada@example.com")

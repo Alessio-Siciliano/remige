@@ -5,6 +5,33 @@ Remige's database module is for **SQL databases**: SQLite (bundled with Python),
 followed by the Python drivers for MySQL, SQL Server and Oracle. NoSQL databases (MongoDB,
 Redis, ...) have different interfaces and don't go through here.
 
+## Enabling it
+
+The module is **off** until you add `DatabaseProvider` to the application's providers. In a project
+created with `remige new` the list is `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, DatabaseProvider
+
+ENABLED_PROVIDERS = [
+    DatabaseProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+With `DatabaseProvider` you can ask for `Connection` (the request's connection),
+`AsyncConnection`, `Database` and `Schema`, and `remige` gets the 13 database commands: the
+migrations (`make:migration`, `migrate`...), `schema:dump`, `schema:import`, the seeders and
+`db:export`/`db:import`. At startup it reads `DATABASE_URL` and checks that the driver is there.
+
+Without it, a service asking for `Connection` stops with a message saying to add
+`DatabaseProvider`, and `remige migrate` doesn't exist. With `remige new --postgres` the module
+is already on. `CACHE_DRIVER=database`, `QUEUE_DRIVER=database` and the scheduler's
+`without_overlapping()` need it too.
+
 ## Configuration
 
 A single setting is all it takes:
@@ -20,7 +47,7 @@ DATABASE_URL=sqlite:///database.sqlite3
 | SQLite, in memory | `sqlite:///:memory:` | |
 | PostgreSQL | `postgresql://user:password@host:5432/name` | psycopg 3: `pip install "remige[postgres]"` |
 
-The module is enabled by `DatabaseProvider` (included in `DEFAULT_PROVIDERS`).
+These settings are read by `DatabaseProvider`: without it, they don't count (see [Enabling it](#enabling-it)).
 
 !!! warning "`sqlite:///:memory:`"
 

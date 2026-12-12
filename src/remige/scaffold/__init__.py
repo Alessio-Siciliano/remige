@@ -4,8 +4,11 @@
 
     remige new negozio              # la cartella negozio/
     remige new .                    # la cartella corrente, se è vuota
-    remige new negozio --postgres   # .env con PostgreSQL e la dipendenza remige[postgres]
+    remige new negozio --postgres   # il modulo database attivo, con PostgreSQL (remige[postgres])
     remige new negozio --fastapi    # anche main.py, un'API FastAPI con RemigeMiddleware
+
+Nessun modulo è attivo nel progetto creato (solo ``--postgres`` attiva il database): si
+aggiungono in ``ENABLED_PROVIDERS``, in ``bootstrap/app.py``.
 
 Il comando non sovrascrive mai niente e funziona fuori da un progetto: ``remige`` non cerca
 l'applicazione prima di eseguirlo (vedi :func:`remige.console.main`).
@@ -95,15 +98,40 @@ def _values(name: str, *, postgres: bool, fastapi: bool) -> dict[str, str]:
     from ..modules.security import generate_key
 
     database = re.sub(r"[^a-z0-9_]", "_", name.lower())
+    providers = ""
+    provider_imports = ""
+    readme_steps = ""
+    readme_commands = ""
+    test_app = (
+        "\n\ndef test_l_applicazione_parte(app: Application) -> None:\n"
+        '    assert app.config.get("APP_ENV") == "testing"\n'
+    )
     if postgres:
         dsn = "# PostgreSQL: crea prima il database (es. createdb {db})\nDATABASE_URL=postgresql://{auth}@localhost:5432/{db}"
-        database_lines = dsn.format(auth="postgres:postgres", db=database)
-        example_lines = dsn.format(auth="utente:password", db=database)
+        database_lines = "\n" + dsn.format(auth="postgres:postgres", db=database) + "\n"
+        example_lines = "\n" + dsn.format(auth="utente:password", db=database) + "\n"
+        provider_imports = ", DatabaseProvider"
+        providers = "    DatabaseProvider,  # il database di DATABASE_URL (PostgreSQL)\n"
+        readme_steps = "remige migrate\n"
+        readme_commands = (
+            "| `remige make:migration create_prodotti_table` "
+            "| una nuova migrazione, in `database/migrations/` |\n"
+            "| `remige migrate` | crea o aggiorna le tabelle |\n"
+        )
+        test_app = (
+            "from remige.modules.database import Connection, Migrator\n\n\n"
+            "def test_l_applicazione_parte_con_il_database(app: Application) -> None:\n"
+            "    with app.scope():\n"
+            "        app.resolve(Migrator).migrate()  # le tabelle del progetto, dalle migrazioni\n"
+            '        assert app.resolve(Connection).fetch_value("SELECT 1") == 1\n'
+        )
     else:
-        database_lines = "# Il database: un file SQLite nella cartella del progetto\nDATABASE_URL=sqlite:///database.sqlite3"
+        database_lines = ""
         example_lines = (
-            database_lines
-            + f'\n# PostgreSQL (pip install "remige[postgres]")\n# DATABASE_URL=postgresql://utente:password@localhost:5432/{database}'
+            "\n# Con il database attivo (DatabaseProvider in bootstrap/app.py): un file SQLite,\n"
+            "# DATABASE_URL=sqlite:///database.sqlite3\n"
+            f'# o PostgreSQL (pip install "remige[postgres]")\n'
+            f"# DATABASE_URL=postgresql://utente:password@localhost:5432/{database}\n"
         )
 
     dependencies = [f"remige[postgres]>={__version__}" if postgres else f"remige>={__version__}"]
@@ -126,6 +154,11 @@ def _values(name: str, *, postgres: bool, fastapi: bool) -> dict[str, str]:
         "dependencies": _toml_list(dependencies),
         "dev_dependencies": _toml_list(dev_dependencies),
         "readme_extra": readme_extra,
+        "readme_steps": readme_steps,
+        "readme_commands": readme_commands,
+        "providers": providers,
+        "provider_imports": provider_imports,
+        "test_app": test_app,
     }
 
 
@@ -177,7 +210,7 @@ class NewCommand(Command):
         ]
         if args.postgres:
             steps.append("# crea il database in PostgreSQL e controlla DATABASE_URL in .env")
-        steps += ["remige migrate", "pytest"]
+        steps += ["remige migrate", "pytest"] if args.postgres else ["pytest"]
         if args.fastapi:
             steps.append("uvicorn main:api --reload")
         for step in steps:

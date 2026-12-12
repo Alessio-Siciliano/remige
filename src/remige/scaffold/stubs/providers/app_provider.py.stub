@@ -1,13 +1,9 @@
-"""Il provider dell'applicazione: servizi, comandi, eventi e attività pianificate."""
+"""Il provider dell'applicazione: i servizi e i comandi del progetto."""
 
 from remige import ServiceProvider
-from remige.modules.schedule import Schedule
 
 
 class AppProvider(ServiceProvider):
-    # Gli eventi e chi li ascolta (remige make:event, remige make:listener):
-    # listen = {OrdineCreato: [InviaConferma]}
-
     def register(self) -> None:
         """Registra i servizi nel container.
 
@@ -20,6 +16,5 @@ class AppProvider(ServiceProvider):
         """Chiamato quando tutti i provider hanno registrato i loro servizi."""
         # self.app.console.add(ReportCommand)
 
-    def schedule(self, schedule: Schedule) -> None:
-        """Le attività pianificate: remige schedule:list per vederle."""
-        # schedule.command("db:export backup.sql").daily_at("02:00")
+    # Con i moduli eventi e scheduler attivi, qui vanno anche gli eventi (listen = {...}) e le
+    # attività pianificate (def schedule(self, schedule): ...): lo spiegano le loro guide.

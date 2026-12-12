@@ -12,6 +12,28 @@ riprovando se qualcosa va storto.
 queue.push(MandaFattura(ordine_id=7))   # un millisecondo: la fattura parte in background
 ```
 
+## Attivarlo
+
+Il modulo è **spento** finché non aggiungi `QueueProvider` ai provider dell'applicazione. In un
+progetto creato con `remige new` la lista è `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, QueueProvider
+
+ENABLED_PROVIDERS = [
+    QueueProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+Con `QueueProvider` puoi chiedere `Queue`, scelta da `QUEUE_DRIVER` (`sync` di default: i
+job partono subito, senza worker), e `remige` ha `queue:work`, `queue:table`, `queue:failed`,
+`queue:retry`, `queue:forget`, `queue:flush` e `make:job`. Con `QUEUE_DRIVER=database` serve
+anche `DatabaseProvider`: senza, l'avvio si ferma e lo dice.
+
 ## Le parole, spiegate semplici
 
 | Parola | Cos'è |

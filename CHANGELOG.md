@@ -6,6 +6,61 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+### Aggiunto
+- **Cache nel database** (`CACHE_DRIVER=database`): `DatabaseCache` salva i valori in una
+  tabella (`CACHE_TABLE`, default `cache`) condivisa da tutti i processi e i pod. La tabella si
+  crea con `remige cache:table` e `remige migrate`.
+- Nuovi metodi della cache, uguali per tutti i driver:
+  - `many(chiavi, default=None)` e `set_many(valori, ttl=None)`: tante chiavi con una query sola;
+  - `add` (salva solo se la chiave non c'è), `increment` e `decrement`: atomici anche tra pod;
+  - `lock(nome, seconds=10, wait=10)`: un lucchetto condiviso, con `with`, `acquire()` e
+    `release()`; scade da solo e lo libera solo chi l'ha preso; `LockTimeout`;
+  - `remember(..., lock=True)`: con tanti processi, il valore lo calcola uno solo;
+  - `prune()`; `ttl` accetta anche un `timedelta`;
+  - le versioni async: `get_async`, `many_async`, `set_async`, `set_many_async`, `add_async`,
+    `has_async`, `delete_async`, `increment_async`, `decrement_async`, `remember_async`,
+    `lock_async` (con `async with`).
+- Comandi `remige cache:table`, `remige cache:clear` (con conferma in produzione, `--force`) e
+  `remige cache:prune`, da pianificare con `schedule.command("cache:prune").hourly()`.
+- Errori `CacheError` (database o tabella che non rispondono) e `CacheValueError` (un valore che
+  non si può salvare, segnalato subito nel `set`).
+
+### Modificato
+- **Rompe la compatibilità: nessun modulo è più attivo di default.** `DEFAULT_PROVIDERS` non
+  esiste più: ogni modulo (database, mail, storage, cache, log, eventi, coda, scheduler,
+  sicurezza, salute) si accende mettendo il suo provider nella lista dei provider. Nei progetti
+  creati con `remige new` la lista è `ENABLED_PROVIDERS`, in `bootstrap/app.py`, e
+  `tests/conftest.py` la importa. Per aggiornare un progetto, sostituisci
+  `[*DEFAULT_PROVIDERS, AppProvider]` con i provider che usi davvero, es.
+  `[DatabaseProvider, MailProvider, AppProvider]`.
+- **Errori espliciti per un modulo non attivo.** Un servizio che chiede `Database`, `Mailer`,
+  `Cache`, `Events`, `Hasher`... senza il suo provider si ferma con un messaggio che dice quale
+  provider aggiungere, in quale file (`Application.defined_in`) e con quale import, più il link
+  alla guida. Le classi dei moduli spenti non vengono più costruite in silenzio dal container
+  (nuovo gancio `Container.explain_missing`).
+- **I provider con `schedule()`, `listen` o `health()` vengono controllati all'avvio**: senza
+  `ScheduleProvider`, `EventsProvider` o `HealthProvider`, `Application(...)` si ferma invece di
+  ignorarli. Lo stesso messaggio per `CACHE_DRIVER=database` o `QUEUE_DRIVER=database` senza
+  `DatabaseProvider`, un listener `queued` senza `QueueProvider`, `without_overlapping()` senza
+  database e `health_app()` senza `HealthProvider`.
+- **`remige` fuori da un progetto si ferma** con `ApplicationNotFound` ("Nessuna applicazione
+  trovata in questa cartella..."), invece di usare un'applicazione di ripiego: funzionano solo
+  `remige new`, `--help` e `--version`. Così `remige migrate` nella cartella sbagliata non tocca
+  mai un database.
+- **`remige new`**: il progetto parte senza moduli attivi; `--postgres` aggiunge
+  `DatabaseProvider` (e un test con le migrazioni), `--fastapi` non monta più `/health` (i
+  controlli di salute sono facoltativi: la guida spiega come aggiungerli). Senza `--postgres`
+  i passi stampati non contengono più `remige migrate`.
+- **La cache salva i valori come JSON anche in memoria**, con la stessa codifica dei job in coda
+  (dataclass, date, `Decimal`, enum, `UUID`, `bytes`, tuple...). `MemoryCache.get` restituisce
+  una copia, non più l'oggetto salvato, e un valore che non si può scrivere (una connessione,
+  un client, un `set`) dà `CacheValueError` invece di essere tenuto così com'è.
+- `cache_from_config(config, app)` riceve anche l'applicazione; il modulo `remige.modules.cache`
+  è ora un pacchetto (gli import pubblici non cambiano).
+- L'interfaccia `Cache` per un driver tuo: si implementano le operazioni di base (`_read`,
+  `_write`, `_add`, `_increment`, `_delete`, `_clear`, `_prune`) invece di `get`/`set`/
+  `delete`/`clear`.
+
 ## [0.1.0a5] - 2026-12-12
 
 ### Aggiunto

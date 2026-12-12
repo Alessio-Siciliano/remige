@@ -1,8 +1,2 @@
 from remige import Application
-from remige.modules.database import Connection, Migrator
-
-
-def test_l_applicazione_parte_con_il_database(app: Application) -> None:
-    with app.scope():
-        app.resolve(Migrator).migrate()  # le tabelle del progetto, dalle migrazioni
-        assert app.resolve(Connection).fetch_value("SELECT 1") == 1
+{{ test_app }}

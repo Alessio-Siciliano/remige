@@ -62,11 +62,18 @@ class AppProvider(ServiceProvider):
 
 ```python
 # bootstrap/app.py
-from remige import DEFAULT_PROVIDERS, Application
 from providers.app_provider import AppProvider
+from remige import Application
 
-app = Application(providers=[*DEFAULT_PROVIDERS, AppProvider])
+ENABLED_PROVIDERS = [
+    AppProvider,  # adds your commands in boot()
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
 ```
+
+The modules' commands (`migrate`, `queue:work`...) exist only when their provider is in the list:
+see [Built-in commands](#built-in-commands).
 
 ## Running it with `remige`
 
@@ -74,7 +81,7 @@ Commands are always run with `remige`. From the project
 folder:
 
 ```text
-$ remige --help                  # all commands: yours and the built-in ones (or just `remige`)
+$ remige --help                  # all commands: yours and those of the enabled modules (or just `remige`)
 $ remige report:users --help     # arguments and options of a command
 $ remige --version               # the Remige version (also -V)
 $ remige report:users --days 30
@@ -82,7 +89,7 @@ New users: 42
 ```
 
 `remige --help` shows usage, options and commands, grouped by prefix (`db:`, `make:`,
-`migrate`, ..., and yours, e.g. `report:`):
+`migrate`, ..., and yours, e.g. `report:`). Here the application has the database module enabled:
 
 ```text
 $ remige --help
@@ -147,9 +154,21 @@ Commands without a prefix (e.g. `serve`) end up in the `generali` group; giving 
 
 1. where given with `remige --app module:variable ...`;
 2. in the `REMIGE_APP` environment variable (same format), e.g. `REMIGE_APP=my_project.app:app`;
-3. in `bootstrap/app.py`, `app.py` or `main.py` in the current folder;
-4. if there is none, it uses an application with the built-in modules and the settings from
-   `.env`: enough for migrations, but you won't see your own commands.
+3. in `bootstrap/app.py`, `app.py` or `main.py` in the current folder.
+
+**If it doesn't find one, it doesn't make one up.** In a folder that isn't a project (or that has
+none of those files) only `remige new`, `remige --help` and `remige --version` work: the help shows
+just `new`. Every other command stops, without touching anything:
+
+```text
+$ remige migrate
+Errore: Nessuna applicazione trovata in questa cartella (cercate: bootstrap/app.py, app.py, main.py, con una variabile `app`).
+Crea un progetto con `remige new`, o indica la tua applicazione con `remige --app modulo:app`.
+```
+
+("No application found in this folder... Create a project with `remige new`, or point to your
+application with `remige --app module:app`.") So a `remige migrate` run in the wrong folder never
+touches a database by mistake, even if there is a `.env` with a `DATABASE_URL` there.
 
 If `remige` is not on the `PATH` (e.g. a virtualenv that isn't activated), `python -m remige ...`
 does the same thing.
@@ -167,8 +186,10 @@ If a command raises a Remige error (e.g. missing configuration), `remige` prints
 
 ## Built-in commands
 
-`DatabaseProvider`, `EventsProvider`, `QueueProvider`, `ScheduleProvider`, `SecurityProvider` and
-`HealthProvider` (and therefore `DEFAULT_PROVIDERS`) add 30 commands. The guides explain
+The built-in commands come with the modules: each one exists only if its module's provider is
+among the application's providers (see
+[Enabling modules](../digging-deeper/modules.md#enabling-modules)). There are 33 in all. The
+guides explain
 the why; this is the complete reference: every argument, every option, the combinations that
 are allowed and those that are rejected.
 
@@ -178,6 +199,7 @@ are allowed and those that are rejected.
 | schema | `schema:dump`, `schema:import` | [Migrations §7-8](../database/migrations.md#7-the-schema-in-a-file-schemadump), [Import and export §5](../database/import-export.md#5-schemaimport-from-sql-to-migrations) |
 | seeders | `make:seeder`, `db:seed` | [Seeders](../database/seeding.md) |
 | import and export | `db:export`, `db:import` | [Import and export](../database/import-export.md) |
+| cache | `cache:table`, `cache:clear`, `cache:prune` | [Cache](../digging-deeper/cache.md#commands) |
 | events | `event:list`, `make:event`, `make:listener` | [Events](../digging-deeper/events.md#commands) |
 | queues | `queue:work`, `queue:table`, `queue:failed`, `queue:retry`, `queue:forget`, `queue:flush`, `make:job` | [Queues and jobs](../digging-deeper/queues.md#commands) |
 | scheduler | `schedule:run`, `schedule:work`, `schedule:list`, `schedule:table`, `schedule:prune` | [Task scheduling](../digging-deeper/scheduling.md#commands) |

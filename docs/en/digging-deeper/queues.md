@@ -12,6 +12,29 @@ retrying if something goes wrong.
 queue.push(SendInvoice(order_id=7))   # takes a millisecond: the invoice goes out in the background
 ```
 
+## Enabling it
+
+The module is **off** until you add `QueueProvider` to the application's providers. In a project
+created with `remige new` the list is `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, QueueProvider
+
+ENABLED_PROVIDERS = [
+    QueueProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+With `QueueProvider` you can ask for `Queue`, chosen by `QUEUE_DRIVER` (`sync` by default:
+jobs run right away, without a worker), and `remige` gets `queue:work`, `queue:table`,
+`queue:failed`, `queue:retry`, `queue:forget`, `queue:flush` and `make:job`. With
+`QUEUE_DRIVER=database` you also need `DatabaseProvider`: without it, startup stops and says
+so.
+
 ## The words, in plain terms
 
 | Word | What it is |

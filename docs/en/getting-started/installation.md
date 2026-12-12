@@ -120,26 +120,33 @@ Ora:
   python -m venv .venv
   source .venv/bin/activate        # su Windows: .venv\Scripts\activate
   pip install -e ".[dev]"
-  remige migrate
   pytest
 ```
 
 Then run the steps it prints, one at a time: you enter the folder, create a virtual environment
-(`.venv`) and activate it, install the project with the development tools, create the tables
-and run the tests. If `pytest` passes, everything is in place.
+(`.venv`) and activate it, install the project with the development tools and run the tests. If
+`pytest` passes, everything is in place.
 
 !!! tip "With uv"
 
-    Instead of `venv` and `pip`: `uv sync --extra dev`, then `uv run remige migrate` and
-    `uv run pytest`.
+    Instead of `venv` and `pip`: `uv sync --extra dev`, then `uv run pytest` (and `uv run remige
+    ...` for every command).
+
+The project starts **light**: no Remige module is enabled, not even the database. In
+`bootstrap/app.py` there is the `ENABLED_PROVIDERS` list, with only `AppProvider` (yours); every
+module you need (database, mail, cache, queue, scheduler...) is turned on by adding its provider
+there, as its guide explains. The first one almost everybody adds is the database: step 2 of
+[Your first project](first-project.md#2-turning-the-database-on) does it, or `--postgres` does it
+straight away. All the modules and how to enable them:
+[Enabling modules](../digging-deeper/modules.md#enabling-modules).
 
 | Command | What it creates |
 |---|---|
-| `remige new shop` | the `shop/` folder, with an SQLite database |
+| `remige new shop` | the `shop/` folder, with no modules enabled |
 | `remige new .` | the project in the folder you are in, if it is empty (a folder with only `.git` is fine) |
 | `remige new projects/shop` | the `shop/` folder inside `projects/` |
-| `remige new shop --postgres` | `.env` already set up for PostgreSQL, and the `remige[postgres]` dependency |
-| `remige new shop --fastapi` | also `main.py`, a web API with FastAPI, `RemigeMiddleware` and the health checks, and its test |
+| `remige new shop --postgres` | also the database module enabled (`DatabaseProvider` in `ENABLED_PROVIDERS`), `.env` already set up for PostgreSQL, the `remige[postgres]` dependency and a test that runs the migrations; the printed steps include `remige migrate` too |
+| `remige new shop --fastapi` | also `main.py`, a web API with FastAPI and `RemigeMiddleware`, and its test |
 
 The options can be combined: `remige new shop --postgres --fastapi`.
 
@@ -149,11 +156,11 @@ The options can be combined: `remige new shop --postgres --fastapi`.
 shop/
 ├── app/                     # your code: services, commands, events, jobs
 ├── bootstrap/
-│   └── app.py               # where the application is created: remige finds it on its own
+│   └── app.py               # where the application is created, with ENABLED_PROVIDERS: remige finds it on its own
 ├── providers/
-│   └── app_provider.py      # services, commands, events and scheduled tasks, with examples
+│   └── app_provider.py      # your services and commands, with examples
 ├── tests/
-│   ├── conftest.py          # a new application for every test, with an in-memory database
+│   ├── conftest.py          # a new application for every test, with the test settings
 │   └── test_app.py          # a first test, which passes
 ├── .env                     # this machine's settings, kept out of git
 ├── .env.example             # the same keys with fake values, to commit to git
@@ -184,8 +191,10 @@ an example endpoint: open `http://127.0.0.1:8000/` and it answers
 `{"app": "Shop", "stato": "ok"}`. How to use your own services in the endpoints is explained in
 [Web integration](../basics/web.md).
 
-It also already has the health checks for Kubernetes and monitoring: `/health/livez`,
-`/health/readyz` and `/health/healthz` (see [Application health](../digging-deeper/health.md)).
+The health checks for Kubernetes and monitoring (`/health/livez`, `/health/readyz`,
+`/health/healthz`) are **not** there: they're optional. To add them you need `HealthProvider` in
+`ENABLED_PROVIDERS` and two lines in `main.py`: see
+[Application health](../digging-deeper/health.md#4-in-your-web-app-health_app).
 
 ### The rules
 

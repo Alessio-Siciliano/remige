@@ -1,6 +1,6 @@
 """Password, firme e cifratura.
 
-Attivalo con :class:`SecurityProvider` (incluso in ``DEFAULT_PROVIDERS``) e chiedi i servizi
+Attivalo con :class:`SecurityProvider` (nella lista dei provider) e chiedi i servizi
 nel costruttore::
 
     class Login:

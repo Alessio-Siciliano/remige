@@ -79,6 +79,9 @@ class Container:
     def __init__(self) -> None:
         self._bindings: dict[type[Any], Binding] = {}
         self._app_singletons: dict[type[Any], Any] = {}
+        #: spiega un servizio non registrato (es. di un modulo non attivo): ``(tipo, chi lo chiede)
+        #: -> messaggio`` o ``None``. Lo imposta l'``Application``; un messaggio blocca l'autowiring.
+        self.explain_missing: Callable[[Any, str | None], str | None] | None = None
         # RLock: costruire un singleton può richiedere altri singleton nello stesso thread.
         self._lock = threading.RLock()
 
@@ -238,6 +241,7 @@ class Container:
         binding = self._bindings.get(key)
         if binding is not None:
             return binding
+        self._raise_if_explained(key, _name(resolution.chain[-1]) if resolution.chain else None)
         if _is_autowirable(key):
             return Binding(key, key, "transient")
         requested_by = f" (richiesto da '{_name(resolution.chain[-1])}')" if resolution.chain else ""
@@ -286,6 +290,8 @@ class Container:
         # (es. `logger: Logger | None = None`) resta valido finché nessuno registra quel tipo.
         if has_default:
             return _USE_DEFAULT
+        if dependency is not None and not optional:
+            self._raise_if_explained(dependency, _name(binding.factory))
         if dependency is not None and _is_autowirable(dependency):
             return self._resolve(dependency, scope, resolution)
         if optional:
@@ -294,6 +300,13 @@ class Container:
             f"Impossibile risolvere il parametro '{param.name}: {_name(param.annotation)}' di "
             f"'{_name(binding.factory)}': registra il tipo nel Container o dai al parametro un default."
         )
+
+    def _raise_if_explained(self, key: Any, requested_by: str | None) -> None:
+        """Un servizio con una spiegazione (es. il modulo non è attivo) non si costruisce da solo."""
+        if self.explain_missing is not None:
+            message = self.explain_missing(key, requested_by)
+            if message is not None:
+                raise ServiceNotRegisteredError(message)
 
     def _signature_of(self, binding: Binding) -> inspect.Signature | None:
         if binding.signature is None:

@@ -36,8 +36,8 @@ scritta a mano: niente `.env`, niente file sul disco, niente email vere.
 ```python title="tests/conftest.py"
 import pytest
 
-from providers.app_provider import AppProvider
-from remige import DEFAULT_PROVIDERS, Application, Config
+from bootstrap.app import ENABLED_PROVIDERS
+from remige import Application, Config
 
 
 @pytest.fixture
@@ -50,13 +50,15 @@ def app() -> Application:
             "STORAGE_DRIVER": "memory",
         }
     )
-    application = Application(providers=[*DEFAULT_PROVIDERS, AppProvider], config=config)
+    application = Application(providers=ENABLED_PROVIDERS, config=config)
     yield application
     application.shutdown()
 ```
 
 Ogni test riceve un'applicazione nuova: singleton, cache e storage in memoria non passano da un
-test all'altro. Un progetto creato con [`remige new`](../getting-started/installation.md#creare-un-progetto-remige-new)
+test all'altro. I provider sono gli stessi di `bootstrap/app.py` (`ENABLED_PROVIDERS`), quindi i
+test hanno gli stessi moduli dell'applicazione; le impostazioni di un modulo non attivo vengono
+semplicemente ignorate. Un progetto creato con [`remige new`](../getting-started/installation.md#creare-un-progetto-remige-new)
 ha già questa fixture, in `tests/conftest.py`.
 
 ## Sostituire un servizio: `override`
@@ -88,7 +90,7 @@ def test_registrazione_manda_la_mail(app: Application) -> None:
 |---|---|---|
 | Mail | `FakeMailer` | `sent`, `sent_to(indirizzo)` |
 | Storage | `MemoryStorage`, o `STORAGE_DRIVER=memory` | `get_text(...)`, `files(...)` |
-| Cache | `MemoryCache(clock=...)` | il tempo che passa, senza aspettare |
+| Cache | `MemoryCache(clock=...)`; `DatabaseCache` su SQLite per `add` e lucchetti tra processi | il tempo che passa, senza aspettare ([dettagli](../digging-deeper/cache.md#nei-test)) |
 | Log | `app.override(logging.Logger, logging.getLogger("test"))` + `caplog` | le righe scritte ([dettagli](../digging-deeper/logging.md#nei-test)) |
 | Database | `sqlite:///:memory:` | le righe, con `fetch_all` |
 | Eventi | `app.override(Events, FakeEvents())` | `assert_dispatched(...)` ([dettagli](../digging-deeper/events.md#10-nei-test-fakeevents)) |

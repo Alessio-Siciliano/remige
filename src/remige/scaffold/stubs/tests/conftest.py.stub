@@ -1,27 +1,28 @@
-"""Un'applicazione nuova per ogni test: database in memoria, niente email vere, niente file."""
+"""Un'applicazione nuova per ogni test, con gli stessi moduli di bootstrap/app.py."""
 
 from collections.abc import Iterator
 
 import pytest
 
-from providers.app_provider import AppProvider
-from remige import DEFAULT_PROVIDERS, Application, Config
+from bootstrap.app import ENABLED_PROVIDERS
+from remige import Application, Config
 
 
 @pytest.fixture
 def app() -> Iterator[Application]:
+    # Le impostazioni dei test, al posto di .env: valgono per i moduli che attivi.
     config = Config(
         {
             "APP_ENV": "testing",
             "APP_KEY": "chiave-solo-per-i-test-lunga-almeno-32-caratteri",
             "HASH_SCRYPT_N": "1024",  # password veloci da calcolare: solo nei test
-            "DATABASE_URL": "sqlite:///:memory:",
-            "MAIL_DRIVER": "log",
-            "STORAGE_DRIVER": "memory",
+            "DATABASE_URL": "sqlite:///:memory:",  # un database nuovo per ogni test
+            "MAIL_DRIVER": "log",  # niente email vere
+            "STORAGE_DRIVER": "memory",  # niente file su disco
             "CACHE_DRIVER": "memory",
-            "QUEUE_DRIVER": "sync",
+            "QUEUE_DRIVER": "sync",  # i job partono subito
         }
     )
-    application = Application(providers=[*DEFAULT_PROVIDERS, AppProvider], config=config)
+    application = Application(providers=ENABLED_PROVIDERS, config=config)
     yield application
     application.shutdown()

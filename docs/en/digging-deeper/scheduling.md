@@ -17,6 +17,33 @@ def schedule(self, schedule: Schedule) -> None:
 and on the server there is a **single** entry, which never changes: "every minute, run
 `remige schedule:run`". Remige looks at the list and starts whatever is due in that minute.
 
+## Enabling it
+
+The module is **off** until you add `ScheduleProvider` to the application's providers. In a project
+created with `remige new` the list is `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+
+```python title="bootstrap/app.py"
+from providers.app_provider import AppProvider
+from remige import Application, DatabaseProvider, ScheduleProvider
+
+ENABLED_PROVIDERS = [
+    DatabaseProvider,
+    ScheduleProvider,
+    AppProvider,
+]
+
+app = Application(providers=ENABLED_PROVIDERS)
+```
+
+With `ScheduleProvider` the providers' `schedule()` method is read, and `remige` gets
+`schedule:run`, `schedule:work`, `schedule:list`, `schedule:table` and `schedule:prune`.
+Without it, a provider with the `schedule()` method stops `Application(...)` at startup with a
+message saying to add `ScheduleProvider` (otherwise the tasks would never run, silently).
+
+`DatabaseProvider` isn't required, but it's needed for `without_overlapping()` and for the
+scheduler to remember its runs (the `schedule:table` table); `schedule.job(...)` also needs
+`QueueProvider`.
+
 ## The words, in plain terms
 
 | Word | What it is |
@@ -108,7 +135,8 @@ Tuesday 08:00: ['CleanExpiredSessions']
 
 The tasks go in a `schedule(self, schedule)` method, on any of your providers. Several
 providers can each have their own: the tasks add up. `ScheduleProvider` must be among the
-providers (it is in `DEFAULT_PROVIDERS`).
+providers ([Enabling it](#enabling-it)): if a provider has `schedule()` and it's missing,
+`Application(...)` stops right away instead of silently ignoring the tasks.
 
 ```python title="providers/app_provider.py"
 from app.jobs.send_weekly_report import SendWeeklyReport

@@ -37,6 +37,8 @@ import sys
 from collections.abc import Awaitable
 from typing import TYPE_CHECKING, Any, ClassVar, NoReturn
 
+from .exceptions import RemigeError
+
 if TYPE_CHECKING:
     from .application import Application
     from .config import Config
@@ -262,16 +264,17 @@ def main(argv: list[str] | None = None) -> int:
     1. quella indicata con ``remige --app modulo:variabile ...``;
     2. quella nella variabile d'ambiente ``REMIGE_APP`` (stesso formato);
     3. la prima trovata tra ``bootstrap/app.py``, ``app.py`` e ``main.py`` nella cartella
-       corrente, in una variabile ``app``;
-    4. altrimenti un'``Application`` con i moduli inclusi (``DEFAULT_PROVIDERS``) e le
-       impostazioni di ``.env``: basta per ``remige migrate`` anche senza codice.
+       corrente, in una variabile ``app``.
 
-    ``remige new`` fa eccezione: crea un progetto, quindi non carica nessuna applicazione.
+    Se non c'è, ``remige`` non ne inventa una: fuori da un progetto funzionano solo
+    ``remige new`` (crea un progetto, quindi non carica nessuna applicazione), ``--help`` e
+    ``--version``; ogni altro comando dà :class:`ApplicationNotFound`.
 
     Un errore di Remige (impostazioni, migrazioni, ...) viene mostrato come messaggio,
     senza traceback, con exit code ``1``.
     """
-    from .exceptions import RemigeError
+    from .application import Application
+    from .config import Config
 
     args = list(sys.argv[1:] if argv is None else argv)
     target = os.environ.get("REMIGE_APP")
@@ -286,7 +289,13 @@ def main(argv: list[str] | None = None) -> int:
         return NewCommand.main(args[1:])
 
     try:
-        app = load_app(target)
+        try:
+            app = load_app(target)
+        except ApplicationNotFound:
+            if args not in ([], ["-h"], ["--help"], ["--version"]):
+                raise
+            # fuori da un progetto: l'aiuto mostra solo `new`, senza nessun modulo
+            app = Application(config=Config({}))
         app.console.prog = "remige"
         app.console.app_option = True
         if NewCommand.name not in app.console.commands:
@@ -297,8 +306,16 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
 
+class ApplicationNotFound(RemigeError):
+    """Nella cartella corrente non c'è un'applicazione di Remige (es. non è un progetto)."""
+
+
 def load_app(target: str | None = None) -> Application:
-    """Trova l'applicazione per il comando ``remige`` (vedi :func:`main`)."""
+    """Trova l'applicazione per il comando ``remige`` (vedi :func:`main`).
+
+    Raises:
+        ApplicationNotFound: se non c'è in nessuno dei posti in cui la cerca.
+    """
     import importlib
 
     from .application import Application
@@ -331,6 +348,9 @@ def load_app(target: str | None = None) -> Application:
         if isinstance(app, Application):
             return app
 
-    from .modules import DEFAULT_PROVIDERS
-
-    return Application(providers=DEFAULT_PROVIDERS)
+    places = ", ".join(f"{candidate.split(':')[0].replace('.', '/')}.py" for candidate in APP_CANDIDATES)
+    raise ApplicationNotFound(
+        f"Nessuna applicazione trovata in questa cartella (cercate: {places}, con una variabile "
+        "`app`).\nCrea un progetto con `remige new`, o indica la tua applicazione con "
+        "`remige --app modulo:app`."
+    )

@@ -186,5 +186,6 @@ completi per GKE, con `preStop` per non perdere richieste durante i deploy, sono
 - [ ] `DB_POOL=true` con PostgreSQL, e `worker × DB_POOL_MAX` sotto `max_connections`
 - [ ] `database/exports/` e `storage/` fuori da git
 - [ ] con `QUEUE_DRIVER=database`: `remige queue:work` acceso, e riavviato a ogni deploy
+- [ ] se usi la cache (`CacheProvider`) con più processi o più pod: `CACHE_DRIVER=database` (`remige cache:table`, `remige migrate`) e `cache:prune` nello scheduler, ogni ora
 - [ ] con attività pianificate: `schedule:run` ogni minuto **oppure** `schedule:work`, in un posto solo
 - [ ] in Kubernetes: `livenessProbe` su `/livez`, `readinessProbe` su `/readyz`, un `preStop` di qualche secondo; `HEALTH_TOKEN` tra i segreti se vuoi i dettagli di `/healthz`

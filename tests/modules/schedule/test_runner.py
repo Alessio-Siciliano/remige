@@ -69,7 +69,7 @@ def test_senza_database_without_overlapping_si_ferma() -> None:
     schedule = Schedule()
     schedule.call(lambda: None).name("backup").without_overlapping()
     runner, _ = scheduler(schedule)
-    with pytest.raises(ConfigError, match="'backup' usa without_overlapping\\(\\).*schedule:table"):
+    with pytest.raises(ConfigError, match="(?s)'backup' usa without_overlapping\\(\\).*schedule:table"):
         runner.run()
 
 
@@ -78,7 +78,9 @@ def test_il_provider_lo_dice_all_avvio() -> None:
         def schedule(self, schedule: Schedule) -> None:
             schedule.call(lambda: None).without_overlapping()
 
-    with pytest.raises(ConfigError, match="vuole il database"):
+    with pytest.raises(
+        ConfigError, match="tiene il lucchetto nel database, ma il modulo database non è attivo"
+    ):
         Application(providers=[ScheduleProvider, Attivita])
 
 

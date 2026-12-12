@@ -94,7 +94,7 @@ class Registration:
 together for you.
 
 ```python
-app = Application(providers=DEFAULT_PROVIDERS)
+app = Application(providers=[DatabaseProvider, MailProvider])
 
 with app.scope():                                   # one "request"
     app.resolve(Registration).register("ada@example.com")

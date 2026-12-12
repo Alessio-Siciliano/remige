@@ -58,10 +58,10 @@ Your own settings don't need to be declared anywhere: add them to `.env` and rea
 a test, in a script) you write the `Config` by hand: then `.env` is not read.
 
 ```python
-from remige import DEFAULT_PROVIDERS, Application, Config
+from remige import Application, Config, DatabaseProvider, MailProvider
 
 config = Config({"DATABASE_URL": "sqlite:///:memory:", "MAIL_DRIVER": "log"})
-app = Application(providers=DEFAULT_PROVIDERS, config=config)
+app = Application(providers=[DatabaseProvider, MailProvider], config=config)
 ```
 
 `Config.load(env_file=".env.test")` reads a different file (or none, with `env_file=None`),
@@ -69,7 +69,7 @@ and then the environment.
 
 ## Settings are checked at startup
 
-Each built-in module's provider creates its service when the application starts. A
+The provider of each enabled module creates its service when the application starts. A
 `DATABASE_URL` without a driver, a missing `MAIL_HOST` with `MAIL_DRIVER=smtp` or a wrong
 `LOG_LEVEL` stop `Application(...)` with a clear `ConfigError`, instead of failing a user's
 first request:
@@ -150,6 +150,10 @@ behind Italy. To change it, set `TZ` where the process starts:
 
 ## All settings
 
+Each group applies only if its module is enabled, that is if its provider is in
+`ENABLED_PROVIDERS` ([Enabling modules](../digging-deeper/modules.md#enabling-modules)): for
+example, without `MailProvider` the `MAIL_*` settings are neither read nor checked.
+
 ### Application
 
 | Setting | Default | What it does |
@@ -198,8 +202,12 @@ behind Italy. To change it, set `TZ` where the process starts:
 
 | Setting | Default | What it does |
 |---|---|---|
-| `CACHE_DRIVER` | `memory` | the in-process memory cache |
+| `CACHE_DRIVER` | `memory` | `memory` (in the process's memory) or `database` (in a table, shared by every process and pod) |
 | `CACHE_TTL` | no expiry | the default lifetime, in seconds |
+| `CACHE_TABLE` | `cache` | the `CACHE_DRIVER=database` table; set it before `remige cache:table` |
+
+They apply only with `CacheProvider` among the providers. See
+[Cache](../digging-deeper/cache.md#enabling-it).
 
 ### Log
 
