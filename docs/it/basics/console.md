@@ -83,7 +83,7 @@ Nuovi utenti: 42
 $ remige --help
 uso: remige <comando> [argomenti] [opzioni]
 
-Remige 0.1.0a4: i comandi dell'applicazione.
+Remige 0.1.0a5: i comandi dell'applicazione.
 
 opzioni:
   -h, --help            mostra questo aiuto ed esce

@@ -6,6 +6,8 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+## [0.1.0a5] - 2026-12-12
+
 ### Aggiunto
 - **Salute dell'applicazione** (`remige.modules.health`, `HealthProvider` in
   `DEFAULT_PROVIDERS`):
