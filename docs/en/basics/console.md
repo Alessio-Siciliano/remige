@@ -185,6 +185,9 @@ are allowed and those that are rejected.
 `remige --help` lists them all, together with yours. Your command names must not clash with
 the built-in ones.
 
+On top of these there is always `remige new`, which creates a new project and works even
+outside a project: see [Creating a project](../getting-started/installation.md#creating-a-project-remige-new).
+
 ### Common rules
 
 **Folders and files.** Each command has its own folders, taken from the settings:

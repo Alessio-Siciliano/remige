@@ -1,0 +1,6 @@
+"""Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
+
+from providers.app_provider import AppProvider
+from remige import DEFAULT_PROVIDERS, Application
+
+app = Application(providers=[*DEFAULT_PROVIDERS, AppProvider])

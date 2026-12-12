@@ -77,13 +77,135 @@ fa la stessa cosa.
 Remige non installa un framework web: il middleware ASGI funziona con quello che usi già
 (FastAPI, Starlette, Litestar, ...). Vedi [Integrazione web](../basics/web.md).
 
+## Creare un progetto: `remige new`
+
+Con Remige installato, `remige new` crea un progetto nuovo e già pronto: le cartelle, le
+impostazioni, le dipendenze e un primo test che passa.
+
+!!! info "Prima di `remige new`: il comando `remige` sul tuo computer"
+
+    Il comando `remige` nasce quando installi Remige. Ma `remige new` serve proprio a creare il
+    progetto, quindi la prima volta Remige va installato **fuori** da qualsiasi progetto, come
+    strumento da terminale. Basta farlo una volta sola, con pipx o con uv:
+
+    ```bash
+    # con pipx (su Debian/Ubuntu: sudo apt install pipx; su Fedora: sudo dnf install pipx)
+    pipx ensurepath              # una volta sola, poi chiudi e riapri il terminale
+    pipx install remige
+
+    # oppure con uv
+    uv tool install remige
+    ```
+
+    Da quel momento `remige new` funziona in qualsiasi cartella. Con uv puoi anche non
+    installare niente e lanciarlo al volo: `uvx remige new negozio`.
+
+    **Perché non basta `pip install remige`?** Sui sistemi Linux recenti (Ubuntu, Debian,
+    Fedora, ...) `pip install` fuori da un ambiente virtuale si ferma con l'errore
+    `externally-managed-environment`, per non toccare il Python del sistema. pipx e uv danno a
+    ogni strumento il suo ambiente isolato, e a te solo il comando.
+
+    Questa copia serve solo a creare i progetti. Dentro il progetto, `pip install -e ".[dev]"`
+    installa Remige di nuovo, nel suo ambiente virtuale: con l'ambiente attivo, `remige
+    migrate` e gli altri comandi usano quella copia, con la versione scritta in
+    `pyproject.toml`. Così ogni progetto ha la sua versione di Remige.
+```text
+$ remige new negozio
+Creato il progetto in negozio/: 13 file.
+
+Ora:
+  cd negozio
+  python -m venv .venv
+  source .venv/bin/activate        # su Windows: .venv\Scripts\activate
+  pip install -e ".[dev]"
+  remige migrate
+  pytest
+```
+
+Poi esegui i passi che stampa, uno alla volta: entri nella cartella, crei un ambiente virtuale
+(`.venv`) e lo attivi, installi il progetto con gli strumenti di sviluppo, crei le tabelle e
+lanci i test. Se `pytest` passa, è tutto a posto.
+
+!!! tip "Con uv"
+
+    Al posto di `venv` e `pip`: `uv sync --extra dev`, poi `uv run remige migrate` e
+    `uv run pytest`.
+
+| Comando | Cosa crea |
+|---|---|
+| `remige new negozio` | la cartella `negozio/`, con un database SQLite |
+| `remige new .` | il progetto nella cartella in cui sei, se è vuota (una cartella con solo `.git` va bene) |
+| `remige new progetti/negozio` | la cartella `negozio/` dentro `progetti/` |
+| `remige new negozio --postgres` | `.env` già con PostgreSQL, e la dipendenza `remige[postgres]` |
+| `remige new negozio --fastapi` | in più `main.py`, un'API web con FastAPI e `RemigeMiddleware`, e il suo test |
+
+Le opzioni si combinano: `remige new negozio --postgres --fastapi`.
+
+### I file creati
+
+```text
+negozio/
+├── app/                     # il tuo codice: servizi, comandi, eventi, job
+├── bootstrap/
+│   └── app.py               # dove nasce l'applicazione: remige la trova da solo
+├── providers/
+│   └── app_provider.py      # servizi, comandi, eventi e attività pianificate, con esempi
+├── tests/
+│   ├── conftest.py          # un'applicazione nuova per ogni test, con il database in memoria
+│   └── test_app.py          # un primo test, che passa
+├── .env                     # le impostazioni di questa macchina, fuori da git
+├── .env.example             # le stesse chiavi con valori finti, da mettere in git
+├── .gitignore               # tiene fuori da git .env, .venv, il database SQLite, storage/
+├── pyproject.toml           # il nome, Python 3.12+, la dipendenza remige e pytest per lo sviluppo
+└── README.md                # come avviarlo e i comandi di tutti i giorni
+```
+
+Ogni cartella Python ha anche il suo `__init__.py`. Le altre cartelle (`database/migrations/`,
+`app/events/`, `storage/`, ...) nascono da sole quando servono: la
+[Struttura del progetto](structure.md) le spiega una per una.
+
+### Con FastAPI
+
+Remige non è legato a un framework web, quindi l'API si aggiunge solo se la chiedi:
+
+```text
+$ remige new negozio --fastapi
+Creato il progetto in negozio/: 15 file.
+...
+  pytest
+  uvicorn main:api --reload
+```
+
+`main.py` collega FastAPI a Remige con `RemigeMiddleware` (uno scope per ogni richiesta) e ha
+un endpoint d'esempio: apri `http://127.0.0.1:8000/` e risponde
+`{"app": "Negozio", "stato": "ok"}`. Come aggiungere i tuoi servizi agli endpoint è spiegato in
+[Integrazione web](../basics/web.md).
+
+### Le regole
+
+- **Non sovrascrive mai niente.** Se la cartella esiste e contiene già qualcosa, si ferma e
+  lo dice, senza toccare nulla:
+
+    ```text
+    $ remige new negozio
+    Errore: La cartella 'negozio' non è vuota (appunti.txt): non sovrascrivo niente. Scegli un altro nome, o svuotala.
+    ```
+
+- **Il nome** diventa il nome della cartella, il nome del pacchetto in `pyproject.toml` e
+  `APP_NAME` (`mio-negozio` diventa `Mio negozio`). Sono ammessi lettere, numeri, `-` e `_`, a
+  partire da una lettera.
+- **Funziona ovunque**, anche fuori da un progetto: è l'unico comando che non cerca
+  `bootstrap/app.py`. Per averlo ovunque, installalo con pipx o uv (vedi il riquadro sopra).
+- **Non tocca git.** Se vuoi, `git init` lo lanci tu: il `.gitignore` è già pronto.
+
 ## E adesso?
 
 <div class="grid cards" markdown>
 
 -   :material-rocket-launch-outline: **[Il primo progetto](first-project.md)**
 
-    Un'applicazione completa in un file, spiegata riga per riga.
+    Un'applicazione completa in un file, spiegata riga per riga; poi un progetto vero, con
+    `remige new`.
 
 -   :material-cog-outline: **[Configurazione](configuration.md)**
 

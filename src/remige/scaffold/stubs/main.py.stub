@@ -1,0 +1,21 @@
+"""L'avvio web, con FastAPI: uvicorn main:api --reload"""
+
+from typing import Annotated
+
+from fastapi import Depends, FastAPI
+
+from bootstrap.app import app
+from remige import Config, resolve
+from remige.asgi import RemigeMiddleware
+
+api = FastAPI(title="{{ title }}")
+api.add_middleware(RemigeMiddleware, application=app)  # uno scope Remige per ogni richiesta
+
+# Il ponte tra FastAPI e Remige: "per questo parametro, chiedi Config al container".
+# Allo stesso modo si chiedono i servizi dell'applicazione.
+Impostazioni = Annotated[Config, Depends(lambda: resolve(Config))]
+
+
+@api.get("/")
+def index(config: Impostazioni) -> dict[str, str]:
+    return {"app": config.get_str("APP_NAME", "{{ title }}"), "stato": "ok"}

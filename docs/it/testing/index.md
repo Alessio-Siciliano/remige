@@ -56,7 +56,8 @@ def app() -> Application:
 ```
 
 Ogni test riceve un'applicazione nuova: singleton, cache e storage in memoria non passano da un
-test all'altro.
+test all'altro. Un progetto creato con [`remige new`](../getting-started/installation.md#creare-un-progetto-remige-new)
+ha già questa fixture, in `tests/conftest.py`.
 
 ## Sostituire un servizio: `override`
 

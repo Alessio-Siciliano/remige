@@ -7,6 +7,11 @@ ASGI (FastAPI, Starlette, Litestar, ...) e non aggiunge dipendenze a Remige.
 
 ## Con FastAPI
 
+!!! tip "Un progetto nuovo, già con FastAPI"
+
+    `remige new negozio --fastapi` crea un progetto con `main.py` già collegato a Remige e un
+    test per l'API: vedi [Creare un progetto](../getting-started/installation.md#con-fastapi).
+
 Un'API completa, in un file:
 
 ```python title="main.py"

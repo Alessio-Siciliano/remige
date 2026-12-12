@@ -266,6 +266,8 @@ def main(argv: list[str] | None = None) -> int:
     4. altrimenti un'``Application`` con i moduli inclusi (``DEFAULT_PROVIDERS``) e le
        impostazioni di ``.env``: basta per ``remige migrate`` anche senza codice.
 
+    ``remige new`` fa eccezione: crea un progetto, quindi non carica nessuna applicazione.
+
     Un errore di Remige (impostazioni, migrazioni, ...) viene mostrato come messaggio,
     senza traceback, con exit code ``1``.
     """
@@ -278,10 +280,17 @@ def main(argv: list[str] | None = None) -> int:
     elif args and args[0].startswith("--app="):
         target, args = args[0].removeprefix("--app="), args[1:]
 
+    from .scaffold import NewCommand
+
+    if args[:1] == ["new"]:  # crea un progetto: non c'è (e non serve) un'applicazione da caricare
+        return NewCommand.main(args[1:])
+
     try:
         app = load_app(target)
         app.console.prog = "remige"
         app.console.app_option = True
+        if NewCommand.name not in app.console.commands:
+            app.console.add(NewCommand)  # per vederlo in remige --help
         return app.console.run(args)
     except RemigeError as exc:
         print(f"Errore: {exc}", file=sys.stderr)

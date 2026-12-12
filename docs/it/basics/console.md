@@ -180,6 +180,9 @@ ammesse e quelle rifiutate.
 `remige --help` li elenca tutti, insieme ai tuoi. I nomi dei tuoi comandi non devono
 coincidere con quelli inclusi.
 
+In più c'è sempre `remige new`, che crea un progetto nuovo e funziona anche fuori da un
+progetto: vedi [Creare un progetto](../getting-started/installation.md#creare-un-progetto-remige-new).
+
 ### Regole comuni
 
 **Cartelle e file.** Ogni comando ha le sue cartelle, prese dalle impostazioni:

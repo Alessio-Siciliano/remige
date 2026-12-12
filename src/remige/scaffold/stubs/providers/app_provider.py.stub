@@ -1,0 +1,25 @@
+"""Il provider dell'applicazione: servizi, comandi, eventi e attività pianificate."""
+
+from remige import ServiceProvider
+from remige.modules.schedule import Schedule
+
+
+class AppProvider(ServiceProvider):
+    # Gli eventi e chi li ascolta (remige make:event, remige make:listener):
+    # listen = {OrdineCreato: [InviaConferma]}
+
+    def register(self) -> None:
+        """Registra i servizi nel container.
+
+        Le classi concrete non vanno registrate: Remige le costruisce da solo, con le
+        dipendenze del costruttore. Qui servono le interfacce e i servizi condivisi.
+        """
+        # self.app.singleton(Pagamenti, PagamentiConCarta)
+
+    def boot(self) -> None:
+        """Chiamato quando tutti i provider hanno registrato i loro servizi."""
+        # self.app.console.add(ReportCommand)
+
+    def schedule(self, schedule: Schedule) -> None:
+        """Le attività pianificate: remige schedule:list per vederle."""
+        # schedule.command("db:export backup.sql").daily_at("02:00")

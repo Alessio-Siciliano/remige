@@ -4,6 +4,10 @@ Remige doesn't impose any folders: the only one it looks for on its own is `boot
 (for the `remige` command), and the built-in modules use defaults for migrations, seeders and
 storage. This is the recommended structure, which follows those defaults.
 
+`remige new` creates the essential part (`app/`, `bootstrap/app.py`, `providers/`, `tests/`,
+`.env`, ...): see [Creating a project](installation.md#creating-a-project-remige-new). The rest
+is created when needed.
+
 ```text
 my_project/
 ├── app/

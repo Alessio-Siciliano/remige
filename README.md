@@ -97,6 +97,15 @@ Remige is in alpha (`0.1.0aN`): the API may still change between versions.
 
 Requires **Python 3.12+** (tested up to 3.15). Without extras, Remige has no dependencies.
 
+To start a new project, ready to install, migrate and test:
+
+```bash
+pipx install remige               # once, as a command-line tool (or: uv tool install remige)
+remige new shop                   # add --postgres for PostgreSQL, --fastapi for a web API
+```
+
+Details: [Creating a project](https://alessio-siciliano.github.io/remige/getting-started/installation/#creating-a-project-remige-new).
+
 ## Quickstart
 
 ```python
@@ -552,6 +561,8 @@ with app.override(Mailer, FakeMailer()), app.scope():
   with attempts, backoff and failed jobs.
 - [x] **Scheduler**: tasks at fixed times written in a provider's `schedule()` method, run by
   `remige schedule:run` (cron, Kubernetes CronJob) or `remige schedule:work`.
+- [x] **`remige new`**: a new project with folders, settings, dependencies and a first test,
+  optionally with PostgreSQL (`--postgres`) and a FastAPI app (`--fastapi`).
 - [ ] **Schema builder dialects** for MySQL/MariaDB, then SQL Server.
 - [ ] **More optional drivers**: Redis for the cache, MySQL, ...
 - [ ] **Async factories**: services created with `await` (e.g. `asyncpg.connect()`).

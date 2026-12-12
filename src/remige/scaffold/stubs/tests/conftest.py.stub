@@ -1,0 +1,25 @@
+"""Un'applicazione nuova per ogni test: database in memoria, niente email vere, niente file."""
+
+from collections.abc import Iterator
+
+import pytest
+
+from providers.app_provider import AppProvider
+from remige import DEFAULT_PROVIDERS, Application, Config
+
+
+@pytest.fixture
+def app() -> Iterator[Application]:
+    config = Config(
+        {
+            "APP_ENV": "testing",
+            "DATABASE_URL": "sqlite:///:memory:",
+            "MAIL_DRIVER": "log",
+            "STORAGE_DRIVER": "memory",
+            "CACHE_DRIVER": "memory",
+            "QUEUE_DRIVER": "sync",
+        }
+    )
+    application = Application(providers=[*DEFAULT_PROVIDERS, AppProvider], config=config)
+    yield application
+    application.shutdown()

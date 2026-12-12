@@ -96,29 +96,55 @@ In a real application the pieces live in different folders, the database is a fi
 PostgreSQL), tables are created by migrations, and the built-in modules already provide the
 connection.
 
-### 1. The folders
+### 1. The project, with `remige new`
+
+```text
+$ remige new shop
+Creato il progetto in shop/: 13 file.
+
+Ora:
+  cd shop
+  python -m venv .venv
+  source .venv/bin/activate        # su Windows: .venv\Scripts\activate
+  pip install -e ".[dev]"
+  remige migrate
+  pytest
+```
+
+Run the steps it prints ("Ora" means "Now"): at the end `pytest` already passes, with a first
+test. This is the folder, with the two files you add on this page:
 
 ```text
 shop/
 ├── app/
 │   ├── __init__.py
-│   ├── commands.py          # the project's remige commands
-│   └── services.py          # the logic
+│   ├── commands.py          # (you add it) the project's remige commands
+│   └── services.py          # (you add it) the logic
 ├── bootstrap/
-│   ├── __init__.py
 │   └── app.py               # creates the Application: remige finds it on its own
 ├── database/
-│   └── migrations/          # remige make:migration writes here
+│   └── migrations/          # created by remige make:migration
 ├── providers/
-│   ├── __init__.py
 │   └── app_provider.py      # registers services and commands
-└── .env                     # the settings (kept out of git)
+├── tests/
+│   ├── conftest.py          # a new application for every test
+│   └── test_app.py
+├── .env                     # the settings (kept out of git)
+├── .env.example
+└── pyproject.toml           # the dependencies: remige, and pytest for development
 ```
+
+Everything about `remige new`, with the `--postgres` and `--fastapi` options, is in
+[Installation](installation.md#creating-a-project-remige-new).
 
 ### 2. The settings
 
+`remige new` has already written the `.env` file, with an SQLite database in the project
+folder:
+
 ```ini title=".env"
 APP_NAME=Shop
+APP_ENV=local
 DATABASE_URL=sqlite:///database.sqlite3
 MAIL_DRIVER=log
 ```
@@ -216,6 +242,9 @@ class AddProductCommand(Command):
 
 ### 6. The provider and the application
 
+In the provider created by `remige new`, add the command in `boot()` (the other methods stay
+as they are):
+
 ```python title="providers/app_provider.py"
 from app.commands import AddProductCommand
 from remige import ServiceProvider
@@ -225,6 +254,8 @@ class AppProvider(ServiceProvider):
     def boot(self) -> None:
         self.app.console.add(AddProductCommand)
 ```
+
+`bootstrap/app.py` doesn't need touching: it already uses this provider.
 
 ```python title="bootstrap/app.py"
 from providers.app_provider import AppProvider

@@ -1,0 +1,17 @@
+# le impostazioni di questa macchina, password comprese
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# i dati dell'applicazione
+*.sqlite3
+storage/
+database/exports/

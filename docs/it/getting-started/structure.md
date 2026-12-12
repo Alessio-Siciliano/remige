@@ -4,6 +4,10 @@ Remige non impone cartelle: l'unica che cerca da sola è `bootstrap/app.py` (per
 `remige`), e i moduli inclusi usano dei default per migrazioni, seeder e storage. Questa è la
 struttura consigliata, che segue quei default.
 
+`remige new` crea la parte essenziale (`app/`, `bootstrap/app.py`, `providers/`, `tests/`,
+`.env`, ...): vedi [Creare un progetto](installation.md#creare-un-progetto-remige-new). Il resto
+nasce quando serve.
+
 ```text
 mio_progetto/
 ├── app/

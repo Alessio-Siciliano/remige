@@ -7,6 +7,11 @@ for every HTTP request** (and for every WebSocket connection). It works with any
 
 ## With FastAPI
 
+!!! tip "A new project, already with FastAPI"
+
+    `remige new shop --fastapi` creates a project with `main.py` already connected to Remige
+    and a test for the API: see [Creating a project](../getting-started/installation.md#with-fastapi).
+
 A complete API, in one file:
 
 ```python title="main.py"

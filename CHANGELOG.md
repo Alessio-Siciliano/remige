@@ -6,6 +6,17 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+### Aggiunto
+- **`remige new`**: crea un progetto nuovo, pronto da installare, migrare e testare: `app/`,
+  `bootstrap/app.py`, un provider con esempi commentati (servizi, comandi, eventi, attività
+  pianificate), `tests/` con una fixture `app` e un primo test, `.env`, `.env.example`,
+  `.gitignore`, `pyproject.toml` e `README.md`. `--postgres` imposta PostgreSQL e la dipendenza
+  `remige[postgres]`; `--fastapi` aggiunge `main.py` con `RemigeMiddleware` e il suo test.
+  `remige new .` usa la cartella corrente. Non sovrascrive mai niente e non carica
+  l'applicazione, quindi funziona anche fuori da un progetto.
+- Documentazione: la sezione "Creare un progetto" in Installazione; "Un progetto vero" del primo
+  progetto parte da `remige new`.
+
 ## [0.1.0a4] - 2026-12-11
 
 ### Aggiunto

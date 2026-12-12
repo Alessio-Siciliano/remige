@@ -96,29 +96,54 @@ memoria nuovo e vuoto. È l'isolamento tra richieste, il cuore di Remige
 In un'applicazione vera i pezzi stanno in cartelle diverse, il database è un file (o
 PostgreSQL), le tabelle nascono dalle migrazioni e i moduli inclusi danno già la connessione.
 
-### 1. Le cartelle
+### 1. Il progetto, con `remige new`
+
+```text
+$ remige new negozio
+Creato il progetto in negozio/: 13 file.
+
+Ora:
+  cd negozio
+  python -m venv .venv
+  source .venv/bin/activate        # su Windows: .venv\Scripts\activate
+  pip install -e ".[dev]"
+  remige migrate
+  pytest
+```
+
+Esegui i passi che stampa: alla fine `pytest` passa già, con un primo test. Questa è la
+cartella, con i due file che aggiungi in questa pagina:
 
 ```text
 negozio/
 ├── app/
 │   ├── __init__.py
-│   ├── commands.py          # i comandi remige del progetto
-│   └── services.py          # la logica
+│   ├── commands.py          # (lo aggiungi tu) i comandi remige del progetto
+│   └── services.py          # (lo aggiungi tu) la logica
 ├── bootstrap/
-│   ├── __init__.py
 │   └── app.py               # crea l'Application: remige la trova da solo
 ├── database/
-│   └── migrations/          # remige make:migration scrive qui
+│   └── migrations/          # nasce con remige make:migration
 ├── providers/
-│   ├── __init__.py
 │   └── app_provider.py      # registra servizi e comandi
-└── .env                     # le impostazioni (fuori da git)
+├── tests/
+│   ├── conftest.py          # un'applicazione nuova per ogni test
+│   └── test_app.py
+├── .env                     # le impostazioni (fuori da git)
+├── .env.example
+└── pyproject.toml           # le dipendenze: remige, e pytest per lo sviluppo
 ```
+
+Tutto su `remige new`, con le opzioni `--postgres` e `--fastapi`, è in
+[Installazione](installation.md#creare-un-progetto-remige-new).
 
 ### 2. Le impostazioni
 
+`remige new` ha già scritto il file `.env`, con un database SQLite nella cartella del progetto:
+
 ```ini title=".env"
 APP_NAME=Negozio
+APP_ENV=local
 DATABASE_URL=sqlite:///database.sqlite3
 MAIL_DRIVER=log
 ```
@@ -214,6 +239,9 @@ class AggiungiProdottoCommand(Command):
 
 ### 6. Il provider e l'applicazione
 
+Nel provider creato da `remige new` aggiungi il comando, in `boot()` (gli altri metodi
+restano come sono):
+
 ```python title="providers/app_provider.py"
 from app.commands import AggiungiProdottoCommand
 from remige import ServiceProvider
@@ -223,6 +251,8 @@ class AppProvider(ServiceProvider):
     def boot(self) -> None:
         self.app.console.add(AggiungiProdottoCommand)
 ```
+
+`bootstrap/app.py` non va toccato: usa già questo provider.
 
 ```python title="bootstrap/app.py"
 from providers.app_provider import AppProvider

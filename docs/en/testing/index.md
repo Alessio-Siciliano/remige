@@ -57,7 +57,8 @@ def app() -> Application:
 ```
 
 Every test gets a new application: singletons, cache and in-memory storage do not leak from one
-test to the next.
+test to the next. A project created with [`remige new`](../getting-started/installation.md#creating-a-project-remige-new)
+already has this fixture, in `tests/conftest.py`.
 
 ## Replacing a service: `override`
 

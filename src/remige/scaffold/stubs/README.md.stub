@@ -1,0 +1,38 @@
+# {{ title }}
+
+Un progetto [Remige](https://alessio-siciliano.github.io/remige/it/).
+
+## Avvio
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # su Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+remige migrate
+pytest
+```
+
+Le impostazioni sono in `.env` (fuori da git); `.env.example` ne elenca le chiavi.
+{{ readme_extra }}
+## I comandi di tutti i giorni
+
+| Comando | Cosa fa |
+|---|---|
+| `remige --help` | tutti i comandi, anche quelli del progetto |
+| `remige make:migration create_prodotti_table` | una nuova migrazione, in `database/migrations/` |
+| `remige migrate` | crea o aggiorna le tabelle |
+| `remige make:event OrdineCreato` | un evento, in `app/events/` |
+| `remige make:job InviaFattura` | un job della coda, in `app/jobs/` |
+| `remige schedule:list` | le attività pianificate |
+| `pytest` | i test |
+
+## Le cartelle
+
+| Cartella | Cosa contiene |
+|---|---|
+| `app/` | il codice dell'applicazione: servizi, comandi, eventi, job |
+| `bootstrap/app.py` | dove nasce l'applicazione: `remige` la trova da solo |
+| `providers/` | i provider: servizi, comandi, eventi e attività pianificate |
+| `tests/` | i test, con un'applicazione nuova per ognuno (`tests/conftest.py`) |
+
+Le altre (`database/migrations/`, `storage/`, ...) nascono da sole quando servono.
