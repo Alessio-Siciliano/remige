@@ -126,7 +126,7 @@ Remige registers the checks of the modules you use by itself. You don't write an
 | `cache` | `CacheProvider` is there | no | saves, reads back and deletes a key |
 | `queue` | `QUEUE_DRIVER=database` | no, warnings only | late jobs, jobs stuck halfway, failed jobs |
 | `scheduler` | there are a database and some tasks | no, warnings only | each task started when it should have, and the last time it went well |
-| `mail` | `MAIL_DRIVER=smtp` and `HEALTH_MAIL=true` | no | the SMTP server answers |
+| `mail` | `MAIL_DRIVER=smtp` or `failover`, and `HEALTH_MAIL=true` | no | the SMTP server answers |
 
 The checks run **all together**, each in its own thread: the total takes as long as the
 slowest, not the sum. Each one has a time limit (`HEALTH_TIMEOUT`, 5 seconds): one that
@@ -213,6 +213,12 @@ line.
 Only if you ask for it, with `HEALTH_MAIL=true`, and with `MAIL_DRIVER=smtp`. It connects to
 the SMTP server and sends `NOOP` (the protocol's "are you there?"), without sending anything
 and without logging in.
+
+With `MAIL_DRIVER=failover` it checks every SMTP server in `MAIL_FAILOVER`: if they all answer
+it's `ok`, if at least one answers it's `warn` (emails go out, but from the backup), if none
+answers it's `fail`. The message says which one doesn't answer:
+`backup.example.com:587 non risponde (...); smtp.example.com:587 risponde`. To try a real send, with login, there's
+[`remige mail:test`](mail.md#checking-delivery-remige-mailtest).
 
 It's off by default because many external SMTP servers limit connections: a probe every 10
 seconds from every pod can be enough to get you blocked.

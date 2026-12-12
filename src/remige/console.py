@@ -76,6 +76,9 @@ class ConsoleApp:
         self.prog = prog
         #: ``True`` per il comando ``remige``: l'aiuto mostra anche ``--app``.
         self.app_option = False
+        #: ``True`` per il comando ``remige``: un comando ``async`` chiude i servizi dell'app
+        #: (``app.shutdown_async()``) nel suo event loop, prima che si chiuda.
+        self.shutdown_async = False
         self.commands: dict[str, type[Command]] = {}
 
     def add(self, *commands: type[Command]) -> None:
@@ -113,10 +116,18 @@ class ConsoleApp:
         if inspect.iscoroutinefunction(command_cls.handle):
             import asyncio  # solo qui: asyncio pesa ~50 ms e serve solo ai comandi async
 
-            result = asyncio.run(self.app.run_in_context_async(self._handle_async, command_cls, args))
+            result = asyncio.run(self._run_async(command_cls, args))
         else:
             result = self.app.run_in_context(self._handle, command_cls, args)
         return result if isinstance(result, int) else 0
+
+    async def _run_async(self, command_cls: type[Command], args: argparse.Namespace) -> Any:
+        try:
+            return await self.app.run_in_context_async(self._handle_async, command_cls, args)
+        finally:
+            if self.shutdown_async:
+                # nello stesso event loop del comando: i pool async sono legati a lui
+                await self.app.shutdown_async()
 
     def _handle(self, command_cls: type[Command], args: argparse.Namespace) -> Any:
         return self.app.resolve(command_cls).handle(args)
@@ -272,6 +283,9 @@ def main(argv: list[str] | None = None) -> int:
 
     Un errore di Remige (impostazioni, migrazioni, ...) viene mostrato come messaggio,
     senza traceback, con exit code ``1``.
+
+    Alla fine, anche dopo un errore, chiude i servizi dell'applicazione (``app.shutdown()``):
+    il pool del database, la connessione SMTP tenuta aperta da ``MAIL_KEEPALIVE``...
     """
     from .application import Application
     from .config import Config
@@ -298,9 +312,13 @@ def main(argv: list[str] | None = None) -> int:
             app = Application(config=Config({}))
         app.console.prog = "remige"
         app.console.app_option = True
+        app.console.shutdown_async = True
         if NewCommand.name not in app.console.commands:
             app.console.add(NewCommand)  # per vederlo in remige --help
-        return app.console.run(args)
+        try:
+            return app.console.run(args)
+        finally:
+            app.shutdown()  # dopo un comando async non resta niente da chiudere
     except RemigeError as exc:
         print(f"Errore: {exc}", file=sys.stderr)
         return 1

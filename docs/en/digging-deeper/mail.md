@@ -1,8 +1,25 @@
 # Mail
 
-The mail module sends email through a single interface, `Mailer`, with implementations chosen by
-the settings: in development emails end up in the log, in production they go out via SMTP, in
-tests they stay in a list.
+The mail module sends email through a single service, `Mailer`, which doesn't know **how** the
+emails leave: `MAIL_DRIVER` decides. In development emails end up in the log or in files you open
+with a double click, in production they go out via SMTP, in tests they stay in a list.
+
+What it does:
+
+- text and HTML together, with the text **derived from the HTML** if you don't write it;
+- recipients in `to`, `cc` (copy) and `bcc` (blind copy), `reply_to`, names with accents,
+  international domains;
+- attachments from memory, from files or from [Storage](storage.md), with the **right type**
+  guessed from the name (`invoice.pdf` → `application/pdf`), calendar invites, images inside
+  the HTML;
+- sending **through the queue**, retrying only when it makes sense, or right away, in batches
+  over one connection, from `async` code;
+- the "Unsubscribe" button of Gmail, Outlook and Apple Mail (`List-Unsubscribe`);
+- clear errors: a wrong address shows up when you create the email, not when it's sent;
+- a backup server (`failover`), redirecting every email in staging, the `MailSending` and
+  `MailSent` events, the `remige mail:test` command.
+
+It uses only the Python standard library.
 
 ## Enabling it
 
@@ -21,13 +38,21 @@ ENABLED_PROVIDERS = [
 app = Application(providers=ENABLED_PROVIDERS)
 ```
 
-With `MailProvider` you can ask for `Mailer`, chosen by `MAIL_DRIVER` (`log` by default:
-emails end up in the log). At startup it checks the `MAIL_*` settings: with `MAIL_DRIVER=smtp`
-and no `MAIL_HOST`, `Application(...)` stops right away. Without it, a service asking for
-`Mailer` stops with a message saying to add `MailProvider`. If `LogProvider` is there too,
-`LogMailer` writes to the application log.
+With `MailProvider` you can ask for `Mailer` and you get the `remige mail:test` command. At
+startup it checks the `MAIL_*` settings: a `MAIL_FROM` that isn't an address, or
+`MAIL_DRIVER=smtp` without `MAIL_HOST`, stop `Application(...)` right away, not at the first
+email. Without `MailProvider`, a service asking for `Mailer` stops with a message saying to add
+it, and in which file.
+
+Then, in `.env`, at least the sender:
+
+```dotenv title=".env"
+MAIL_FROM="Shop <noreply@shop.com>"
+```
 
 ## Sending an email
+
+Ask for `Mailer` in the constructor and pass it a `Message`:
 
 ```python
 from remige.modules.mail import Mailer, Message
@@ -40,131 +65,1068 @@ class Welcome:
     def send(self, email: str, name: str) -> None:
         self.mailer.send(
             Message(
-                to=email,
+                to=f"{name} <{email}>",
                 subject="Welcome!",
-                text=f"Hi {name}, thanks for signing up.",
                 html=f"<p>Hi <b>{name}</b>, thanks for signing up.</p>",
             )
         )
 ```
 
+The service doesn't know whether the email really leaves, ends up in the log or in a test: that
+depends on the settings. In production, prefer `self.mailer.queue(...)` over `send`: the request
+doesn't wait for the mail server and, if the server is down, the email isn't lost (see
+[Through the queue](#through-the-queue-queue)).
+
 | Ask for | Scope | Provider |
 |---|---|---|
 | `Mailer` | `app_singleton` | `MailProvider` |
 
+!!! warning "HTML and user data"
+
+    In `html=f"...{name}..."` the name ends up in the HTML as it is: if it comes from a user,
+    pass it through `html.escape(name)` (standard library) first, as in a web page. Plain text
+    and the subject don't have this problem.
+
 ## The message
 
-`Message` is an immutable object with these fields:
+`Message` is immutable and **checks itself when you create it**: an address without `@`, a
+subject with a line break or a forbidden header give `InvalidMessage` right away, with a message
+saying what to fix. So the error comes out at the line of code that causes it, not in a worker
+five minutes later.
 
-| Field | Type | Default |
+<!-- test: esegui e confronta -->
+```python
+from remige.modules.mail import Attachment, Message
+
+email = Message(
+    to=["Ada Lovelace <ada@example.com>", "alan@example.com"],
+    cc="accounting@example.com",
+    bcc="archive@example.com",
+    reply_to="support@example.com",
+    subject="Your March invoice",
+    html="<h1>Invoice</h1><p>Hi Ada, it's in your <a href='https://shop.com/i/7'>account</a>.</p>",
+    attachments=[Attachment("invoice-march.pdf", b"%PDF-1.7 ...")],
+)
+
+print(email.to)
+print(email.recipients)
+print(email.text)
+print(email.attachments[0].mimetype)
+```
+
+```text
+(Address(email='ada@example.com', name='Ada Lovelace'), Address(email='alan@example.com', name=''))
+['ada@example.com', 'alan@example.com', 'accounting@example.com', 'archive@example.com']
+Invoice
+
+Hi Ada, it's in your account (https://shop.com/i/7).
+application/pdf
+```
+
+In the example: the addresses become `Address` objects; `recipients` are all the recipients,
+hidden ones included; the text was derived from the HTML; the attachment type from the file name.
+
+### All the fields
+
+| Field | What | Default |
 |---|---|---|
-| `to` | an address or a list | required |
-| `subject` | text | required |
-| `text` | the plain-text body | required |
-| `html` | the HTML body | none |
+| `to` | the recipients | required (may be empty if there's `cc` or `bcc`) |
+| `subject` | the subject, on one line | required |
+| `text` | the plain text | derived from `html` |
+| `html` | the HTML version | none |
 | `sender` | the sender | `MAIL_FROM` |
-| `cc`, `bcc` | lists of addresses | empty |
-| `reply_to` | address for replies | none |
-| `attachments` | list of `Attachment` | empty |
+| `cc` | in copy, visible to everyone | none |
+| `bcc` | in blind copy | none |
+| `reply_to` | where replies go | `MAIL_REPLY_TO` |
+| `attachments` | attachments and inline images (`Attachment`) | none |
+| `headers` | other headers, e.g. `{"X-Campaign": "march"}` | none |
+| `unsubscribe` | the unsubscribe link (`https://` and/or `mailto:`) | none |
+| `tags` | your own labels, e.g. `["invoices"]` | none |
+| `message_id` | the unique identifier `<...@domain>` | set by the `Mailer` |
+
+At least one recipient is needed (in `to`, `cc` or `bcc`) and at least one of `text` and `html`.
+
+### Recipients and sender
+
+Every address field accepts one address, a list, a text with several comma-separated addresses,
+or `Address` objects:
+
+```python
+from remige.modules.mail import Address, Message
+
+Message(to="ada@example.com", subject="...", text="...")
+Message(to="Ada Lovelace <ada@example.com>", subject="...", text="...")
+Message(to="ada@example.com, alan@example.com", subject="...", text="...")
+Message(to=["ada@example.com", Address("alan@example.com", "Alan Turing")], subject="...", text="...")
+Message(to=(), bcc=["ada@example.com", "alan@example.com"], subject="...", text="...")  # bcc only
+```
+
+- **The name** goes before the address, with the address between `<` and `>`. Accents and other
+  alphabets are fine (`Café Più <noreply@shop.com>`): in the email they're encoded as the
+  standard requires.
+- **A name with a comma goes in quotes**: `"Rossi, Mario" <mario@example.com>`. Without them
+  the comma separates two addresses, and the error explains it.
+- **International domains** (`mario@caffè.it`) are fine: when sending they become
+  `mario@xn--caff-8oa.it` (punycode), the form servers understand. Accented letters **before**
+  the `@` are not: very few servers accept them, and the error says so.
+- **`bcc`**, the blind copy: these recipients get the email, but their address appears nowhere
+  in it. With `bcc` only, `To` becomes `undisclosed-recipients:;`, as mail programs do.
+- **`sender`** is the sender. If missing, `MAIL_FROM` is used, and it's worth always setting it:
+  SMTP servers refuse emails without a sender, and almost all of them accept only senders from a
+  verified domain.
+- **`reply_to`**: when the recipient presses "Reply", the reply goes there instead of to the
+  sender. Useful with a `noreply@` sender. If missing, `MAIL_REPLY_TO` is used.
+
+### Text and HTML
+
+An email can have plain text, HTML or both. With both, the mail program shows the one it prefers
+(almost always the HTML).
+
+**If you write only the HTML, Remige derives the text.** No standard requires it, but the text
+part still pays off: it's used by notification and smartwatch previews, screen readers, text-only
+mail programs, and some spam filters penalize HTML-only emails. The conversion:
+
+<!-- test: esegui e confronta -->
+```python
+from remige.modules.mail import html_to_text
+
+print(
+    html_to_text(
+        """
+        <style>p { color: #333 }</style>
+        <h1>Order confirmed</h1>
+        <p>Hi Ada, your order <b>#1042</b> is being prepared &ndash; thanks!</p>
+        <ul><li>2 &times; Coffee beans</li><li>1 &times; Moka pot</li></ul>
+        <p>Track it <a href="https://shop.com/orders/1042">here</a>.<br>
+        Questions? <a href="mailto:help@shop.com">Write to us</a>.</p>
+        <img src="cid:logo" alt="Shop">
+        """
+    )
+)
+```
+
+```text
+Order confirmed
+
+Hi Ada, your order #1042 is being prepared – thanks!
+
+- 2 × Coffee beans
+- 1 × Moka pot
+
+Track it here (https://shop.com/orders/1042).
+Questions? Write to us (help@shop.com).
+
+Shop
+```
+
+Paragraphs and headings become lines separated by a blank line, `<br>` breaks the line, lists
+become lines with `-` (or `1.`, `2.`), links are written out in full, images leave their `alt`,
+styles and scripts disappear. If you want a different text, write it yourself in `text`: yours
+wins.
+
+!!! tip "Email HTML isn't web page HTML"
+
+    Mail programs understand less HTML than browsers: Outlook for Windows, for example, uses the
+    Word engine. For an email that looks right everywhere: table layouts, styles written in the
+    `style` attribute of each element (not in `<style>`), a width around 600 pixels, no
+    JavaScript (it's always removed) and images with `alt`.
+
+### Attachments
+
+An `Attachment` has a file name and a content, from one of three sources:
+
+```python
+from remige.modules.mail import Attachment
+
+Attachment("report.csv", csv_data)                       # 1. bytes in memory (or a text)
+Attachment.from_path("export/march.xlsx")                # 2. a file on disk, read when sending
+Attachment.from_storage("invoices/2026/march.pdf")       # 3. a Storage file, read when sending
+Attachment.from_path("tmp/a8f3.pdf", "invoice.pdf")      # with another name for the recipient
+```
+
+`from_path` checks right away that the file exists. `from_storage` needs
+[Storage](storage.md) enabled (`StorageProvider`), and reads the file only when the email is
+sent.
+
+**The file type** (`application/pdf`, `image/png`...) tells the mail program what the attachment
+is. If missing, Remige derives it from the name; if the name has no extension it knows, it looks
+at the first bytes (PDF, PNG, JPEG, GIF, WebP); if it still doesn't know, it uses
+`application/octet-stream`, meaning "any data".
+
+<!-- test: esegui e confronta -->
+```python
+from remige.modules.mail import Attachment
+
+for name in ["invoice.pdf", "notes.txt", "customers.csv", "invite.ics", "contract.docx",
+             "budget.xlsx", "photo.HEIC", "backup.tar.gz", "no-extension"]:
+    print(f"{name:<18} {Attachment(name, b'...').mimetype}")
+print(f"{'scan':<18} {Attachment('scan', b'%PDF-1.7 ...').mimetype}")
+```
+
+```text
+invoice.pdf        application/pdf
+notes.txt          text/plain
+customers.csv      text/csv
+invite.ics         text/calendar
+contract.docx      application/vnd.openxmlformats-officedocument.wordprocessingml.document
+budget.xlsx        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+photo.HEIC         image/heic
+backup.tar.gz      application/gzip
+no-extension       application/octet-stream
+scan               application/pdf
+```
+
+Why it matters: with the right type Gmail, Outlook and iPhone Mail show a preview of PDFs and
+images and offer "open with...". With a generic type some show just a file to download, and the
+filters of some companies quarantine generic attachments. You can always choose:
+`Attachment("data.bin", content, "application/x-mine")`.
+
+#### Why a Remige table, and not just Python's `mimetypes`
+
+Python has the `mimetypes` module, which derives the type from a file name. For attachments it
+isn't enough, though, not even in the latest versions. So Remige has its own table,
+`MIME_TYPES`, with the types of files people actually attach (documents, Office and
+OpenDocument, archives, phone pictures, audio and video), and checks it first. The reasons:
+
+- **The result changes with the Python version.** Each version knows more extensions than the
+  previous one. Of the 57 extensions in Remige's table, Python gives the same type for:
+
+    | Python | Same type as Remige | No type (they'd become `application/octet-stream`) |
+    |---|---|---|
+    | 3.12 | 32 of 57 | 20, including `.docx`, `.xlsx`, `.pptx`, `.odt`, `.epub`, `.ics`, `.yaml`, `.7z`, `.gz` |
+    | 3.14 | 44 of 57 | 7: `.ics`, `.log`, `.gz`, `.bz2`, `.xz`, `.p7s`, `.p7m` |
+    | 3.15 | 45 of 57 | the same 7 |
+
+    So no, not even with Python 3.14 or 3.15 can the table go: with Python 3.12 a Word invoice
+    would leave as "any data", and no version recognizes an `.ics` invite.
+
+- **The result changes with the system.** `mimetypes.guess_type()` also reads the operating
+  system's files (`/etc/mime.types` on Linux, the registry on Windows), which differ from
+  machine to machine. The email prepared on your laptop could get a different type from the one
+  sent by the production container, where that file is often missing. Remige doesn't read them:
+  after its own table it uses only the types built into Python.
+
+- **Some of Python's answers suit a web server, not an attachment.** For `backup.tar.gz` Python
+  answers "an `application/x-tar` compressed with gzip": meant for a web server compressing on
+  the fly. Attached to an email, that file *is* a gzip: `application/gzip`. Others are old
+  names, like `text/xml`, `text/x-vcard` and `audio/x-wav`, instead of the ones registered
+  today: `application/xml`, `text/vcard` and `audio/wav`.
+
+The full order: **1.** `MIME_TYPES`; **2.** the types built into Python; **3.** the first bytes
+of the content (PDF, PNG, JPEG, GIF, WebP: useful for files without an extension); **4.**
+`application/octet-stream`. Case doesn't matter (`PHOTO.JPG`).
+
+For an extension Remige doesn't know, add it to the table once, for example in your own
+provider's `boot()`:
+
+<!-- test: esegui e confronta -->
+```python
+from remige.modules.mail import MIME_TYPES, Attachment, guess_mimetype
+
+print(guess_mimetype("archive.tar.gz"))
+print(guess_mimetype("floorplan.dwg"))
+MIME_TYPES[".dwg"] = "image/vnd.dwg"  # applies to the whole application
+print(Attachment("floorplan.dwg", b"...").mimetype)
+```
+
+```text
+application/gzip
+application/octet-stream
+image/vnd.dwg
+```
+
+`guess_mimetype(name, content)` is the function `Attachment` uses: you can call it too.
+
+Other details handled for you:
+
+- **text files** (`.txt`, `.csv`, `.ics`...) in UTF-8 are marked `charset=utf-8`, so accents
+  arrive intact. If the file uses another encoding, say so:
+  `Attachment("old.csv", data, "text/csv; charset=latin-1")`;
+- **calendar invites** (`.ics` with `METHOD:REQUEST`) get `method=REQUEST` in the type: without
+  it, Gmail and Outlook show them as a file instead of an invite with "Yes / No / Maybe"
+  buttons;
+- **names with accents or spaces** (`receipt for março.pdf`) are encoded as the standard
+  requires. A name with `/` or `\` is an error instead: it's a file name, not a path.
+
+!!! warning "With the queue, files go in Storage"
+
+    A queued email is sent by the worker, which may run on another machine or in another pod.
+    An `Attachment.from_path("export/march.xlsx")` may not exist there; bytes in memory
+    (`Attachment("a.pdf", data)`) instead go whole into the queue table. For queued emails use
+    `Attachment.from_storage(...)`, with a shared Storage: only the path goes in the job, and
+    the worker reads the file when sending.
+
+### Images inside the HTML
+
+A logo or chart shown **inside** the text, not in the attachment list, is an *inline*
+attachment: it has a name (`content_id`) and the HTML refers to it with `cid:`:
 
 ```python
 from remige.modules.mail import Attachment, Message
 
 Message(
-    to=["ada@example.com", "alan@example.com"],
-    cc=["boss@example.com"],
-    reply_to="support@example.com",
-    subject="January report",
-    text="The report is attached.",
-    attachments=[Attachment("january.pdf", pdf_bytes, "application/pdf")],
+    to="ada@example.com",
+    subject="Your summary",
+    html='<p><img src="cid:logo" alt="Shop" width="120"></p><p>Here is your summary...</p>',
+    attachments=[Attachment.inline("logo", logo_png)],  # type derived from the bytes: image/png
 )
 ```
 
-`Attachment(filename, content, mimetype)`: the content is `bytes`, the default MIME type is
-`application/octet-stream`. With [Storage](storage.md):
-`Attachment("report.csv", storage.get("reports/january.csv"), "text/csv")`.
+Compared to an image on the internet (`<img src="https://...">`) it shows even when the mail
+program blocks external images, and it doesn't tell anyone when the email was opened. It weighs
+on every email, though: for large images, a link is better.
 
-## Drivers
+### Headers, unsubscribe and tags
 
-| `MAIL_DRIVER` | Implementation | When |
-|---|---|---|
-| `log` (default) | `LogMailer`: writes the email to the log, does not send it | development |
-| `smtp` | `SmtpMailer`: sends via SMTP | production |
+**`headers`** adds your own headers:
 
-With `LogProvider` active, `LogMailer` writes to the application log:
-
-```text
-INFO     shop: Email (non inviata, MAIL_DRIVER=log) a ada@example.com — oggetto: Welcome!
-Hi Ada, thanks for signing up.
+```python
+Message(..., headers={"X-Campaign": "invoices-march", "X-Priority": "1"})
 ```
 
-### SMTP
+Those Remige writes itself can't be set here, and the error says which field to use: `From`,
+`To`, `Cc`, `Bcc`, `Reply-To`, `Subject`, `Message-ID`, `List-Unsubscribe` have their own field;
+`Date`, `MIME-Version` and `Content-*` are written by Remige. Every email always has `Date` and a
+unique `Message-ID`: emails missing them risk ending up in spam.
 
-```ini title=".env"
+**`unsubscribe`** is the unsubscribe link. It becomes the `List-Unsubscribe` header, which Gmail,
+Outlook and Apple Mail show as an "Unsubscribe" button next to the sender:
+
+```python
+Message(..., unsubscribe="https://shop.com/unsubscribe?t=4f0c9e")
+Message(..., unsubscribe=["https://shop.com/unsubscribe?t=4f0c9e", "mailto:unsubscribe@shop.com"])
+```
+
+With an `https://` link Remige also adds `List-Unsubscribe-Post: List-Unsubscribe=One-Click`,
+**one-click unsubscribe** (RFC 8058): the mail program calls your link with a `POST` request
+and body `List-Unsubscribe=One-Click`, without opening the browser. So your endpoint must:
+
+- accept `POST` (and `GET`, for people opening the link by hand) and really unsubscribe, right
+  away;
+- work without login or cookies: the caller is Gmail's server, not the user. That's why the
+  link carries a token saying who to unsubscribe, signed with
+  [`Signer`](security.md#4-signed-links-and-tokens-signer) so nobody can unsubscribe others;
+- respond correctly even when called twice.
+
+Gmail and Yahoo require it from bulk senders (see [Reaching the inbox](#reaching-the-inbox)).
+Service emails (passwords, invoices) don't need it.
+
+**`tags`** are your own labels, to recognize a kind of email in listeners, in tests and in
+transports that use them (provider APIs turn them into statistics). With SMTP they don't end up
+in the email: if your provider reads them from a header, put it in `headers` (for example
+`X-PM-Tag` for Postmark, `X-SES-MESSAGE-TAGS` for Amazon SES, `X-Mailgun-Tag` for Mailgun).
+
+## Sending: now, queued, in batches
+
+| Method | What it does | Returns |
+|---|---|---|
+| `send(email)` | sends now, and waits for the server | the email sent, or `None` if a listener stopped it |
+| `queue(email, delay=0)` | puts it in the queue: the worker sends it | the email, with its `message_id` |
+| `send_many([...])` | sends several emails now, over one connection | the emails sent |
+| `await send_async(email)` | like `send`, from `async` code | like `send` |
+| `await queue_async(email)` | like `queue`, from `async` code | like `queue` |
+
+Before sending, the `Mailer` **prepares** the email: it sets the default sender and `reply_to`
+if missing, assigns a unique `message_id` (with the sender's domain, `<4f0c...@shop.com>`),
+applies `MAIL_TO_OVERRIDE` and reads attachments from files and Storage. The email it returns is
+the prepared one: you can store its `message_id`, for example, to link a reply or a complaint
+to the email that caused it.
+
+### Through the queue: `queue`
+
+```python
+self.mailer.queue(Message(to=customer.email, subject="Invoice", html=html,
+                          attachments=[Attachment.from_storage(pdf_path)]))
+```
+
+It needs the [Queues and jobs](queues.md) module (`QueueProvider`): without it, `queue()` stops
+and says to add it. The email becomes a `SendMail` job and `remige queue:work` sends it. In
+return:
+
+- **the request doesn't wait**: sending an email via SMTP takes from a few hundred milliseconds
+  to a few seconds, and if the server doesn't answer the user would wait for the timeout;
+- **a server down doesn't lose the email**: the worker retries up to 3 times, after 1, 5 and
+  15 minutes;
+- **a permanent error isn't retried**: a non-existent address, a sender not allowed or a missing
+  attachment give the same error every time. The email goes straight to the failed jobs
+  (`remige queue:failed`), with no more attempts (see [Errors](#errors));
+- **inside a transaction it leaves after the commit**: the "order confirmed" email doesn't leave
+  if the order is then rolled back;
+- **the `message_id` is decided right away** and stays the same across attempts.
+
+`delay` sends it later (`queue(email, delay=timedelta(hours=1))`); `MAIL_QUEUE` chooses the queue
+(e.g. `mail`, with its own worker: `remige queue:work --queue mail`). With `QUEUE_DRIVER=sync`,
+in development, the job runs right away, but still goes through JSON as in production: data that
+can't be queued fails there too.
+
+<!-- test: esegui e confronta -->
+```python
+from remige import Application, Config, MailProvider, QueueProvider
+from remige.modules.mail import Mailer, Message, Transport
+
+
+class Print(Transport):
+    """A transport for the example: prints instead of sending."""
+
+    def send(self, message: Message) -> None:
+        print(f"sent: {message.subject} → {', '.join(message.recipients)}")
+
+
+config = Config({"MAIL_FROM": "noreply@shop.com", "QUEUE_DRIVER": "sync"})
+app = Application(providers=[MailProvider, QueueProvider], config=config)
+app.instance(Mailer, Mailer(Print(), sender="noreply@shop.com", app=app))
+
+queued = app.resolve(Mailer).queue(Message(to="ada@example.com", subject="Welcome!", text="Hi"))
+print(queued.message_id.endswith("@shop.com>"))
+```
+
+```text
+sent: Welcome! → ada@example.com
+True
+```
+
+### In batches: `send_many`
+
+```python
+self.mailer.send_many([Message(to=c.email, subject="What's new in March", html=html) for c in customers])
+```
+
+With SMTP it uses **one connection**: for 200 emails, one connection and one TLS handshake
+instead of 200. If an email fails, the earlier ones have already left: the `MailError` says how
+many (`... (inviate 37 di 200 prima dell'errore)`, "37 of 200 sent before the error"). For
+hundreds of emails in production, one `queue()` each is better: every email gets its own
+attempts.
+
+### From async code
+
+```python
+async def confirm(self, order: Order) -> None:
+    await self.mailer.send_async(Message(to=order.email, subject="Order confirmed", html=...))
+```
+
+`send_async` sends in a thread, without blocking the event loop: other requests go on while it
+waits for the mail server. `async` event listeners are awaited. With `send` from an `async`
+FastAPI endpoint, instead, the whole application would stand still for the send.
+
+## Errors
+
+Two exceptions, for two different moments:
+
+| Exception | When | Examples |
+|---|---|---|
+| `InvalidMessage` | you create a wrong email, or an attachment can no longer be found | `'ada' non è un indirizzo email: manca la @...`, `L'oggetto non può andare a capo` |
+| `MailError` | sending fails | the server doesn't answer, refuses the credentials, the sender or all recipients |
+
+`MailError` has `temporary`, which says whether retrying later may work:
+
+| Situation | `temporary` | Message (example) |
+|---|---|---|
+| server unreachable, timeout, connection closed | `True` | `smtp (smtp.example.com:587): nessuna risposta entro 10 s.` |
+| the server answers `4xx` (busy, too many emails) | `True` | `smtp (...): il server ha risposto 451 riprova più tardi.` |
+| wrong credentials | `False` | `smtp (...): utente e password rifiutati (535 ...). Controlla MAIL_USERNAME e MAIL_PASSWORD.` |
+| sender not allowed | `False` | `smtp (...): mittente noreply@x.it rifiutato (553 ...). ... controlla MAIL_FROM.` |
+| all recipients refused with `5xx` | `False` | `smtp (...): tutti i destinatari rifiutati: nobody@example.com (550 utente sconosciuto).` |
+| invalid TLS certificate, wrong port and encryption | `False` | `smtp (...): errore TLS (...). Porta 465: MAIL_SSL=true; porta 587: ...` |
+
+Remige's messages are in Italian; they name the setting to check. With `queue()` the
+`temporary=True` ones are retried, the others aren't. With `send()` you decide:
+
+```python
+from remige.modules.mail import MailError
+
+try:
+    self.mailer.send(email)
+except MailError as error:
+    if error.temporary:
+        ...  # retry later, or queue it
+    else:
+        ...  # alert: something needs fixing
+```
+
+If the server refuses **some** recipients and accepts the others, the email leaves: the refused
+ones end up in a log warning and in the [`MailSent`](#events-mailsending-and-mailsent) event
+(`refused`).
+
+## Transports: `MAIL_DRIVER`
+
+The transport is what delivers the email. The application code doesn't change: `MAIL_DRIVER`
+does.
+
+| `MAIL_DRIVER` | Transport | When |
+|---|---|---|
+| `log` (default) | `LogTransport`: writes the email to the log, doesn't send it | development |
+| `file` | `FileTransport`: saves each email in an `.eml` file | development, to see the HTML |
+| `smtp` | `SmtpTransport`: sends via SMTP | production |
+| `failover` | `FailoverTransport`: several transports in order | production, with a backup server |
+
+### `log`
+
+Sends nothing: it logs who, what and which attachments, then the text. With `LogProvider`
+enabled it uses the application log:
+
+```text
+INFO     shop: Email (non inviata, MAIL_DRIVER=log)
+  Da:         Shop <noreply@shop.com>
+  A:          Ada Lovelace <ada@example.com>
+  Oggetto:    Your March invoice
+  Allegato:   invoice-march.pdf (application/pdf, 48 KB)
+  HTML:       sì, 1840 caratteri
+  Message-ID: <4f0c9e2b8a1d4c7e9f3a6b5d2c1e0f9a@shop.com>
+
+Hi Ada, it's in your account (https://shop.com/i/7).
+```
+
+### `file`
+
+Saves each email in an `.eml` file in `MAIL_PATH` (default `storage/mail`), with a name starting
+with date and time: `20261212-093015-120394-your-march-invoice.eml`. An `.eml` opens with a
+double click in Thunderbird, Outlook or Apple Mail, and shows the **real** email: HTML, images,
+attachments. The file also contains `Bcc`, which isn't in the sent email, so you can check the
+hidden recipients too.
+
+```dotenv title=".env"
+MAIL_DRIVER=file
+MAIL_PATH=storage/mail
+```
+
+!!! tip "A fake mail server for development"
+
+    To see emails in a web page, as the recipient would, use
+    [Mailpit](https://mailpit.axllent.org/): a small SMTP server that delivers nothing and shows
+    everything it receives. `docker run -p 1025:1025 -p 8025:8025 axllent/mailpit`, then
+    `MAIL_DRIVER=smtp`, `MAIL_HOST=localhost`, `MAIL_PORT=1025`, `MAIL_STARTTLS=false`, and open
+    `http://localhost:8025`. Remige uses it in its integration tests.
+
+### `smtp`
+
+SMTP is the standard protocol for sending email: every provider offers it (Amazon SES, Postmark,
+Mailgun, Brevo, SendGrid, Gmail and Google Workspace, Microsoft 365...) as do company mail
+servers.
+
+```dotenv title=".env"
 MAIL_DRIVER=smtp
 MAIL_HOST=smtp.example.com
 MAIL_PORT=587
-MAIL_USERNAME=noreply@example.com
+MAIL_USERNAME=noreply@shop.com
 MAIL_PASSWORD=...
-MAIL_FROM="Shop <noreply@example.com>"
+MAIL_FROM="Shop <noreply@shop.com>"
 ```
 
-| Setting | Default | Notes |
+| Setting | Default | What it does |
 |---|---|---|
-| `MAIL_HOST` | required | |
-| `MAIL_PORT` | `587` | `465` with `MAIL_SSL=true` |
-| `MAIL_USERNAME` / `MAIL_PASSWORD` | none | without a user it does not log in |
-| `MAIL_STARTTLS` | `true` | encrypts the connection after opening it |
+| `MAIL_HOST` | required | the SMTP server |
+| `MAIL_PORT` | `587` | the port: `587` with STARTTLS, `465` with `MAIL_SSL=true` |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | none | the credentials; without a user there's no login |
+| `MAIL_STARTTLS` | `true` | opens the connection and then encrypts it (port 587) |
 | `MAIL_SSL` | `false` | connection encrypted from the start (port 465) |
-| `MAIL_FROM` | none | the sender when `Message.sender` is missing |
+| `MAIL_TIMEOUT` | `10` | seconds to wait for the server, before `MailError` |
+| `MAIL_KEEPALIVE` | `0` | seconds to keep the connection open after a send, to reuse it (see below) |
 | `MAIL_INSECURE_LOGIN` | `false` | see below |
 
-!!! danger "No plain-text passwords"
+**587 or 465?** They're two ways of encrypting the same thing: on 587 the connection starts in
+clear text and becomes encrypted with the STARTTLS command before any data; on 465 it's
+encrypted from the first byte. Both are fine: use the one your provider gives. Port **25**
+instead is the port between mail servers: many clouds block it outbound (Google Cloud always,
+AWS and Azure usually), and an application doesn't need it.
 
-    With a user, the connection must be encrypted (STARTTLS or SSL): logging in without
-    encryption is **refused**, because the password would travel over the network in plain text.
+The server certificate is always verified: `MAIL_HOST` must be the name written in the
+certificate (`smtp.example.com`, not its IP address).
+
+#### What a connection costs
+
+Sending an email via SMTP is a small conversation with the server: the TCP connection, the
+greeting (`EHLO`), `STARTTLS` with the TLS handshake, the greeting again, the login, then
+sender, recipients, content and `QUIT`. That's about ten exchanges: with a provider 20-30 ms
+away, 200-400 ms before the email is even transmitted, plus the encryption work on both sides.
+Once connected, the email itself takes only a few exchanges.
+
+How many connections Remige opens:
+
+| How you send | Connections |
+|---|---|
+| `send(email)` | one, opened for that email and closed right after |
+| `send_many([...])`, e.g. 5 emails | **a single one** for all 5: it stays open until the last one has left, then closes |
+| `queue(email)` | one per email: each `SendMail` job is a send of its own |
+| `send_many` with `MAIL_DRIVER=failover` | one per server: if the first one fails, the following emails stay on the backup |
+| any send, with `MAIL_KEEPALIVE=30` | one, reused as long as emails arrive less than 30 seconds apart |
+
+Why the connection doesn't stay open all the time: servers close idle ones (after a few
+minutes, sometimes seconds), limit how many each client may keep open, and a dropped connection
+is only discovered at the next send. For a few emails a minute the cost of reconnecting is
+negligible; for a group of emails to send together there's `send_many`.
+
+#### Reusing the connection: `MAIL_KEEPALIVE`
+
+The middle ground: keep the connection open **briefly** after a send, and reuse it if another
+email arrives in the meantime.
+
+```dotenv title="the worker's .env"
+MAIL_KEEPALIVE=30
+```
+
+Where it helps most: **in the queue worker**. Each `queue(email)` is a job, and the worker runs
+them one after the other: 50 queued emails, with `MAIL_KEEPALIVE=30`, go out over one
+connection instead of 50. In the web application it matters less (emails leave rarely, and
+almost always through the queue); the default is `0`, meaning off: every send gets its own
+connection, as before.
+
+How it works, step by step:
+
+1. after a send the connection stays open, and a countdown of `MAIL_KEEPALIVE` seconds starts;
+2. if another email arrives before the end, Remige sends `NOOP` ("are you still there?", a
+   single exchange) and, if the server answers, sends over the same connection. The countdown
+   restarts;
+3. if the server closed it in the meantime, the `NOOP` gets no answer: Remige opens a new one
+   and sends there. **No email is sent twice**, because the check happens before anything is
+   sent;
+4. if no email arrives within `MAIL_KEEPALIVE` seconds, the connection closes (with `QUIT`, as
+   it should);
+5. after 100 emails the connection is reopened anyway: some servers limit how many emails can
+   be sent over one connection;
+6. after an error (a refused recipient, a busy server) the connection closes and the next email
+   opens a new one: after an error the state of the conversation isn't safe;
+7. when a `remige` command ends (`queue:work` too, when it stops for a deploy or a Ctrl+C) the
+   connection closes with `QUIT`, together with the other services
+   ([`app.shutdown()`](../basics/console.md#running-it-with-remige)). In a process of your own,
+   call `app.shutdown()` at the end. The countdown never keeps the process alive.
+
+Other details: two threads sending together (with `send_async`) queue up on the same
+connection, because `smtplib` can't handle two sends at once; a child process never uses the
+connection opened by its parent. How long to keep it: less than the time after which your
+server closes idle connections. 30 seconds is fine almost everywhere; beyond 60 the gain is
+small and the connection mostly risks being closed by the server. With failover it's per
+server: `MAIL_BACKUP_KEEPALIVE`.
+
+!!! danger "No clear-text passwords"
+
+    With a user, the connection must be encrypted (STARTTLS or SSL): login without encryption is
+    **refused** at startup, because the password would travel in clear text over the network.
     Only for a local development mail server that requires it, set `MAIL_INSECURE_LOGIN=true`.
+
+### `failover`: a backup server
+
+With `MAIL_DRIVER=failover` the `Mailer` tries the transports of `MAIL_FAILOVER` in order: if the
+first fails, the second, and so on. `smtp` is the `MAIL_HOST` server; any other name is another
+SMTP server, with its own settings carrying the name in the middle:
+
+```dotenv title=".env"
+MAIL_DRIVER=failover
+MAIL_FAILOVER=smtp,backup,log
+
+# the first: Amazon SES
+MAIL_HOST=email-smtp.eu-west-1.amazonaws.com
+MAIL_USERNAME=...
+MAIL_PASSWORD=...
+
+# the backup: another provider
+MAIL_BACKUP_HOST=smtp.postmarkapp.com
+MAIL_BACKUP_USERNAME=...
+MAIL_BACKUP_PASSWORD=...
+```
+
+`MAIL_BACKUP_PORT`, `MAIL_BACKUP_STARTTLS`, `MAIL_BACKUP_SSL`, `MAIL_BACKUP_TIMEOUT`,
+`MAIL_BACKUP_KEEPALIVE` and `MAIL_BACKUP_INSECURE_LOGIN` work like the ones without the name. `log` or `file` at the end of
+the list don't send, but keep a record of the content if every server is down. An error in the
+message (`InvalidMessage`) doesn't move on to the next one, since it would be the same; if none
+succeeds, `MailError` reports the errors of all of them. With `send_many`, if the first server
+fails, the following emails go straight to the backup, over a single connection.
+
+### In staging: `MAIL_TO_OVERRIDE`
+
+In a test environment with a copy of real data, an email sent by mistake would reach a real
+customer. With `MAIL_TO_OVERRIDE` **every** email goes only to the given addresses:
+
+```dotenv title=".env"
+MAIL_TO_OVERRIDE=qa@shop.com, dev@shop.com
+```
+
+`to`, `cc` and `bcc` are replaced; the original recipients stay visible in the
+`X-Remige-Original-To` and `X-Remige-Original-Cc` headers, to check who it would have gone to.
+It also applies to queued emails: the override happens when the worker sends.
+
+## Events: `MailSending` and `MailSent`
+
+With the [Events](events.md) module enabled (`EventsProvider`) the `Mailer` fires two events:
+
+- **`MailSending`**, before sending: a listener can **change** the email
+  (`event.message = replace(event.message, ...)`) or **stop** it (`event.cancel()`, and
+  `send()` returns `None`);
+- **`MailSent`**, after: `event.message` is the email sent, `event.refused` the recipients the
+  server refused while accepting the others.
+
+Typical uses: adding `[STAGING]` to the subject outside production, blocking emails to addresses
+that asked not to receive any more, recording every send in the database.
+
+<!-- test: esegui e confronta -->
+```python
+from dataclasses import replace
+
+from remige import Application, Config, EventsProvider, MailProvider, ServiceProvider
+from remige.modules.mail import Mailer, MailSending, MailSent, Message, Transport
+
+BLOCKED = {"dont-write-me@example.com"}
+
+
+class Print(Transport):
+    def send(self, message: Message) -> None:
+        print(f"sent: {message.subject}")
+
+
+class StagingPrefix:
+    def handle(self, event: MailSending) -> None:
+        event.message = replace(event.message, subject=f"[STAGING] {event.message.subject}")
+
+
+class Block:
+    def handle(self, event: MailSending) -> None:
+        if set(event.message.recipients) & BLOCKED:
+            event.cancel()
+
+
+class Record:
+    def handle(self, event: MailSent) -> None:
+        print(f"recorded: {event.message.message_id is not None}, refused: {list(event.refused)}")
+
+
+class AppMailProvider(ServiceProvider):
+    listen = {MailSending: [Block, StagingPrefix], MailSent: [Record]}
+
+
+app = Application(providers=[EventsProvider, MailProvider, AppMailProvider], config=Config({}))
+app.instance(Mailer, Mailer(Print(), sender="noreply@shop.com", app=app))
+
+mailer = app.resolve(Mailer)
+mailer.send(Message(to="ada@example.com", subject="Welcome!", text="Hi"))
+print(mailer.send(Message(to="dont-write-me@example.com", subject="Offers", text="...")))
+```
+
+```text
+sent: [STAGING] Welcome!
+recorded: True, refused: []
+None
+```
+
+Listeners go in a provider's `listen` dictionary, like any event. Changing or stopping the email
+works with listeners run right away: a `queued` one gets a copy, too late. With `send_async`,
+`async` listeners are awaited.
+
+## Checking delivery: `remige mail:test`
+
+After configuring SMTP, or after a deploy, the first check:
+
+```text
+$ remige mail:test you@example.com
+Invio a you@example.com con smtp (smtp.example.com:587)...
+Inviata. Se non arriva, guarda anche nello spam.
+Message-ID: <4f0c9e2b8a1d4c7e9f3a6b5d2c1e0f9a@shop.com>
+```
+
+It sends **right away**, without the queue, an email with the application name, the environment
+and the transport used. `--subject` changes the subject. With `MAIL_DRIVER=log` or `file` it
+says so ("non è partita davvero", it didn't really leave), and with `MAIL_TO_OVERRIDE` it says
+where it went. If sending fails it prints the `MailError`
+(`Errore: smtp (...): utente e password rifiutati...`) and exits with code `1`.
+
+For continuous checking, the SMTP server can join the [Health](health.md#mail) checks with
+`HEALTH_MAIL=true`.
 
 ## In tests
 
-`FakeMailer` keeps emails instead of sending them:
+`FakeMailer` keeps emails instead of sending them. Put it in place of `Mailer` and check what
+was sent:
 
+<!-- test: esegui -->
 ```python
-from remige.modules.mail import FakeMailer, Mailer
+from remige import Application, Config, MailProvider
+from remige.modules.mail import Attachment, FakeMailer, Mailer, Message
 
 
-def test_welcome(app: Application) -> None:
-    fake = FakeMailer()
-    with app.override(Mailer, fake), app.scope():
-        app.resolve(Welcome).send("ada@example.com", "Ada")
+class SignUp:
+    def __init__(self, mailer: Mailer) -> None:
+        self.mailer = mailer
 
-    assert len(fake.sent) == 1
-    (email,) = fake.sent_to("ada@example.com")   # searches to, cc and bcc
-    assert email.subject == "Welcome!"
+    def register(self, email: str, name: str) -> None:
+        self.mailer.send(
+            Message(
+                to=f"{name} <{email}>",
+                subject="Welcome!",
+                html=f"<p>Hi {name}!</p>",
+                attachments=[Attachment("guide.pdf", b"%PDF-1.7")],
+            )
+        )
+        self.mailer.queue(Message(to=email, subject="How's it going?", text="..."), delay=86400)
+
+
+def test_sign_up() -> None:
+    app = Application(providers=[MailProvider], config=Config({}))
+    mailer = FakeMailer(sender="noreply@shop.com")
+    app.instance(Mailer, mailer)
+
+    app.resolve(SignUp).register("ada@example.com", "Ada")
+
+    [welcome] = mailer.assert_sent(to="ada@example.com", subject="Welcome!")
+    assert welcome.text == "Hi Ada!"  # derived from the HTML, as in a real send
+    assert [a.filename for a in welcome.attachments] == ["guide.pdf"]
+    mailer.assert_queued(subject="How's it going?", times=1)
+    assert mailer.queued[0].delay == 86400
+
+
+test_sign_up()
 ```
 
-See [Testing an application](../testing/index.md).
+| Method / attribute | What |
+|---|---|
+| `sent`, `queued` | the emails sent (`Message`) and queued (`QueuedMail`: `message`, `delay`, `queue`) |
+| `sent_to(address)` | the emails sent to an address (in `to`, `cc` or `bcc`) |
+| `assert_sent(to=, subject=, where=, times=)` | at least one (or exactly `times`) matching; returns them |
+| `assert_queued(...)` | the same, for queued emails |
+| `assert_nothing_sent()`, `assert_nothing_queued()` | no emails |
 
-## Another sending service
+`FakeMailer` emails are **prepared** like real ones (default sender, `message_id`, text from the
+HTML), so the test sees what the recipient would see; attachments from files and Storage aren't
+read. When a check fails, the message lists the emails there are:
+`Un'email inviata a bob@example.com con oggetto 'Hi': nessuna. Ci sono: 'Welcome!' a ada@example.com.`
+See also [Testing an application](../testing/index.md).
 
-For a service with an API (SES, Postmark, ...) implement `Mailer` and register it in place of the
-included one:
+## Provider HTTP APIs
 
-```python
-from remige import ServiceProvider
-from remige.modules.mail import Mailer, Message
+Remige sends via **SMTP**, which every provider offers. Many sending services (Amazon SES,
+Postmark, Mailgun, SendGrid, Resend, Brevo) also have an **HTTP API**: instead of speaking SMTP
+with their server, the application sends an HTTPS request with the email as JSON:
+
+```text
+POST https://api.provider-x.com/v1/email
+Authorization: Bearer <key>
+Content-Type: application/json
+
+{"from": "noreply@shop.com", "to": ["ada@example.com"], "subject": "Welcome!", "html": "<p>Hi</p>"}
+```
+
+**What they add over SMTP:**
+
+- **speed**: one HTTPS request instead of the SMTP conversation (greeting, encryption, login,
+  sender, recipients, data): it matters with many emails;
+- **the provider's features**: tags and statistics, templates stored on their side, scheduled
+  sending, open and click tracking, webhooks telling the application when an email bounces or
+  is reported as spam;
+- **goes wherever HTTPS goes**: some company networks and some hosting close SMTP ports.
+
+**What they cost:**
+
+- **every provider has its own API**: a Postmark transport doesn't work with SES. Changing
+  provider means changing code, with SMTP just the `.env`;
+- **you need their client**, or hand-written HTTP requests, and to follow their changes;
+- the same basic features: SMTP delivers the same emails, with the same attachments, and
+  almost every provider reads tags and options from SMTP headers too.
+
+That's why Remige ships no HTTP transports: `smtp` works with all of them, and whoever wants
+their provider's API writes their own transport. A few dozen lines are enough.
+
+### A transport for provider X, step by step
+
+**1. Read the provider's API documentation** and find: the address for sending, how it
+authenticates (usually a key in a header), the JSON fields, how attachments are sent (usually in
+base64), the error codes.
+
+**2. Write the transport**: a class with a `send(message)` method. It receives a **ready**
+`Message`: sender set, text derived from the HTML, `message_id` assigned, attachments already
+read into `attachment.content`. Here's the imaginary API of "provider X":
+
+```python title="app/mail/provider_x.py"
+import base64
+import json
+import urllib.error
+import urllib.request
+
+from remige.modules.mail import MailError, Message, Transport
 
 
-class PostmarkMailer(Mailer):
-    def __init__(self, client: PostmarkClient) -> None:
-        self.client = client
+class ProviderXTransport(Transport):
+    """Sends with provider X's HTTP API."""
+
+    def __init__(self, api_key: str, endpoint: str = "https://api.provider-x.com/v1/email") -> None:
+        self.api_key = api_key
+        self.endpoint = endpoint
+
+    def payload(self, message: Message) -> dict[str, object]:
+        """The Message in the API's fields."""
+        return {
+            "from": str(message.sender),
+            "to": [str(a) for a in message.to],
+            "cc": [str(a) for a in message.cc],
+            "bcc": [str(a) for a in message.bcc],
+            "reply_to": [str(a) for a in message.reply_to],
+            "subject": message.subject,
+            "text": message.text,
+            "html": message.html,
+            "headers": {"Message-ID": message.message_id, **message.headers},
+            "tags": list(message.tags),
+            "attachments": [
+                {
+                    "filename": a.filename,
+                    "content_type": a.mimetype,
+                    "content": base64.b64encode(a.content or b"").decode("ascii"),
+                    "content_id": a.content_id,  # None for regular attachments
+                }
+                for a in message.attachments
+            ],
+        }
 
     def send(self, message: Message) -> None:
-        self.client.emails.send(To=", ".join(message.recipients), Subject=message.subject,
-                                TextBody=message.text, HtmlBody=message.html)
+        request = urllib.request.Request(
+            self.endpoint,
+            data=json.dumps(self.payload(message)).encode(),
+            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=10):
+                pass
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode(errors="replace")[:300]
+            # 429 (too many requests) and 5xx (their error): retrying makes sense; 4xx: wrong data
+            retry = error.code == 429 or error.code >= 500
+            raise MailError(f"provider X: {error.code} {detail}", temporary=retry) from error
+        except OSError as error:  # network, DNS, timeout
+            raise MailError(f"provider X unreachable: {error}", temporary=True) from error
 
-
-class PostmarkProvider(ServiceProvider):
-    def register(self) -> None:
-        self.app.singleton(Mailer, PostmarkMailer)
+    def describe(self) -> str:
+        return "provider X (HTTP API)"
 ```
+
+**3. Errors**: turn the provider's errors into `MailError`, with `temporary=True` only when
+retrying may work. That's what decides whether a queued email is retried (see
+[Errors](#errors)). `describe()` is the name shown by `remige mail:test` and in error messages.
+
+**4. Register it** with your own provider, **after** `MailProvider`: the `Mailer` registered
+last wins. `Mailer(...)` takes the transport and the same settings as the built-in one:
+
+```python title="providers/mail_provider.py"
+from app.mail.provider_x import ProviderXTransport
+from remige import Application, Config, ServiceProvider
+from remige.modules.mail import Address, Mailer, parse_addresses
+
+
+def provider_x_mailer(config: Config, app: Application) -> Mailer:
+    return Mailer(
+        ProviderXTransport(api_key=config.require("PROVIDER_X_API_KEY")),
+        sender=Address.parse(config.require("MAIL_FROM")),
+        reply_to=parse_addresses(config.get("MAIL_REPLY_TO"), "MAIL_REPLY_TO"),
+        to_override=parse_addresses(config.get("MAIL_TO_OVERRIDE"), "MAIL_TO_OVERRIDE"),
+        app=app,  # for events, the queue and Storage attachments
+    )
+
+
+class ProviderXMailProvider(ServiceProvider):
+    def register(self) -> None:
+        self.app.singleton(Mailer, provider_x_mailer)
+```
+
+```python title="bootstrap/app.py"
+ENABLED_PROVIDERS = [
+    MailProvider,          # the module: commands, settings, and the Mailer replaced below
+    QueueProvider,
+    ProviderXMailProvider,
+    AppProvider,
+]
+```
+
+Everything else works the same: `queue()`, events, `FakeMailer` in tests, `remige mail:test`.
+To keep SMTP as a backup, a failover:
+`FailoverTransport([ProviderXTransport(...), smtp_from_config(config)])`.
+
+**5. Test it without sending**: the part that matters is translating the `Message` into the
+API's fields, and it can be checked without a network:
+
+<!-- test: esegui e confronta -->
+```python
+import base64
+import json
+
+from remige.modules.mail import Attachment, Mailer, Message, Transport
+
+
+class ProviderXTransport(Transport):  # as above, only payload() for the example
+    def payload(self, message: Message) -> dict[str, object]:
+        return {
+            "from": str(message.sender),
+            "to": [str(a) for a in message.to],
+            "subject": message.subject,
+            "text": message.text,
+            "attachments": [
+                {"filename": a.filename, "content_type": a.mimetype,
+                 "content": base64.b64encode(a.content or b"").decode("ascii")}
+                for a in message.attachments
+            ],
+        }
+
+    def send(self, message: Message) -> None:
+        raise NotImplementedError
+
+
+ready = Mailer(ProviderXTransport(), sender="Shop <noreply@shop.com>").prepare(
+    Message(to="Ada <ada@example.com>", subject="Invoice", html="<p>Here it is</p>",
+            attachments=[Attachment("i.pdf", b"%PDF")])
+)
+print(json.dumps(ProviderXTransport().payload(ready), indent=2, ensure_ascii=False))
+```
+
+```text
+{
+  "from": "Shop <noreply@shop.com>",
+  "to": [
+    "Ada <ada@example.com>"
+  ],
+  "subject": "Invoice",
+  "text": "Here it is",
+  "attachments": [
+    {
+      "filename": "i.pdf",
+      "content_type": "application/pdf",
+      "content": "JVBERg=="
+    }
+  ]
+}
+```
+
+`mailer.prepare(email)` returns the email as the transport would receive it (sender,
+`message_id`, text), except attachments from files and Storage, which only a real send reads.
+
+**6. A real try**, with the provider's test key (almost all have one that doesn't really
+deliver): `remige mail:test you@example.com`.
+
+## Reaching the inbox
+
+An email sent isn't an email received: Gmail, Outlook and the others decide whether to put it in
+the inbox, in spam or to refuse it. Almost all of it is decided outside the code, in the DNS of
+the sender's domain and in the provider's dashboard:
+
+- **SPF**: a DNS record listing the servers allowed to send for your domain. The provider tells
+  you what to write (e.g. `include:amazonses.com`);
+- **DKIM**: a signature on every email, with a key published in DNS. The provider signs; you
+  publish the records it gives you;
+- **DMARC**: a DNS record saying what to do with emails that fail SPF and DKIM (start with
+  `p=none`, just to receive the reports);
+- **a sender from your domain** (`noreply@shop.com`), the same one verified by the provider:
+  that's also why `MAIL_FROM` should always be set.
+
+Since 2024 Gmail and Yahoo require them from bulk senders (Gmail: more than 5,000 a day to its
+addresses), together with [one-click unsubscribe](#headers-unsubscribe-and-tags) for promotional
+emails and few spam reports (under 0.3%); since 2025 Outlook.com too. For small senders they're
+still the difference between inbox and spam.
+
+Remige does its part: every email has `Date`, a `Message-ID` of the sender's domain, the text
+part next to the HTML, addresses and headers encoded as the standard requires, and
+`unsubscribe` for newsletters.
+
+## What it doesn't do
+
+Some things belong to the provider, or to libraries built for them:
+
+- **DKIM signing**: done by the provider or the mail server (above);
+- **open and click tracking**, **bounces** and **spam reports**: providers give them, with
+  their statistics and webhooks;
+- **receiving** and reading incoming email;
+- **newsletter lists**, subscribers and campaigns;
+- **HTML templates** and **CSS inlining**: build the HTML however you like (f-strings, Jinja2,
+  the engine your web app uses) and pass it in `html`.

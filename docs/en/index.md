@@ -107,7 +107,7 @@ if something went wrong.
 
 ```python
 app.scoped(Connection, open_connection)     # one per request, closed at the end
-app.singleton(Mailer, SmtpMailer)           # one per application
+app.singleton(Payments, CardPayments)       # one per application
 app.transient(Validator)                    # a new one every time the service is requested
 ```
 

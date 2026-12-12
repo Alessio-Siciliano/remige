@@ -106,7 +106,7 @@ anche se qualcosa è andato storto.
 
 ```python
 app.scoped(Connection, apri_connessione)    # una per richiesta, chiusa alla fine
-app.singleton(Mailer, SmtpMailer)           # una per applicazione
+app.singleton(Pagamenti, PagamentiConCarta) # una per applicazione
 app.transient(Validatore)                   # nuova a ogni richiesta del servizio
 ```
 

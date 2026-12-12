@@ -35,7 +35,7 @@ from remige.modules.health import (
     SchedulerCheck,
     StorageCheck,
 )
-from remige.modules.mail import SmtpMailer
+from remige.modules.mail import SmtpTransport
 from remige.modules.queue import DatabaseQueue, Queue
 from remige.modules.schedule import Schedule, Scheduler, ScheduleStore
 from remige.modules.storage import MemoryStorage
@@ -120,6 +120,9 @@ def test_la_mail_solo_se_chiesta_e_con_smtp(tmp_path: Path) -> None:
     assert controlli(**smtp) == []
     assert controlli(HEALTH_MAIL="true") == []  # MAIL_DRIVER=log: niente server da guardare
     assert controlli(HEALTH_MAIL="true", **smtp) == ["mail"]
+    failover = {"MAIL_DRIVER": "failover", "MAIL_FAILOVER": "log,smtp", **smtp}
+    assert controlli(HEALTH_MAIL="true", **failover) == ["mail"]  # i server SMTP del failover
+    assert controlli(HEALTH_MAIL="true", MAIL_DRIVER="failover", MAIL_FAILOVER="log,file") == []
 
 
 def test_tutto_in_ordine(tmp_path: Path) -> None:
@@ -341,19 +344,43 @@ def test_mail(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(smtplib, "SMTP", SmtpFinto)
     monkeypatch.setattr(smtplib, "SMTP_SSL", SmtpSslFinto)
     SmtpFinto.aperti = []
-    mailer = SmtpMailer("smtp.example.com", 587)
-    assert MailCheck(mailer).check().detail == "smtp.example.com:587 risponde"
-    assert MailCheck(SmtpMailer("smtp.example.com", 465, use_ssl=True)).check().status == OK
+    server = SmtpTransport("smtp.example.com", 587)
+    assert MailCheck(server).check().detail == "smtp.example.com:587 risponde"
+    assert MailCheck(SmtpTransport("smtp.example.com", 465, use_ssl=True)).check().status == OK
     assert SmtpFinto.aperti == [
         ("SmtpFinto", "smtp.example.com", 587),
         ("SmtpSslFinto", "smtp.example.com", 465),
     ]
     monkeypatch.setattr(SmtpFinto, "codice", 421)
-    risultato = MailCheck(mailer).check()
+    risultato = MailCheck(server).check()
     assert (risultato.status, risultato.detail) == (
         FAIL,
         "smtp.example.com:587 risponde 421 servizio non disponibile",
     )
+
+
+def test_mail_con_piu_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(smtplib, "SMTP", SmtpFinto)
+    primo, riserva = SmtpTransport("a.example.com"), SmtpTransport("b.example.com")
+    assert (
+        MailCheck([primo, riserva]).check().detail == "a.example.com:587 risponde, b.example.com:587 risponde"
+    )
+
+    def giu(self: SmtpTransport) -> tuple[int, str]:
+        if self.host == "a.example.com":
+            raise ConnectionRefusedError("rifiutata")
+        return 250, "OK"
+
+    monkeypatch.setattr(SmtpTransport, "ping", giu)
+    risultato = MailCheck([primo, riserva]).check()  # la riserva funziona: solo un avviso
+    assert (risultato.status, risultato.detail) == (
+        WARN,
+        "a.example.com:587 non risponde (rifiutata); b.example.com:587 risponde",
+    )
+    risultato = MailCheck([primo, primo]).check()
+    assert risultato.status == FAIL
+    with pytest.raises(ConnectionRefusedError):  # con un server solo, l'errore lo racconta Health
+        MailCheck(primo).check()
 
 
 def test_database_check_da_solo(tmp_path: Path) -> None:

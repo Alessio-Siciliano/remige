@@ -71,7 +71,7 @@ costruisce o **quanto** deve vivere:
 ```python
 app.transient(Validatore)                                  # nuovo a ogni richiesta del servizio
 app.scoped(Connessione, apri_connessione)                  # uno per scope, con una factory
-app.singleton(Mailer, SmtpMailer)                          # interfaccia -> implementazione
+app.singleton(Pagamenti, PagamentiConCarta)                # interfaccia -> implementazione
 app.instance(Config, config)                               # un oggetto già pronto
 
 app.register(Validatore, factory=None, scope="transient")  # la forma generale

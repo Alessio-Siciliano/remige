@@ -324,6 +324,30 @@ class CallPartnerApi(Job):
 to warn someone, or mark the order. It can be `async def`. The job then ends up among the
 [failed jobs](#6-failed-jobs).
 
+**Not every error deserves another attempt.** A server that doesn't answer may be back in a
+minute; wrong data will still be wrong in an hour. `should_retry(error)` decides: if it returns
+`False` the job isn't retried, even with attempts left, and goes straight to `failed()` and the
+failed jobs. By default it always returns `True`.
+
+```python
+@dataclass
+class CallPartnerApi(Job):
+    order_id: int
+
+    tries = 5
+    backoff = [10, 60, 300]
+
+    def handle(self, client: PartnerClient) -> None:
+        client.notify(self.order_id)
+
+    def should_retry(self, error: BaseException) -> bool:
+        # 4xx: the request is wrong, retrying won't help; network and 5xx: it may work soon
+        return not (isinstance(error, PartnerError) and 400 <= error.status < 500)
+```
+
+The job for queued emails (`SendMail`, from `mailer.queue()`) uses it this way: it retries a
+server that's down, not an address that doesn't exist (see [Mail](mail.md#errors)).
+
 ## 5. The worker: `queue:work`
 
 ```text

@@ -1,14 +1,18 @@
-"""Test di integrazione: contro un PostgreSQL vero, non simulato.
+"""Test di integrazione: contro un PostgreSQL e un server SMTP veri, non simulati.
 
-Non partono con ``pytest``: si chiedono con ``pytest -m integration tests/integration`` e
-servono l'extra ``remige[postgres]`` e un server in ``REMIGE_TEST_POSTGRES_URL``::
+Non partono con ``pytest``: si chiedono con ``pytest -m integration tests/integration``.
+Per PostgreSQL servono l'extra ``remige[postgres]`` e un server in ``REMIGE_TEST_POSTGRES_URL``::
 
     docker run -d --name remige-pg -e POSTGRES_PASSWORD=remige -p 55432:5432 postgres:17
     REMIGE_TEST_POSTGRES_URL=postgresql://postgres:remige@localhost:55432/postgres \
         pytest -m integration tests/integration
 
-Verificano quello che i test unitari non possono: che l'SQL e i driver funzionino davvero
-su PostgreSQL. In CI girano in un job a parte, con un container di PostgreSQL.
+Per la mail, Mailpit: come avviarlo è in ``test_smtp_mailpit.py``. Un test senza il suo
+server viene saltato.
+
+Verificano quello che i test unitari non possono: che l'SQL e i driver funzionino davvero su
+PostgreSQL, e che un server SMTP vero accetti e legga le email. In CI girano in un job a parte,
+con i container di PostgreSQL e Mailpit.
 """
 
 from __future__ import annotations

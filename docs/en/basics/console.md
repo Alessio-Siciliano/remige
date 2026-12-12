@@ -95,7 +95,7 @@ New users: 42
 $ remige --help
 uso: remige <comando> [argomenti] [opzioni]
 
-Remige 0.1.0a5: i comandi dell'applicazione.
+Remige 0.1.0a6: i comandi dell'applicazione.
 
 opzioni:
   -h, --help            mostra questo aiuto ed esce
@@ -175,6 +175,14 @@ does the same thing.
 
 If a command raises a Remige error (e.g. missing configuration), `remige` prints
 `Errore: ...` and exits with code `1`, without a traceback.
+
+**At the end of every command**, even after an error or a Ctrl+C, `remige` closes the
+application's services with `app.shutdown()`: the database connection pool, the SMTP connection
+kept open by [`MAIL_KEEPALIVE`](../digging-deeper/mail.md#reusing-the-connection-mail_keepalive),
+and any `app_singleton` of yours with a `close()` method. For an `async` command the closing
+happens with `await app.shutdown_async()`, in the command's own event loop: async pools are tied
+to it. `app.console.run([...])`, which tests use, closes nothing instead: services stay ready for
+the next command.
 
 ## Exit codes
 

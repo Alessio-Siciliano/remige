@@ -1,0 +1,286 @@
+"""SmtpTransport: l'invio vero contro il server SMTP finto, e gli errori tradotti in MailError."""
+
+from __future__ import annotations
+
+import smtplib
+import socket
+import ssl
+from typing import Any
+from unittest import mock
+
+import pytest
+
+from remige import ConfigError
+from remige.modules.mail import Attachment, InvalidMessage, MailError, Message, SmtpTransport
+from remige.modules.mail.smtp import smtp_error
+
+from .smtp_server import FakeSmtpServer
+
+
+def trasporto(server: FakeSmtpServer, **opzioni: Any) -> SmtpTransport:
+    return SmtpTransport(server.host, server.port, starttls=False, timeout=5, **opzioni)
+
+
+def email(**campi: Any) -> Message:
+    valori: dict[str, Any] = {
+        "to": "ada@example.com",
+        "subject": "Prova",
+        "text": "Ciao",
+        "sender": "noreply@negozio.it",
+    }
+    valori.update(campi)
+    return Message(**valori)
+
+
+def test_consegna_al_server(smtp_server: FakeSmtpServer) -> None:
+    inviata = email(
+        to="Ada <ada@example.com>",
+        cc="bob@example.com",
+        bcc="segreto@example.com",
+        subject="Fattura è pronta",
+        html="<p>Ciao <b>Ada</b></p>",
+        attachments=[Attachment("fattura.pdf", b"%PDF-1.7")],
+        message_id="<1@negozio.it>",
+    )
+    assert trasporto(smtp_server).send(inviata) == ()
+    [arrivata] = smtp_server.messages
+    assert arrivata.sender == "noreply@negozio.it"
+    assert arrivata.recipients == ["ada@example.com", "bob@example.com", "segreto@example.com"]  # la busta
+    mime = arrivata.email
+    assert "Bcc" not in mime and "segreto" not in arrivata.data.decode()
+    assert mime["Subject"] == "Fattura è pronta"
+    assert mime["Message-ID"] == "<1@negozio.it>"
+    assert mime.get_body(("plain",)).get_content().strip() == "Ciao"  # type: ignore[union-attr]
+    [allegato] = list(mime.iter_attachments())
+    assert (allegato.get_content_type(), allegato.get_content()) == ("application/pdf", b"%PDF-1.7")
+    assert smtp_server.commands[-1].upper() == "QUIT"
+
+
+def test_dominio_accentato_in_punycode_nella_busta(smtp_server: FakeSmtpServer) -> None:
+    trasporto(smtp_server).send(email(to="mario@caffè.it", sender="noreply@négozio.it"))
+    [arrivata] = smtp_server.messages
+    assert arrivata.recipients == ["mario@xn--caff-8oa.it"]
+    assert arrivata.sender == "noreply@xn--ngozio-bva.it"
+
+
+def test_una_connessione_sola_per_piu_email(smtp_server: FakeSmtpServer) -> None:
+    smtp = trasporto(smtp_server)
+    with smtp.session() as invia:
+        for numero in range(3):
+            invia(email(subject=f"Numero {numero}"))
+    assert smtp_server.connections == 1
+    assert [m.email["Subject"] for m in smtp_server.messages] == ["Numero 0", "Numero 1", "Numero 2"]
+
+
+def test_alcuni_destinatari_rifiutati(smtp_server: FakeSmtpServer) -> None:
+    smtp_server.reject_rcpt["nessuno@example.com"] = (550, "utente sconosciuto")
+    rifiutati = trasporto(smtp_server).send(email(to=["ada@example.com", "nessuno@example.com"]))
+    assert rifiutati == ("nessuno@example.com",)
+    assert smtp_server.messages[0].recipients == ["ada@example.com"]
+
+
+def test_tutti_i_destinatari_rifiutati(smtp_server: FakeSmtpServer) -> None:
+    smtp_server.reject_rcpt["nessuno@example.com"] = (550, "utente sconosciuto")
+    with pytest.raises(
+        MailError, match=r"tutti i destinatari rifiutati: nessuno@example.com \(550 utente sconosciuto\)"
+    ) as errore:
+        trasporto(smtp_server).send(email(to="nessuno@example.com"))
+    assert errore.value.temporary is False
+    smtp_server.reject_rcpt["nessuno@example.com"] = (452, "casella piena, riprova")
+    with pytest.raises(MailError) as errore:
+        trasporto(smtp_server).send(email(to="nessuno@example.com"))
+    assert errore.value.temporary is True
+
+
+def test_mittente_rifiutato(smtp_server: FakeSmtpServer) -> None:
+    smtp_server.reject_mail = (553, "mittente non permesso")
+    with pytest.raises(
+        MailError, match="mittente noreply@negozio.it rifiutato .*controlla MAIL_FROM"
+    ) as errore:
+        trasporto(smtp_server).send(email())
+    assert errore.value.temporary is False
+
+
+def test_server_occupato_si_riprova(smtp_server: FakeSmtpServer) -> None:
+    smtp_server.reject_data = (451, "troppe email, riprova tra poco")
+    with pytest.raises(MailError, match=r"ha risposto 451 troppe email") as errore:
+        trasporto(smtp_server).send(email())
+    assert errore.value.temporary is True
+    smtp_server.reject_data = (554, "contenuto rifiutato")
+    with pytest.raises(MailError) as errore:
+        trasporto(smtp_server).send(email())
+    assert errore.value.temporary is False
+
+
+def test_senza_mittente(smtp_server: FakeSmtpServer) -> None:
+    with pytest.raises(InvalidMessage, match="Manca il mittente: imposta MAIL_FROM"):
+        trasporto(smtp_server).send(email(sender=None))
+
+
+def test_ping(smtp_server: FakeSmtpServer) -> None:
+    assert trasporto(smtp_server).ping() == (250, "OK")
+    smtp_server.noop = (421, "servizio non disponibile")
+    assert trasporto(smtp_server).ping() == (421, "servizio non disponibile")
+    assert not smtp_server.messages
+
+
+def test_server_che_non_risponde() -> None:
+    with socket.socket() as libero:
+        libero.bind(("127.0.0.1", 0))
+        porta = libero.getsockname()[1]
+    smtp = SmtpTransport("127.0.0.1", porta, starttls=False, timeout=2)
+    with pytest.raises(MailError, match="connessione rifiutata. La porta è giusta") as errore:
+        smtp.send(email())
+    assert errore.value.temporary is True
+
+
+def test_describe_e_server() -> None:
+    assert SmtpTransport("smtp.example.com").describe() == "smtp (smtp.example.com:587)"
+    assert (
+        SmtpTransport("b.example.com", 465, use_ssl=True, name="riserva").describe()
+        == "riserva (b.example.com:465)"
+    )
+
+
+def test_login_in_chiaro_rifiutato() -> None:
+    with pytest.raises(ConfigError, match="Login SMTP senza cifratura"):
+        SmtpTransport("smtp.example.com", 25, username="io", starttls=False)
+    SmtpTransport("localhost", 25, username="io", starttls=False, insecure_login=True)  # se lo sai
+
+
+# -- TLS e login, con smtplib sostituito ------------------------------------------------------------
+
+
+@pytest.fixture
+def smtp_finto(monkeypatch: pytest.MonkeyPatch) -> mock.MagicMock:
+    finto = mock.MagicMock()
+    finto.return_value.send_message.return_value = {}
+    monkeypatch.setattr(smtplib, "SMTP", finto)
+    return finto
+
+
+@pytest.fixture
+def smtp_ssl_finto(monkeypatch: pytest.MonkeyPatch) -> mock.MagicMock:
+    finto = mock.MagicMock()
+    finto.return_value.send_message.return_value = {}
+    monkeypatch.setattr(smtplib, "SMTP_SSL", finto)
+    return finto
+
+
+def test_starttls_e_login(smtp_finto: mock.MagicMock) -> None:
+    SmtpTransport("smtp.example.com", username="io", password="segreta", timeout=7).send(email())
+    smtp_finto.assert_called_once_with("smtp.example.com", 587, timeout=7)
+    connessione = smtp_finto.return_value
+    connessione.starttls.assert_called_once()
+    assert isinstance(connessione.starttls.call_args.kwargs["context"], ssl.SSLContext)
+    connessione.login.assert_called_once_with("io", "segreta")
+    connessione.send_message.assert_called_once()
+    assert connessione.send_message.call_args.kwargs == {
+        "from_addr": "noreply@negozio.it",
+        "to_addrs": ["ada@example.com"],
+    }
+    connessione.quit.assert_called_once()
+
+
+def test_ssl_diretto_sulla_465(smtp_ssl_finto: mock.MagicMock, smtp_finto: mock.MagicMock) -> None:
+    SmtpTransport("smtp.example.com", 465, username="io", use_ssl=True).send(email())
+    assert smtp_ssl_finto.call_args.args == ("smtp.example.com", 465)
+    assert isinstance(smtp_ssl_finto.call_args.kwargs["context"], ssl.SSLContext)
+    smtp_ssl_finto.return_value.starttls.assert_not_called()  # già cifrata
+    smtp_ssl_finto.return_value.login.assert_called_once_with("io", "")
+    smtp_finto.assert_not_called()
+
+
+def test_senza_utente_niente_login(smtp_finto: mock.MagicMock) -> None:
+    SmtpTransport("smtp.example.com").send(email())
+    smtp_finto.return_value.login.assert_not_called()
+
+
+def test_un_quit_che_fallisce_non_conta(smtp_finto: mock.MagicMock) -> None:
+    smtp_finto.return_value.quit.side_effect = smtplib.SMTPServerDisconnected("già chiusa")
+    SmtpTransport("smtp.example.com").send(email())  # l'email è partita: nessun errore
+    smtp_finto.return_value.close.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("dove", "eccezione", "messaggio", "temporaneo"),
+    [
+        (
+            "login",
+            smtplib.SMTPAuthenticationError(535, b"5.7.8 credenziali non valide"),
+            r"utente e password rifiutati \(535 5.7.8 credenziali non valide\). Controlla MAIL_USERNAME",
+            False,
+        ),
+        ("login", smtplib.SMTPAuthenticationError(454, b"riprova"), "utente e password rifiutati", True),
+        (
+            "login",
+            smtplib.SMTPNotSupportedError("SMTP AUTH extension not supported by server."),
+            "il server non supporta quello che chiedi",
+            False,
+        ),
+        (
+            "starttls",
+            smtplib.SMTPNotSupportedError("STARTTLS extension not supported by server."),
+            "Porta 587: MAIL_STARTTLS=true",
+            False,
+        ),
+        (
+            "starttls",
+            ssl.SSLCertVerificationError(1, "certificate verify failed"),
+            "il certificato TLS del server non è valido",
+            False,
+        ),
+        ("starttls", ssl.SSLError(1, "wrong version number"), "errore TLS", False),
+        (
+            "starttls",
+            smtplib.SMTPServerDisconnected("Connection unexpectedly closed"),
+            "la connessione si è chiusa",
+            True,
+        ),
+        (
+            "starttls",
+            smtplib.SMTPHeloError(501, b"helo non valido"),
+            "il server ha risposto 501 helo non valido",
+            False,
+        ),
+        ("starttls", smtplib.SMTPException("strano"), "smtp \\(smtp.example.com:587\\): strano", True),
+    ],
+)
+def test_errori_durante_la_connessione(
+    smtp_finto: mock.MagicMock, dove: str, eccezione: Exception, messaggio: str, temporaneo: bool
+) -> None:
+    getattr(smtp_finto.return_value, dove).side_effect = eccezione
+    with pytest.raises(MailError, match=messaggio) as errore:
+        SmtpTransport("smtp.example.com", username="io").send(email())
+    assert errore.value.temporary is temporaneo
+    assert errore.value.__cause__ is eccezione
+    smtp_finto.return_value.close.assert_called_once()  # la connessione non resta aperta
+
+
+@pytest.mark.parametrize(
+    ("eccezione", "messaggio"),
+    [
+        (
+            socket.gaierror(-2, "Name or service not known"),
+            "il server smtp.example.com non si trova .* Controlla MAIL_HOST",
+        ),
+        (TimeoutError("timed out"), "nessuna risposta entro 3 s"),
+        (ConnectionRefusedError(111, "Connection refused"), "connessione rifiutata"),
+        (OSError(101, "Network is unreachable"), "impossibile collegarsi"),
+    ],
+)
+def test_errori_di_rete(smtp_finto: mock.MagicMock, eccezione: Exception, messaggio: str) -> None:
+    smtp_finto.side_effect = eccezione
+    with pytest.raises(MailError, match=messaggio) as errore:
+        SmtpTransport("smtp.example.com", timeout=3).send(email())
+    assert errore.value.temporary is True
+
+
+def test_un_errore_che_non_viene_da_smtp_resta_com_e(smtp_finto: mock.MagicMock) -> None:
+    smtp_finto.return_value.send_message.side_effect = KeyError("bug")
+    with pytest.raises(KeyError):
+        SmtpTransport("smtp.example.com").send(email())
+    smtp_finto.side_effect = KeyError("bug")
+    with pytest.raises(KeyError):
+        SmtpTransport("smtp.example.com").send(email())
+    assert isinstance(smtp_error(KeyError("x"), SmtpTransport("h")), KeyError)

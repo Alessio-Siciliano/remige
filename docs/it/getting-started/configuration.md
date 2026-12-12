@@ -180,14 +180,21 @@ esempio, senza `MailProvider` le impostazioni `MAIL_*` non vengono lette né con
 
 | Impostazione | Default | Cosa fa |
 |---|---|---|
-| `MAIL_DRIVER` | `log` | `log` scrive le email nel log, `smtp` le invia |
+| `MAIL_DRIVER` | `log` | `log` scrive le email nel log, `file` le salva in `.eml`, `smtp` le invia, `failover` prova più trasporti |
+| `MAIL_FROM` | nessuno | il mittente predefinito, es. `Negozio <noreply@negozio.it>` |
+| `MAIL_REPLY_TO` | nessuno | a chi vanno le risposte, se l'email non lo dice |
+| `MAIL_TO_OVERRIDE` | nessuno | in staging: tutte le email vanno solo a questi indirizzi |
+| `MAIL_QUEUE` | la coda predefinita | la coda delle email inviate con `queue()` |
 | `MAIL_HOST` | obbligatoria con `smtp` | il server SMTP |
-| `MAIL_PORT` | `587` | la porta |
+| `MAIL_PORT` | `587` | la porta (`465` con `MAIL_SSL=true`) |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | nessuno | le credenziali (senza, niente login) |
 | `MAIL_STARTTLS` | `true` | cifra la connessione con STARTTLS |
 | `MAIL_SSL` | `false` | connessione SSL diretta (di solito porta 465) |
-| `MAIL_FROM` | nessuno | il mittente predefinito |
+| `MAIL_TIMEOUT` | `10` | i secondi di attesa del server SMTP |
+| `MAIL_KEEPALIVE` | `0` | i secondi per cui riusare la connessione SMTP dopo un invio (es. `30` nel worker; vedi [Mail](../digging-deeper/mail.md#riusare-la-connessione-mail_keepalive)) |
 | `MAIL_INSECURE_LOGIN` | `false` | permette il login senza cifratura (solo per server locali) |
+| `MAIL_PATH` | `storage/mail` | la cartella dei file `.eml` con `MAIL_DRIVER=file` |
+| `MAIL_FAILOVER` | obbligatoria con `failover` | i trasporti in ordine, es. `smtp,riserva,log` (vedi [Mail](../digging-deeper/mail.md#failover-un-server-di-riserva)) |
 
 ### Storage
 
@@ -287,12 +294,14 @@ DATABASE_URL=sqlite:///database.sqlite3
 # DB_POOL=true
 # DB_POOL_MAX=10
 
-# Mail: "log" in sviluppo, "smtp" in produzione
+# Mail: "log" o "file" in sviluppo, "smtp" in produzione
 MAIL_DRIVER=log
+MAIL_FROM="Negozio <noreply@example.com>"
 # MAIL_HOST=smtp.example.com
+# MAIL_PORT=587
 # MAIL_USERNAME=
 # MAIL_PASSWORD=
-# MAIL_FROM=noreply@example.com
+# MAIL_TO_OVERRIDE=qa@example.com   # in staging
 
 STORAGE_DRIVER=local
 STORAGE_ROOT=storage

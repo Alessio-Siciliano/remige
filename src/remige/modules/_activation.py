@@ -52,7 +52,7 @@ MODULES: dict[str, Module] = {
                 "remige.modules.database.schema.schema.Schema",
             ),
         ),
-        Module("mail", "MailProvider", "digging-deeper/mail/", ("remige.modules.mail.Mailer",)),
+        Module("mail", "MailProvider", "digging-deeper/mail/", ("remige.modules.mail.mailer.Mailer",)),
         Module("storage", "StorageProvider", "digging-deeper/storage/", ("remige.modules.storage.Storage",)),
         Module("cache", "CacheProvider", "digging-deeper/cache/", ("remige.modules.cache.base.Cache",)),
         Module("log", "LogProvider", "digging-deeper/logging/", ("logging.Logger",)),

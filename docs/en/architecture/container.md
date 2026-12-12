@@ -71,7 +71,7 @@ Concrete classes do not need to be registered. You register a service when you n
 ```python
 app.transient(Validator)                                   # new every time the service is requested
 app.scoped(DbConnection, open_connection)                  # one per scope, with a factory
-app.singleton(Mailer, SmtpMailer)                          # interface -> implementation
+app.singleton(Payments, CardPayments)                      # interface -> implementation
 app.instance(Config, config)                               # a ready-made object
 
 app.register(Validator, factory=None, scope="transient")   # the general form

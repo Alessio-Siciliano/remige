@@ -69,7 +69,7 @@ pythonpath = ["src", "."]
 # i test rispecchiano i pacchetti: `pytest tests/modules/database`, `pytest tests/container`, ...
 addopts = ["--import-mode=importlib", "--strict-markers", "-rfE", "-m", "not integration"]
 markers = [
-    "integration: contro servizi veri (PostgreSQL in REMIGE_TEST_POSTGRES_URL); esclusi di default, `pytest -m integration tests/integration`",
+    "integration: contro servizi veri (PostgreSQL in REMIGE_TEST_POSTGRES_URL, Mailpit in REMIGE_TEST_MAILPIT_SMTP e REMIGE_TEST_MAILPIT_API); esclusi di default, `pytest -m integration tests/integration`",
 ]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

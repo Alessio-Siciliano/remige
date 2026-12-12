@@ -422,3 +422,95 @@ def test_python_m_remige(progetto: Path) -> None:
 def test_load_app_restituisce_un_application(progetto: Path) -> None:
     (progetto / "app.py").write_text(DB_APP_PY)
     assert isinstance(load_app(), Application)
+
+
+APP_CON_RISORSE = """
+import asyncio
+
+from remige import Application, Command, Config
+
+
+class Risorsa:
+    def close(self) -> None:
+        print("chiusa")
+
+
+class RisorsaAsync:
+    def __init__(self) -> None:
+        self.loop = asyncio.get_running_loop()
+
+    async def aclose(self) -> None:
+        # nello stesso event loop in cui è stata creata, come un pool async del database
+        print("chiusa async", asyncio.get_running_loop() is self.loop)
+
+
+class Usa(Command):
+    name = "usa"
+
+    def __init__(self, risorsa: Risorsa) -> None:
+        pass
+
+    def handle(self, args):
+        print("fatto")
+
+
+class UsaAsync(Command):
+    name = "usa-async"
+
+    def __init__(self, app: Application) -> None:
+        self.app = app
+
+    async def handle(self, args):
+        self.app.resolve(RisorsaAsync)  # creata dentro l'event loop del comando
+        print("fatto")
+
+
+class Rompe(Command):
+    name = "rompe"
+
+    def __init__(self, risorsa: Risorsa) -> None:
+        pass
+
+    def handle(self, args):
+        raise RuntimeError("rotto")
+
+
+app = Application(config=Config({}))
+app.singleton(Risorsa)
+app.singleton(RisorsaAsync)
+app.console.add(Usa, UsaAsync, Rompe)
+"""
+
+
+def test_remige_chiude_i_servizi_alla_fine(progetto: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (progetto / "app.py").write_text(APP_CON_RISORSE)
+    assert main(["usa"]) == 0
+    assert capsys.readouterr().out == "fatto\nchiusa\n"
+
+
+def test_remige_chiude_i_servizi_async_nel_loop_del_comando(
+    progetto: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (progetto / "app.py").write_text(APP_CON_RISORSE)
+    assert main(["usa-async"]) == 0
+    assert capsys.readouterr().out == "fatto\nchiusa async True\n"
+
+
+def test_remige_chiude_i_servizi_anche_dopo_un_errore(
+    progetto: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (progetto / "app.py").write_text(APP_CON_RISORSE)
+    with pytest.raises(RuntimeError, match="rotto"):
+        main(["rompe"])
+    assert capsys.readouterr().out == "chiusa\n"
+
+
+def test_console_run_non_chiude_niente(progetto: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """``app.console.run`` (es. nei test) lascia i servizi aperti: li chiude solo il comando ``remige``."""
+    (progetto / "app.py").write_text(APP_CON_RISORSE)
+    from remige.console import load_app
+
+    app = load_app()
+    assert app.console.run(["usa"]) == 0
+    assert app.console.run(["usa-async"]) == 0
+    assert capsys.readouterr().out == "fatto\nfatto\n"

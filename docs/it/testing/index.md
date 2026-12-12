@@ -11,18 +11,13 @@ Gli esempi usano [pytest](https://docs.pytest.org/), ma valgono con qualsiasi st
 Il modo più semplice: costruisci il servizio a mano.
 
 ```python
-class FakeMailer:
-    def __init__(self) -> None:
-        self.inviate: list[str] = []
-
-    def send(self, message: Message) -> None:
-        self.inviate.append(message.to)
+from remige.modules.mail import FakeMailer
 
 
 def test_benvenuto_manda_la_mail() -> None:
-    mailer = FakeMailer()
+    mailer = FakeMailer()  # un Mailer che tiene le email invece di inviarle
     Benvenuto(mailer).invia("ada@example.com", "Ada")   # niente Application
-    assert mailer.inviate == ["ada@example.com"]
+    mailer.assert_sent(to="ada@example.com", subject="Benvenuta!")
 ```
 
 Va bene per la logica di un servizio. Quando entrano in gioco scope, transazioni o molte
@@ -88,7 +83,7 @@ def test_registrazione_manda_la_mail(app: Application) -> None:
 
 | Modulo | Per i test | Cosa controlli |
 |---|---|---|
-| Mail | `FakeMailer` | `sent`, `sent_to(indirizzo)` |
+| Mail | `FakeMailer` | `sent`, `queued`, `sent_to(indirizzo)`, `assert_sent(...)`, `assert_queued(...)` ([dettagli](../digging-deeper/mail.md#nei-test)) |
 | Storage | `MemoryStorage`, o `STORAGE_DRIVER=memory` | `get_text(...)`, `files(...)` |
 | Cache | `MemoryCache(clock=...)`; `DatabaseCache` su SQLite per `add` e lucchetti tra processi | il tempo che passa, senza aspettare ([dettagli](../digging-deeper/cache.md#nei-test)) |
 | Log | `app.override(logging.Logger, logging.getLogger("test"))` + `caplog` | le righe scritte ([dettagli](../digging-deeper/logging.md#nei-test)) |

@@ -51,6 +51,17 @@ class Job:
         """Chiamato quando tutti i tentativi sono falliti. Ridefiniscilo (anche ``async def``) per reagire."""
         return None
 
+    def should_retry(self, error: BaseException) -> bool:
+        """``False`` per un errore che riprovare non risolve: il job fallisce subito, senza altri tentativi.
+
+        Di default ogni errore si riprova (finché restano ``tries``). Ridefiniscilo, per esempio,
+        per non insistere con un dato sbagliato::
+
+            def should_retry(self, error: BaseException) -> bool:
+                return not isinstance(error, ValueError)
+        """
+        return True
+
     # -- usati dalla coda e dal worker ------------------------------------------------------
 
     def max_tries(self) -> int:

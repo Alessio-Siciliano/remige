@@ -82,7 +82,8 @@ Un `LOG_LEVEL` sbagliato ferma l'avvio:
 
 ## Chi altro scrive nel log
 
-- `LogMailer` (con `MAIL_DRIVER=log`) scrive le email nel log dell'applicazione.
+- `LogTransport` (con `MAIL_DRIVER=log`) scrive le email nel log dell'applicazione, e il `Mailer` vi
+  segnala i destinatari rifiutati dal server.
 - Gli errori di chiusura delle risorse a fine scope vanno nel logger `remige`.
 
 ## Errori con il traceback

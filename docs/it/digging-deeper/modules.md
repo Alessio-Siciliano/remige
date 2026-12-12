@@ -18,7 +18,7 @@ Ogni modulo ha:
 | Modulo | Chiedi nel costruttore | Implementazioni | Guida |
 |---|---|---|---|
 | `remige.modules.database` | `Connection`, `AsyncConnection` | SQLite, PostgreSQL (`DATABASE_URL`) | [Connessioni e query](../database/getting-started.md) |
-| `remige.modules.mail` | `Mailer` | `SmtpMailer`, `LogMailer`, `FakeMailer` | [Mail](mail.md) |
+| `remige.modules.mail` | `Mailer` | trasporti `SmtpTransport`, `LogTransport`, `FileTransport`, `FailoverTransport`; `FakeMailer` | [Mail](mail.md) |
 | `remige.modules.storage` | `Storage` | `LocalStorage`, `MemoryStorage` | [Storage](storage.md) |
 | `remige.modules.archive` | `ZipArchiver` | zip nello storage | [Storage](storage.md#archivi-zip) |
 | `remige.modules.cache` | `Cache` | `MemoryCache`, `DatabaseCache` | [Cache](cache.md) |
@@ -150,7 +150,7 @@ traceback.
 
 Alcuni moduli invece **si adattano** a quelli accesi, senza errori: `remige health` controlla
 solo i moduli attivi; lo scheduler senza database funziona ma non ricorda niente tra un giro e
-l'altro; `LogMailer` scrive nel logger dell'applicazione se c'è `LogProvider`, altrimenti nel
+l'altro; `LogTransport` (con `MAIL_DRIVER=log`) scrive nel logger dell'applicazione se c'è `LogProvider`, altrimenti nel
 logger `remige.mail`.
 
 ### Fuori da un progetto
@@ -228,7 +228,7 @@ class ExportUtenti:
                 to=destinatario,
                 subject="Export utenti",
                 text=f"In allegato l'export di {len(utenti)} utenti.",
-                attachments=[Attachment("utenti.zip", self.storage.get(zip_path), "application/zip")],
+                attachments=[Attachment.from_storage(zip_path)],  # letto dallo Storage all'invio
             )
         )
 
@@ -247,6 +247,7 @@ config = Config(
         "DATABASE_URL": "sqlite:///:memory:",
         "STORAGE_DRIVER": "memory",
         "MAIL_DRIVER": "log",   # l'email finisce nel log invece di partire
+        "MAIL_FROM": "Esempio <noreply@example.com>",
     }
 )
 # i moduli che usa: database, storage (anche per lo zip), mail, cache e log
@@ -264,7 +265,13 @@ app.shutdown()
 
 ```text
 2026-12-11 09:00:00,000 INFO     esempio: Esportati 3 utenti in export/utenti.csv
-2026-12-11 09:00:00,001 INFO     esempio: Email (non inviata, MAIL_DRIVER=log) a capo@example.com — oggetto: Export utenti
+2026-12-11 09:00:00,001 INFO     esempio: Email (non inviata, MAIL_DRIVER=log)
+  Da:         Esempio <noreply@example.com>
+  A:          capo@example.com
+  Oggetto:    Export utenti
+  Allegato:   utenti.zip (application/zip, 171 B)
+  Message-ID: <15c4c404110947b99235fcabc22e3e59@example.com>
+
 In allegato l'export di 3 utenti.
 2026-12-11 09:00:00,001 INFO     esempio: Conteggio utenti (dalla cache): 3
 ```

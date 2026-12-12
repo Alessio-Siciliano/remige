@@ -53,9 +53,9 @@ jobs:
           fail_ci_if_error: false
 
   integration:
-    # Test di integrazione: Remige contro un PostgreSQL vero (tests/integration).
+    # Test di integrazione: Remige contro un PostgreSQL e un server SMTP veri (tests/integration).
     # I test unitari qui sopra non usano servizi veri e coprono già il 100% del codice.
-    name: Integrazione con PostgreSQL
+    name: Integrazione con PostgreSQL e SMTP
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -67,8 +67,21 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      mailpit:
+        # un server SMTP per i test: riceve le email e le mostra con un'API (porta 8025)
+        image: axllent/mailpit:v1.35
+        env:
+          MP_SMTP_AUTH_ACCEPT_ANY: "1"
+          MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+          MP_SMTP_TLS_CERT: sans:localhost
+          MP_SMTP_TLS_KEY: sans:localhost
+        ports: ["1025:1025", "8025:8025"]
+        options: >-
+          --health-cmd "/mailpit readyz" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       REMIGE_TEST_POSTGRES_URL: postgresql://postgres:remige@localhost:5432/postgres
+      REMIGE_TEST_MAILPIT_SMTP: localhost:1025
+      REMIGE_TEST_MAILPIT_API: http://localhost:8025
     steps:
       - uses: actions/checkout@v7
 

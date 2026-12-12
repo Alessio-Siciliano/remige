@@ -182,14 +182,21 @@ example, without `MailProvider` the `MAIL_*` settings are neither read nor check
 
 | Setting | Default | What it does |
 |---|---|---|
-| `MAIL_DRIVER` | `log` | `log` writes emails to the log, `smtp` sends them |
+| `MAIL_DRIVER` | `log` | `log` writes emails to the log, `file` saves them as `.eml`, `smtp` sends them, `failover` tries several transports |
+| `MAIL_FROM` | none | the default sender, e.g. `Shop <noreply@shop.com>` |
+| `MAIL_REPLY_TO` | none | where replies go, if the email doesn't say |
+| `MAIL_TO_OVERRIDE` | none | in staging: every email goes only to these addresses |
+| `MAIL_QUEUE` | the default queue | the queue of emails sent with `queue()` |
 | `MAIL_HOST` | required with `smtp` | the SMTP server |
-| `MAIL_PORT` | `587` | the port |
+| `MAIL_PORT` | `587` | the port (`465` with `MAIL_SSL=true`) |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | none | the credentials (without them, no login) |
 | `MAIL_STARTTLS` | `true` | encrypts the connection with STARTTLS |
 | `MAIL_SSL` | `false` | direct SSL connection (usually port 465) |
-| `MAIL_FROM` | none | the default sender |
+| `MAIL_TIMEOUT` | `10` | seconds to wait for the SMTP server |
+| `MAIL_KEEPALIVE` | `0` | seconds to reuse the SMTP connection after a send (e.g. `30` in the worker; see [Mail](../digging-deeper/mail.md#reusing-the-connection-mail_keepalive)) |
 | `MAIL_INSECURE_LOGIN` | `false` | allows logging in without encryption (local servers only) |
+| `MAIL_PATH` | `storage/mail` | the folder of `.eml` files with `MAIL_DRIVER=file` |
+| `MAIL_FAILOVER` | required with `failover` | the transports in order, e.g. `smtp,backup,log` (see [Mail](../digging-deeper/mail.md#failover-a-backup-server)) |
 
 ### Storage
 
@@ -289,12 +296,14 @@ DATABASE_URL=sqlite:///database.sqlite3
 # DB_POOL=true
 # DB_POOL_MAX=10
 
-# Mail: "log" in development, "smtp" in production
+# Mail: "log" or "file" in development, "smtp" in production
 MAIL_DRIVER=log
+MAIL_FROM="Shop <noreply@example.com>"
 # MAIL_HOST=smtp.example.com
+# MAIL_PORT=587
 # MAIL_USERNAME=
 # MAIL_PASSWORD=
-# MAIL_FROM=noreply@example.com
+# MAIL_TO_OVERRIDE=qa@example.com   # in staging
 
 STORAGE_DRIVER=local
 STORAGE_ROOT=storage

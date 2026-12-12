@@ -32,6 +32,7 @@ from remige.modules.queue import (
 from .sample import (
     LOG,
     ContaUtenti,
+    DatoSbagliato,
     FailedRotto,
     Fallisce,
     FallisceAsync,
@@ -288,6 +289,16 @@ def test_tentativi_backoff_e_job_falliti(app: Application) -> None:
     assert falliti[0].name == "Fallisce"
     assert falliti[0].queue == "default"
     assert "RuntimeError: rotto" in falliti[0].exception
+
+
+def test_should_retry_false_fallisce_subito(app: Application) -> None:
+    app.resolve(Queue).push(DatoSbagliato("x"))
+    righe: list[str] = []
+    assert worker(app, Orologio(), righe).run(WorkerOptions(stop_when_empty=True)) == 1
+    assert "FALLITO (" in righe[-1] and "riprovo" not in righe[-1]  # al primo di 3 tentativi
+    assert LOG == ["fallito subito: valore non valido: x"]
+    with app.scope():
+        assert len(coda(app).failed(app.resolve(Connection))) == 1
 
 
 def test_failed_async_e_failed_che_fallisce(app: Application, caplog: pytest.LogCaptureFixture) -> None:

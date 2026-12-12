@@ -16,7 +16,7 @@ MAIL_DRIVER=smtp
 MAIL_HOST=smtp.example.com
 MAIL_USERNAME=noreply@example.com
 MAIL_PASSWORD=...
-MAIL_FROM=noreply@example.com
+MAIL_FROM=Shop <noreply@example.com>
 LOG_LEVEL=WARNING
 LOG_FILE=/var/log/shop/app.log
 STORAGE_ROOT=/srv/shop/storage
@@ -25,7 +25,8 @@ STORAGE_ROOT=/srv/shop/storage
 Make sure that:
 
 - `APP_ENV=production`, so dangerous commands ask for confirmation (see below);
-- `MAIL_DRIVER=smtp`: with `log` emails end up in the log and never leave;
+- `MAIL_DRIVER=smtp`: with `log` emails end up in the log and never leave. After the deploy,
+  `remige mail:test you@example.com` tries a real send;
 - `STORAGE_ROOT` is a folder that survives deployments (a volume, not the code folder);
 - PostgreSQL is installed with the extra: `pip install "remige[postgres]"`.
 
@@ -180,7 +181,7 @@ YAML for GKE, with `preStop` so no requests are lost during deployments, is in
 - [ ] settings from environment variables, no `.env` in the repository
 - [ ] if you use signing or encryption: a production `APP_KEY`, different from the development one, as a secret (`remige key:generate --show`)
 - [ ] `remige migrate --force` on every deployment, before the restart
-- [ ] `MAIL_DRIVER=smtp`, with STARTTLS or SSL
+- [ ] `MAIL_DRIVER=smtp`, with STARTTLS or SSL, a `MAIL_FROM` from a domain with SPF, DKIM and DMARC, and a successful `remige mail:test`
 - [ ] `STORAGE_ROOT` and `LOG_FILE` on a disk that survives deployments
 - [ ] `DB_POOL=true` with PostgreSQL, and `workers × DB_POOL_MAX` below `max_connections`
 - [ ] `database/exports/` and `storage/` kept out of git

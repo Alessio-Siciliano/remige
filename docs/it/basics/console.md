@@ -90,7 +90,7 @@ Nuovi utenti: 42
 $ remige --help
 uso: remige <comando> [argomenti] [opzioni]
 
-Remige 0.1.0a5: i comandi dell'applicazione.
+Remige 0.1.0a6: i comandi dell'applicazione.
 
 opzioni:
   -h, --help            mostra questo aiuto ed esce
@@ -169,6 +169,14 @@ stessa cosa.
 
 Se un comando solleva un errore di Remige (es. configurazione mancante), `remige` stampa
 `Errore: ...` ed esce con codice `1`, senza traceback.
+
+**Alla fine di ogni comando**, anche dopo un errore o un Ctrl+C, `remige` chiude i servizi
+dell'applicazione con `app.shutdown()`: il pool di connessioni del database, la connessione SMTP
+tenuta aperta da [`MAIL_KEEPALIVE`](../digging-deeper/mail.md#riusare-la-connessione-mail_keepalive),
+e ogni tuo `app_singleton` con un metodo `close()`. Per un comando `async` la chiusura avviene
+con `await app.shutdown_async()`, nello stesso event loop del comando: i pool asincroni sono
+legati a lui. `app.console.run([...])`, che si usa nei test, invece non chiude niente: i servizi
+restano pronti per il comando successivo.
 
 ## Codici di uscita
 

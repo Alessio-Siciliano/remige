@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -29,7 +29,7 @@ from .health import Result
 if TYPE_CHECKING:
     from ..cache import Cache
     from ..database import Database
-    from ..mail import SmtpMailer
+    from ..mail import SmtpTransport
     from ..queue.queues import DatabaseQueue
     from ..schedule import Schedule, ScheduleStore
     from ..storage import Storage
@@ -205,28 +205,35 @@ class SchedulerCheck:
 
 
 class MailCheck:
-    """Il server SMTP risponde (si collega e manda ``NOOP``, senza inviare niente)."""
+    """I server SMTP rispondono (si collega e manda ``NOOP``, senza login e senza inviare niente).
 
-    def __init__(self, mailer: SmtpMailer) -> None:
-        self.mailer = mailer
+    Con ``MAIL_DRIVER=failover`` guarda tutti i server SMTP: se ne risponde almeno uno l'invio
+    funziona ancora, quindi è un avviso (``warn``), non un errore.
+    """
+
+    def __init__(self, servers: SmtpTransport | Sequence[SmtpTransport]) -> None:
+        self.servers = [servers] if not isinstance(servers, Sequence) else list(servers)
 
     def check(self) -> Result:
-        import smtplib
-        import ssl
-
-        mailer = self.mailer
-        smtp: smtplib.SMTP
-        if mailer.use_ssl:
-            context = ssl.create_default_context()
-            smtp = smtplib.SMTP_SSL(mailer.host, mailer.port, timeout=mailer.timeout, context=context)
-        else:
-            smtp = smtplib.SMTP(mailer.host, mailer.port, timeout=mailer.timeout)
-        with smtp as connection:
-            code, message = connection.noop()
-        if code != 250:
-            reply = message.decode(errors="replace")
-            return Result.fail(f"{mailer.host}:{mailer.port} risponde {code} {reply}")
-        return Result.ok(f"{mailer.host}:{mailer.port} risponde")
+        answers: list[str] = []
+        down: list[str] = []
+        for server in self.servers:
+            try:
+                code, reply = server.ping()
+            except Exception as exc:  # noqa: BLE001 - con più server, uno giù non ferma gli altri
+                if len(self.servers) == 1:
+                    raise
+                down.append(f"{server.server} non risponde ({exc})")
+                continue
+            if code == 250:
+                answers.append(f"{server.server} risponde")
+            else:
+                down.append(f"{server.server} risponde {code} {reply}")
+        if not down:
+            return Result.ok(", ".join(answers))
+        if not answers:
+            return Result.fail("; ".join(down))
+        return Result.warn("; ".join([*down, *answers]))
 
 
 def _row(row: dict[str, object] | None) -> tuple[int, int | None]:

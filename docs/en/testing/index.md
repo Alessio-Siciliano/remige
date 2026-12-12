@@ -11,18 +11,13 @@ The examples use [pytest](https://docs.pytest.org/), but they apply to any tool.
 The simplest way: build the service by hand.
 
 ```python
-class FakeMailer:
-    def __init__(self) -> None:
-        self.sent: list[str] = []
-
-    def send(self, message: Message) -> None:
-        self.sent.append(message.to)
+from remige.modules.mail import FakeMailer
 
 
 def test_welcome_sends_the_email() -> None:
-    mailer = FakeMailer()
+    mailer = FakeMailer()  # a Mailer that keeps emails instead of sending them
     Welcome(mailer).send("ada@example.com", "Ada")   # no Application
-    assert mailer.sent == ["ada@example.com"]
+    mailer.assert_sent(to="ada@example.com", subject="Welcome!")
 ```
 
 This is fine for a service's logic. When scopes, transactions or many dependencies come into
@@ -89,7 +84,7 @@ def test_sign_up_sends_the_email(app: Application) -> None:
 
 | Module | For tests | What you check |
 |---|---|---|
-| Mail | `FakeMailer` | `sent`, `sent_to(address)` |
+| Mail | `FakeMailer` | `sent`, `queued`, `sent_to(address)`, `assert_sent(...)`, `assert_queued(...)` ([details](../digging-deeper/mail.md#in-tests)) |
 | Storage | `MemoryStorage`, or `STORAGE_DRIVER=memory` | `get_text(...)`, `files(...)` |
 | Cache | `MemoryCache(clock=...)`; `DatabaseCache` on SQLite for `add` and locks across processes | time passing, without waiting ([details](../digging-deeper/cache.md#in-tests)) |
 | Log | `app.override(logging.Logger, logging.getLogger("test"))` + `caplog` | the lines written ([details](../digging-deeper/logging.md#in-tests)) |

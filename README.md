@@ -160,7 +160,7 @@ Details in [Service container](https://alessio-siciliano.github.io/remige/archit
 
 ```python
 app.scoped(DbConnection, open_connection)     # key + factory
-app.singleton(Mailer, SmtpMailer)             # abstract interface -> implementation
+app.singleton(Payments, CardPayments)         # abstract interface -> implementation
 app.singleton(Settings)                       # the class itself, built by the container
 app.instance(Config, loaded_config)           # a ready-made object
 
@@ -178,7 +178,7 @@ provider, then `boot()` on every provider.
 ```python
 class NewsletterProvider(ServiceProvider):
     def register(self) -> None:
-        self.app.singleton(Mailer, SmtpMailer)
+        self.app.singleton(Subscribers, DatabaseSubscribers)
 
     def boot(self) -> None:
         self.app.console.add(SendNewsletterCommand)
@@ -259,7 +259,7 @@ app = Application(providers=[DatabaseProvider, MailProvider])
 | Module | Ask for in the constructor | Implementations (chosen by settings) |
 |---|---|---|
 | `remige.modules.database` | `Connection` | SQL databases: SQLite, PostgreSQL with the `postgres` extra (`DATABASE_URL`) |
-| `remige.modules.mail` | `Mailer` | SMTP, log (`MAIL_DRIVER`); `FakeMailer` for tests |
+| `remige.modules.mail` | `Mailer` | SMTP with failover, log, `.eml` files (`MAIL_DRIVER`): text and HTML, cc/bcc, attachments with the right MIME type, inline images, one-click unsubscribe, queued sending with retries only for temporary errors, `MailSending`/`MailSent` events, `mail:test`; `FakeMailer` for tests |
 | `remige.modules.storage` | `Storage` | disk, memory (`STORAGE_DRIVER`) |
 | `remige.modules.archive` | `ZipArchiver` | zip files in storage, protected against *zip slip* and *zip bombs* |
 | `remige.modules.cache` | `Cache` | in memory or in a database table shared by every pod (`CACHE_DRIVER`, `CACHE_TTL`, `CACHE_TABLE`): `many`, `remember`, atomic `add`/`increment`, locks, async; `cache:table`, `cache:clear`, `cache:prune` |
@@ -575,6 +575,10 @@ with app.override(Mailer, FakeMailer()), app.scope():
 - [x] **Passwords, signing and encryption**: `Hasher` (scrypt), `Signer` (HMAC, with expiry
   and a required `purpose`) from the standard library, `Encrypter` (AES-GCM) with the `crypto`
   extra; `remige key:generate` with key rotation.
+- [x] **Mail for today's email**: text and HTML, cc/bcc, attachments with the right type,
+  inline images, one-click unsubscribe, queued sending that retries only temporary errors,
+  SMTP failover, `remige mail:test`.
+- [ ] **Email templates**: HTML emails from templates (Jinja2) in `resources/mail/`.
 - [ ] **Schema builder dialects** for MySQL/MariaDB, then SQL Server.
 - [ ] **More optional drivers**: Redis for the cache, MySQL, ...
 - [ ] **Async factories**: services created with `await` (e.g. `asyncpg.connect()`).

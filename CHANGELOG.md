@@ -6,6 +6,8 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+## [0.1.0a6] - 2026-12-12
+
 ### Aggiunto
 - **Cache nel database** (`CACHE_DRIVER=database`): `DatabaseCache` salva i valori in una
   tabella (`CACHE_TABLE`, default `cache`) condivisa da tutti i processi e i pod. La tabella si
@@ -24,6 +26,51 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   `remige cache:prune`, da pianificare con `schedule.command("cache:prune").hourly()`.
 - Errori `CacheError` (database o tabella che non rispondono) e `CacheValueError` (un valore che
   non si può salvare, segnalato subito nel `set`).
+- **Modulo mail rifatto** (`remige.modules.mail`, ora un pacchetto), solo con la libreria
+  standard:
+  - `Message` si controlla quando lo crei (`InvalidMessage`, con il messaggio che dice cosa
+    correggere): indirizzi in `to`, `cc`, `bcc`, `reply_to` come testo, lista o `Address`, nomi
+    con accenti, domini internazionali (punycode), un nome con la virgola tra virgolette;
+    oggetto su una riga; intestazioni tue in `headers` (quelle di Remige sono riservate);
+    `unsubscribe` (`List-Unsubscribe` e disiscrizione con un clic, RFC 8058); `tags`;
+    `message_id`. Ogni email ha `Date` e `Message-ID`.
+  - Solo HTML: il testo semplice viene ricavato dall'HTML (`html_to_text`).
+  - Allegati da memoria, da file (`Attachment.from_path`) o dallo Storage
+    (`Attachment.from_storage`, letto all'invio); il tipo si ricava dal nome con una tabella
+    di Remige (`MIME_TYPES`: `fattura.pdf` → `application/pdf`, `note.txt` → `text/plain`,
+    Office, OpenDocument, immagini moderne...) o dai primi byte; `charset=utf-8` per i file di
+    testo, `method=` per gli inviti `.ics`; immagini dentro l'HTML con `Attachment.inline`
+    (`cid:`).
+  - `Mailer` è il servizio, i **trasporti** consegnano: `LogTransport`, `FileTransport`
+    (`MAIL_DRIVER=file`, file `.eml` in `MAIL_PATH`), `SmtpTransport`, `FailoverTransport`
+    (`MAIL_DRIVER=failover`, `MAIL_FAILOVER=smtp,riserva,log`, con `MAIL_<NOME>_HOST`... per
+    gli altri server).
+  - `mailer.queue(email, delay=...)` e `queue_async`: l'email diventa un job `SendMail`, con 3
+    tentativi (dopo 1, 5 e 15 minuti) solo per gli errori temporanei; coda in `MAIL_QUEUE`.
+    `send_many` invia più email con una connessione sola; `send_async` non ferma l'event loop.
+  - `MailError` con `temporary`: gli errori SMTP diventano messaggi chiari (credenziali,
+    mittente, destinatari rifiutati, TLS, porta sbagliata, timeout) con l'impostazione da
+    controllare. I destinatari rifiutati mentre altri sono accettati finiscono nel log.
+  - Eventi `MailSending` (cambiare o fermare l'email) e `MailSent` (con i destinatari
+    rifiutati), con `EventsProvider`.
+  - `MAIL_REPLY_TO`, `MAIL_TO_OVERRIDE` (in staging tutte le email a questi indirizzi, gli
+    originali in `X-Remige-Original-To`/`-Cc`), `MAIL_TIMEOUT`.
+  - `MAIL_KEEPALIVE`: la connessione SMTP resta aperta per quei secondi dopo un invio e la
+    riusa l'email successiva (utile nel worker della coda); prima di riusarla manda `NOOP`,
+    così una connessione chiusa dal server si riapre senza inviare due volte. Si riapre
+    dopo 100 email e dopo un errore; `app.shutdown()` la chiude (`Mailer.close()`).
+    Con il failover `send_many` usa una connessione per server.
+  - Comando `remige mail:test INDIRIZZO [--subject]`.
+  - `FakeMailer` prepara le email come il `Mailer` vero e ha `queued`, `assert_sent`,
+    `assert_queued`, `assert_nothing_sent`, `assert_nothing_queued`.
+  - `HEALTH_MAIL=true` controlla anche i server SMTP del failover (`warn` se ne risponde solo
+    una parte).
+  - La guida spiega anche le API HTTP dei provider (vantaggi, limiti e come scrivere un
+    trasporto proprio), SPF, DKIM, DMARC e i requisiti di Gmail e Yahoo.
+- **`Job.should_retry(errore)`**: un job può dire che un errore non merita altri tentativi;
+  il worker lo manda subito tra i falliti.
+- I test di integrazione inviano email vere a [Mailpit](https://mailpit.axllent.org/), anche
+  nella CI.
 
 ### Modificato
 - **Rompe la compatibilità: nessun modulo è più attivo di default.** `DEFAULT_PROVIDERS` non
@@ -57,6 +104,18 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   un client, un `set`) dà `CacheValueError` invece di essere tenuto così com'è.
 - `cache_from_config(config, app)` riceve anche l'applicazione; il modulo `remige.modules.cache`
   è ora un pacchetto (gli import pubblici non cambiano).
+- **Il comando `remige` chiude i servizi alla fine** (`app.shutdown()`), anche dopo un errore
+  o un Ctrl+C: il pool del database, la connessione SMTP, i tuoi `app_singleton` con
+  `close()`. Per i comandi `async` con `await app.shutdown_async()` nel loop del comando.
+  `app.console.run()` non chiude niente.
+- **Rompe la compatibilità, mail:** `SmtpMailer` e `LogMailer` diventano i trasporti
+  `SmtpTransport` e `LogTransport`; `Mailer` non è più un'interfaccia astratta ma il servizio
+  (`Mailer(transport, sender=..., app=...)`): un servizio di invio tuo implementa `Transport`.
+  `mailer_from_config(config, app)` riceve l'applicazione. `Message.text` non è più
+  obbligatorio (basta `html`), gli indirizzi diventano `Address` (`message.to` è una tupla) e
+  il tipo di un allegato senza `mimetype` si ricava dal nome invece di essere
+  `application/octet-stream`. `send()` restituisce l'email inviata. Il codice che chiede
+  `Mailer` e chiama `send(Message(...))` non cambia.
 - L'interfaccia `Cache` per un driver tuo: si implementano le operazioni di base (`_read`,
   `_write`, `_add`, `_increment`, `_delete`, `_clear`, `_prune`) invece di `get`/`set`/
   `delete`/`clear`.

@@ -42,8 +42,8 @@ class Worker:
 
     - riuscito: il job esce dalla coda;
     - fallito con tentativi rimasti: torna in coda, dopo il ``backoff`` del job;
-    - fallito all'ultimo tentativo (o illeggibile): passa in ``failed_jobs`` e il worker
-      chiama ``job.failed(errore)``.
+    - fallito all'ultimo tentativo, con un errore che ``job.should_retry()`` dice di non
+      riprovare, o illeggibile: passa in ``failed_jobs`` e il worker chiama ``job.failed(errore)``.
 
     Un errore in un job non ferma il worker: viene scritto nel log e si passa al prossimo.
     """
@@ -120,7 +120,7 @@ class Worker:
             self._execute(job)
         except Exception as exc:  # noqa: BLE001 - un job fallito non ferma il worker
             elapsed = self._elapsed(start)
-            if reserved.attempts < job.max_tries():
+            if reserved.attempts < job.max_tries() and job.should_retry(exc):
                 delay = job.retry_delay(reserved.attempts)
                 self._line(name, f"FALLITO, riprovo tra {delay} s ({elapsed})")
                 logger.warning("Job %s fallito (tentativo %s): %s", name, reserved.attempts, exc)

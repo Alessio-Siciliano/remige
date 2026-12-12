@@ -66,7 +66,7 @@ def health_from_app(app: Application, config: Config) -> Health:
 def _builtin_checks(app: Application, config: Config, health: Health) -> None:
     from ..cache import Cache
     from ..database import Database
-    from ..mail import Mailer, SmtpMailer
+    from ..mail import Mailer, smtp_transports
     from ..queue import Queue
     from ..queue.queues import DatabaseQueue
     from ..schedule import Scheduler
@@ -92,9 +92,9 @@ def _builtin_checks(app: Application, config: Config, health: Health) -> None:
             check = SchedulerCheck(scheduler.schedule, scheduler.store, max_delay, scheduler.clock)
             health.check("scheduler", check.check)
     if config.get_bool("HEALTH_MAIL", False) and registered(Mailer):
-        mailer = app.resolve(Mailer)
-        if isinstance(mailer, SmtpMailer):
-            health.check("mail", MailCheck(mailer).check)
+        servers = smtp_transports(app.resolve(Mailer).transport)
+        if servers:
+            health.check("mail", MailCheck(servers).check)
 
 
 def health_of(app: Application) -> Health:

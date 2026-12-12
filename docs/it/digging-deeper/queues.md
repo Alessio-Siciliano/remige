@@ -323,6 +323,30 @@ class ChiamaApiPartner(Job):
 il posto per avvisare qualcuno, o segnare l'ordine. Può essere `async def`. Il job finisce poi
 tra i [job falliti](#6-job-falliti).
 
+**Non tutti gli errori meritano un altro tentativo.** Un server che non risponde può tornare tra
+un minuto; un dato sbagliato sarà sbagliato anche tra un'ora. `should_retry(errore)` lo decide:
+se restituisce `False` il job non viene riprovato, anche se ha ancora tentativi, e va subito a
+`failed()` e tra i job falliti. Di default restituisce sempre `True`.
+
+```python
+@dataclass
+class ChiamaApiPartner(Job):
+    ordine_id: int
+
+    tries = 5
+    backoff = [10, 60, 300]
+
+    def handle(self, client: ClientPartner) -> None:
+        client.notifica(self.ordine_id)
+
+    def should_retry(self, errore: BaseException) -> bool:
+        # 4xx: la richiesta è sbagliata, riprovare non serve; rete e 5xx: forse tra poco va
+        return not (isinstance(errore, ErrorePartner) and 400 <= errore.status < 500)
+```
+
+Il job delle email in coda (`SendMail`, di `mailer.queue()`) lo usa così: riprova un server giù,
+non un indirizzo inesistente (vedi [Mail](mail.md#gli-errori)).
+
 ## 5. Il worker: `queue:work`
 
 ```text

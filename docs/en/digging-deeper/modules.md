@@ -19,7 +19,7 @@ Every module has:
 | Module | Ask for in the constructor | Implementations | Guide |
 |---|---|---|---|
 | `remige.modules.database` | `Connection`, `AsyncConnection` | SQLite, PostgreSQL (`DATABASE_URL`) | [Connections and queries](../database/getting-started.md) |
-| `remige.modules.mail` | `Mailer` | `SmtpMailer`, `LogMailer`, `FakeMailer` | [Mail](mail.md) |
+| `remige.modules.mail` | `Mailer` | transports `SmtpTransport`, `LogTransport`, `FileTransport`, `FailoverTransport`; `FakeMailer` | [Mail](mail.md) |
 | `remige.modules.storage` | `Storage` | `LocalStorage`, `MemoryStorage` | [Storage](storage.md) |
 | `remige.modules.archive` | `ZipArchiver` | zip files in the storage | [Storage](storage.md#zip-archives) |
 | `remige.modules.cache` | `Cache` | `MemoryCache`, `DatabaseCache` | [Cache](cache.md) |
@@ -151,7 +151,7 @@ Configuration errors are `ConfigError`s: `remige` shows them as messages, withou
 
 Some modules instead **adapt** to the ones that are on, without errors: `remige health` checks
 only the modules that are on; the scheduler without a database works but remembers nothing
-between runs; `LogMailer` writes to the application logger if `LogProvider` is there, otherwise
+between runs; `LogTransport` (with `MAIL_DRIVER=log`) writes to the application logger if `LogProvider` is there, otherwise
 to the `remige.mail` logger.
 
 ### Outside a project
@@ -229,7 +229,7 @@ class UsersExport:
                 to=recipient,
                 subject="Users export",
                 text=f"Attached is the export of {len(users)} users.",
-                attachments=[Attachment("users.zip", self.storage.get(zip_path), "application/zip")],
+                attachments=[Attachment.from_storage(zip_path)],  # read from Storage when sending
             )
         )
 
@@ -248,6 +248,7 @@ config = Config(
         "DATABASE_URL": "sqlite:///:memory:",
         "STORAGE_DRIVER": "memory",
         "MAIL_DRIVER": "log",   # the email ends up in the log instead of being sent
+        "MAIL_FROM": "Example <noreply@example.com>",
     }
 )
 # the modules it uses: database, storage (for the zip too), mail, cache and logging
@@ -265,7 +266,13 @@ app.shutdown()
 
 ```text
 2026-12-11 09:00:00,000 INFO     example: Exported 3 users to export/users.csv
-2026-12-11 09:00:00,001 INFO     example: Email (non inviata, MAIL_DRIVER=log) a boss@example.com — oggetto: Users export
+2026-12-11 09:00:00,001 INFO     example: Email (non inviata, MAIL_DRIVER=log)
+  Da:         Example <noreply@example.com>
+  A:          boss@example.com
+  Oggetto:    Users export
+  Allegato:   users.zip (application/zip, 169 B)
+  Message-ID: <711ab21f603e41fc9029e0a2e5ae432a@example.com>
+
 Attached is the export of 3 users.
 2026-12-11 09:00:00,001 INFO     example: User count (from the cache): 3
 ```

@@ -64,6 +64,23 @@ class Fallisce(Job):
 
 
 @dataclass
+class DatoSbagliato(Job):
+    """Riprovare non serve: should_retry() lo dice al worker."""
+
+    valore: str
+    tries = 3
+
+    def handle(self) -> None:
+        raise ValueError(f"valore non valido: {self.valore}")
+
+    def should_retry(self, error: BaseException) -> bool:
+        return not isinstance(error, ValueError)
+
+    def failed(self, error: BaseException) -> None:
+        LOG.append(f"fallito subito: {error}")
+
+
+@dataclass
 class FallisceAsync(Job):
     async def handle(self) -> None:
         raise RuntimeError("async rotto")

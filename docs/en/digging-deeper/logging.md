@@ -82,7 +82,8 @@ A wrong `LOG_LEVEL` stops startup:
 
 ## Who else writes to the log
 
-- `LogMailer` (with `MAIL_DRIVER=log`) writes emails to the application log.
+- `LogTransport` (with `MAIL_DRIVER=log`) writes emails to the application log, and the `Mailer`
+  reports there the recipients refused by the server.
 - Errors when closing resources at the end of a scope go to the `remige` logger.
 
 ## Errors with the traceback

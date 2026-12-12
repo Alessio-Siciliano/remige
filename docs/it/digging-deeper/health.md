@@ -120,7 +120,7 @@ Remige registra da solo i controlli dei moduli che usi. Non devi scrivere niente
 | `cache` | c'è `CacheProvider` | no | salva, rilegge e cancella una chiave |
 | `queue` | `QUEUE_DRIVER=database` | no, solo avvisi | job in ritardo, job bloccati a metà, job falliti |
 | `scheduler` | ci sono il database e delle attività | no, solo avvisi | ogni attività è partita quando doveva, e l'ultima volta è andata bene |
-| `mail` | `MAIL_DRIVER=smtp` e `HEALTH_MAIL=true` | no | il server SMTP risponde |
+| `mail` | `MAIL_DRIVER=smtp` o `failover`, e `HEALTH_MAIL=true` | no | il server SMTP risponde |
 
 I controlli girano **tutti insieme**, ognuno nel suo thread: il totale dura quanto il più
 lento, non la somma. Ognuno ha un tempo massimo (`HEALTH_TIMEOUT`, 5 secondi): uno che non
@@ -204,6 +204,12 @@ non lo vede un altro container. In quel caso `remige health` semplicemente non m
 
 Solo se lo chiedi, con `HEALTH_MAIL=true`, e con `MAIL_DRIVER=smtp`. Si collega al server SMTP
 e manda `NOOP` (il "ci sei?" del protocollo), senza inviare niente e senza fare login.
+
+Con `MAIL_DRIVER=failover` controlla tutti i server SMTP di `MAIL_FAILOVER`: se rispondono tutti
+è `ok`, se ne risponde almeno uno è `warn` (le email partono, ma dalla riserva), se non risponde
+nessuno è `fail`. Il messaggio dice quale non risponde:
+`riserva.example.com:587 non risponde (...); smtp.example.com:587 risponde`. Per provare un invio vero, con login, c'è
+[`remige mail:test`](mail.md#controllare-linvio-remige-mailtest).
 
 È spento di default perché molti server SMTP esterni limitano le connessioni: una sonda ogni
 10 secondi da ogni pod può bastare a farti bloccare.
