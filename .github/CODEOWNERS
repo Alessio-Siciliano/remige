@@ -1,0 +1,4 @@
+# Chi rivede le pull request: GitHub lo aggiunge da solo come revisore a ogni PR che tocca i
+# file indicati (qui tutti), comprese quelle di Dependabot. Non lo aggiunge alle PR che apre lui
+# stesso: su GitHub nessuno può rivedere le proprie.
+*   @Alessio-Siciliano
