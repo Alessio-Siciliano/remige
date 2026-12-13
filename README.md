@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/Alessio-Siciliano/remige/actions/workflows/ci.yml"><img src="https://github.com/Alessio-Siciliano/remige/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/Alessio-Siciliano/remige"><img src="https://api.scorecard.dev/projects/github.com/Alessio-Siciliano/remige/badge" alt="OpenSSF Scorecard"></a>
   <a href="https://codecov.io/gh/Alessio-Siciliano/remige"><img src="https://codecov.io/gh/Alessio-Siciliano/remige/graph/badge.svg" alt="Coverage"></a>
   <a href="https://pypi.org/project/remige/"><img src="https://img.shields.io/pypi/v/remige?label=PyPI" alt="PyPI"></a>
   <a href="https://pypi.org/project/remige/"><img src="https://img.shields.io/pypi/pyversions/remige?label=Python" alt="Python versions"></a>
