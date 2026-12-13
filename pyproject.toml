@@ -12,13 +12,23 @@ license = "MIT"
 authors = [{ name = "Alessio Siciliano" }]
 keywords = [
     "framework",
+    "object-oriented",
     "dependency-injection",
-    "di",
-    "autowiring",
-    "contextvars",
-    "scoped",
     "ioc-container",
+    "autowiring",
+    "database",
+    "query-builder",
+    "migrations",
     "postgresql",
+    "job-queue",
+    "task-scheduler",
+    "cache",
+    "logging",
+    "email",
+    "file-storage",
+    "cli",
+    "fastapi",
+    "health-check",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -40,6 +50,7 @@ remige = "remige.console:main"
 
 [project.urls]
 Homepage = "https://github.com/Alessio-Siciliano/remige"
+Documentation = "https://alessio-siciliano.github.io/remige/"
 Repository = "https://github.com/Alessio-Siciliano/remige"
 Issues = "https://github.com/Alessio-Siciliano/remige/issues"
 Changelog = "https://github.com/Alessio-Siciliano/remige/blob/main/CHANGELOG.md"

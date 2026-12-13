@@ -82,7 +82,8 @@ def test_il_changelog_vero_ha_le_note_della_versione_corrente() -> None:
     notes = release_notes.release_notes(
         release_notes.CHANGELOG.read_text(encoding="utf-8"), f"v{__version__}"
     )
-    assert notes.startswith("### ")
+    body = notes.split("**CHANGELOG completo**")[0].strip()
+    assert body, "la sezione della versione corrente nel CHANGELOG è vuota"
 
 
 def _esegui(*args: str) -> subprocess.CompletedProcess[str]:

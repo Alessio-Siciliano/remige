@@ -6,10 +6,23 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+## [0.1.0a7] - 2026-12-13
+
+Nessuna modifica al codice di Remige: questa versione cambia solo come il pacchetto viene
+costruito, firmato e descritto.
+
 ### Aggiunto
 - Wheel e sdist hanno un'attestazione di provenienza firmata con Sigstore anche sulla release
   di GitHub, allegata come `remige-<versione>.sigstore.json`; come verificarla è in
   `SECURITY.md` ([#9](https://github.com/Alessio-Siciliano/remige/issues/9)).
+- Su PyPI: il link alla documentazione e parole chiave che descrivono tutti i moduli, non solo
+  il container.
+
+### Modificato
+- Il pacchetto si costruisce con versioni esatte e verificate con hash di `hatchling` e `twine`,
+  fissate in `uv.lock`, come tutto quello che installa la CI
+  ([#8](https://github.com/Alessio-Siciliano/remige/issues/8)).
+- Le note della release su GitHub sono la sezione del CHANGELOG di quella versione.
 
 ## [0.1.0a6] - 2026-12-12
 
