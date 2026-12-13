@@ -46,12 +46,29 @@ GitHub non trasforma `#12` in un link.
 
 ## Ambiente di sviluppo
 
+Serve [uv](https://docs.astral.sh/uv/). Il file `uv.lock` fissa la versione esatta, con
+hash, di tutto quello che serve per sviluppare: in locale hai gli stessi pacchetti della CI.
+
 ```bash
 git clone https://github.com/Alessio-Siciliano/remige.git
 cd remige
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+uv sync --all-extras         # crea .venv: Remige, gli extra, gli strumenti di sviluppo e MkDocs
+source .venv/bin/activate    # oppure, senza attivarlo: uv run pytest, uv run ruff check ...
 ```
+
+### Le dipendenze e `uv.lock`
+
+`uv.lock` si committa. Le dipendenze di Remige in `pyproject.toml` restano intervalli
+(`cryptography>=42`): chi installa `remige` da PyPI non usa il lock. Il lock serve alla CI e a
+chi sviluppa, ed è quello che la CI installa, verificando gli hash.
+
+- Hai cambiato le dipendenze in `pyproject.toml`? Lancia `uv lock` e committa anche `uv.lock`:
+  la CI usa `uv sync --locked`, e si ferma se il lock non corrisponde.
+- Gli aggiornamenti li propone Dependabot ogni settimana, con una PR. A mano:
+  `uv lock --upgrade-package pytest` (uno) o `uv lock --upgrade` (tutti).
+- La CI usa uv 0.13.12, scritto in `.github/actions/setup/action.yml`: Dependabot non lo
+  aggiorna, va cambiato a mano (con una versione che `setup-uv` conosce, vedi
+  `require-checksums`).
 
 ## Eseguire i test
 
@@ -95,7 +112,6 @@ docker run -d --rm --name remige-mailpit -p 1025:1025 -p 8025:8025 \
     -e MP_SMTP_AUTH_ACCEPT_ANY=1 -e MP_SMTP_AUTH_ALLOW_INSECURE=1 \
     -e MP_SMTP_TLS_CERT=sans:localhost -e MP_SMTP_TLS_KEY=sans:localhost \
     axllent/mailpit:v1.35
-pip install -e ".[dev,postgres]"
 REMIGE_TEST_POSTGRES_URL=postgresql://postgres:remige@localhost:55432/postgres \
 REMIGE_TEST_MAILPIT_SMTP=localhost:1025 REMIGE_TEST_MAILPIT_API=http://localhost:8025 \
     pytest -m integration tests/integration
@@ -107,7 +123,6 @@ La documentazione è un sito ([MkDocs](https://www.mkdocs.org/) con il tema Mate
 italiano e in inglese: le pagine sono in `docs/it/` e `docs/en/`, con gli stessi nomi di file.
 
 ```bash
-pip install -e ".[docs]"
 mkdocs serve                 # bozza su http://127.0.0.1:8000, si aggiorna a ogni modifica
 mkdocs build --strict        # come la CI: si ferma su link e ancore rotti
 pytest tests/test_docs.py    # gli esempi di codice della documentazione
@@ -150,6 +165,11 @@ Il workflow `.github/workflows/release.yml` rilancia i test, controlla che il ta
 `__version__` e che il CHANGELOG abbia la sezione della versione, costruisce il pacchetto, lo
 pubblica su PyPI e crea la release su GitHub, con il testo di quella sezione e i pacchetti
 allegati. Se il tag o il CHANGELOG non tornano, si ferma prima di pubblicare.
+
+Wheel e sdist ricevono un'attestazione di provenienza firmata con Sigstore: su PyPI dal
+Trusted Publishing, su GitHub da `actions/attest-build-provenance`, che la salva nel
+repository e la allega alla release come `remige-<versione>.sigstore.json`. Come verificarla è
+in [SECURITY.md](https://github.com/Alessio-Siciliano/remige/blob/main/SECURITY.md).
 
 Le note si possono vedere prima di creare il tag:
 

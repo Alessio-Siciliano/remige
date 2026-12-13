@@ -6,6 +6,11 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+### Aggiunto
+- Wheel e sdist hanno un'attestazione di provenienza firmata con Sigstore anche sulla release
+  di GitHub, allegata come `remige-<versione>.sigstore.json`; come verificarla è in
+  `SECURITY.md` ([#9](https://github.com/Alessio-Siciliano/remige/issues/9)).
+
 ## [0.1.0a6] - 2026-12-12
 
 ### Aggiunto

@@ -1,16 +1,20 @@
-# Aggiorna ogni settimana le GitHub Actions usate nei workflow.
+# Aggiorna ogni settimana le GitHub Actions e le dipendenze Python fissate in uv.lock.
 #
 # Nei workflow ogni Action è fissata al commit esatto (uses: owner/action@<sha> # vX.Y.Z): un'etichetta
 # come @v7 può essere spostata da chi controlla quel repository, un commit no. Dependabot aggiorna
 # sia il commit sia il commento con la versione.
 #
-# Gli avvisi e le correzioni per le dipendenze Python vulnerabili (gli extra: psycopg,
-# cryptography...) non hanno bisogno di configurazione qui: sono "Dependabot alerts" e
-# "Dependabot security updates" nelle impostazioni del repository.
+# uv.lock fissa con hash tutto quello che installa la CI (strumenti di sviluppo, MkDocs, gli
+# extra, hatchling e twine del rilascio). Per chi installa remige non cambia nulla: le sue
+# dipendenze in pyproject.toml restano intervalli, e Dependabot non li tocca (lockfile-only).
+#
+# Gli avvisi e le correzioni per le dipendenze vulnerabili non hanno bisogno di configurazione
+# qui: sono "Dependabot alerts" e "Dependabot security updates" nelle impostazioni del repository.
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    # i workflow e l'azione locale che prepara Python e uv
+    directories: ["/", "/.github/actions/setup"]
     schedule:
       interval: weekly
     groups:
@@ -18,5 +22,16 @@ updates:
       # PR a settimana: cambiano poco e la CI le prova tutte. Le versioni maggiori (v7 → v8)
       # possono rompere qualcosa: restano fuori dal gruppo, una PR per Action, da provare e
       # unire una alla volta.
+      minori-e-correzioni:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    # solo uv.lock: gli intervalli di versione in pyproject.toml li decide chi scrive Remige
+    versioning-strategy: lockfile-only
+    groups:
+      # stesse regole delle Action: minori e correzioni insieme, le maggiori una per pacchetto
       minori-e-correzioni:
         update-types: ["minor", "patch"]

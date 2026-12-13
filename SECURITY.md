@@ -27,6 +27,28 @@ Indica, se puoi:
 Riceverai una prima risposta entro 7 giorni. Una volta pubblicata la correzione, la
 vulnerabilità viene resa pubblica in un advisory su GitHub, con il tuo nome se lo desideri.
 
+## Verificare un pacchetto
+
+Dalla versione 0.1.0a7 wheel e sdist hanno un'**attestazione di provenienza** firmata con
+Sigstore: dimostra che il file è stato costruito dal workflow di rilascio di questo repository,
+partendo da un commit preciso, e non modificato dopo. Sono gli stessi file su PyPI e sulla
+release di GitHub, quindi la verifica vale per entrambi:
+
+```bash
+pip download remige==0.1.0a7 --no-deps -d pacchetti/
+gh attestation verify pacchetti/remige-0.1.0a7-py3-none-any.whl --repo Alessio-Siciliano/remige
+```
+
+Oppure con il file `remige-<versione>.sigstore.json` allegato alla release, invece
+dell'attestazione salvata su GitHub:
+
+```bash
+gh attestation verify remige-0.1.0a7-py3-none-any.whl --repo Alessio-Siciliano/remige \
+    --bundle remige-0.1.0a7.sigstore.json
+```
+
+Su PyPI le attestazioni sono anche nella pagina di ogni file ("Provenance").
+
 ## Cosa rientra
 
 Sono particolarmente importanti le protezioni dei moduli inclusi:
