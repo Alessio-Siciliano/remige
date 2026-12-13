@@ -34,12 +34,12 @@ jobs:
       - name: Lint (ruff)
         run: |
           ruff check .
-          ruff format --check src tests
+          ruff format --check src tests .github/scripts
 
       - name: Tipi (mypy strict)
         run: |
           mypy
-          mypy --strict tests
+          mypy --strict tests .github/scripts
 
       - name: Test con copertura (pytest), compresi gli esempi della documentazione
         run: pytest --cov --cov-report=xml --cov-report=term

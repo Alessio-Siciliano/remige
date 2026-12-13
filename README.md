@@ -13,6 +13,8 @@
   <a href="https://codecov.io/gh/Alessio-Siciliano/remige"><img src="https://codecov.io/gh/Alessio-Siciliano/remige/graph/badge.svg" alt="Coverage"></a>
   <a href="https://pypi.org/project/remige/"><img src="https://img.shields.io/pypi/v/remige?label=PyPI" alt="PyPI"></a>
   <a href="https://pypi.org/project/remige/"><img src="https://img.shields.io/pypi/pyversions/remige?label=Python" alt="Python versions"></a>
+  <a href="https://pypi.org/project/remige/"><img src="https://img.shields.io/pypi/status/remige?label=Status" alt="Development status"></a>
+  <a href="https://alessio-siciliano.github.io/remige/"><img src="https://img.shields.io/badge/docs-English%20%7C%20Italiano-blue" alt="Documentation"></a>
   <a href="https://github.com/Alessio-Siciliano/remige/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Alessio-Siciliano/remige?label=License" alt="License"></a>
   <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff"></a>
   <a href="https://mypy-lang.org/"><img src="https://www.mypy-lang.org/static/mypy_badge.svg" alt="Checked with mypy"></a>

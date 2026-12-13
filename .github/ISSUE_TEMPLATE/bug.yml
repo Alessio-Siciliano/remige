@@ -1,56 +1,56 @@
-name: 🐛 Segnala un bug
-description: Qualcosa non funziona come descritto nella documentazione.
+name: 🐛 Bug report
+description: Something doesn't work the way the documentation says it should.
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Grazie per la segnalazione! Se si tratta di una **vulnerabilità di sicurezza**,
-        non aprire una issue: segui le istruzioni in SECURITY.md.
+        Thanks for reporting! If this is a **security vulnerability**, please don't open an issue:
+        follow the instructions in [SECURITY.md](https://github.com/Alessio-Siciliano/remige/blob/main/SECURITY.md).
 
   - type: textarea
-    id: cosa-succede
+    id: what-happens
     attributes:
-      label: Cosa succede
-      description: Descrivi il problema e, se c'è, incolla l'errore completo (traceback).
+      label: What happens
+      description: Describe the problem and, if there is one, paste the full error (traceback).
       render: text
     validations:
       required: true
 
   - type: textarea
-    id: atteso
+    id: expected
     attributes:
-      label: Cosa ti aspettavi
+      label: What you expected
     validations:
       required: true
 
   - type: textarea
-    id: riproduzione
+    id: reproduction
     attributes:
-      label: Come riprodurlo
-      description: Lo script più piccolo possibile che mostra il problema.
+      label: How to reproduce it
+      description: The smallest possible script that shows the problem.
       render: python
       placeholder: |
-        from remige import Application
+        from remige import Application, Config, MailProvider
 
-        app = Application()
+        app = Application(providers=[MailProvider], config=Config({...}))
         ...
     validations:
       required: true
 
   - type: input
-    id: versione-remige
+    id: remige-version
     attributes:
-      label: Versione di Remige
-      description: "Si legge con: python -c \"import remige; print(remige.__version__)\""
-      placeholder: 0.1.0
+      label: Remige version
+      description: 'Run: remige --version (or python -c "import remige; print(remige.__version__)")'
+      placeholder: 0.1.0a6
     validations:
       required: true
 
   - type: input
-    id: versione-python
+    id: python-version
     attributes:
-      label: Versione di Python e sistema operativo
+      label: Python version and operating system
       placeholder: Python 3.12.13, Ubuntu 24.04
     validations:
       required: true
@@ -58,19 +58,25 @@ body:
   - type: dropdown
     id: area
     attributes:
-      label: Parte coinvolta
+      label: Affected area
       options:
-        - Container, scope, autowiring
-        - Provider e Application
-        - "@transactional"
-        - Console (comandi)
-        - ASGI / FastAPI
-        - Config
-        - Database
+        - Container, scopes, autowiring
+        - Application and providers
+        - Config and .env
+        - Console and the remige command
+        - remige new (project scaffold)
+        - ASGI / FastAPI integration
+        - Database, migrations, query builder
         - Mail
-        - Storage o archivi zip
-        - Cache o log
-        - Documentazione
-        - Non lo so
+        - Storage and zip archives
+        - Cache
+        - Log
+        - Events
+        - Queue and jobs
+        - Scheduler
+        - Security (hashing, signing, encryption)
+        - Health checks
+        - Documentation
+        - I don't know
     validations:
       required: true

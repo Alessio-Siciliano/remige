@@ -1,0 +1,75 @@
+name: 💡 Feature request
+description: An idea for a new module, an improvement or an API change.
+labels: ["feature", "needs decision"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remige aims to stay light: before any code is written, the proposed API is discussed
+        here with usage examples. That's what the `needs decision` label means.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve
+      description: What you want to do today, and why it's hard or impossible with Remige.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How you picture it
+      description: An example of how you would use it.
+      render: python
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: How you solve it today, or how other tools do it.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Container, scopes, autowiring
+        - Application and providers
+        - Config and .env
+        - Console and the remige command
+        - remige new (project scaffold)
+        - ASGI / FastAPI integration
+        - Database, migrations, query builder
+        - Mail
+        - Storage and zip archives
+        - Cache
+        - Log
+        - Events
+        - Queue and jobs
+        - Scheduler
+        - Security (hashing, signing, encryption)
+        - Health checks
+        - Something new
+    validations:
+      required: true
+
+  - type: dropdown
+    id: breaking
+    attributes:
+      label: Would it break existing code?
+      options:
+        - "No"
+        - "Yes"
+        - I don't know
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I'd like to implement it myself, with a pull request

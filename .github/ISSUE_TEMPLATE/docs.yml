@@ -1,0 +1,36 @@
+name: 📖 Documentation
+description: A page that is wrong, unclear, missing something, or has an example that doesn't work.
+labels: ["documentation"]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The link to the page (and the section, if you can).
+      placeholder: https://alessio-siciliano.github.io/remige/digging-deeper/mail/#errors
+    validations:
+      required: true
+
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language of the page
+      options:
+        - English
+        - Italian
+        - Both
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What's wrong or missing
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested fix
+      description: Optional. How you would write it.

@@ -3,7 +3,9 @@
 #   1. aggiorna __version__ in src/remige/__init__.py e il CHANGELOG, poi committa;
 #   2. git tag v0.1.0 && git push origin v0.1.0
 #
-# Il tag deve coincidere con __version__ (senza la "v"), altrimenti il rilascio si ferma.
+# Il tag deve coincidere con __version__ (senza la "v") e il CHANGELOG deve avere la sezione
+# ## [versione]: altrimenti il rilascio si ferma, prima di pubblicare. Quella sezione diventa
+# il testo della release su GitHub.
 #
 # Usa il "Trusted Publishing" di PyPI: nessuna password o token salvato su GitHub.
 # Configurazione una tantum, su https://pypi.org/manage/account/publishing/ :
@@ -50,6 +52,9 @@ jobs:
             exit 1
           fi
 
+      - name: Prendi le note della release dal CHANGELOG
+        run: python .github/scripts/release_notes.py "$GITHUB_REF_NAME" > release-notes.md
+
       - name: Costruisci wheel e sdist
         run: |
           python -m pip install build twine
@@ -60,6 +65,12 @@ jobs:
         with:
           name: dist
           path: dist/
+
+      # a parte: pypi-publish carica tutto quello che trova in dist/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: release-notes.md
 
   publish:
     name: Pubblica su PyPI
@@ -90,6 +101,10 @@ jobs:
           name: dist
           path: dist/
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+
       - name: Crea la release con i pacchetti allegati
         env:
           GH_TOKEN: ${{ github.token }}
@@ -97,4 +112,4 @@ jobs:
           prerelease=""
           case "$GITHUB_REF_NAME" in *a*|*b*|*rc*|*dev*) prerelease="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
-            --title "$GITHUB_REF_NAME" --generate-notes $prerelease
+            --title "$GITHUB_REF_NAME" --notes-file release-notes.md $prerelease

@@ -1,0 +1,39 @@
+name: 🛠 Task
+description: Planned work, such as a roadmap item. Mostly for maintainers.
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What this work achieves, and why.
+    validations:
+      required: true
+
+  - type: textarea
+    id: todo
+    attributes:
+      label: To do
+      description: The steps, as a checklist.
+      value: |
+        - [ ] 
+    validations:
+      required: true
+
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: How we know it's finished (tests, documentation in both languages, CHANGELOG...).
+    validations:
+      required: true
+
+  - type: dropdown
+    id: breaking
+    attributes:
+      label: Does it break existing code?
+      options:
+        - "No"
+        - "Yes"
+        - Not decided yet
+    validations:
+      required: true
