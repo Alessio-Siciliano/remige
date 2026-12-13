@@ -32,6 +32,23 @@ Le etichette:
 
 Le issue da chiudere in una versione vanno nella sua **milestone** (es. `0.1.0a7`).
 
+Su `main` **non si fa push**, nemmeno chi mantiene il progetto: ogni modifica arriva con una
+pull request, e si può unire solo quando la CI è verde (test su ogni versione di Python,
+integrazione, documentazione) e il ramo è aggiornato rispetto a `main`. Non servono
+approvazioni. Si unisce con un merge commit (o con lo squash per una PR piccola), così la
+storia tiene ogni commit; il rebase non si usa perché perderebbe le firme dei commit.
+
+```bash
+git switch -c fix/allegati-in-coda       # un ramo per la modifica
+git push -u origin fix/allegati-in-coda
+gh pr create --fill                      # titolo e testo dal commit, con il suo "Closes #N"
+gh pr merge --merge                      # quando la CI è verde
+git switch main && git pull
+```
+
+Chi amministra il repository può unire una PR anche con la CI rossa (per un servizio esterno
+che non risponde, ad esempio), ma non può fare push diretti su `main`.
+
 Un commit o una pull request che risolve una issue lo dice nel messaggio, con `Closes #12`: quando
 arriva su `main` GitHub chiude la issue da solo. Il template delle pull request ha già la riga
 `Closes #` e la lista dei controlli.
