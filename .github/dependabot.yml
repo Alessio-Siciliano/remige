@@ -1,7 +1,22 @@
-# Aggiorna ogni settimana le versioni delle GitHub Actions usate nei workflow.
+# Aggiorna ogni settimana le GitHub Actions usate nei workflow.
+#
+# Nei workflow ogni Action è fissata al commit esatto (uses: owner/action@<sha> # vX.Y.Z): un'etichetta
+# come @v7 può essere spostata da chi controlla quel repository, un commit no. Dependabot aggiorna
+# sia il commit sia il commento con la versione.
+#
+# Gli avvisi e le correzioni per le dipendenze Python vulnerabili (gli extra: psycopg,
+# cryptography...) non hanno bisogno di configurazione qui: sono "Dependabot alerts" e
+# "Dependabot security updates" nelle impostazioni del repository.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      # Le versioni minori e le correzioni (v7.0.1 → v7.1.0) di tutte le Action insieme, in una
+      # PR a settimana: cambiano poco e la CI le prova tutte. Le versioni maggiori (v7 → v8)
+      # possono rompere qualcosa: restano fuori dal gruppo, una PR per Action, da provare e
+      # unire una alla volta.
+      minori-e-correzioni:
+        update-types: ["minor", "patch"]
