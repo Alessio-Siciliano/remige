@@ -16,7 +16,7 @@ per chiunque voglia partecipare; il codice e i commenti restano in italiano.
 | Task | il lavoro pianificato, ad esempio un punto della roadmap | nessuna: si scelgono a mano |
 
 Le vulnerabilità **non** vanno in una issue pubblica: si segnalano in privato, come spiega
-[SECURITY.md](SECURITY.md).
+[SECURITY.md](https://github.com/Alessio-Siciliano/remige/blob/main/SECURITY.md).
 
 Le etichette:
 
