@@ -39,8 +39,9 @@ the [service container](../architecture/container.md).
 
 1. **What we build**: this page.
 2. [**Creating the project**](project.md): `remige new`, the database, the first test.
+3. [**The subscribers table**](database.md): a migration, and a test that writes to it.
 
-The next chapters arrive one at a time: the subscribers table, the service and the API, the
+The next chapters arrive one at a time: the service and the API, the
 confirmation email in the queue, events, the scheduler and the cache, the import command, logs
 and health checks, tests, and deployment (a container image, Kubernetes, Cloud Run).
 

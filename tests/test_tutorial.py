@@ -126,7 +126,7 @@ def test_il_progetto_del_tutorial_funziona(language: str, tmp_path: Path) -> Non
         target.write_text(code, encoding="utf-8")
 
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"],
+        [sys.executable, "-m", "pytest", "-v", "-p", "no:cacheprovider"],
         cwd=project,
         capture_output=True,
         text=True,
@@ -134,3 +134,10 @@ def test_il_progetto_del_tutorial_funziona(language: str, tmp_path: Path) -> Non
     )
     files = "\n".join(f"  {path}  ({where})" for path, where in tutorial.where.items())
     assert result.returncode == 0, f"i file dalle pagine:\n{files}\n\n{result.stdout}{result.stderr}"
+    # ogni file di test scritto nelle pagine deve aver girato: un test non raccolto (un nome
+    # sbagliato, un file fuori da tests/) passerebbe in silenzio
+    for path in tutorial.files:
+        if PurePosixPath(path).name.startswith("test_"):
+            assert f"{path}::" in result.stdout and " PASSED" in result.stdout, (
+                f"{path}: nessun test eseguito"
+            )

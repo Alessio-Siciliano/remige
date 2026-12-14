@@ -79,4 +79,4 @@ Su <http://127.0.0.1:8000/docs> FastAPI mostra l'API, che per ora ha solo quella
 - PostgreSQL acceso, e l'applicazione collegata.
 - `pytest` verde, e l'API che risponde.
 
-Prossimo passo: la tabella degli iscritti, con una migrazione.
+Prossimo passo: [la tabella degli iscritti](database.md), con una migrazione.
