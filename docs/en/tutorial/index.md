@@ -40,17 +40,18 @@ the [service container](../architecture/container.md).
 1. **What we build**: this page.
 2. [**Creating the project**](project.md): `remige new`, the database, the first test.
 3. [**The subscribers table**](database.md): a migration, and a test that writes to it.
+4. [**Subscribing**](subscribe.md): the service, the API endpoint, and their tests.
 
-The next chapters arrive one at a time: the service and the API, the
-confirmation email in the queue, events, the scheduler and the cache, the import command, logs
-and health checks, tests, and deployment (a container image, Kubernetes, Cloud Run).
+The next chapters arrive one at a time: the confirmation email in the queue, events, the
+scheduler and the cache, the import command, logs and health checks, tests, and deployment (a
+container image, Kubernetes, Cloud Run).
 
 ## Before you start
 
 - **Python 3.12** or later, and **Remige installed as a command**: see
   [Installation](../getting-started/installation.md).
-- **Docker**, to run PostgreSQL on your computer. If you already have a PostgreSQL server, you
-  can use that one.
+- Nothing else: the database is SQLite, which comes with Python. If you prefer PostgreSQL,
+  chapter 2 explains how to use it instead.
 - Some Python. You don't need to know Remige: every chapter links to the guide of the module it
   uses, for when you want the details.
 

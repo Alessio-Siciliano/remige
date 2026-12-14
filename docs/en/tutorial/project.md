@@ -4,8 +4,9 @@ title: Creating the project
 
 # Creating the project
 
-**At the end of this chapter** you have the newsletter project, with its PostgreSQL database,
-an API that answers, and its first tests passing.
+**At the end of this chapter** you have the newsletter project, with its database, an API that
+answers, and its first tests passing. Nothing to install besides Python: the database is a
+file.
 
 ## `remige new`
 
@@ -13,11 +14,11 @@ In the folder where you keep your projects:
 
 <!-- test: crea il progetto -->
 ```bash
-remige new newsletter --postgres --fastapi
+remige new newsletter --sqlite --fastapi
 cd newsletter
 ```
 
-- `--postgres` turns the database on, with PostgreSQL: the newsletter has to remember its
+- `--sqlite` turns the database on, with SQLite: the newsletter has to remember its
   subscribers.
 - `--fastapi` adds the API: `main.py`, a [FastAPI](https://fastapi.tiangolo.com/) application
   connected to Remige.
@@ -33,22 +34,27 @@ and in [Directory structure](../getting-started/structure.md). For now, three of
 
 ## The database
 
-The project expects PostgreSQL on your computer, with a database called `newsletter`: it is
-written in `.env`.
+The database is a file in the project folder: it is written in `.env`.
 
 ```text
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/newsletter
+DATABASE_URL=sqlite:///database.sqlite3
 ```
 
-With Docker, one command starts a PostgreSQL server that matches it:
+SQLite comes with Python: there is no server to install or start. The file appears the first
+time you run `remige migrate`, and `.gitignore` keeps it out of git.
 
-```bash
-docker run -d --name newsletter-db -p 5432:5432 \
-    -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=newsletter postgres:17
-```
+!!! tip "Prefer PostgreSQL?"
 
-With a PostgreSQL server of your own, create the `newsletter` database and write its address
-in `DATABASE_URL`.
+    Create the project with `--postgres` instead of `--sqlite`, and start a server that matches
+    the `.env` it writes. With Docker:
+
+    ```bash
+    docker run -d --name newsletter-db -p 5432:5432 \
+        -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=newsletter postgres:17
+    ```
+
+    The rest of the tutorial doesn't change: the migrations and the code are the same, and
+    Remige writes the right SQL for each database.
 
 ## Installing and trying it
 
@@ -56,14 +62,13 @@ in `DATABASE_URL`.
 python -m venv .venv
 source .venv/bin/activate        # on Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-remige migrate                   # creates the tables: there are none yet
+remige migrate                   # creates database.sqlite3: no tables yet
 pytest
 ```
 
-`pytest` runs the tests that `remige new` wrote: they pass without PostgreSQL, because every
-test gets a new, empty SQLite database, in a temporary folder (it is set in
-`tests/conftest.py`). The real
-database serves the application when it runs.
+`pytest` runs the tests that `remige new` wrote. Every test gets a new, empty database, in a
+temporary folder (it is set in `tests/conftest.py`): the tests never touch your
+`database.sqlite3`, which serves the application when it runs.
 
 Now start the API:
 
@@ -77,7 +82,7 @@ At <http://127.0.0.1:8000/docs> FastAPI shows the API, which for now has only th
 ## What you have
 
 - The project, created by `remige new`: you haven't written a line yet.
-- PostgreSQL running, and the application connected to it.
+- The database, a file in the project folder, and the application connected to it.
 - `pytest` green, and the API answering.
 
 Next: [the subscribers table](database.md), with a migration.
