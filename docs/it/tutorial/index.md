@@ -1,0 +1,63 @@
+---
+title: Cosa costruiamo
+---
+
+# Tutorial: una newsletter, dalla prima riga alla produzione
+
+Le guide di questo sito spiegano un modulo alla volta. Questo tutorial li mette insieme: passo
+dopo passo costruisci **un'applicazione vera**, una newsletter, e alla fine la porti in
+produzione. Ogni capitolo aggiunge un pezzo e finisce con qualcosa che puoi provare.
+
+## Cosa fa la newsletter
+
+- Chi vuole iscriversi chiama un'**API** con il suo indirizzo email.
+- Remige gli manda un'**email con un link di conferma**, firmato perché nessuno possa
+  falsificarlo. L'email parte da una **coda**: l'API risponde subito, senza aspettare il server
+  di posta.
+- Quando il link viene aperto, l'iscrizione è confermata e un **evento** aggiorna le
+  statistiche.
+- Ogni lunedì un'**attività pianificata** manda agli iscritti un riepilogo.
+- Un **comando** importa una lista di iscritti da un file CSV.
+- **Log** e **controlli di salute** dicono come sta l'applicazione quando gira su un server.
+
+## Un'applicazione, quattro processi
+
+Un'applicazione Remige non è solo un sito. La newsletter è un unico codice che gira come
+quattro tipi di processo, ognuno avviato con il suo comando:
+
+| Processo | Comando | Cosa fa |
+|---|---|---|
+| Web | `uvicorn main:api` | risponde all'API |
+| Worker | `remige queue:work` | manda le email che aspettano in coda |
+| Scheduler | `remige schedule:work` | fa partire il riepilogo settimanale all'ora giusta |
+| Comandi | `remige subscribers:import ...` | lavori singoli, lanciati a mano o da uno script |
+
+Tutti e quattro usano gli stessi servizi, lo stesso database e le stesse impostazioni: è il
+senso del [service container](../architecture/container.md).
+
+## I capitoli
+
+1. **Cosa costruiamo**: questa pagina.
+2. [**Creare il progetto**](project.md): `remige new`, il database, il primo test.
+
+I capitoli successivi arrivano uno alla volta: la tabella degli iscritti, il servizio e l'API,
+l'email di conferma in coda, gli eventi, lo scheduler e la cache, il comando di importazione,
+log e controlli di salute, i test, e il deploy (un'immagine container, Kubernetes, Cloud Run).
+
+## Prima di cominciare
+
+- **Python 3.12** o successivo, e **Remige installato come comando**: vedi
+  [Installazione](../getting-started/installation.md).
+- **Docker**, per avere PostgreSQL sul tuo computer. Se hai già un server PostgreSQL, puoi
+  usare quello.
+- Un po' di Python. Non serve conoscere Remige: ogni capitolo rimanda alla guida del modulo che
+  usa, per quando vuoi i dettagli.
+
+## Come leggere il codice
+
+- Ogni blocco di codice ha come titolo il **percorso del suo file**: sai sempre dove va.
+- Quando un file cresce, il capitolo mostra **solo le righe nuove**, evidenziate. Il file
+  completo è in un riquadro chiuso sotto, da copiare in una volta.
+- Il codice è **testato**: i test del sito ricompongono la newsletter da queste pagine, in
+  italiano e in inglese, e ne lanciano i test. Se un capitolo smettesse di funzionare, i test
+  lo direbbero.

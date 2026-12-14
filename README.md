@@ -534,7 +534,7 @@ More on each folder in [Directory structure](https://alessio-siciliano.github.io
 The suite uses pytest and mirrors the package layout, so you can test one part at a time:
 
 ```bash
-uv sync --all-extras                     # the exact versions used by CI, from uv.lock
+uv sync --all-extras                     # the exact versions used by CI, with the dev tools
 pytest                                   # unit tests: no real services, 100% coverage
 pytest tests/modules/database            # one package
 pytest --cov                             # with coverage

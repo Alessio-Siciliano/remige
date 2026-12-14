@@ -1,6 +1,6 @@
 # Il sito della documentazione di Remige: https://alessio-siciliano.github.io/remige/
 #
-#   pip install -e ".[docs]"
+#   uv sync --group docs     (oppure, con pip 25.1 o successivo: pip install --group docs)
 #   mkdocs serve            # bozza su http://127.0.0.1:8000, si aggiorna a ogni modifica
 #   mkdocs build --strict   # come la CI: si ferma su link rotti e pagine fuori dal menu
 #
@@ -140,6 +140,8 @@ plugins:
             Release notes: Novità
             Contributing: Contribuire
             Getting started: Per iniziare
+            What we build: Cosa costruiamo
+            Creating the project: Creare il progetto
             Installation: Installazione
             Your first project: Il primo progetto
             Configuration: Configurazione
@@ -179,6 +181,9 @@ nav:
       - Configuration: getting-started/configuration.md
       - Directory structure: getting-started/structure.md
       - Deployment: getting-started/deployment.md
+  - Tutorial:
+      - What we build: tutorial/index.md
+      - Creating the project: tutorial/project.md
   - Architecture:
       - Lifecycle: architecture/lifecycle.md
       - Service container: architecture/container.md

@@ -49,7 +49,7 @@ Per provare l'ultima versione, o per contribuire:
 ```bash
 git clone https://github.com/Alessio-Siciliano/remige.git
 cd remige
-pip install -e ".[dev]"     # con gli strumenti di sviluppo: pytest, ruff, mypy
+uv sync                     # Remige e gli strumenti di sviluppo: pytest, ruff, mypy
 ```
 
 ## Verificare l'installazione

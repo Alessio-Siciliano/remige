@@ -6,6 +6,18 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+### Aggiunto
+- Un tutorial nel sito: una newsletter costruita passo dopo passo, dalla prima riga alla
+  produzione. I primi due capitoli: cosa costruiamo, e creare il progetto. Il codice sta solo
+  nelle pagine: un test ricompone il progetto in ogni lingua e ne lancia i test
+  ([#11](https://github.com/Alessio-Siciliano/remige/issues/11)).
+
+### Modificato
+- Gli strumenti per sviluppare Remige non sono più extra pubblicati su PyPI: `remige[dev]` e
+  `remige[docs]` non esistono più, ora sono i gruppi `dev` e `docs` del repository
+  (`uv sync`, `uv sync --group docs`). Gli extra per chi usa Remige restano `postgres` e
+  `crypto`.
+
 ## [0.1.0a7] - 2026-12-13
 
 Nessuna modifica al codice di Remige: questa versione cambia solo come il pacchetto viene

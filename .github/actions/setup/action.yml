@@ -3,7 +3,7 @@
 #   - uses: ./.github/actions/setup
 #     with:
 #       python-version: "3.12"
-#       sync: --extra dev
+#       sync: --group dev
 #
 # Dopo questo passo i comandi installati (pytest, ruff, mkdocs, ...) sono nel PATH.
 name: Ambiente Python
@@ -13,7 +13,7 @@ inputs:
     description: La versione di Python
     required: true
   sync:
-    description: Le opzioni di `uv sync`, ad esempio `--extra dev` o `--only-group release`
+    description: Le opzioni di `uv sync`, ad esempio `--group dev --extra postgres` o `--only-group docs`
     required: true
 runs:
   using: composite

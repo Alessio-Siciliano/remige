@@ -27,7 +27,9 @@ jobs:
         uses: ./.github/actions/setup
         with:
           python-version: ${{ matrix.python-version }}
-          sync: --extra dev
+          # l'extra postgres: i progetti di `remige new --postgres` e il tutorial lo usano davvero
+          # (i test unitari di Remige, invece, usano un psycopg finto)
+          sync: --group dev --extra postgres
 
       - name: Lint (ruff)
         run: |
@@ -91,7 +93,7 @@ jobs:
         uses: ./.github/actions/setup
         with:
           python-version: "3.12"
-          sync: --extra dev --extra postgres
+          sync: --group dev --extra postgres
 
       - name: Installa il client PostgreSQL 17 (pg_dump e psql, per schema:dump)
         # deve avere almeno la versione del server: quello preinstallato su Ubuntu è più vecchio
@@ -121,7 +123,7 @@ jobs:
         uses: ./.github/actions/setup
         with:
           python-version: "3.12"
-          sync: --extra docs
+          sync: --only-group docs
 
       - name: Build (--strict)
         env:
