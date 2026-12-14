@@ -69,7 +69,7 @@ hash, di tutto quello che serve per sviluppare: in locale hai gli stessi pacchet
 ```bash
 git clone https://github.com/Alessio-Siciliano/remige.git
 cd remige
-uv sync --all-extras         # crea .venv: Remige, gli extra, gli strumenti di sviluppo e MkDocs
+uv sync --all-extras --all-groups   # crea .venv: Remige, gli extra, gli strumenti di sviluppo e MkDocs
 source .venv/bin/activate    # oppure, senza attivarlo: uv run pytest, uv run ruff check ...
 ```
 
@@ -79,6 +79,10 @@ source .venv/bin/activate    # oppure, senza attivarlo: uv run pytest, uv run ru
 (`cryptography>=42`): chi installa `remige` da PyPI non usa il lock. Il lock serve alla CI e a
 chi sviluppa, ed è quello che la CI installa, verificando gli hash.
 
+- **Extra o gruppo?** Gli extra (`postgres`, `crypto`) sono per chi usa Remige: finiscono su
+  PyPI e si installano con `pip install "remige[postgres]"`. Quello che serve solo a chi
+  sviluppa Remige va nei **gruppi** (`dev`, `docs`, `release`), che su PyPI non arrivano:
+  `uv sync` installa `dev` da solo, `--group docs` aggiunge MkDocs, `--all-groups` tutto.
 - Hai cambiato le dipendenze in `pyproject.toml`? Lancia `uv lock` e committa anche `uv.lock`:
   la CI usa `uv sync --locked`, e si ferma se il lock non corrisponde.
 - Gli aggiornamenti li propone Dependabot ogni settimana, con una PR. A mano:
