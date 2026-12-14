@@ -369,4 +369,4 @@ pytest
 A new reaction tomorrow is a new listener and a line in `listen`: `Confirmations` doesn't
 change. Everything about events is in [Events](../digging-deeper/events.md).
 
-Next: a weekly summary, with the scheduler and the cache.
+Next: [a weekly summary](schedule.md), with the scheduler.
