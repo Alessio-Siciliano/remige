@@ -442,4 +442,4 @@ pytest
 Tutto sulla cache è in [Cache](../digging-deeper/cache.md), compresi `many`, i contatori e i
 lock.
 
-Prossimo passo: un comando che importa gli iscritti da un file CSV.
+Prossimo passo: [un comando](import.md) che importa gli iscritti da un file CSV.
