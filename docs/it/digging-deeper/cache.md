@@ -561,9 +561,18 @@ def controlla_login(self, ip: str) -> None:
 Il primo tentativo crea la chiave con 15 minuti di vita; dal secondo in poi il contatore sale ma
 la scadenza resta quella: dopo 15 minuti dal primo tentativo la chiave sparisce e si riparte da 1.
 
-`increment` si usa su chiavi create da `increment` o salvate con un intero (`set("n", 41)`): su un
-testo o un numero decimale la cache in memoria e PostgreSQL danno errore; SQLite non lo controlla
-e il risultato non ha senso.
+`increment` si usa su chiavi create da `increment` o salvate con un intero (`set("n", 41)`). Su
+tutto il resto (un testo, anche `"41"`, un numero decimale, `True`) ogni driver dà lo stesso
+`TypeError`, e il valore resta com'è:
+
+```python
+cache.set("nome", "Anna")
+cache.increment("nome")  # TypeError: increment(): la chiave 'nome' non contiene un intero.
+cache.get("nome")        # "Anna"
+```
+
+Con `CACHE_DRIVER=database` il controllo sta nella stessa istruzione SQL della somma:
+`increment` resta atomico.
 
 ## Lucchetti
 

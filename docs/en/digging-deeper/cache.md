@@ -564,9 +564,18 @@ The first attempt creates the key with 15 minutes to live; from the second on th
 but the expiry stays the same: 15 minutes after the first attempt the key disappears and it starts
 again from 1.
 
-Use `increment` on keys created by `increment` or saved with an integer (`set("n", 41)`): on a
-string or a decimal number the in-memory cache and PostgreSQL raise an error; SQLite doesn't
-check it and the result is meaningless.
+Use `increment` on keys created by `increment` or saved with an integer (`set("n", 41)`). On
+anything else (a string, even `"41"`, a decimal number, `True`) every driver raises the same
+`TypeError` ("the key 'name' doesn't contain an integer"), and the value stays as it is:
+
+```python
+cache.set("name", "Anna")
+cache.increment("name")  # TypeError: increment(): la chiave 'name' non contiene un intero.
+cache.get("name")        # "Anna"
+```
+
+With `CACHE_DRIVER=database` the check is in the same SQL statement as the sum: `increment`
+stays atomic.
 
 ## Locks
 

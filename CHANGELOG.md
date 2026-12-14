@@ -6,6 +6,11 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+### ⚠️ Cambiamenti incompatibili
+- Con `CACHE_DRIVER=database`, `increment` e `decrement` su una chiave che non contiene un
+  intero danno `TypeError`, come la cache in memoria, invece di `CacheError` su PostgreSQL
+  (vedi sotto). Il codice che intercettava `CacheError` per questo caso va aggiornato.
+
 ### Corretto
 - Su SQLite, una connessione che legge e poi scrive mentre un'altra ha scritto (o sta
   scrivendo) non fallisce più subito con `database is locked`: la transazione, che ha solo
@@ -14,6 +19,16 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   con otto connessioni che leggono e scrivono insieme, prima andavano a buon fine 38
   scritture su 400, ora tutte. Vale anche per `AsyncConnection`
   ([#46](https://github.com/Alessio-Siciliano/remige/issues/46)).
+- `increment` e `decrement` su una chiave che non contiene un intero (un testo, anche `"41"`,
+  un decimale, `True`) si comportano allo stesso modo con ogni driver: `TypeError`
+  ("increment(): la chiave 'nome' non contiene un intero."), e il valore resta com'è. Prima
+  su SQLite non c'era nessun errore e il valore veniva sovrascritto con un numero, perdendolo;
+  su PostgreSQL l'errore era un `CacheError` che chiedeva se la tabella esiste. Il controllo
+  sta nella stessa istruzione SQL della somma: `increment` resta atomico
+  ([#51](https://github.com/Alessio-Siciliano/remige/issues/51)).
+- Gli errori della cache nel database (tabella mancante, database che non risponde) non
+  aggiungono più "(increment funziona solo su chiavi che contengono un intero.)", che non
+  c'entrava.
 - Su SQLite, una modifica che ricostruisce la tabella e trova righe che non rispettano un
   vincolo (una colonna nuova `NOT NULL` senza default, una chiave primaria su valori ripetuti,
   un `CHECK`) dà l'errore sulla tabella vera, `users`, invece che su quella provvisoria
