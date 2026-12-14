@@ -77,7 +77,9 @@ def test_i_file_del_progetto(cartella: Path) -> None:
         "# DATABASE_URL=postgresql://utente:password@localhost:5432/mio_negozio"
         in (progetto / ".env.example").read_text()
     )
-    assert ".env\n" in (progetto / ".gitignore").read_text()
+    gitignore = (progetto / ".gitignore").read_text()
+    assert ".env\n" in gitignore
+    assert "*.sqlite3-wal\n" in gitignore and "*.sqlite3-shm\n" in gitignore  # i file del modo WAL
     assert (progetto / "README.md").read_text().startswith("# Mio negozio\n")
     assert "uvicorn" not in (progetto / "README.md").read_text()
     bootstrap = (progetto / "bootstrap" / "app.py").read_text()

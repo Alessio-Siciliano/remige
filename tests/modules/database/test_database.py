@@ -6,6 +6,7 @@ import sqlite3
 import sys
 import types
 from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -105,6 +106,41 @@ def test_sqlite_scrive_le_date_senza_avvisi() -> None:
         "quando_utc": "2026-12-14 09:30:00+00:00",
     }
     db.close()
+
+
+def test_sqlite_in_un_file_usa_wal(tmp_path: Path) -> None:
+    """Un file SQLite passa al modo WAL; in memoria non serve (e non si può)."""
+    db = Database(f"sqlite:///{tmp_path / 'app.sqlite3'}").connect()
+    assert db.fetch_value("PRAGMA journal_mode") == "wal"
+    db.close()
+    memoria = Database("sqlite:///:memory:").connect()
+    assert memoria.fetch_value("PRAGMA journal_mode") == "memory"
+    memoria.close()
+
+
+def test_sqlite_chi_legge_non_blocca_chi_scrive(tmp_path: Path) -> None:
+    """#44: la connessione che ha solo letto tiene aperta la sua transazione (autocommit=False).
+
+    Senza WAL il commit di un'altra connessione sullo stesso file aspetterebbe 5 secondi e
+    finirebbe con "database is locked": è quello che succedeva alla coda nel database, che
+    salva il job con una connessione sua, quando chi la chiamava aveva appena letto.
+    """
+    database = Database(f"sqlite:///{tmp_path / 'app.sqlite3'}")
+    setup = database.connect()
+    setup.execute("CREATE TABLE jobs (id INTEGER PRIMARY KEY, payload TEXT)")
+    setup.commit()
+    setup.close()
+
+    chi_legge = database.connect()
+    assert chi_legge.fetch_value("SELECT COUNT(*) FROM jobs") == 0  # la transazione resta aperta
+    chi_scrive = database.connect()
+    chi_scrive.execute("PRAGMA busy_timeout = 100")  # se fosse bloccato, lo si sa subito
+    chi_scrive.insert("jobs", {"payload": "{}"})
+    chi_scrive.commit()
+
+    assert chi_scrive.fetch_value("SELECT COUNT(*) FROM jobs") == 1
+    chi_legge.close()
+    chi_scrive.close()
 
 
 def test_sqlite_attiva_le_chiavi_esterne() -> None:
