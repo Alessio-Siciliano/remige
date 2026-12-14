@@ -1,9 +1,7 @@
 from fastapi.testclient import TestClient
 
-from main import api
 
-
-def test_la_home_risponde() -> None:
-    risposta = TestClient(api).get("/")
+def test_la_home_risponde(client: TestClient) -> None:
+    risposta = client.get("/")
     assert risposta.status_code == 200
     assert risposta.json()["stato"] == "ok"

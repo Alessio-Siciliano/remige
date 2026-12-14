@@ -191,6 +191,10 @@ an example endpoint: open `http://127.0.0.1:8000/` and it answers
 `{"app": "Shop", "stato": "ok"}`. How to use your own services in the endpoints is explained in
 [Web integration](../basics/web.md).
 
+The API is built by a function, `create_api(application)`, so the tests can build it with their
+own application: `tests/test_web.py` calls the endpoint through the `client` fixture, as
+explained in [Testing → A web API, with FastAPI](../testing/index.md#a-web-api-with-fastapi).
+
 The health checks for Kubernetes and monitoring (`/health/livez`, `/health/readyz`,
 `/health/healthz`) are **not** there: they're optional. To add them you need `HealthProvider` in
 `ENABLED_PROVIDERS` and two lines in `main.py`: see

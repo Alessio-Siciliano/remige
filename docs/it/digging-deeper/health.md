@@ -278,15 +278,16 @@ web, sotto il prefisso che preferisci. `remige new --fastapi` non lo fa per te, 
 di salute sono facoltativi: servono `HealthProvider` in `ENABLED_PROVIDERS` (vedi
 [Attivarlo](#attivarlo)) e queste due righe nel `main.py`:
 
-```python title="main.py"
-from fastapi import FastAPI
-
-from bootstrap.app import app
+```python title="main.py" hl_lines="1 7"
 from remige.asgi import RemigeMiddleware, health_app
 
-api = FastAPI()
-api.add_middleware(RemigeMiddleware, application=app)
-api.mount("/health", health_app(app))  # (1)!
+
+def create_api(application: Application) -> FastAPI:
+    api = FastAPI(title="Negozio")
+    api.add_middleware(RemigeMiddleware, application=application)
+    api.mount("/health", health_app(application))  # (1)!
+    api.include_router(router)
+    return api
 ```
 
 1.  Da qui: `/health/livez`, `/health/readyz` e `/health/healthz`. Con Starlette è uguale:

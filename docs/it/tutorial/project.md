@@ -61,7 +61,8 @@ pytest
 ```
 
 `pytest` lancia i test che ha scritto `remige new`: passano senza PostgreSQL, perché ogni test
-ha un database nuovo e vuoto in memoria (è scritto in `tests/conftest.py`). Il database vero
+ha un database SQLite nuovo e vuoto, in una cartella temporanea (è scritto in
+`tests/conftest.py`). Il database vero
 serve all'applicazione quando gira.
 
 Ora avvia l'API:

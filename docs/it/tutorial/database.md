@@ -79,8 +79,8 @@ colonna in [Schema builder](../database/schema.md).
 
 ## Un test per la tabella
 
-I test non usano PostgreSQL: ogni test ha un database SQLite nuovo e vuoto in memoria (è scritto
-in `tests/conftest.py`). Il test ci esegue le migrazioni, scrive un iscritto e lo rilegge:
+I test non usano PostgreSQL: ogni test ha un database SQLite nuovo e vuoto, in una cartella
+temporanea (è scritto in `tests/conftest.py`). Il test ci esegue le migrazioni, scrive un iscritto e lo rilegge:
 
 <!-- test: file tests/test_subscribers_table.py -->
 ```python title="tests/test_subscribers_table.py"

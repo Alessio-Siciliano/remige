@@ -79,8 +79,8 @@ of column in [Schema builder](../database/schema.md).
 
 ## A test for the table
 
-The tests don't use PostgreSQL: every test gets a new, empty SQLite database in memory (it is
-set in `tests/conftest.py`). The test runs the migrations on it, writes a subscriber and reads
+The tests don't use PostgreSQL: every test gets a new, empty SQLite database, in a temporary
+folder (it is set in `tests/conftest.py`). The test runs the migrations on it, writes a subscriber and reads
 it back:
 
 <!-- test: file tests/test_subscribers_table.py -->

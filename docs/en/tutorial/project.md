@@ -61,7 +61,8 @@ pytest
 ```
 
 `pytest` runs the tests that `remige new` wrote: they pass without PostgreSQL, because every
-test gets a new, empty database in memory (it is set in `tests/conftest.py`). The real
+test gets a new, empty SQLite database, in a temporary folder (it is set in
+`tests/conftest.py`). The real
 database serves the application when it runs.
 
 Now start the API:

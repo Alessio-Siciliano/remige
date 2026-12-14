@@ -287,15 +287,16 @@ app, under the prefix you like. `remige new --fastapi` doesn't do it for you, be
 checks are optional: you need `HealthProvider` in `ENABLED_PROVIDERS` (see
 [Enabling it](#enabling-it)) and these two lines in `main.py`:
 
-```python title="main.py"
-from fastapi import FastAPI
-
-from bootstrap.app import app
+```python title="main.py" hl_lines="1 7"
 from remige.asgi import RemigeMiddleware, health_app
 
-api = FastAPI()
-api.add_middleware(RemigeMiddleware, application=app)
-api.mount("/health", health_app(app))  # (1)!
+
+def create_api(application: Application) -> FastAPI:
+    api = FastAPI(title="Shop")
+    api.add_middleware(RemigeMiddleware, application=application)
+    api.mount("/health", health_app(application))  # (1)!
+    api.include_router(router)
+    return api
 ```
 
 1.  From here: `/health/livez`, `/health/readyz` and `/health/healthz`. With Starlette it's
