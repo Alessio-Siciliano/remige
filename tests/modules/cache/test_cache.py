@@ -274,6 +274,31 @@ def test_increment_ttl_solo_alla_creazione(cache: Cache, orologio: OrologioFinto
 def test_increment_su_un_valore_salvato_con_set(cache: Cache) -> None:
     cache.set("contatore", 41)
     assert cache.increment("contatore") == 42
+    cache.set("saldo", -3)
+    assert cache.increment("saldo") == -2
+    assert cache.decrement("saldo", 5) == -7
+
+
+@pytest.mark.parametrize("valore", ["Anna", "41", 1.5, True, None, [1]])
+def test_increment_su_una_chiave_che_non_contiene_un_intero(cache: Cache, valore: object) -> None:
+    cache.set("nome", valore)
+    with pytest.raises(TypeError) as errore:
+        cache.increment("nome")
+    assert str(errore.value) == "increment(): la chiave 'nome' non contiene un intero."
+    assert cache.get("nome", "mancante") == valore  # intatto: niente sovrascritto
+
+
+async def test_increment_async_su_una_chiave_che_non_contiene_un_intero(cache: Cache) -> None:
+    cache.set("nome", "Anna")
+    with pytest.raises(TypeError, match="'nome' non contiene un intero"):
+        await cache.increment_async("nome")
+    assert cache.get("nome") == "Anna"
+
+
+def test_increment_su_un_testo_scaduto_riparte_da_capo(cache: Cache, orologio: OrologioFinto) -> None:
+    cache.set("nome", "Anna", ttl=60)
+    orologio.avanti(61)
+    assert cache.increment("nome") == 1  # scaduta vuol dire mancante: il testo non conta più
 
 
 def test_increment_da_tanti_thread_non_perde_conti(cache: Cache) -> None:

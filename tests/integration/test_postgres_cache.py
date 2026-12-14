@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from remige import Application, CacheProvider, Config, DatabaseProvider
-from remige.modules.cache import Cache, CacheError, DatabaseCache
+from remige.modules.cache import Cache, DatabaseCache
 from remige.modules.database import Connection, Database
 
 
@@ -99,11 +99,24 @@ def test_dieci_pod_increment_non_perdono_conti(app: Application) -> None:
     assert pod(app).decrement("visite", 50) == 150
 
 
-def test_increment_su_un_testo_da_errore(app: Application) -> None:
+@pytest.mark.parametrize("valore", ["Anna", "41", 1.5, True, None, [1]])
+def test_increment_su_una_chiave_che_non_contiene_un_intero(app: Application, valore: object) -> None:
+    """Lo stesso TypeError della cache in memoria e di SQLite, e il valore resta (#51)."""
+    cache = pod(app)
+    cache.set("nome", valore)
+    with pytest.raises(TypeError) as errore:
+        cache.increment("nome")
+    assert str(errore.value) == "increment(): la chiave 'nome' non contiene un intero."
+    assert cache.get("nome", "mancante") == valore
+
+
+async def test_increment_async_su_un_testo(app: Application) -> None:
     cache = pod(app)
     cache.set("nome", "Anna")
-    with pytest.raises(CacheError, match="increment funziona solo su chiavi che contengono un intero"):
-        cache.increment("nome")
+    with pytest.raises(TypeError, match="'nome' non contiene un intero"):
+        await cache.increment_async("nome")
+    cache.set("saldo", -3)
+    assert await cache.increment_async("saldo") == -2
 
 
 def test_dieci_pod_un_lucchetto(app: Application) -> None:
