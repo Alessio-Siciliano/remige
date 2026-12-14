@@ -41,8 +41,10 @@ senso del [service container](../architecture/container.md).
 2. [**Creare il progetto**](project.md): `remige new`, il database, il primo test.
 3. [**La tabella degli iscritti**](database.md): una migrazione, e un test che ci scrive.
 4. [**Iscriversi**](subscribe.md): il servizio, l'endpoint dell'API, e i loro test.
+5. [**Confermare l'indirizzo**](confirm.md): un'email con un link firmato, e l'endpoint che
+   conferma.
 
-I capitoli successivi arrivano uno alla volta: l'email di conferma in coda, gli eventi, lo
+I capitoli successivi arrivano uno alla volta: il worker che spedisce le email, gli eventi, lo
 scheduler e la cache, il comando di importazione, log e controlli di salute, i test, e il deploy
 (un'immagine container, Kubernetes, Cloud Run).
 

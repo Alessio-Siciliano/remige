@@ -41,8 +41,10 @@ the [service container](../architecture/container.md).
 2. [**Creating the project**](project.md): `remige new`, the database, the first test.
 3. [**The subscribers table**](database.md): a migration, and a test that writes to it.
 4. [**Subscribing**](subscribe.md): the service, the API endpoint, and their tests.
+5. [**Confirming the address**](confirm.md): an email with a signed link, and the endpoint
+   that confirms.
 
-The next chapters arrive one at a time: the confirmation email in the queue, events, the
+The next chapters arrive one at a time: the worker that sends the emails, events, the
 scheduler and the cache, the import command, logs and health checks, tests, and deployment (a
 container image, Kubernetes, Cloud Run).
 

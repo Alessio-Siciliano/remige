@@ -225,4 +225,4 @@ pytest
 | `main.py` | `POST /subscribers`, la stessa risposta per tutti |
 | `tests/test_subscriptions.py` | il servizio e l'API, sul database del test |
 
-Prossimo passo: l'email di conferma, spedita da una coda.
+Prossimo passo: [confermare l'indirizzo](confirm.md), con un'email e un link firmato.
