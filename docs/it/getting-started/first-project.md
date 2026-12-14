@@ -134,7 +134,7 @@ negozio/
 └── pyproject.toml           # le dipendenze: remige, e pytest per lo sviluppo
 ```
 
-Tutto su `remige new`, con le opzioni `--postgres` e `--fastapi`, è in
+Tutto su `remige new`, con le opzioni `--sqlite`, `--postgres` e `--fastapi`, è in
 [Installazione](installation.md#creare-un-progetto-remige-new).
 
 ### 2. Attivare il database
@@ -185,7 +185,8 @@ Per attivarlo aggiungi DatabaseProvider ai provider dell'applicazione, in bootst
 Guida: https://alessio-siciliano.github.io/remige/it/database/getting-started/
 ```
 
-Con `remige new negozio --postgres` il database è già attivo, con PostgreSQL. Come si attivano
+Con `remige new negozio --sqlite` (o `--postgres`) il database è già attivo, con SQLite (o
+PostgreSQL). Come si attivano
 gli altri moduli (mail, cache, coda...) è in [Moduli inclusi](../digging-deeper/modules.md#attivare-i-moduli);
 tutte le impostazioni sono in [Configurazione](configuration.md).
 

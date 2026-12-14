@@ -134,6 +134,32 @@ def test_con_postgres(cartella: Path, capsys: pytest.CaptureFixture[str]) -> Non
     assert uscita.endswith("  remige migrate\n  pytest\n")
 
 
+def test_con_sqlite(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Il database senza un server: un file nella cartella del progetto."""
+    assert main(["new", "negozio", "--sqlite"]) == 0
+    progetto = cartella / "negozio"
+    for file in (".env", ".env.example"):
+        assert "\nDATABASE_URL=sqlite:///database.sqlite3\n" in (progetto / file).read_text()
+    bootstrap = (progetto / "bootstrap" / "app.py").read_text()
+    assert "from remige import Application, DatabaseProvider\n" in bootstrap
+    assert "    DatabaseProvider,  # il database di DATABASE_URL (SQLite)\n    AppProvider," in bootstrap
+    assert "remige migrate\n" in (progetto / "README.md").read_text()
+    assert "Migrator" in (progetto / "tests" / "test_app.py").read_text()
+    pyproject = tomllib.loads((progetto / "pyproject.toml").read_text())
+    assert pyproject["project"]["dependencies"] == [f"remige>={__version__}"]  # niente psycopg
+    uscita = capsys.readouterr().out
+    assert "PostgreSQL" not in uscita
+    assert uscita.endswith('  pip install -e ".[dev]"\n  remige migrate\n  pytest\n')
+
+
+def test_un_database_solo(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["new", "negozio", "--sqlite", "--postgres"]) == 2
+    assert "l'opzione --postgres: non va con --sqlite" in capsys.readouterr().err
+    with pytest.raises(ValueError, match="Scegli un database solo"):
+        create_project(cartella / "negozio", "negozio", sqlite=True, postgres=True)
+    assert not (cartella / "negozio").exists()
+
+
 def test_con_fastapi(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["new", "api", "--fastapi"]) == 0
     progetto = cartella / "api"
@@ -219,7 +245,7 @@ def test_non_carica_l_applicazione(cartella: Path) -> None:
 def test_aiuto_e_argomenti_sbagliati(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["new", "--help"]) == 0
     uscita = capsys.readouterr().out
-    assert uscita.startswith("uso: remige new [-h] [--postgres] [--fastapi] nome\n")
+    assert uscita.startswith("uso: remige new [-h] [--sqlite | --postgres] [--fastapi] nome\n")
     assert "Crea un progetto nuovo, pronto da installare e testare" in uscita
     assert main(["new"]) == 2
     assert "mancano gli argomenti: nome" in capsys.readouterr().err
@@ -290,11 +316,24 @@ def test_remige_nel_progetto_con_il_database(tmp_path: Path) -> None:
     assert (tmp_path / "negozio" / "db.sqlite3").exists()
 
 
-@pytest.mark.parametrize("postgres", [True, False], ids=["con il database", "senza"])
-def test_i_test_del_progetto_con_fastapi_passano(tmp_path: Path, postgres: bool) -> None:
+def test_remige_nel_progetto_con_sqlite(tmp_path: Path) -> None:
+    """Con --sqlite il progetto funziona così com'è: niente server, niente .env da cambiare."""
+    create_project(tmp_path / "negozio", "negozio", sqlite=True)
+    risultato = remige_nel(tmp_path / "negozio", "migrate")
+    assert risultato.returncode == 0, risultato.stderr
+    assert risultato.stdout == "Nessuna migrazione da eseguire.\n"
+    assert (tmp_path / "negozio" / "database.sqlite3").exists()
+    test = pytest_nel_progetto(tmp_path / "negozio")
+    assert test.returncode == 0, test.stdout + test.stderr
+
+
+@pytest.mark.parametrize("database", ["sqlite", "postgres", None], ids=["sqlite", "postgres", "senza"])
+def test_i_test_del_progetto_con_fastapi_passano(tmp_path: Path, database: str | None) -> None:
     pytest.importorskip("fastapi")
     pytest.importorskip("httpx")
-    create_project(tmp_path / "api", "api", fastapi=True, postgres=postgres)
+    create_project(
+        tmp_path / "api", "api", fastapi=True, sqlite=database == "sqlite", postgres=database == "postgres"
+    )
     risultato = pytest_nel_progetto(tmp_path / "api")
     assert risultato.returncode == 0, risultato.stdout + risultato.stderr
     assert "2 passed" in risultato.stdout

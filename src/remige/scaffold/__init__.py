@@ -4,11 +4,12 @@
 
     remige new negozio              # la cartella negozio/
     remige new .                    # la cartella corrente, se è vuota
+    remige new negozio --sqlite     # il modulo database attivo, con un file SQLite
     remige new negozio --postgres   # il modulo database attivo, con PostgreSQL (remige[postgres])
     remige new negozio --fastapi    # anche main.py, un'API FastAPI con RemigeMiddleware
 
-Nessun modulo è attivo nel progetto creato (solo ``--postgres`` attiva il database): si
-aggiungono in ``ENABLED_PROVIDERS``, in ``bootstrap/app.py``.
+Nessun modulo è attivo nel progetto creato (solo ``--sqlite`` o ``--postgres`` attivano il
+database): si aggiungono in ``ENABLED_PROVIDERS``, in ``bootstrap/app.py``.
 
 Il comando non sovrascrive mai niente e funziona fuori da un progetto: ``remige`` non cerca
 l'applicazione prima di eseguirlo (vedi :func:`remige.console.main`).
@@ -55,12 +56,17 @@ FASTAPI_FILES: dict[str, str] = {
 ALLOWED: frozenset[str] = frozenset({".git"})
 
 
-def create_project(folder: Path, name: str, *, postgres: bool = False, fastapi: bool = False) -> list[str]:
+def create_project(
+    folder: Path, name: str, *, sqlite: bool = False, postgres: bool = False, fastapi: bool = False
+) -> list[str]:
     """Crea il progetto ``name`` in ``folder`` e restituisce i file creati (percorsi relativi).
 
     Raises:
-        ValueError: se il nome non è valido, o se ``folder`` esiste e non è vuota.
+        ValueError: se il nome non è valido, se ``folder`` esiste e non è vuota, o se si
+            chiedono insieme ``sqlite`` e ``postgres``.
     """
+    if sqlite and postgres:
+        raise ValueError("Scegli un database solo: --sqlite o --postgres.")
     if not PROJECT_NAME.match(name):
         raise ValueError(
             f"Nome '{name}' non valido: usa lettere, numeri, '-' e '_', iniziando con una lettera "
@@ -77,7 +83,7 @@ def create_project(folder: Path, name: str, *, postgres: bool = False, fastapi: 
                 "Scegli un altro nome, o svuotala."
             )
 
-    values = _values(name, postgres=postgres, fastapi=fastapi)
+    values = _values(name, sqlite=sqlite, postgres=postgres, fastapi=fastapi)
     files = {**FILES, **(FASTAPI_FILES if fastapi else {})}
     for target, stub in files.items():
         path = folder / target
@@ -93,7 +99,7 @@ def title_of(name: str) -> str:
     return words[:1].upper() + words[1:]
 
 
-def _values(name: str, *, postgres: bool, fastapi: bool) -> dict[str, str]:
+def _values(name: str, *, sqlite: bool, postgres: bool, fastapi: bool) -> dict[str, str]:
     from .. import __version__
     from ..modules.security import generate_key
 
@@ -106,12 +112,21 @@ def _values(name: str, *, postgres: bool, fastapi: bool) -> dict[str, str]:
         "\n\ndef test_l_applicazione_parte(app: Application) -> None:\n"
         '    assert app.config.get("APP_ENV") == "testing"\n'
     )
-    if postgres:
-        dsn = "# PostgreSQL: crea prima il database (es. createdb {db})\nDATABASE_URL=postgresql://{auth}@localhost:5432/{db}"
-        database_lines = "\n" + dsn.format(auth="postgres:postgres", db=database) + "\n"
-        example_lines = "\n" + dsn.format(auth="utente:password", db=database) + "\n"
+    with_database = sqlite or postgres
+    if with_database:
+        if postgres:
+            dsn = "# PostgreSQL: crea prima il database (es. createdb {db})\nDATABASE_URL=postgresql://{auth}@localhost:5432/{db}"
+            database_lines = "\n" + dsn.format(auth="postgres:postgres", db=database) + "\n"
+            example_lines = "\n" + dsn.format(auth="utente:password", db=database) + "\n"
+            kind = "PostgreSQL"
+        else:
+            database_lines = example_lines = (
+                "\n# SQLite: un file nella cartella del progetto, fuori da git (vedi .gitignore)\n"
+                "DATABASE_URL=sqlite:///database.sqlite3\n"
+            )
+            kind = "SQLite"
         provider_imports = ", DatabaseProvider"
-        providers = "    DatabaseProvider,  # il database di DATABASE_URL (PostgreSQL)\n"
+        providers = f"    DatabaseProvider,  # il database di DATABASE_URL ({kind})\n"
         readme_steps = "remige migrate\n"
         readme_commands = (
             "| `remige make:migration create_prodotti_table` "
@@ -142,7 +157,7 @@ def _values(name: str, *, postgres: bool, fastapi: bool) -> dict[str, str]:
         conftest_imports = "from fastapi.testclient import TestClient\n"
         conftest_project_imports = "from main import create_api\n"
         migrate = ""
-        if postgres:
+        if with_database:
             conftest_remige_imports = "from remige.modules.database import Migrator\n"
             migrate = (
                 "    with app.scope():\n"
@@ -201,8 +216,12 @@ class NewCommand(Command):
         parser.add_argument(
             "nome", help="il nome del progetto e della sua cartella; '.' per la cartella corrente"
         )
-        parser.add_argument(
-            "--postgres", action="store_true", help="usa PostgreSQL invece di SQLite (remige[postgres])"
+        database = parser.add_mutually_exclusive_group()
+        database.add_argument(
+            "--sqlite", action="store_true", help="attiva il database, con un file SQLite: niente server"
+        )
+        database.add_argument(
+            "--postgres", action="store_true", help="attiva il database, con PostgreSQL (remige[postgres])"
         )
         parser.add_argument(
             "--fastapi",
@@ -215,7 +234,9 @@ class NewCommand(Command):
         folder = Path.cwd() if here else Path(args.nome)
         name = folder.resolve().name  # anche da un percorso: progetti/negozio → negozio
         try:
-            files = create_project(folder, name, postgres=args.postgres, fastapi=args.fastapi)
+            files = create_project(
+                folder, name, sqlite=args.sqlite, postgres=args.postgres, fastapi=args.fastapi
+            )
         except ValueError as exc:
             print(f"Errore: {exc}", file=sys.stderr)
             return 1
@@ -232,7 +253,7 @@ class NewCommand(Command):
         ]
         if args.postgres:
             steps.append("# crea il database in PostgreSQL e controlla DATABASE_URL in .env")
-        steps += ["remige migrate", "pytest"] if args.postgres else ["pytest"]
+        steps += ["remige migrate", "pytest"] if args.sqlite or args.postgres else ["pytest"]
         if args.fastapi:
             steps.append("uvicorn main:api --reload")
         for step in steps:
