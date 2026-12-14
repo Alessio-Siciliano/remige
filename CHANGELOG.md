@@ -6,6 +6,12 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+## [0.1.0a9] - 2026-12-14
+
+I bug trovati scrivendo il tutorial: SQLite che legge e poi scrive mentre un'altra connessione
+scrive, gli errori delle ricostruzioni sulla tabella vera, `increment` uguale con ogni driver
+della cache. Attenzione al cambiamento incompatibile su `increment` con `CACHE_DRIVER=database`.
+
 ### ⚠️ Cambiamenti incompatibili
 - Con `CACHE_DRIVER=database`, `increment` e `decrement` su una chiave che non contiene un
   intero danno `TypeError`, come la cache in memoria, invece di `CacheError` su PostgreSQL

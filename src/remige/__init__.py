@@ -102,7 +102,7 @@ def __dir__() -> list[str]:
     return sorted([*globals(), *_FROM_MODULES])
 
 
-__version__ = "0.1.0a8"
+__version__ = "0.1.0a9"
 
 __all__ = [
     "Application",
