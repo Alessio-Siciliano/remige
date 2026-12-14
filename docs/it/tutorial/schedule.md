@@ -460,4 +460,4 @@ scheduler in produzione è nel capitolo sul deploy, e in
 [Far girare lo scheduler](../digging-deeper/scheduling.md#6-far-girare-lo-scheduler-schedulerun-o-schedulework).
 Tutto sullo scheduler è in [Attività pianificate](../digging-deeper/scheduling.md).
 
-Prossimo passo: il numero degli iscritti, tenuto nella cache.
+Prossimo passo: [il numero degli iscritti](cache.md), tenuto nella cache.
