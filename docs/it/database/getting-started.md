@@ -55,7 +55,8 @@ Queste impostazioni le legge `DatabaseProvider`: senza, non contano (vedi [Attiv
     dati. Va bene nei test, non in un'applicazione.
 
 Su SQLite Remige attiva sempre le **chiavi esterne** (`PRAGMA foreign_keys = ON`): una riga
-che punta a una riga inesistente fallisce con `IntegrityError`, come su PostgreSQL.
+che punta a una riga inesistente fallisce con
+[`ForeignKeyViolation`](#quando-il-database-dice-di-no), come su PostgreSQL.
 
 ## La connessione
 
@@ -151,6 +152,63 @@ db.delete("sessions", {"scadenza": None})                                # ... W
 
 Le modifiche diventano definitive con `commit()` (o con [`@transactional`](transactions.md)).
 `rollback()` le annulla; la connessione originale del driver è in `db.raw`.
+
+## Quando il database dice di no
+
+Una riga che viola un vincolo (un'email già presente, un riferimento a una riga che non
+esiste, una colonna obbligatoria lasciata vuota) fallisce con **lo stesso errore su ogni
+database**: Remige traduce l'eccezione del driver, così lo stesso `except` funziona su SQLite
+e su PostgreSQL.
+
+| Errore | Quando |
+|---|---|
+| `UniqueViolation` | il valore è già in una colonna unica, o nella chiave primaria |
+| `ForeignKeyViolation` | un riferimento a una riga che non esiste, o una riga cancellata mentre altre la puntano ancora |
+| `NotNullViolation` | una colonna obbligatoria lasciata vuota |
+| `IntegrityError` | il padre di tutti e tre; da solo, ogni altro vincolo (un `CHECK`, ad esempio) |
+
+<!-- test: esegui e confronta -->
+```python
+from remige.modules.database import Database, UniqueViolation
+
+db = Database("sqlite:///:memory:").connect()
+db.execute("CREATE TABLE iscritti (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE)")
+db.insert("iscritti", {"email": "ada@example.com"})
+
+try:
+    db.insert("iscritti", {"email": "ada@example.com"})
+except UniqueViolation as errore:
+    print(errore.table, errore.columns)
+    print(errore)
+```
+
+```text
+iscritti ('email',)
+Valore già presente in iscritti.email.
+```
+
+L'errore dice **dove**, per quanto lo dice il database:
+
+| Attributo | SQLite | PostgreSQL |
+|---|---|---|
+| `table` | per le colonne uniche e obbligatorie | sempre |
+| `columns` | per le colonne uniche e obbligatorie | per colonne uniche, obbligatorie e chiavi esterne |
+| `constraint` | solo per un `CHECK` con un nome | sempre |
+
+Quello che il database non dice vale `None` (`columns` è vuota).
+
+- Il messaggio non contiene mai **i valori**: un'email non finisce nei log per colpa di un
+  errore. L'eccezione originale del driver resta, in `errore.__cause__`.
+- Un vincolo controllato alla fine della transazione (`DEFERRABLE` su PostgreSQL) fallisce
+  al `commit()`, con gli stessi errori.
+- Ogni altro errore (una sintassi sbagliata, una tabella che non c'è, una connessione caduta)
+  resta quello del driver.
+
+!!! tip "Prova, non controllare prima"
+
+    Per rifiutare un'email doppia, non cercarla prima di inserire: tra la tua `SELECT` e la
+    tua `INSERT` un'altra richiesta può inserire la stessa email. Lascia decidere al vincolo
+    `UNIQUE` e intercetta `UniqueViolation`: il database lo controlla in modo atomico.
 
 ## I segnaposto dei parametri
 

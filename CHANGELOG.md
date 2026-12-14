@@ -6,7 +6,18 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+### ⚠️ Cambiamenti incompatibili
+- Una riga che viola un vincolo non solleva più l'eccezione del driver
+  (`sqlite3.IntegrityError`, `psycopg.errors.UniqueViolation`, ...) ma quella di Remige
+  (vedi sotto). Il codice che intercettava l'eccezione del driver va aggiornato: quella
+  originale resta in `__cause__`. Gli altri errori del driver non cambiano.
+
 ### Aggiunto
+- Errori di integrità uguali con ogni database: `UniqueViolation`, `ForeignKeyViolation`,
+  `NotNullViolation` e il loro padre `IntegrityError`, con la tabella, le colonne e il vincolo
+  quando il database li dice, e un messaggio che non contiene mai i valori. Valgono per
+  `execute`, `insert`, `update`, il query builder e il `commit()` (vincoli rimandati), anche
+  con la connessione asincrona ([#30](https://github.com/Alessio-Siciliano/remige/issues/30)).
 - Un tutorial nel sito: una newsletter costruita passo dopo passo, dalla prima riga alla
   produzione. I primi tre capitoli: cosa costruiamo, creare il progetto, la tabella degli
   iscritti. Il codice sta solo nelle pagine: un test ricompone il progetto in ogni lingua e ne

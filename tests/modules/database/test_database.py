@@ -10,7 +10,7 @@ from typing import Any, cast
 import pytest
 
 from remige import Application, Config, ConfigError, DatabaseProvider
-from remige.modules.database import Database, connect_postgres
+from remige.modules.database import Database, ForeignKeyViolation, connect_postgres
 
 
 @pytest.fixture
@@ -89,6 +89,6 @@ def test_sqlite_attiva_le_chiavi_esterne() -> None:
     assert db.fetch_value("PRAGMA foreign_keys") == 1
     db.execute("CREATE TABLE teams (id INTEGER PRIMARY KEY)")
     db.execute("CREATE TABLE users (team_id INTEGER REFERENCES teams (id))")
-    with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+    with pytest.raises(ForeignKeyViolation):
         db.execute("INSERT INTO users VALUES (9)")
     db.close()

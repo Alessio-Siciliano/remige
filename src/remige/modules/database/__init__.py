@@ -39,6 +39,8 @@ Il pacchetto (struttura completa in ``docs/it/database/internals.md``):
 - ``database.py``: :class:`Database`, che sa *come* connettersi (``singleton``), e i driver;
 - ``connection.py``: :class:`Connection` e :class:`AsyncConnection`, la connessione di una
   richiesta (``scoped``), sincrona o asincrona;
+- ``errors.py``: gli errori di integrità, uguali con ogni database (:class:`IntegrityError`,
+  :class:`UniqueViolation`, :class:`ForeignKeyViolation`, :class:`NotNullViolation`);
 - ``query.py``: il query builder, ``db.table("users").where(...).get()`` (:class:`Query`,
   :class:`AsyncQuery`, :class:`Page`);
 - ``pool.py``: il pool di connessioni (``DB_POOL=true``), per PostgreSQL;
@@ -101,6 +103,7 @@ from .database import (
     connect_sqlite,
     connect_sqlite_async,
 )
+from .errors import ForeignKeyViolation, IntegrityError, NotNullViolation, UniqueViolation
 from .migrations import (
     Migration,
     MigrationCreator,
@@ -149,6 +152,10 @@ __all__ = [
     "connect_postgres_async",
     "Connection",
     "DBAPIConnection",
+    "IntegrityError",
+    "UniqueViolation",
+    "ForeignKeyViolation",
+    "NotNullViolation",
     "Params",
     "Database",
     "Driver",

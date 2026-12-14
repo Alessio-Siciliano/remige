@@ -5,7 +5,6 @@ Ogni test lavora in uno schema PostgreSQL tutto suo (``search_path``), eliminato
 
 from __future__ import annotations
 
-import sqlite3
 import uuid
 from collections.abc import Iterator
 from decimal import Decimal
@@ -21,6 +20,7 @@ from remige.modules.database import (
     DataExporter,
     DataImporter,
     Expression,
+    ForeignKeyViolation,
     Migrator,
     Schema,
     reflect,
@@ -194,7 +194,7 @@ def test_da_sqlite_a_postgresql_e_ritorno(pg: Connection) -> None:
     assert righe[0]["admin"] == 1 and righe[0]["avatar"] == b"\x00\xff"
     copia.insert("users", {"email": "altro@x.it", "nome": "Altro"})
     assert copia.fetch_value("SELECT max(id) FROM users") == 4
-    with pytest.raises(sqlite3.IntegrityError):  # i vincoli sono arrivati fin qui
+    with pytest.raises(ForeignKeyViolation):  # i vincoli sono arrivati fin qui
         copia.insert("posts", {"user_id": 99, "titolo": "x"})
     lite.raw.close()
     copia.raw.close()
@@ -211,7 +211,7 @@ def test_un_file_per_tabella_con_chiavi_circolari(pg: Connection) -> None:
     assert [nome for nome, _ in file][-1] == "005_foreign_keys.sql"
     DataImporter(pg, "postgresql").run_scripts(file)
     assert pg.fetch_value("SELECT capo_id FROM teams") == 1
-    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+    with pytest.raises(ForeignKeyViolation):
         pg.insert("posts", {"user_id": 99, "titolo": "x"})
     pg.rollback()
 
