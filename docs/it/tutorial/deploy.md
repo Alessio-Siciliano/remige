@@ -32,7 +32,7 @@ Remige parla con PostgreSQL attraverso `psycopg`, che arriva con l'extra `postgr
 
 ```toml title="pyproject.toml" hl_lines="2"
 dependencies = [
-    "remige[postgres]>=0.1.0a7",
+    "remige[postgres]>=0.1.0a8",
     "fastapi>=0.110",
     "uvicorn>=0.30",
 ]
