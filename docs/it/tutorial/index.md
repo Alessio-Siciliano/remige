@@ -50,10 +50,11 @@ senso del [service container](../architecture/container.md).
    lo scheduler che la fa partire.
 9. [**Contare gli iscritti**](cache.md): un numero tenuto nella cache, e dimenticato quando
    cambia.
+10. [**Importare gli iscritti**](import.md): un comando `remige` che legge un file CSV dallo
+    storage.
 
-I capitoli successivi arrivano uno alla volta: il comando di
-importazione, log e controlli di salute, i test, e il deploy (un'immagine container, Kubernetes,
-Cloud Run).
+I capitoli successivi arrivano uno alla volta: log e controlli di salute, i test, e il deploy
+(un'immagine container, Kubernetes, Cloud Run).
 
 ## Prima di cominciare
 

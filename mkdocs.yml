@@ -149,6 +149,7 @@ plugins:
             Reacting to a confirmation: Reagire a una conferma
             A weekly summary: Un riepilogo ogni settimana
             Counting the subscribers: Contare gli iscritti
+            Importing subscribers: Importare gli iscritti
             Installation: Installazione
             Your first project: Il primo progetto
             Configuration: Configurazione
@@ -198,6 +199,7 @@ nav:
       - Reacting to a confirmation: tutorial/events.md
       - A weekly summary: tutorial/schedule.md
       - Counting the subscribers: tutorial/cache.md
+      - Importing subscribers: tutorial/import.md
   - Architecture:
       - Lifecycle: architecture/lifecycle.md
       - Service container: architecture/container.md

@@ -442,4 +442,4 @@ pytest
 Everything about the cache is in [Cache](../digging-deeper/cache.md), including `many`,
 counters and locks.
 
-Next: a command that imports subscribers from a CSV file.
+Next: [a command](import.md) that imports subscribers from a CSV file.

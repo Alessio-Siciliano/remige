@@ -50,9 +50,11 @@ the [service container](../architecture/container.md).
    scheduler that starts it.
 9. [**Counting the subscribers**](cache.md): a number kept in the cache, and forgotten when
    it changes.
+10. [**Importing subscribers**](import.md): a `remige` command that reads a CSV file from the
+    storage.
 
-The next chapters arrive one at a time: the import command, logs
-and health checks, tests, and deployment (a container image, Kubernetes, Cloud Run).
+The next chapters arrive one at a time: logs and health checks, tests, and deployment (a
+container image, Kubernetes, Cloud Run).
 
 ## Before you start
 
