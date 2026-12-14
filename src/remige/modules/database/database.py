@@ -250,6 +250,12 @@ def connect_sqlite(url: str) -> sqlite3.Connection:
     # rollback() annulla anche le modifiche allo schema (serve alle migrazioni).
     conn = sqlite3.connect(path or ":memory:", check_same_thread=False, autocommit=True)
     conn.execute("PRAGMA foreign_keys = ON")
+    if path not in ("", ":memory:"):
+        # WAL: chi legge non blocca chi scrive. Senza, la transazione sempre aperta di una
+        # connessione che ha solo letto impedisce il commit di un'altra: per esempio la coda nel
+        # database, che salva il job con una connessione sua (#44), o il worker e lo scheduler
+        # che scrivono mentre l'API legge. È un'impostazione del file: resta per chi lo apre dopo.
+        conn.execute("PRAGMA journal_mode = WAL")
     conn.autocommit = False
     return conn
 

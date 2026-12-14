@@ -52,6 +52,12 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   3.12 e successivi: il driver SQLite di Remige ha i suoi adattatori, che scrivono lo stesso
   testo di quelli di `sqlite3` ormai deprecati. I database già scritti si leggono come prima
   ([#35](https://github.com/Alessio-Siciliano/remige/issues/35)).
+- Con SQLite, leggere dal database e poi mettere un job in coda (`QUEUE_DRIVER=database`) fuori
+  da una transazione non si blocca più per 5 secondi con `database is locked`: succedeva in
+  un'attività pianificata, in un job, in un comando. Un file SQLite ora usa il modo WAL, in cui
+  chi legge non blocca chi scrive; accanto al file compaiono `-wal` e `-shm`, e il
+  `.gitignore` di `remige new` li esclude. WAL non funziona su un file system di rete
+  ([#44](https://github.com/Alessio-Siciliano/remige/issues/44)).
 
 ## [0.1.0a7] - 2026-12-13
 

@@ -58,6 +58,33 @@ Su SQLite Remige attiva sempre le **chiavi esterne** (`PRAGMA foreign_keys = ON`
 che punta a una riga inesistente fallisce con
 [`ForeignKeyViolation`](#quando-il-database-dice-di-no), come su PostgreSQL.
 
+Un **file** SQLite passa anche al modo **WAL** (`PRAGMA journal_mode = WAL`): chi legge non
+blocca chi scrive. Conta appena due connessioni usano lo stesso file: l'API e il
+[worker](../digging-deeper/queues.md), o un servizio che legge e poi mette un job in coda, che
+lo salva con una connessione sua.
+
+```text
+database.sqlite3       i dati
+database.sqlite3-wal   le ultime modifiche, spostate nel file dei dati ogni tanto
+database.sqlite3-shm   un indice del file -wal, condiviso dalle connessioni
+```
+
+I tre file vanno insieme: per copiare il database a mano, prima ferma l'applicazione, oppure
+usa [`remige db:export`](import-export.md). Il `.gitignore` di `remige new` li tiene già tutti
+e tre fuori da git.
+
+!!! warning "Non su un disco di rete"
+
+    WAL ha bisogno che i processi condividano la memoria: non funziona su un file in un file
+    system di rete (NFS, SMB). Tieni il file SQLite su un disco locale; per un'applicazione su
+    più server, usa PostgreSQL.
+
+!!! info "Ogni connessione vede il database com'era quando ha cominciato a leggere"
+
+    Dopo una lettura, una connessione continua a vedere i dati di quel momento fino al suo
+    `commit()` o `rollback()`, anche se intanto un'altra connessione scrive. Una richiesta
+    nuova, o uno [scope](../architecture/scopes.md) nuovo, parte dai dati più recenti.
+
 ## La connessione
 
 Nel costruttore si chiede `Connection`:
