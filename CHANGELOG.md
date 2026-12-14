@@ -12,6 +12,13 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   (vedi sotto). Il codice che intercettava `CacheError` per questo caso va aggiornato.
 
 ### Corretto
+- Su SQLite, una connessione che legge e poi scrive mentre un'altra ha scritto (o sta
+  scrivendo) non fallisce più subito con `database is locked`: la transazione, che ha solo
+  letto, riparte e la scrittura aspetta il suo turno, come su PostgreSQL. Succedeva a una
+  richiesta che controlla qualcosa e poi scrive mentre il worker o lo scheduler scrivono:
+  con otto connessioni che leggono e scrivono insieme, prima andavano a buon fine 38
+  scritture su 400, ora tutte. Vale anche per `AsyncConnection`
+  ([#46](https://github.com/Alessio-Siciliano/remige/issues/46)).
 - `increment` e `decrement` su una chiave che non contiene un intero (un testo, anche `"41"`,
   un decimale, `True`) si comportano allo stesso modo con ogni driver: `TypeError`
   ("increment(): la chiave 'nome' non contiene un intero."), e il valore resta com'è. Prima

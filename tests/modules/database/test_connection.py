@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -177,3 +178,133 @@ def test_sql_con_il_segnaposto_del_driver_e_nomi_tra_virgolette() -> None:
         ('UPDATE "t" SET "a" = %s WHERE "b" = %s AND "c" IS NULL AND "d" IN (%s, %s)', [1, 2, 3, 4]),
         ('DELETE FROM "t" WHERE "a" IN (%s)', [1]),
     ]
+
+
+# -- SQLite: leggere e poi scrivere mentre un'altra connessione scrive (#46) ---------------------
+
+
+class ConnessioneContata(sqlite3.Connection):
+    """La connessione di sqlite3, che conta i rollback: per vedere se Remige ha riprovato."""
+
+    rollback_fatti = 0
+
+    def rollback(self) -> None:
+        ConnessioneContata.rollback_fatti += 1
+        super().rollback()
+
+
+@pytest.fixture
+def stesso_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Database:
+    """Un file SQLite con la tabella ``t``, da aprire con più connessioni; l'attesa di SQLite è
+    ridotta a 50 ms, così un test che deve fallire non aspetta i 5 secondi predefiniti."""
+    connect = sqlite3.connect
+
+    def veloce(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+        connessione: sqlite3.Connection = connect(
+            *args, **{**kwargs, "timeout": 0.05, "factory": ConnessioneContata}
+        )
+        return connessione
+
+    monkeypatch.setattr(sqlite3, "connect", veloce)
+    ConnessioneContata.rollback_fatti = 0
+    return con_la_tabella(Database(f"sqlite:///{tmp_path / 'app.sqlite3'}"))
+
+
+def con_la_tabella(database: Database) -> Database:
+    db = database.connect()
+    db.execute("CREATE TABLE t (x INTEGER)")
+    db.commit()
+    db.close()
+    return database
+
+
+def test_leggere_e_poi_scrivere_dopo_il_commit_di_un_altra_connessione(stesso_file: Database) -> None:
+    a, b = stesso_file.connect(), stesso_file.connect()
+    letti = a.fetch_value("SELECT count(*) FROM t")  # la transazione di a resta aperta
+    b.insert("t", {"x": 1})
+    b.commit()
+
+    a.insert("t", {"x": 2})  # prima: "database is locked" (SQLITE_BUSY_SNAPSHOT)
+    a.commit()
+
+    assert letti == 0  # letto prima del commit di b: come su PostgreSQL in READ COMMITTED
+    assert a.fetch_value("SELECT count(*) FROM t") == 2
+    a.close()
+    b.close()
+
+
+def test_leggere_e_poi_scrivere_mentre_un_altra_connessione_scrive(stesso_file: Database) -> None:
+    a, b = stesso_file.connect(), stesso_file.connect()
+    a.fetch_value("SELECT count(*) FROM t")
+    b.insert("t", {"x": 1})  # b tiene il lucchetto di scrittura, e lo lascia fra 20 ms
+    timer = threading.Timer(0.02, b.commit)
+    timer.start()
+
+    a.insert("t", {"x": 2})  # prima: "database is locked" subito (SQLITE_BUSY), senza aspettare
+    a.commit()
+
+    timer.join()
+    assert a.fetch_value("SELECT count(*) FROM t") == 2
+    a.close()
+    b.close()
+
+
+def test_se_l_altra_non_lascia_il_lucchetto_l_errore_arriva_dopo_l_attesa(stesso_file: Database) -> None:
+    a, b = stesso_file.connect(), stesso_file.connect()
+    a.fetch_value("SELECT count(*) FROM t")
+    b.insert("t", {"x": 1})  # b non lascia il lucchetto: anche il secondo tentativo aspetta invano
+
+    with pytest.raises(sqlite3.OperationalError, match="database is locked"):
+        a.insert("t", {"x": 2})
+
+    b.rollback()
+    a.close()
+    b.close()
+
+
+def test_senza_letture_aperte_l_attesa_finita_resta_un_errore(stesso_file: Database) -> None:
+    a, b = stesso_file.connect(), stesso_file.connect()
+    a.fetch_value("SELECT count(*) FROM t")
+    a.commit()  # la lettura è chiusa: la prossima scrittura aspetta il suo turno
+    b.insert("t", {"x": 1})  # e b non lascia il lucchetto
+    rollback_prima = ConnessioneContata.rollback_fatti
+
+    with pytest.raises(sqlite3.OperationalError, match="database is locked"):
+        a.insert("t", {"x": 2})
+
+    assert ConnessioneContata.rollback_fatti == rollback_prima  # nessun secondo tentativo
+    b.rollback()
+    a.close()
+    b.close()
+
+
+def test_tante_connessioni_che_leggono_e_scrivono_insieme(tmp_path: Path) -> None:
+    """Come API, worker e scheduler: ognuno controlla qualcosa e poi scrive. Con l'attesa
+    normale di SQLite: chi trova il lucchetto occupato fa la coda."""
+    stesso_file = con_la_tabella(Database(f"sqlite:///{tmp_path / 'app.sqlite3'}"))
+    insieme = threading.Barrier(8)
+    errori: list[Exception] = []
+
+    def lavora() -> None:
+        db = stesso_file.connect()
+        insieme.wait()
+        for i in range(25):
+            try:
+                db.fetch_value("SELECT count(*) FROM t")
+                db.insert("t", {"x": i})
+                db.commit()
+            except Exception as errore:  # noqa: BLE001 - li conta il test
+                errori.append(errore)
+                db.rollback()
+        db.close()
+
+    threads = [threading.Thread(target=lavora) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert errori == []
+    db = stesso_file.connect()
+    assert db.fetch_value("SELECT count(*) FROM t") == 200
+    db.close()

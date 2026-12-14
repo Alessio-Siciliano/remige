@@ -6,12 +6,16 @@ Gira su SQLite (sqlite3 in un thread); PostgreSQL è simulato. Su un PostgreSQL 
 
 from __future__ import annotations
 
+import asyncio
+import sqlite3
 import sys
+import threading
 import types
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -186,3 +190,58 @@ async def test_insert_update_delete_con_il_segnaposto_del_driver() -> None:
         ('UPDATE "t" SET "a" = %s WHERE "b" IS NULL AND "c" IN (%s)', [1, 5]),
         ('DELETE FROM "t" WHERE "a" = %s', [1]),
     ]
+
+
+async def test_leggere_e_poi_scrivere_mentre_un_altra_connessione_scrive(tmp_path: Path) -> None:
+    """Come con Connection (#46): la transazione che ha solo letto riparte, invece di fallire."""
+    database = Database(f"sqlite:///{tmp_path / 'app.sqlite3'}")
+    setup = database.connect()
+    setup.execute("CREATE TABLE t (x INTEGER)")
+    setup.commit()
+    setup.close()
+    a, b = database.connect_async(), database.connect_async()
+
+    await a.fetch_value("SELECT count(*) FROM t")
+    await b.insert("t", {"x": 1})
+    await b.commit()  # SQLITE_BUSY_SNAPSHOT per a, senza la ripartenza
+    await a.insert("t", {"x": 2})
+    await a.commit()
+
+    await a.fetch_value("SELECT count(*) FROM t")
+    await b.insert("t", {"x": 3})  # b tiene il lucchetto: SQLITE_BUSY per a, senza la ripartenza
+    timer = threading.Timer(0.02, lambda: asyncio.run(b.commit()))
+    timer.start()
+    await a.insert("t", {"x": 4})
+    await a.commit()
+    timer.join()
+
+    assert await a.fetch_value("SELECT count(*) FROM t") == 4
+    await a.aclose()
+    await b.aclose()
+
+
+async def test_se_l_altra_non_lascia_il_lucchetto_l_errore_arriva_dopo_l_attesa(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connect = sqlite3.connect
+
+    def veloce(*args: Any, **kwargs: Any) -> sqlite3.Connection:  # 50 ms invece di 5 s
+        connessione: sqlite3.Connection = connect(*args, **{**kwargs, "timeout": 0.05})
+        return connessione
+
+    monkeypatch.setattr(sqlite3, "connect", veloce)
+    database = Database(f"sqlite:///{tmp_path / 'app.sqlite3'}")
+    setup = database.connect()
+    setup.execute("CREATE TABLE t (x INTEGER)")
+    setup.commit()
+    setup.close()
+    a, b = database.connect_async(), database.connect_async()
+    await a.fetch_value("SELECT count(*) FROM t")
+    await b.insert("t", {"x": 1})  # e non lascia il lucchetto
+
+    with pytest.raises(sqlite3.OperationalError, match="database is locked"):
+        await a.insert("t", {"x": 2})
+
+    await b.rollback()
+    await a.aclose()
+    await b.aclose()
