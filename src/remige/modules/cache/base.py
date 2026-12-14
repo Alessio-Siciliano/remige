@@ -81,7 +81,10 @@ class Cache(ABC):
 
     @abstractmethod
     def _increment(self, key: str, by: int, expires_at: float | None, now: float) -> int:
-        """Aggiunge ``by``, in modo atomico; se la chiave manca (o è scaduta) parte da 0."""
+        """Aggiunge ``by``, in modo atomico; se la chiave manca (o è scaduta) parte da 0.
+
+        Se la chiave c'è e non contiene un intero: ``TypeError``, senza toccarla.
+        """
 
     @abstractmethod
     def _delete(self, key: str, text: str | None = None) -> bool:
@@ -155,8 +158,11 @@ class Cache(ABC):
         """Aggiunge ``by`` al numero in ``key`` e restituisce il risultato.
 
         Se ``key`` manca (o è scaduta) parte da 0 e vale ``ttl``; se c'è, la sua scadenza non
-        cambia. Atomico: due processi che incrementano insieme non perdono nessun conto. Si usa
-        solo su chiavi che contengono un intero.
+        cambia. Atomico: due processi che incrementano insieme non perdono nessun conto.
+
+        Raises:
+            TypeError: se ``key`` contiene altro che un intero (un testo, un decimale, ``True``);
+                il valore resta com'è.
         """
         now = self.clock()
         return self._increment(_key(key), _integer(by), self._expires_at(ttl, now), now)

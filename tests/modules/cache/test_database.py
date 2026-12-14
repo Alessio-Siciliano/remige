@@ -68,8 +68,13 @@ def test_classi_di_main_rifiutate(cache: DatabaseCache, monkeypatch: pytest.Monk
 def test_tabella_mancante(tmp_path: Path) -> None:
     cache = DatabaseCache(Database(f"sqlite:///{tmp_path / 'vuoto.sqlite3'}"))
     spiegazione = "tabella 'cache'.*remige cache:table, poi remige migrate"
-    with pytest.raises(CacheError, match=spiegazione):
+    with pytest.raises(CacheError) as errore:
         cache.get("a")
+    # solo la tabella: increment non c'entra (#51)
+    assert str(errore.value) == (
+        "La cache nel database non risponde (tabella 'cache': no such table: cache). "
+        "La tabella esiste? Si crea con: remige cache:table, poi remige migrate."
+    )
     with pytest.raises(CacheError, match=spiegazione):
         cache.set("a", 1)
 
@@ -102,3 +107,17 @@ def test_increment_in_memoria_su_un_valore_non_intero() -> None:
     memoria.set("nome", "Anna")
     with pytest.raises(TypeError, match="'nome' non contiene un intero"):
         memoria.increment("nome")
+
+
+@pytest.mark.parametrize(
+    ("url", "segnaposto", "intero"),
+    [
+        ("sqlite:///cache.sqlite3", "?", 'CAST(CAST("cache"."value" AS INTEGER) AS TEXT) = "cache"."value"'),
+        ("postgresql://localhost/app", "%s", '"cache"."value" ~ \'^-{0,1}[0-9]+$\''),
+    ],
+)
+def test_increment_controlla_l_intero_nella_stessa_istruzione(url: str, segnaposto: str, intero: str) -> None:
+    sql, parametri = DatabaseCache(Database(url))._increment_sql("n", 1, None, 0)
+    assert f"OR {intero} RETURNING" in sql
+    # un "?" nella regex diventerebbe un segnaposto di troppo: uno per parametro
+    assert sql.count(segnaposto) == len(parametri)
