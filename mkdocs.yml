@@ -150,6 +150,7 @@ plugins:
             A weekly summary: Un riepilogo ogni settimana
             Counting the subscribers: Contare gli iscritti
             Importing subscribers: Importare gli iscritti
+            Logs and health checks: Log e controlli di salute
             Installation: Installazione
             Your first project: Il primo progetto
             Configuration: Configurazione
@@ -200,6 +201,7 @@ nav:
       - A weekly summary: tutorial/schedule.md
       - Counting the subscribers: tutorial/cache.md
       - Importing subscribers: tutorial/import.md
+      - Logs and health checks: tutorial/health.md
   - Architecture:
       - Lifecycle: architecture/lifecycle.md
       - Service container: architecture/container.md

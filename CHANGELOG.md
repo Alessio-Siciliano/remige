@@ -23,13 +23,14 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   `execute`, `insert`, `update`, il query builder e il `commit()` (vincoli rimandati), anche
   con la connessione asincrona ([#30](https://github.com/Alessio-Siciliano/remige/issues/30)).
 - Un tutorial nel sito: una newsletter costruita passo dopo passo, dalla prima riga alla
-  produzione. I primi dieci capitoli: cosa costruiamo, creare il progetto, la tabella degli
+  produzione. I primi undici capitoli: cosa costruiamo, creare il progetto, la tabella degli
   iscritti, iscriversi (servizio, endpoint e test), confermare l'indirizzo (email con un link
   firmato), spedire da un worker (la coda nel database), reagire a una conferma (un evento e
   due listener), un riepilogo ogni settimana (un'attività pianificata), contare gli iscritti
-  (la cache), importare gli iscritti (un comando e lo storage). Usa SQLite, quindi non serve
-  un server; chi preferisce PostgreSQL trova come fare nel capitolo 2. Il codice sta solo nelle
-  pagine: un test ricompone il progetto in ogni lingua e ne lancia i test
+  (la cache), importare gli iscritti (un comando e lo storage), log e controlli di salute. Usa
+  SQLite, quindi non serve un server; chi preferisce PostgreSQL trova come fare nel capitolo 2.
+  Il codice sta solo nelle pagine: un test ricompone il progetto in ogni lingua e ne lancia i
+  test
   ([#11](https://github.com/Alessio-Siciliano/remige/issues/11)).
 
 ### Modificato

@@ -411,5 +411,5 @@ Ora ci sono tutti e quattro i tipi di processo della newsletter: l'API, il worke
 i comandi. Tutto sui comandi è in [CLI a classi](../basics/console.md), e sui file in
 [Storage](../digging-deeper/storage.md).
 
-Prossimo passo: log e controlli di salute, per sapere come sta l'applicazione quando gira su un
-server.
+Prossimo passo: [log e controlli di salute](health.md), per sapere come sta l'applicazione
+quando gira su un server.
