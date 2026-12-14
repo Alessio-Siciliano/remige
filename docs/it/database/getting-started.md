@@ -85,6 +85,23 @@ e tre fuori da git.
     `commit()` o `rollback()`, anche se intanto un'altra connessione scrive. Una richiesta
     nuova, o uno [scope](../architecture/scopes.md) nuovo, parte dai dati più recenti.
 
+    Se poi quella connessione scrive, mentre un'altra ha scritto o sta scrivendo, SQLite non la
+    lascia scrivere su dati vecchi. Remige chiude la transazione, che ha solo letto e quindi non
+    perde niente, e rifà la scrittura in una nuova, che aspetta il suo turno e vede i dati più
+    recenti:
+
+    ```python
+    count = db.fetch_value("SELECT count(*) FROM subscribers")  # i dati di questo momento
+    # ... intanto il worker scrive e fa commit ...
+    db.insert("reports", {"subscribers": count})  # funziona: riparte dai dati più recenti
+    db.commit()
+    ```
+
+    PostgreSQL si comporta allo stesso modo: quello che hai letto prima della scrittura può
+    essere già vecchio (`count` non conta la riga del worker). Quando una decisione deve
+    basarsi sui dati più recenti, falla prendere al database in una sola istruzione: un
+    vincolo unico, oppure `UPDATE ... SET n = n + 1`.
+
 ## La connessione
 
 Nel costruttore si chiede `Connection`:

@@ -85,6 +85,22 @@ all three out of git.
     `rollback()`, even if another connection writes in the meantime. A new request, or a new
     [scope](../architecture/scopes.md), starts from the latest data.
 
+    If that connection then writes, while another one has written or is writing, SQLite won't
+    let it write on old data. Remige ends the transaction, which has only read so nothing is
+    lost, and runs the write again in a new one, which waits its turn and sees the latest data:
+
+    ```python
+    count = db.fetch_value("SELECT count(*) FROM subscribers")  # the data of this moment
+    # ... meanwhile the worker writes and commits ...
+    db.insert("reports", {"subscribers": count})  # works: it starts again from the latest data
+    db.commit()
+    ```
+
+    PostgreSQL behaves the same way: what was read before the write may already be old
+    (`count` doesn't include the worker's row). When a decision must rest on the latest data,
+    let the database decide in one statement: a unique constraint, or
+    `UPDATE ... SET n = n + 1`.
+
 ## The connection
 
 Ask for `Connection` in the constructor:

@@ -7,6 +7,13 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 ## [Unreleased]
 
 ### Corretto
+- Su SQLite, una connessione che legge e poi scrive mentre un'altra ha scritto (o sta
+  scrivendo) non fallisce più subito con `database is locked`: la transazione, che ha solo
+  letto, riparte e la scrittura aspetta il suo turno, come su PostgreSQL. Succedeva a una
+  richiesta che controlla qualcosa e poi scrive mentre il worker o lo scheduler scrivono:
+  con otto connessioni che leggono e scrivono insieme, prima andavano a buon fine 38
+  scritture su 400, ora tutte. Vale anche per `AsyncConnection`
+  ([#46](https://github.com/Alessio-Siciliano/remige/issues/46)).
 - Su SQLite, una modifica che ricostruisce la tabella e trova righe che non rispettano un
   vincolo (una colonna nuova `NOT NULL` senza default, una chiave primaria su valori ripetuti,
   un `CHECK`) dà l'errore sulla tabella vera, `users`, invece che su quella provvisoria

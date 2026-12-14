@@ -49,24 +49,40 @@ class Connection:
         self._release = release
         self._closed = False
         self.placeholder = placeholder
+        #: la transazione in corso ha già eseguito qualcosa (e su SQLite ha una lettura aperta)
+        self._started = False
 
     def execute(self, sql: str, params: Params = ()) -> Any:
         """Esegue una query e restituisce il cursore del driver.
+
+        Su SQLite, se la transazione ha solo letto e un'altra connessione scrive, la prima
+        scrittura riparte dai dati più recenti invece di fallire: vedi :func:`_stale_read`.
 
         Raises:
             IntegrityError: (o una sua sottoclasse, come :class:`UniqueViolation`) se il
                 database rifiuta la riga per un vincolo; le altre eccezioni del driver
                 arrivano così come sono.
         """
-        cursor = self.raw.cursor()
         try:
-            if params:
-                cursor.execute(sql, params)
-            else:
-                # senza parametri il driver non cerca segnaposto: `LIKE 'a%'` funziona anche con psycopg
-                cursor.execute(sql)
+            cursor = self._execute(sql, params)
         except Exception as exc:
-            _reraise(exc)
+            if not _stale_read(exc, self._started):
+                _reraise(exc)
+            self.raw.rollback()  # la transazione non ha scritto niente: non si perde nulla
+            try:
+                cursor = self._execute(sql, params)
+            except Exception as retry:
+                _reraise(retry)
+        self._started = True
+        return cursor
+
+    def _execute(self, sql: str, params: Params) -> Any:
+        cursor = self.raw.cursor()
+        if params:
+            cursor.execute(sql, params)
+        else:
+            # senza parametri il driver non cerca segnaposto: `LIKE 'a%'` funziona anche con psycopg
+            cursor.execute(sql)
         return cursor
 
     @overload
@@ -154,12 +170,14 @@ class Connection:
         return int(self.execute(sql, params).rowcount)
 
     def commit(self) -> None:
+        self._started = False
         try:
             self.raw.commit()
         except Exception as exc:
             _reraise(exc)  # un vincolo controllato solo alla fine (DEFERRABLE)
 
     def rollback(self) -> None:
+        self._started = False
         self.raw.rollback()
 
     def close(self) -> None:
@@ -227,6 +245,7 @@ class AsyncConnection:
         self._release = release
         self._raw: AsyncDBAPIConnection | None = None
         self.placeholder = placeholder
+        self._started = False  # come in Connection
 
     async def raw(self) -> AsyncDBAPIConnection:
         """La connessione asincrona del driver, aperta al primo utilizzo."""
@@ -235,13 +254,21 @@ class AsyncConnection:
         return self._raw
 
     async def execute(self, sql: str, params: Params = ()) -> AsyncCursor:
-        """Esegue una query e restituisce il cursore del driver."""
+        """Esegue una query e restituisce il cursore del driver (come :meth:`Connection.execute`)."""
         raw = await self.raw()
         try:
             # senza parametri il driver non cerca segnaposto: `LIKE 'a%'` funziona
-            return await raw.execute(sql, params or None)
+            cursor = await raw.execute(sql, params or None)
         except Exception as exc:
-            _reraise(exc)
+            if not _stale_read(exc, self._started):
+                _reraise(exc)
+            await raw.rollback()  # la transazione non ha scritto niente: non si perde nulla
+            try:
+                cursor = await raw.execute(sql, params or None)
+            except Exception as retry:
+                _reraise(retry)
+        self._started = True
+        return cursor
 
     @overload
     async def fetch_all(self, sql: str, params: Params = ()) -> list[dict[str, Any]]: ...
@@ -302,6 +329,7 @@ class AsyncConnection:
         return int((await self.execute(sql, params)).rowcount)
 
     async def commit(self) -> None:
+        self._started = False
         if self._raw is not None:
             try:
                 await self._raw.commit()
@@ -309,6 +337,7 @@ class AsyncConnection:
                 _reraise(exc)  # un vincolo controllato solo alla fine (DEFERRABLE)
 
     async def rollback(self) -> None:
+        self._started = False
         if self._raw is not None:
             await self._raw.rollback()
 
@@ -327,6 +356,27 @@ class AsyncConnection:
             except Exception:  # noqa: BLE001 - connessione rotta: il pool la scarta da solo
                 pass
             await self._release(raw)
+
+
+def _stale_read(exc: Exception, started: bool) -> bool:
+    """SQLite: una transazione che ha solo letto non può scrivere, perché un'altra scrive.
+
+    In modo WAL una transazione vede il database com'era alla sua prima lettura. Per scrivere
+    deve prendere il lucchetto di scrittura, e SQLite glielo rifiuta subito, senza aspettare:
+
+    - ``SQLITE_BUSY_SNAPSHOT``: un'altra connessione ha fatto commit dopo quella lettura, e la
+      transazione scriverebbe su dati vecchi;
+    - ``SQLITE_BUSY``, con una lettura aperta (``started``): un'altra connessione sta
+      scrivendo. Aspettarla non servirebbe: dopo il suo commit i dati letti sarebbero vecchi.
+
+    Una transazione che ha già scritto tiene il lucchetto e non riceve mai questi errori,
+    quindi non ha niente da perdere: :meth:`Connection.execute` fa rollback e riprova
+    l'istruzione in una transazione nuova, che aspetta il suo turno e vede i dati più recenti.
+    È quello che fa PostgreSQL in ``READ COMMITTED``, dove ogni istruzione vede gli ultimi
+    commit. Senza letture aperte ``SQLITE_BUSY`` arriva dopo l'attesa (``timeout``): resta.
+    """
+    name = getattr(exc, "sqlite_errorname", None)
+    return name == "SQLITE_BUSY_SNAPSHOT" or (started and name == "SQLITE_BUSY")
 
 
 def _reraise(exc: Exception) -> NoReturn:
