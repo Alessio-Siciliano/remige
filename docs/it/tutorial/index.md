@@ -54,9 +54,8 @@ senso del [service container](../architecture/container.md).
     storage.
 11. [**Log e controlli di salute**](health.md): una traccia nel log, `remige health`, e le
     sonde che chiede Kubernetes.
-
-I capitoli successivi arrivano uno alla volta: i test, e il deploy (un'immagine container,
-Kubernetes, Cloud Run).
+12. [**In produzione**](deploy.md): un'immagine container, PostgreSQL, Docker Compose,
+    Kubernetes, e i test a ogni push.
 
 ## Prima di cominciare
 

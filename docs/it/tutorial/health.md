@@ -422,4 +422,4 @@ pytest
 Tutto sui controlli di salute è in [Salute dell'applicazione](../digging-deeper/health.md),
 compresi i controlli tuoi e le sonde di Kubernetes passo per passo.
 
-Prossimo passo: gli ultimi capitoli, i test e il deploy.
+Prossimo passo: [in produzione](deploy.md).
