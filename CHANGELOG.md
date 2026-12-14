@@ -6,6 +6,17 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+### Corretto
+- Su SQLite, una modifica che ricostruisce la tabella e trova righe che non rispettano un
+  vincolo (una colonna nuova `NOT NULL` senza default, una chiave primaria su valori ripetuti,
+  un `CHECK`) dà l'errore sulla tabella vera, `users`, invece che su quella provvisoria
+  `__remige_tmp_users`; anche per i `CHECK`, che prima non avevano la tabella. È lo stesso
+  errore di PostgreSQL, e l'eccezione del driver resta in `__cause__`
+  ([#32](https://github.com/Alessio-Siciliano/remige/issues/32)).
+- Una migrazione fermata da un vincolo dice anche la causa tipica e cosa fare, su ogni
+  database: per una colonna obbligatoria un `default(...)` o `nullable()`, per un vincolo
+  unico o un `CHECK` le righe da sistemare prima.
+
 ## [0.1.0a8] - 2026-12-14
 
 Il tutorial completo nel sito, errori di integrità uguali con ogni database,

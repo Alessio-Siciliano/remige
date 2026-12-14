@@ -24,6 +24,7 @@ from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any
 
 from ......exceptions import MigrationError
+from ....errors import IntegrityError
 from ...table import Operation
 from . import parser as parse
 
@@ -65,9 +66,12 @@ class TableRebuilder:
         if copy:
             targets = ", ".join(self.quote(target) for target, _ in copy)
             sources = ", ".join(source for _, source in copy)
-            self.execute(
-                f"INSERT INTO {self.quote(temporary)} ({targets}) SELECT {sources} FROM {self.quote(name)}"
-            )
+            into, source = self.quote(temporary), self.quote(name)
+            insert = f"INSERT INTO {into} ({targets}) SELECT {sources} FROM {source}"
+            try:
+                self.execute(insert)
+            except IntegrityError as exc:
+                raise _on_table(exc, name) from exc.__cause__
         self.execute(f"DROP TABLE {self.quote(name)}")
         # con legacy_alter_table la rinomina non controlla viste e trigger che usano la tabella:
         # in questo momento la tabella "non esiste", e lo controllo fallirebbe
@@ -265,6 +269,17 @@ class TableText:
             if self._remove_clause(index, keep):
                 return
         raise MigrationError(f"La chiave esterna '{name}' non esiste nella tabella '{self.table}'.")
+
+
+def _on_table(exc: IntegrityError, table: str) -> IntegrityError:
+    """L'errore della copia, sulla tabella vera invece di quella provvisoria.
+
+    Chi scrive la migrazione non ha mai visto ``__remige_tmp_<tabella>``; per un ``CHECK``
+    SQLite non dice nemmeno la tabella. La copia scrive solo nella tabella in ricostruzione
+    (le chiavi esterne si controllano alla fine), quindi è lei: lo stesso errore di
+    PostgreSQL, che modifica la tabella senza copiarla.
+    """
+    return type(exc)(table, exc.columns, exc.constraint)
 
 
 def _check_without(column: str) -> Callable[[parse.Clause], bool]:

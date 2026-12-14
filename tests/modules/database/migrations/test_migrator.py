@@ -109,12 +109,57 @@ def test_migrazione_fallita_annulla_le_sue_modifiche_e_ferma_le_successive(proge
     crea_e_fallisci = 'db.execute("CREATE TABLE temporanea (id INTEGER)")\nraise RuntimeError("boom")'
     progetto.scrivi("2026_01_02_000000_rotta", migrazione("Rotta", crea_e_fallisci))
     progetto.scrivi(ORDINI, CREA_ORDINI)
-    with progetto.app.scope(), pytest.raises(MigrationError, match="rotta.*boom"):
+    with progetto.app.scope(), pytest.raises(MigrationError) as errore:
         progetto.migrator().migrate()
+    assert str(errore.value) == "La migrazione '2026_01_02_000000_rotta' (up) è fallita: boom"
     # la prima resta, la tabella della migrazione fallita no, la terza non è partita
     assert progetto.tabelle() == ["users"]
     with progetto.app.scope():
         assert progetto.migrator().pending() == ["2026_01_02_000000_rotta", ORDINI]
+
+
+@pytest.mark.parametrize(
+    ("modifica", "errore", "suggerimento"),
+    [
+        (
+            'table.integer("age")',
+            "Valore obbligatorio mancante in users.age.",
+            "Le righe già nella tabella hanno bisogno di un valore: a una colonna nuova dai un"
+            " default(...) o nullable(); prima di rendere obbligatoria una colonna con change(),"
+            " riempi le righe in cui è vuota.",
+        ),
+        (
+            'table.unique("name")',
+            "Valore già presente in users.name.",
+            "Se aggiungi un vincolo unico o una chiave primaria, le righe già nella tabella hanno"
+            " dei valori ripetuti: sistemali prima del vincolo.",
+        ),
+        (
+            'table.check("length(name) > 3", name="name_length")',
+            "Vincolo di integrità violato nella tabella users (vincolo name_length).",
+            "Se aggiungi un vincolo, le righe già nella tabella non lo rispettano: sistemale prima"
+            " del vincolo.",
+        ),
+    ],
+    ids=["not null", "unique", "check"],
+)
+def test_un_vincolo_che_le_righe_non_rispettano_dice_cosa_fare(
+    progetto: Progetto, modifica: str, errore: str, suggerimento: str
+) -> None:
+    progetto.scrivi(UTENTI, CREA_UTENTI)
+    with progetto.app.scope():
+        progetto.migrator().migrate()
+        db = progetto.app.resolve(Connection)
+        db.execute("INSERT INTO users (name) VALUES ('Ada'), ('Ada')")
+        db.commit()
+    progetto.scrivi(
+        "2026_01_02_000000_vincolo",
+        migrazione("Vincolo", f'with self.schema.table("users") as table:\n    {modifica}'),
+    )
+    with progetto.app.scope(), pytest.raises(MigrationError) as caught:
+        progetto.migrator().migrate()
+    prefisso = "La migrazione '2026_01_02_000000_vincolo' (up) è fallita: "
+    assert str(caught.value) == f"{prefisso}{errore} {suggerimento}"
 
 
 def test_status(progetto: Progetto) -> None:

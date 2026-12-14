@@ -16,6 +16,7 @@ from ..connection import Connection, Params
 from ..data import script
 from ..data.script import SqlRecorder
 from ..database import Database
+from ..errors import IntegrityError, NotNullViolation, UniqueViolation
 from ..schema import Schema
 from ..schema.dialects import Dialect
 from ..schema.dialects.sqlite import foreign_keys_suspended
@@ -362,7 +363,8 @@ class Migrator:
                 self.db.commit()
             except Exception as exc:
                 self.db.rollback()
-                raise MigrationError(f"La migrazione '{name}' ({direction}) è fallita: {exc}") from exc
+                message = f"La migrazione '{name}' ({direction}) è fallita: {exc}{_hint(exc)}"
+                raise MigrationError(message) from exc
 
     def _foreign_keys(self) -> AbstractContextManager[Callable[[], None]]:
         """Su SQLite le chiavi esterne restano sospese durante la migrazione.
@@ -489,3 +491,28 @@ def _load(name: str, file: Path) -> Migration:
             f"'{file.name}' deve definire una sola sottoclasse di Migration (trovate: {len(classes)})."
         )
     return classes[0]()
+
+
+def _hint(exc: Exception) -> str:
+    """Per un errore di integrità in una migrazione, la causa tipica e cosa fare.
+
+    Quasi sempre il vincolo è nuovo, e sono le righe già nella tabella a non rispettarlo: il
+    messaggio del database dice solo quale vincolo, non perché.
+    """
+    if isinstance(exc, NotNullViolation):
+        return (
+            " Le righe già nella tabella hanno bisogno di un valore: a una colonna nuova dai un"
+            " default(...) o nullable(); prima di rendere obbligatoria una colonna con change(),"
+            " riempi le righe in cui è vuota."
+        )
+    if isinstance(exc, UniqueViolation):
+        return (
+            " Se aggiungi un vincolo unico o una chiave primaria, le righe già nella tabella hanno"
+            " dei valori ripetuti: sistemali prima del vincolo."
+        )
+    if isinstance(exc, IntegrityError):
+        return (
+            " Se aggiungi un vincolo, le righe già nella tabella non lo rispettano: sistemale prima"
+            " del vincolo."
+        )
+    return ""

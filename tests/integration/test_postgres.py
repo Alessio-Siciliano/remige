@@ -136,6 +136,43 @@ def test_migrazioni(postgres_url: str, tmp_path: Path) -> None:
             db.commit()
 
 
+def test_colonna_obbligatoria_su_tabella_piena_dice_cosa_fare(postgres_url: str, tmp_path: Path) -> None:
+    """Lo stesso messaggio di SQLite, che invece ricostruisce la tabella (#32)."""
+    tabella = f"utenti_{uuid.uuid4().hex[:8]}"
+    registro = f"migrations_{uuid.uuid4().hex[:8]}"
+    (tmp_path / "2026_01_01_000000_eta.py").write_text(
+        "from remige.modules.database import Connection, Migration\n\n\n"
+        "class Eta(Migration):\n"
+        "    def up(self, db: Connection) -> None:\n"
+        f'        with self.schema.table("{tabella}") as table:\n'
+        '            table.integer("age")\n',
+        encoding="utf-8",
+    )
+    config = Config(
+        {"DATABASE_URL": postgres_url, "MIGRATIONS_PATH": str(tmp_path), "MIGRATIONS_TABLE": registro}
+    )
+    app = Application(providers=[DatabaseProvider], config=config)
+    try:
+        with app.scope():
+            db = app.resolve(Connection)
+            db.execute(f"CREATE TABLE {tabella} (id SERIAL PRIMARY KEY)")
+            db.execute(f"INSERT INTO {tabella} DEFAULT VALUES")
+            db.commit()
+            with pytest.raises(MigrationError) as caught:
+                app.resolve(Migrator).migrate()
+        assert str(caught.value) == (
+            f"La migrazione '2026_01_01_000000_eta' (up) è fallita: Valore obbligatorio mancante in"
+            f" {tabella}.age. Le righe già nella tabella hanno bisogno di un valore: a una colonna"
+            " nuova dai un default(...) o nullable(); prima di rendere obbligatoria una colonna con"
+            " change(), riempi le righe in cui è vuota."
+        )
+    finally:
+        with app.scope():
+            db = app.resolve(Connection)
+            db.execute(f"DROP TABLE IF EXISTS {tabella}, {registro}")
+            db.commit()
+
+
 @pytest.mark.skipif(shutil.which("pg_dump") is None, reason="serve il client PostgreSQL (pg_dump, psql)")
 def test_schema_dump_e_caricamento(postgres_url: str, tmp_path: Path) -> None:
     """``schema:dump --prune`` con pg_dump, poi ``migrate:fresh`` ricarica lo schema con psql."""

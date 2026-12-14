@@ -205,6 +205,20 @@ class AddPhoneToUsersTable(Migration):
             table.drop_column("phone", "newsletter")
 ```
 
+Without the default, `table.boolean("newsletter")` stops the migration, and nothing of it
+stays. The error is the same on SQLite and on PostgreSQL: it names the column, and says the
+typical cause (Italian: "the rows already in the table need a value: give a new column a
+default(...) or nullable(); before making a column required with change(), fill the rows where
+it's empty"):
+
+```text
+$ remige migrate
+Errore: La migrazione '2026_03_01_000000_add_phone_to_users_table' (up) è fallita: Valore obbligatorio mancante in users.newsletter. Le righe già nella tabella hanno bisogno di un valore: a una colonna nuova dai un default(...) o nullable(); prima di rendere obbligatoria una colonna con change(), riempi le righe in cui è vuota.
+```
+
+A `UNIQUE` constraint or a primary key on repeated values, and a `CHECK` that the existing
+rows don't respect, stop the migration in the same way, with their own advice.
+
 **Renaming columns and tables.**
 
 ```python
