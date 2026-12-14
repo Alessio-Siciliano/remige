@@ -40,17 +40,18 @@ senso del [service container](../architecture/container.md).
 1. **Cosa costruiamo**: questa pagina.
 2. [**Creare il progetto**](project.md): `remige new`, il database, il primo test.
 3. [**La tabella degli iscritti**](database.md): una migrazione, e un test che ci scrive.
+4. [**Iscriversi**](subscribe.md): il servizio, l'endpoint dell'API, e i loro test.
 
-I capitoli successivi arrivano uno alla volta: il servizio e l'API,
-l'email di conferma in coda, gli eventi, lo scheduler e la cache, il comando di importazione,
-log e controlli di salute, i test, e il deploy (un'immagine container, Kubernetes, Cloud Run).
+I capitoli successivi arrivano uno alla volta: l'email di conferma in coda, gli eventi, lo
+scheduler e la cache, il comando di importazione, log e controlli di salute, i test, e il deploy
+(un'immagine container, Kubernetes, Cloud Run).
 
 ## Prima di cominciare
 
 - **Python 3.12** o successivo, e **Remige installato come comando**: vedi
   [Installazione](../getting-started/installation.md).
-- **Docker**, per avere PostgreSQL sul tuo computer. Se hai già un server PostgreSQL, puoi
-  usare quello.
+- Nient'altro: il database è SQLite, incluso in Python. Se preferisci PostgreSQL, il
+  capitolo 2 spiega come usarlo al suo posto.
 - Un po' di Python. Non serve conoscere Remige: ogni capitolo rimanda alla guida del modulo che
   usa, per quando vuoi i dettagli.
 

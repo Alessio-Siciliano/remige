@@ -4,7 +4,7 @@ title: La tabella degli iscritti
 
 # La tabella degli iscritti
 
-**Alla fine di questo capitolo** PostgreSQL ha la tabella degli iscritti, creata da una
+**Alla fine di questo capitolo** il database ha la tabella degli iscritti, creata da una
 migrazione, e un test dimostra che l'applicazione ci scrive e ci legge.
 
 ## Cos'è un iscritto
@@ -65,11 +65,12 @@ $ remige migrate
 Eseguita: 2026_12_14_090000_create_subscribers_table
 ```
 
-La tabella ora è in PostgreSQL. Per vederla con i tuoi occhi, chiedilo a `psql` dentro il
-container:
+La tabella ora è in `database.sqlite3`. Per vederla con i tuoi occhi puoi usare qualsiasi
+visualizzatore SQLite, come [DB Browser for SQLite](https://sqlitebrowser.org/), o il comando
+`sqlite3` se ce l'hai:
 
 ```bash
-docker exec -it newsletter-db psql -U postgres newsletter -c '\d subscribers'
+sqlite3 database.sqlite3 ".schema subscribers"
 ```
 
 `remige migrate` esegue solo le migrazioni che non hanno ancora girato: puoi rilanciarlo e non
@@ -79,8 +80,9 @@ colonna in [Schema builder](../database/schema.md).
 
 ## Un test per la tabella
 
-I test non usano PostgreSQL: ogni test ha un database SQLite nuovo e vuoto, in una cartella
-temporanea (è scritto in `tests/conftest.py`). Il test ci esegue le migrazioni, scrive un iscritto e lo rilegge:
+I test non usano `database.sqlite3`: ogni test ha un database nuovo e vuoto, in una cartella
+temporanea (è scritto in `tests/conftest.py`). Il test ci esegue le migrazioni, scrive un
+iscritto e lo rilegge:
 
 <!-- test: file tests/test_subscribers_table.py -->
 ```python title="tests/test_subscribers_table.py"
@@ -119,4 +121,4 @@ pytest
 | `database/migrations/..._create_subscribers_table.py` | crea la tabella `subscribers` |
 | `tests/test_subscribers_table.py` | dimostra che un iscritto si salva e si rilegge |
 
-Prossimo passo: il servizio che gestisce gli iscritti, e l'API per iscriversi.
+Prossimo passo: [iscriversi](subscribe.md), con un servizio e l'API.

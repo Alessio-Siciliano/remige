@@ -4,7 +4,7 @@ title: The subscribers table
 
 # The subscribers table
 
-**At the end of this chapter** PostgreSQL has the table of the subscribers, created by a
+**At the end of this chapter** the database has the table of the subscribers, created by a
 migration, and a test proves that the application can write to it and read from it.
 
 ## What a subscriber is
@@ -65,11 +65,12 @@ $ remige migrate
 Eseguita: 2026_12_14_090000_create_subscribers_table
 ```
 
-("Eseguita" means "Ran".) The table is now in PostgreSQL. To see it with your own eyes, ask
-`psql` inside the container:
+("Eseguita" means "Ran".) The table is now in `database.sqlite3`. To see it with your own eyes
+you can use any SQLite viewer, such as [DB Browser for SQLite](https://sqlitebrowser.org/), or
+the `sqlite3` command if you have it:
 
 ```bash
-docker exec -it newsletter-db psql -U postgres newsletter -c '\d subscribers'
+sqlite3 database.sqlite3 ".schema subscribers"
 ```
 
 `remige migrate` runs only the migrations that haven't run yet: you can launch it again and
@@ -79,9 +80,9 @@ of column in [Schema builder](../database/schema.md).
 
 ## A test for the table
 
-The tests don't use PostgreSQL: every test gets a new, empty SQLite database, in a temporary
-folder (it is set in `tests/conftest.py`). The test runs the migrations on it, writes a subscriber and reads
-it back:
+The tests don't use `database.sqlite3`: every test gets a new, empty database, in a temporary
+folder (it is set in `tests/conftest.py`). The test runs the migrations on it, writes a
+subscriber and reads it back:
 
 <!-- test: file tests/test_subscribers_table.py -->
 ```python title="tests/test_subscribers_table.py"
@@ -120,4 +121,4 @@ pytest
 | `database/migrations/..._create_subscribers_table.py` | creates the `subscribers` table |
 | `tests/test_subscribers_table.py` | proves that a subscriber can be saved and read |
 
-Next: the service that manages the subscribers, and the API to subscribe.
+Next: [subscribing](subscribe.md), with a service and the API.
