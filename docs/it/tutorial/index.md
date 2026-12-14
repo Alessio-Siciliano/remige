@@ -45,10 +45,11 @@ senso del [service container](../architecture/container.md).
    conferma.
 6. [**Spedire da un worker**](worker.md): la coda nel database, e il processo che spedisce le
    email.
+7. [**Reagire a una conferma**](events.md): un evento, e due listener che ci reagiscono.
 
-I capitoli successivi arrivano uno alla volta: gli eventi, lo scheduler e la cache, il comando
-di importazione, log e controlli di salute, i test, e il deploy (un'immagine container,
-Kubernetes, Cloud Run).
+I capitoli successivi arrivano uno alla volta: lo scheduler e la cache, il comando di
+importazione, log e controlli di salute, i test, e il deploy (un'immagine container, Kubernetes,
+Cloud Run).
 
 ## Prima di cominciare
 

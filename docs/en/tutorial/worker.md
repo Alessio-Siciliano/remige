@@ -149,4 +149,4 @@ The API, the worker, and the same code as before. How to keep the worker running
 production is in the deployment chapter, and in
 [Running the worker in production](../digging-deeper/queues.md#8-running-the-worker-in-production).
 
-Next: an event when someone confirms, and who reacts to it.
+Next: [an event when someone confirms](events.md), and who reacts to it.
