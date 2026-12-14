@@ -10,7 +10,7 @@ from decimal import Decimal
 import pytest
 
 from remige import MigrationError
-from remige.modules.database import Expression, IntegrityError, NotNullViolation, Schema
+from remige.modules.database import Expression, IntegrityError, NotNullViolation, Schema, UniqueViolation
 
 from ...conftest import Registro, definizione
 
@@ -264,8 +264,29 @@ def test_aggiungere_colonne_che_richiedono_la_ricostruzione(utenti: Schema, db: 
 
 
 def test_una_colonna_not_null_senza_default_su_una_tabella_piena_fallisce(utenti: Schema) -> None:
-    with pytest.raises(NotNullViolation, match="obbligatoria"), utenti.table("users") as table:
+    with pytest.raises(NotNullViolation) as caught, utenti.table("users") as table:
         table.integer("obbligatoria")
+    # la tabella vera, non quella provvisoria della ricostruzione: come su PostgreSQL
+    assert str(caught.value) == "Valore obbligatorio mancante in users.obbligatoria."
+    assert (caught.value.table, caught.value.columns) == ("users", ("obbligatoria",))
+    assert isinstance(caught.value.__cause__, sqlite3.IntegrityError)  # quella del driver
+
+
+def test_una_chiave_primaria_su_valori_ripetuti_nomina_la_tabella(utenti: Schema, db: Registro) -> None:
+    db.execute("INSERT INTO users (email, nome) VALUES ('bob@example.com', 'Ada')")
+    with pytest.raises(UniqueViolation) as caught, utenti.table("users") as table:
+        table.drop_primary()
+        table.primary(["nome"])
+    assert (caught.value.table, caught.value.columns) == ("users", ("nome",))
+
+
+def test_un_check_che_le_righe_non_rispettano_nomina_la_tabella(utenti: Schema) -> None:
+    # SQLite non dice la tabella di un CHECK: è quella in ricostruzione
+    with pytest.raises(IntegrityError) as caught, utenti.table("users") as table:
+        table.check("length(nome) > 3", name="nome_lungo")
+    assert type(caught.value) is IntegrityError
+    assert str(caught.value) == "Vincolo di integrità violato nella tabella users (vincolo nome_lungo)."
+    assert (caught.value.table, caught.value.constraint) == ("users", "nome_lungo")
 
 
 def test_aggiungere_una_chiave_che_si_incrementa(schema: Schema, db: Registro) -> None:
