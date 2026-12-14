@@ -9,6 +9,7 @@ import sqlite3
 import sys
 import threading
 from collections.abc import Awaitable, Callable
+from datetime import date, datetime
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 from urllib.parse import urlsplit
 
@@ -218,6 +219,23 @@ class Database:
             await conn.close()
         else:
             await self._async_pool.putconn(conn)
+
+
+def _date_as_text(value: date) -> str:
+    return value.isoformat()
+
+
+def _datetime_as_text(value: datetime) -> str:
+    return value.isoformat(" ")
+
+
+# SQLite non ha un tipo per le date: le salva come testo. Gli adattatori predefiniti di sqlite3
+# che lo fanno sono deprecati da Python 3.12 (DeprecationWarning a ogni data scritta); questi
+# scrivono lo stesso testo, così i database esistenti si leggono come prima. sqlite3 non ha
+# adattatori per connessione: valgono per tutto il processo, con lo stesso risultato di quelli
+# predefiniti.
+sqlite3.register_adapter(date, _date_as_text)
+sqlite3.register_adapter(datetime, _datetime_as_text)
 
 
 def connect_sqlite(url: str) -> sqlite3.Connection:

@@ -45,6 +45,12 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
   I progetti già creati non cambiano.
 
+### Corretto
+- Scrivere una data (`date` o `datetime`) su SQLite non dà più `DeprecationWarning` su Python
+  3.12 e successivi: il driver SQLite di Remige ha i suoi adattatori, che scrivono lo stesso
+  testo di quelli di `sqlite3` ormai deprecati. I database già scritti si leggono come prima
+  ([#35](https://github.com/Alessio-Siciliano/remige/issues/35)).
+
 ## [0.1.0a7] - 2026-12-13
 
 Nessuna modifica al codice di Remige: questa versione cambia solo come il pacchetto viene

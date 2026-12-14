@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 import sys
 import types
+from datetime import UTC, date, datetime
 from typing import Any, cast
 
 import pytest
@@ -81,6 +82,29 @@ def test_senza_l_extra_l_applicazione_non_parte() -> None:
     with pytest.raises(ConfigError, match=r"remige\[postgres\]") as errore:
         Application(providers=[DatabaseProvider], config=config)
     assert "segreta" not in str(errore.value)
+
+
+def test_sqlite_scrive_le_date_senza_avvisi() -> None:
+    """Gli adattatori di sqlite3 per le date sono deprecati da Python 3.12: Remige ha i suoi,
+    che scrivono lo stesso testo, così i database già scritti si leggono come prima."""
+    db = Database("sqlite:///:memory:").connect()
+    db.execute("CREATE TABLE eventi (giorno DATE, quando DATETIME, quando_utc DATETIME)")
+    # nei test di Remige ogni avviso è un errore (filterwarnings in pyproject.toml): con gli
+    # adattatori deprecati questo insert fallirebbe
+    db.insert(
+        "eventi",
+        {
+            "giorno": date(2026, 12, 14),
+            "quando": datetime(2026, 12, 14, 9, 30, 0, 123456),
+            "quando_utc": datetime(2026, 12, 14, 9, 30, tzinfo=UTC),
+        },
+    )
+    assert db.fetch_one("SELECT * FROM eventi") == {
+        "giorno": "2026-12-14",
+        "quando": "2026-12-14 09:30:00.123456",
+        "quando_utc": "2026-12-14 09:30:00+00:00",
+    }
+    db.close()
 
 
 def test_sqlite_attiva_le_chiavi_esterne() -> None:
