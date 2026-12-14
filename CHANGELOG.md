@@ -29,6 +29,16 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   `remige[docs]` non esistono più, ora sono i gruppi `dev` e `docs` del repository
   (`uv sync`, `uv sync --group docs`). Gli extra per chi usa Remige restano `postgres` e
   `crypto`.
+- I progetti creati da `remige new` possono testare gli endpoint che usano il database
+  ([#33](https://github.com/Alessio-Siciliano/remige/issues/33)):
+  - con `--fastapi`, `main.py` costruisce l'API in `create_api(application)` (gli endpoint
+    stanno su un `APIRouter`), e `tests/conftest.py` ha la fixture `client`: il `TestClient`
+    dell'API costruita con l'applicazione del test, con le migrazioni già eseguite;
+  - il database dei test è un file SQLite nella cartella temporanea del test invece di
+    `sqlite:///:memory:`, così le richieste all'API e i comandi, che aprono ognuno la sua
+    connessione, vedono le stesse tabelle del test.
+
+  I progetti già creati non cambiano.
 
 ## [0.1.0a7] - 2026-12-13
 

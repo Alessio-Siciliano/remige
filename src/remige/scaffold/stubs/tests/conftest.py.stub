@@ -1,22 +1,25 @@
 """Un'applicazione nuova per ogni test, con gli stessi moduli di bootstrap/app.py."""
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
-
+{{ conftest_imports }}
 from bootstrap.app import ENABLED_PROVIDERS
-from remige import Application, Config
-
+{{ conftest_project_imports }}from remige import Application, Config
+{{ conftest_remige_imports }}
 
 @pytest.fixture
-def app() -> Iterator[Application]:
+def app(tmp_path: Path) -> Iterator[Application]:
     # Le impostazioni dei test, al posto di .env: valgono per i moduli che attivi.
     config = Config(
         {
             "APP_ENV": "testing",
             "APP_KEY": "chiave-solo-per-i-test-lunga-almeno-32-caratteri",
             "HASH_SCRYPT_N": "1024",  # password veloci da calcolare: solo nei test
-            "DATABASE_URL": "sqlite:///:memory:",  # un database nuovo per ogni test
+            # un database nuovo per ogni test, in un file: lo vedono tutte le connessioni del
+            # test (le richieste all'API e i comandi aprono ognuno la sua)
+            "DATABASE_URL": f"sqlite:///{tmp_path / 'database.sqlite3'}",
             "MAIL_DRIVER": "log",  # niente email vere
             "STORAGE_DRIVER": "memory",  # niente file su disco
             "CACHE_DRIVER": "memory",
@@ -25,4 +28,4 @@ def app() -> Iterator[Application]:
     )
     application = Application(providers=ENABLED_PROVIDERS, config=config)
     yield application
-    application.shutdown()
+    application.shutdown(){{ client_fixture }}

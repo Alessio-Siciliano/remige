@@ -188,6 +188,10 @@ un endpoint d'esempio: apri `http://127.0.0.1:8000/` e risponde
 `{"app": "Negozio", "stato": "ok"}`. Come aggiungere i tuoi servizi agli endpoint è spiegato in
 [Integrazione web](../basics/web.md).
 
+L'API la costruisce una funzione, `create_api(application)`, così i test possono costruirla con
+la loro applicazione: `tests/test_web.py` chiama l'endpoint con la fixture `client`, come spiega
+[Testare → Un'API web, con FastAPI](../testing/index.md#unapi-web-con-fastapi).
+
 I controlli di salute per Kubernetes e il monitoraggio (`/health/livez`, `/health/readyz`,
 `/health/healthz`) **non** ci sono: sono facoltativi. Per aggiungerli bastano `HealthProvider` in
 `ENABLED_PROVIDERS` e due righe in `main.py`: vedi

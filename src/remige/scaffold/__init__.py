@@ -137,7 +137,25 @@ def _values(name: str, *, postgres: bool, fastapi: bool) -> dict[str, str]:
     dependencies = [f"remige[postgres]>={__version__}" if postgres else f"remige>={__version__}"]
     dev_dependencies = ["pytest>=8"]
     readme_extra = ""
+    conftest_imports = conftest_project_imports = conftest_remige_imports = client_fixture = ""
     if fastapi:
+        conftest_imports = "from fastapi.testclient import TestClient\n"
+        conftest_project_imports = "from main import create_api\n"
+        migrate = ""
+        if postgres:
+            conftest_remige_imports = "from remige.modules.database import Migrator\n"
+            migrate = (
+                "    with app.scope():\n"
+                "        app.resolve(Migrator).migrate()  # le tabelle del progetto, dalle migrazioni\n"
+            )
+        client_fixture = (
+            "\n\n\n@pytest.fixture\n"
+            "def client(app: Application) -> Iterator[TestClient]:\n"
+            '    """L\'API, con l\'applicazione e il database di questo test."""\n'
+            f"{migrate}"
+            "    with TestClient(create_api(app)) as client:\n"
+            "        yield client"
+        )
         dependencies += ["fastapi>=0.110", "uvicorn>=0.30"]
         # il TestClient di FastAPI: Starlette recente usa httpx2, le versioni precedenti httpx
         dev_dependencies += ["httpx>=0.27", "httpx2"]
@@ -159,6 +177,10 @@ def _values(name: str, *, postgres: bool, fastapi: bool) -> dict[str, str]:
         "providers": providers,
         "provider_imports": provider_imports,
         "test_app": test_app,
+        "conftest_imports": conftest_imports,
+        "conftest_project_imports": conftest_project_imports,
+        "conftest_remige_imports": conftest_remige_imports,
+        "client_fixture": client_fixture,
     }
 
 

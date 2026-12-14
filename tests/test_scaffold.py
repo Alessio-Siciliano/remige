@@ -290,10 +290,46 @@ def test_remige_nel_progetto_con_il_database(tmp_path: Path) -> None:
     assert (tmp_path / "negozio" / "db.sqlite3").exists()
 
 
-def test_i_test_del_progetto_con_fastapi_passano(tmp_path: Path) -> None:
+@pytest.mark.parametrize("postgres", [True, False], ids=["con il database", "senza"])
+def test_i_test_del_progetto_con_fastapi_passano(tmp_path: Path, postgres: bool) -> None:
     pytest.importorskip("fastapi")
     pytest.importorskip("httpx")
-    create_project(tmp_path / "api", "api", fastapi=True, postgres=True)
+    create_project(tmp_path / "api", "api", fastapi=True, postgres=postgres)
     risultato = pytest_nel_progetto(tmp_path / "api")
     assert risultato.returncode == 0, risultato.stdout + risultato.stderr
     assert "2 passed" in risultato.stdout
+
+
+# Un endpoint che legge il database, e un test che ci scrive prima: con la fixture `client`
+# del progetto l'API usa l'applicazione del test, e le sue richieste vedono le stesse tabelle.
+TEST_API_E_DATABASE = """\
+from fastapi.testclient import TestClient
+
+from main import router
+from remige import Application, resolve
+from remige.modules.database import Connection
+
+
+@router.get("/note")
+def conta_le_note() -> int:
+    return int(resolve(Connection).fetch_value("SELECT count(*) FROM note"))
+
+
+def test_l_api_vede_il_database_del_test(app: Application, client: TestClient) -> None:
+    with app.scope():
+        db = app.resolve(Connection)
+        db.execute("CREATE TABLE note (testo TEXT)")
+        db.insert("note", {"testo": "ciao"})
+        db.commit()
+    assert client.get("/note").json() == 1
+"""
+
+
+def test_con_fastapi_l_api_dei_test_usa_il_database_dei_test(tmp_path: Path) -> None:
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    create_project(tmp_path / "api", "api", fastapi=True, postgres=True)
+    (tmp_path / "api" / "tests" / "test_note.py").write_text(TEST_API_E_DATABASE)
+    risultato = pytest_nel_progetto(tmp_path / "api")
+    assert risultato.returncode == 0, risultato.stdout + risultato.stderr
+    assert "3 passed" in risultato.stdout
