@@ -151,6 +151,7 @@ plugins:
             Counting the subscribers: Contare gli iscritti
             Importing subscribers: Importare gli iscritti
             Logs and health checks: Log e controlli di salute
+            Going to production: In produzione
             Installation: Installazione
             Your first project: Il primo progetto
             Configuration: Configurazione
@@ -202,6 +203,7 @@ nav:
       - Counting the subscribers: tutorial/cache.md
       - Importing subscribers: tutorial/import.md
       - Logs and health checks: tutorial/health.md
+      - Going to production: tutorial/deploy.md
   - Architecture:
       - Lifecycle: architecture/lifecycle.md
       - Service container: architecture/container.md

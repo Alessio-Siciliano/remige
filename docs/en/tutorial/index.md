@@ -54,9 +54,8 @@ the [service container](../architecture/container.md).
     storage.
 11. [**Logs and health checks**](health.md): a trace in the log, `remige health`, and the
     probes that Kubernetes asks.
-
-The next chapters arrive one at a time: tests, and deployment (a container image, Kubernetes,
-Cloud Run).
+12. [**Going to production**](deploy.md): a container image, PostgreSQL, Docker Compose,
+    Kubernetes, and the tests at every push.
 
 ## Before you start
 

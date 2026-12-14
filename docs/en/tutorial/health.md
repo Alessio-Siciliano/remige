@@ -424,4 +424,4 @@ pytest
 Everything about health checks is in [Application health](../digging-deeper/health.md),
 including your own checks and the Kubernetes probes step by step.
 
-Next: the last chapters, tests and deployment.
+Next: [going to production](deploy.md).
