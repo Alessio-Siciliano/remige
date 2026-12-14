@@ -368,4 +368,4 @@ pytest
 | `main.py` | `GET /subscribers/confirm` |
 | `tests/test_confirmations.py` | the link that confirms, the changed one that doesn't |
 
-Next: the emails leave from a worker, without making anyone wait.
+Next: [the emails leave from a worker](worker.md), without making anyone wait.

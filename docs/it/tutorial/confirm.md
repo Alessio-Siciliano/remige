@@ -369,4 +369,4 @@ pytest
 | `main.py` | `GET /subscribers/confirm` |
 | `tests/test_confirmations.py` | il link che conferma, quello cambiato che non conferma |
 
-Prossimo passo: le email partono da un worker, senza far aspettare nessuno.
+Prossimo passo: [le email partono da un worker](worker.md), senza far aspettare nessuno.

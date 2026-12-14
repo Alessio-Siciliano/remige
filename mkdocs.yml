@@ -145,6 +145,7 @@ plugins:
             The subscribers table: La tabella degli iscritti
             Subscribing: Iscriversi
             Confirming the address: Confermare l'indirizzo
+            Sending from a worker: Spedire da un worker
             Installation: Installazione
             Your first project: Il primo progetto
             Configuration: Configurazione
@@ -190,6 +191,7 @@ nav:
       - The subscribers table: tutorial/database.md
       - Subscribing: tutorial/subscribe.md
       - Confirming the address: tutorial/confirm.md
+      - Sending from a worker: tutorial/worker.md
   - Architecture:
       - Lifecycle: architecture/lifecycle.md
       - Service container: architecture/container.md
