@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import sys
+import threading
 import types
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -13,6 +14,7 @@ import pytest
 
 from remige import Application, Config, ConfigError, DatabaseProvider
 from remige.modules.database import Database, ForeignKeyViolation, connect_postgres
+from remige.modules.database import database as database_module
 
 
 @pytest.fixture
@@ -116,6 +118,89 @@ def test_sqlite_in_un_file_usa_wal(tmp_path: Path) -> None:
     memoria = Database("sqlite:///:memory:").connect()
     assert memoria.fetch_value("PRAGMA journal_mode") == "memory"
     memoria.close()
+
+
+def apri_insieme(database: Database, quante: int) -> list[object]:
+    """Apre ``quante`` connessioni nello stesso istante, ognuna nel suo thread: il modo di
+    journal che ognuna vede, o l'errore che ha ricevuto."""
+    insieme = threading.Barrier(quante)
+    esiti: list[object] = []
+
+    def apri() -> None:
+        insieme.wait()
+        try:
+            db = database.connect()
+            esiti.append(db.fetch_value("PRAGMA journal_mode"))
+            db.close()
+        except sqlite3.Error as errore:
+            esiti.append(errore)
+
+    thread = [threading.Thread(target=apri) for _ in range(quante)]
+    for t in thread:
+        t.start()
+    for t in thread:
+        t.join()
+    return esiti
+
+
+def test_sqlite_connessioni_aperte_insieme_su_un_file_nuovo(tmp_path: Path) -> None:
+    """Passare a WAL vuole il file tutto per sé, e SQLite non aspetta: senza riprovare, una delle
+    connessioni aperte insieme su un file nuovo riceveva "database is locked" (API, worker e
+    scheduler che partono insieme; i controlli di salute, che girano in parallelo)."""
+    for numero in range(20):
+        database = Database(f"sqlite:///{tmp_path / f'nuovo-{numero}.sqlite3'}")
+        assert apri_insieme(database, 6) == ["wal"] * 6
+
+
+def file_occupato(path: Path) -> sqlite3.Connection:
+    """Un file nel modo di journal classico, con una lettura in corso: nessuno può cambiarne il modo."""
+    lettore = sqlite3.connect(path, autocommit=False, check_same_thread=False)
+    lettore.execute("CREATE TABLE t (x INTEGER)")
+    lettore.commit()
+    lettore.execute("SELECT * FROM t").fetchall()  # la transazione di lettura resta aperta
+    return lettore
+
+
+@pytest.fixture
+def aperte(monkeypatch: pytest.MonkeyPatch) -> list[sqlite3.Connection]:
+    """Le connessioni aperte dal driver, con l'attesa di SQLite ridotta a 10 ms: così a riprovare
+    è il driver di Remige, e il test non aspetta i 5 secondi predefiniti."""
+    connessioni: list[sqlite3.Connection] = []
+    connect = sqlite3.connect
+
+    def registra(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+        connessioni.append(connect(*args, **{**kwargs, "timeout": 0.01}))
+        return connessioni[-1]
+
+    monkeypatch.setattr(sqlite3, "connect", registra)
+    return connessioni
+
+
+def test_sqlite_aspetta_che_il_file_si_liberi_per_passare_a_wal(
+    tmp_path: Path, aperte: list[sqlite3.Connection]
+) -> None:
+    lettore = file_occupato(tmp_path / "app.sqlite3")
+    threading.Timer(0.1, lettore.close).start()  # la lettura finisce tra poco
+
+    db = Database(f"sqlite:///{tmp_path / 'app.sqlite3'}").connect()
+
+    assert db.fetch_value("PRAGMA journal_mode") == "wal"
+    db.close()
+
+
+def test_sqlite_se_il_file_resta_occupato_la_connessione_si_chiude(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, aperte: list[sqlite3.Connection]
+) -> None:
+    lettore = file_occupato(tmp_path / "app.sqlite3")
+    monkeypatch.setattr(database_module, "_WAL_WAIT", 0.05)
+
+    with pytest.raises(sqlite3.OperationalError, match="locked"):
+        Database(f"sqlite:///{tmp_path / 'app.sqlite3'}").connect()
+
+    connessione = aperte[-1]  # quella del driver (la prima è il lettore)
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):  # chiusa, non lasciata al garbage collector
+        connessione.execute("SELECT 1")
+    lettore.close()
 
 
 def test_sqlite_chi_legge_non_blocca_chi_scrive(tmp_path: Path) -> None:
