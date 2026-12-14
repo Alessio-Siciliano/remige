@@ -144,6 +144,7 @@ plugins:
             Creating the project: Creare il progetto
             The subscribers table: La tabella degli iscritti
             Subscribing: Iscriversi
+            Confirming the address: Confermare l'indirizzo
             Installation: Installazione
             Your first project: Il primo progetto
             Configuration: Configurazione
@@ -188,6 +189,7 @@ nav:
       - Creating the project: tutorial/project.md
       - The subscribers table: tutorial/database.md
       - Subscribing: tutorial/subscribe.md
+      - Confirming the address: tutorial/confirm.md
   - Architecture:
       - Lifecycle: architecture/lifecycle.md
       - Service container: architecture/container.md

@@ -224,4 +224,4 @@ pytest
 | `main.py` | `POST /subscribers`, the same answer for everyone |
 | `tests/test_subscriptions.py` | the service and the API, on the test's database |
 
-Next: the confirmation email, sent from a queue.
+Next: [confirming the address](confirm.md), with an email and a signed link.
