@@ -55,7 +55,8 @@ These settings are read by `DatabaseProvider`: without it, they don't count (see
     data. Fine for tests, not for an application.
 
 On SQLite Remige always enables **foreign keys** (`PRAGMA foreign_keys = ON`): a row pointing
-to a row that doesn't exist fails with `IntegrityError`, just like on PostgreSQL.
+to a row that doesn't exist fails with
+[`ForeignKeyViolation`](#when-the-database-says-no), just like on PostgreSQL.
 
 ## The connection
 
@@ -151,6 +152,63 @@ db.delete("sessions", {"expires_at": None})                              # ... W
 
 Changes become permanent with `commit()` (or with [`@transactional`](transactions.md)).
 `rollback()` discards them; the driver's original connection is in `db.raw`.
+
+## When the database says no
+
+A row that breaks a constraint (an email that's already there, a reference to a row that
+doesn't exist, a required column left empty) fails with **the same error on every database**:
+Remige translates the driver's exception, so the same `except` works on SQLite and on
+PostgreSQL.
+
+| Error | When |
+|---|---|
+| `UniqueViolation` | the value is already in a unique column, or in the primary key |
+| `ForeignKeyViolation` | a reference to a row that doesn't exist, or a row deleted while others still point to it |
+| `NotNullViolation` | a required column left empty |
+| `IntegrityError` | the parent of all three; on its own, any other constraint (a `CHECK`, for example) |
+
+<!-- test: esegui e confronta -->
+```python
+from remige.modules.database import Database, UniqueViolation
+
+db = Database("sqlite:///:memory:").connect()
+db.execute("CREATE TABLE subscribers (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE)")
+db.insert("subscribers", {"email": "ada@example.com"})
+
+try:
+    db.insert("subscribers", {"email": "ada@example.com"})
+except UniqueViolation as error:
+    print(error.table, error.columns)
+    print(error)
+```
+
+```text
+subscribers ('email',)
+Valore già presente in subscribers.email.
+```
+
+The error says **where**, as far as the database tells:
+
+| Attribute | SQLite | PostgreSQL |
+|---|---|---|
+| `table` | for unique and required columns | always |
+| `columns` | for unique and required columns | for unique, required and foreign keys |
+| `constraint` | only for a named `CHECK` | always |
+
+When the database doesn't say something, the attribute is `None` (`columns` is empty).
+
+- The message never contains **the values**: an email doesn't end up in the logs because of
+  an error. The driver's original exception is still there, in `error.__cause__`.
+- A constraint checked at the end of the transaction (`DEFERRABLE` on PostgreSQL) fails on
+  `commit()`, with the same errors.
+- Every other error (a syntax error, a missing table, a dropped connection) stays the
+  driver's own.
+
+!!! tip "Try, don't check first"
+
+    To refuse a duplicate email, don't look for it before inserting: between your `SELECT`
+    and your `INSERT` another request can insert the same email. Let the `UNIQUE` constraint
+    decide, and catch `UniqueViolation`: the database checks it atomically.
 
 ## Parameter placeholders
 

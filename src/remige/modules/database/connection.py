@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
-from typing import TYPE_CHECKING, Any, Protocol, overload
+from typing import TYPE_CHECKING, Any, NoReturn, Protocol, overload
+
+from .errors import integrity_error
 
 if TYPE_CHECKING:
     from .query import AsyncQuery, Query
@@ -49,13 +51,22 @@ class Connection:
         self.placeholder = placeholder
 
     def execute(self, sql: str, params: Params = ()) -> Any:
-        """Esegue una query e restituisce il cursore del driver."""
+        """Esegue una query e restituisce il cursore del driver.
+
+        Raises:
+            IntegrityError: (o una sua sottoclasse, come :class:`UniqueViolation`) se il
+                database rifiuta la riga per un vincolo; le altre eccezioni del driver
+                arrivano così come sono.
+        """
         cursor = self.raw.cursor()
-        if params:
-            cursor.execute(sql, params)
-        else:
-            # senza parametri il driver non cerca segnaposto: `LIKE 'a%'` funziona anche con psycopg
-            cursor.execute(sql)
+        try:
+            if params:
+                cursor.execute(sql, params)
+            else:
+                # senza parametri il driver non cerca segnaposto: `LIKE 'a%'` funziona anche con psycopg
+                cursor.execute(sql)
+        except Exception as exc:
+            _reraise(exc)
         return cursor
 
     @overload
@@ -143,7 +154,10 @@ class Connection:
         return int(self.execute(sql, params).rowcount)
 
     def commit(self) -> None:
-        self.raw.commit()
+        try:
+            self.raw.commit()
+        except Exception as exc:
+            _reraise(exc)  # un vincolo controllato solo alla fine (DEFERRABLE)
 
     def rollback(self) -> None:
         self.raw.rollback()
@@ -223,8 +237,11 @@ class AsyncConnection:
     async def execute(self, sql: str, params: Params = ()) -> AsyncCursor:
         """Esegue una query e restituisce il cursore del driver."""
         raw = await self.raw()
-        # senza parametri il driver non cerca segnaposto: `LIKE 'a%'` funziona
-        return await raw.execute(sql, params or None)
+        try:
+            # senza parametri il driver non cerca segnaposto: `LIKE 'a%'` funziona
+            return await raw.execute(sql, params or None)
+        except Exception as exc:
+            _reraise(exc)
 
     @overload
     async def fetch_all(self, sql: str, params: Params = ()) -> list[dict[str, Any]]: ...
@@ -286,7 +303,10 @@ class AsyncConnection:
 
     async def commit(self) -> None:
         if self._raw is not None:
-            await self._raw.commit()
+            try:
+                await self._raw.commit()
+            except Exception as exc:
+                _reraise(exc)  # un vincolo controllato solo alla fine (DEFERRABLE)
 
     async def rollback(self) -> None:
         if self._raw is not None:
@@ -307,6 +327,14 @@ class AsyncConnection:
             except Exception:  # noqa: BLE001 - connessione rotta: il pool la scarta da solo
                 pass
             await self._release(raw)
+
+
+def _reraise(exc: Exception) -> NoReturn:
+    """Rilancia l'eccezione del driver: tradotta in :class:`IntegrityError`, se lo è."""
+    error = integrity_error(exc)
+    if error is None:
+        raise exc
+    raise error from exc
 
 
 # -- righe come oggetti -----------------------------------------------------------

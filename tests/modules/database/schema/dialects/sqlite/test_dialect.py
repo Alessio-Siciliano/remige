@@ -10,7 +10,7 @@ from decimal import Decimal
 import pytest
 
 from remige import MigrationError
-from remige.modules.database import Expression, Schema
+from remige.modules.database import Expression, IntegrityError, NotNullViolation, Schema
 
 from ...conftest import Registro, definizione
 
@@ -264,7 +264,7 @@ def test_aggiungere_colonne_che_richiedono_la_ricostruzione(utenti: Schema, db: 
 
 
 def test_una_colonna_not_null_senza_default_su_una_tabella_piena_fallisce(utenti: Schema) -> None:
-    with pytest.raises(sqlite3.IntegrityError, match="NOT NULL"), utenti.table("users") as table:
+    with pytest.raises(NotNullViolation, match="obbligatoria"), utenti.table("users") as table:
         table.integer("obbligatoria")
 
 
@@ -525,8 +525,9 @@ def test_tipi_ed_enum(schema: Schema, db: Registro) -> None:
     )
     db.execute("INSERT INTO t (stato) VALUES ('pubblicato')")
     assert db.fetch_value("SELECT id FROM t") == 1000
-    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+    with pytest.raises(IntegrityError) as caught:
         db.execute("INSERT INTO t (stato) VALUES ('altro')")
+    assert caught.value.constraint == "t_stato_check"
 
 
 def test_cambiare_un_enum_sostituisce_il_vincolo(schema: Schema, db: Registro) -> None:
