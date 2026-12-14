@@ -553,7 +553,7 @@ impostazioni, con SQLite in una cartella temporanea, email che non partono e la 
 esegue subito. Nessun server di database da avviare nel workflow.
 
 Un test rosso su una pull request vuol dire "non unire": con la
-[protezione dei branch](https://docs.github.com/it/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+[protezione dei branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
 GitHub può rifiutare il merge finché non torna verde.
 
 ## Prima degli utenti veri
