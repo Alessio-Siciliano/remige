@@ -52,9 +52,11 @@ senso del [service container](../architecture/container.md).
    cambia.
 10. [**Importare gli iscritti**](import.md): un comando `remige` che legge un file CSV dallo
     storage.
+11. [**Log e controlli di salute**](health.md): una traccia nel log, `remige health`, e le
+    sonde che chiede Kubernetes.
 
-I capitoli successivi arrivano uno alla volta: log e controlli di salute, i test, e il deploy
-(un'immagine container, Kubernetes, Cloud Run).
+I capitoli successivi arrivano uno alla volta: i test, e il deploy (un'immagine container,
+Kubernetes, Cloud Run).
 
 ## Prima di cominciare
 

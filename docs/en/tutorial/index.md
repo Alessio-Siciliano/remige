@@ -52,9 +52,11 @@ the [service container](../architecture/container.md).
    it changes.
 10. [**Importing subscribers**](import.md): a `remige` command that reads a CSV file from the
     storage.
+11. [**Logs and health checks**](health.md): a trace in the log, `remige health`, and the
+    probes that Kubernetes asks.
 
-The next chapters arrive one at a time: logs and health checks, tests, and deployment (a
-container image, Kubernetes, Cloud Run).
+The next chapters arrive one at a time: tests, and deployment (a container image, Kubernetes,
+Cloud Run).
 
 ## Before you start
 
