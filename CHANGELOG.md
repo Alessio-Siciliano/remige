@@ -59,6 +59,10 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   chi legge non blocca chi scrive; accanto al file compaiono `-wal` e `-shm`, e il
   `.gitignore` di `remige new` li esclude. WAL non funziona su un file system di rete
   ([#44](https://github.com/Alessio-Siciliano/remige/issues/44)).
+  Più connessioni aperte insieme su un file nuovo (API, worker e scheduler che partono
+  insieme, i controlli di salute in parallelo) aspettano che una lo passi a WAL invece di
+  ricevere `database is locked`; e una connessione che non riesce a prepararsi viene chiusa,
+  invece di essere lasciata al garbage collector (su Python 3.14 dava un `ResourceWarning`).
 
 ## [0.1.0a7] - 2026-12-13
 
