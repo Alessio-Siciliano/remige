@@ -249,15 +249,46 @@ def connect_sqlite(url: str) -> sqlite3.Connection:
     # autocommit=False: c'è sempre una transazione aperta, anche per CREATE/ALTER TABLE, così
     # rollback() annulla anche le modifiche allo schema (serve alle migrazioni).
     conn = sqlite3.connect(path or ":memory:", check_same_thread=False, autocommit=True)
-    conn.execute("PRAGMA foreign_keys = ON")
-    if path not in ("", ":memory:"):
-        # WAL: chi legge non blocca chi scrive. Senza, la transazione sempre aperta di una
-        # connessione che ha solo letto impedisce il commit di un'altra: per esempio la coda nel
-        # database, che salva il job con una connessione sua (#44), o il worker e lo scheduler
-        # che scrivono mentre l'API legge. È un'impostazione del file: resta per chi lo apre dopo.
-        conn.execute("PRAGMA journal_mode = WAL")
-    conn.autocommit = False
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        if path not in ("", ":memory:"):
+            _use_wal(conn)
+        conn.autocommit = False
+    except BaseException:
+        conn.close()  # una connessione mai consegnata a nessuno: la chiude chi l'ha aperta
+        raise
     return conn
+
+
+#: per quanto si riprova a passare un file nuovo al modo WAL, se un'altra connessione lo sta facendo
+_WAL_WAIT = 5.0
+
+
+def _use_wal(conn: sqlite3.Connection) -> None:
+    """Mette il file in modo WAL: chi legge non blocca chi scrive.
+
+    Senza, la transazione sempre aperta di una connessione che ha solo letto impedisce il commit
+    di un'altra: per esempio la coda nel database, che salva il job con una connessione sua
+    (#44), o il worker e lo scheduler che scrivono mentre l'API legge. È un'impostazione del
+    file: resta per chi lo apre dopo, quindi di solito c'è già e non si scrive niente.
+
+    Cambiare modo vuole il file tutto per sé, e SQLite non aspetta: se due connessioni aprono
+    insieme un file nuovo (API, worker e scheduler che partono insieme, o i controlli di salute
+    in parallelo), una riceve subito "database is locked". Allora riprova finché il file è in
+    WAL, cambiato da lei o dall'altra.
+    """
+    import time
+
+    deadline = time.monotonic() + _WAL_WAIT
+    while True:
+        try:
+            if conn.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
+                conn.execute("PRAGMA journal_mode = WAL")
+            return
+        except sqlite3.OperationalError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.01)
 
 
 async def connect_sqlite_async(url: str) -> AsyncDBAPIConnection:
