@@ -6,6 +6,12 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+## [0.1.0a8] - 2026-12-14
+
+Il tutorial completo nel sito, errori di integrità uguali con ogni database,
+`remige new --sqlite`, e SQLite in modo WAL. Attenzione al cambiamento incompatibile sulle
+eccezioni di integrità.
+
 ### ⚠️ Cambiamenti incompatibili
 - Una riga che viola un vincolo non solleva più l'eccezione del driver
   (`sqlite3.IntegrityError`, `psycopg.errors.UniqueViolation`, ...) ma quella di Remige
