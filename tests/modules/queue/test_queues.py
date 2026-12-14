@@ -248,6 +248,16 @@ def test_worker_esegue_i_job_in_ordine_e_per_coda(app: Application) -> None:
         assert coda(app).size(app.resolve(Connection)) == 0
 
 
+def test_leggere_e_poi_mettere_in_coda_fuori_da_una_transazione(app: Application) -> None:
+    """#44: con SQLite la lettura teneva il file bloccato e il job non si salvava ("database
+    is locked" dopo 5 secondi). Succede in un'attività pianificata, un job, un comando."""
+    with app.scope():
+        assert app.resolve(Connection).table("users").count() == 2  # la connessione dello scope legge
+        app.resolve(Queue).push(Saluta("Ada"))  # e la coda scrive con una connessione sua
+    with app.scope():  # il job è salvato: lo vede chiunque cominci dopo, come il worker
+        assert coda(app).size(app.resolve(Connection)) == 1
+
+
 def test_job_con_attesa(app: Application) -> None:
     orologio = Orologio()
     app.resolve(Queue).push(Saluta("dopo"), delay=60)
