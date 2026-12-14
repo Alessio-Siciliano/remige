@@ -43,10 +43,12 @@ the [service container](../architecture/container.md).
 4. [**Subscribing**](subscribe.md): the service, the API endpoint, and their tests.
 5. [**Confirming the address**](confirm.md): an email with a signed link, and the endpoint
    that confirms.
+6. [**Sending from a worker**](worker.md): the queue in the database, and the process that
+   sends the emails.
 
-The next chapters arrive one at a time: the worker that sends the emails, events, the
-scheduler and the cache, the import command, logs and health checks, tests, and deployment (a
-container image, Kubernetes, Cloud Run).
+The next chapters arrive one at a time: events, the scheduler and the cache, the import
+command, logs and health checks, tests, and deployment (a container image, Kubernetes, Cloud
+Run).
 
 ## Before you start
 

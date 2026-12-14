@@ -43,10 +43,12 @@ senso del [service container](../architecture/container.md).
 4. [**Iscriversi**](subscribe.md): il servizio, l'endpoint dell'API, e i loro test.
 5. [**Confermare l'indirizzo**](confirm.md): un'email con un link firmato, e l'endpoint che
    conferma.
+6. [**Spedire da un worker**](worker.md): la coda nel database, e il processo che spedisce le
+   email.
 
-I capitoli successivi arrivano uno alla volta: il worker che spedisce le email, gli eventi, lo
-scheduler e la cache, il comando di importazione, log e controlli di salute, i test, e il deploy
-(un'immagine container, Kubernetes, Cloud Run).
+I capitoli successivi arrivano uno alla volta: gli eventi, lo scheduler e la cache, il comando
+di importazione, log e controlli di salute, i test, e il deploy (un'immagine container,
+Kubernetes, Cloud Run).
 
 ## Prima di cominciare
 
