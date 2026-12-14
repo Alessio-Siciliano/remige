@@ -369,4 +369,4 @@ pytest
 Una nuova reazione domani è un nuovo listener e una riga in `listen`: `Confirmations` non
 cambia. Tutto sugli eventi è in [Eventi](../digging-deeper/events.md).
 
-Prossimo passo: un riepilogo settimanale, con lo scheduler e la cache.
+Prossimo passo: [un riepilogo ogni settimana](schedule.md), con lo scheduler.

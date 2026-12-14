@@ -147,6 +147,7 @@ plugins:
             Confirming the address: Confermare l'indirizzo
             Sending from a worker: Spedire da un worker
             Reacting to a confirmation: Reagire a una conferma
+            A weekly summary: Un riepilogo ogni settimana
             Installation: Installazione
             Your first project: Il primo progetto
             Configuration: Configurazione
@@ -194,6 +195,7 @@ nav:
       - Confirming the address: tutorial/confirm.md
       - Sending from a worker: tutorial/worker.md
       - Reacting to a confirmation: tutorial/events.md
+      - A weekly summary: tutorial/schedule.md
   - Architecture:
       - Lifecycle: architecture/lifecycle.md
       - Service container: architecture/container.md

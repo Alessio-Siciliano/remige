@@ -16,7 +16,7 @@ production. Each chapter adds one piece and ends with something you can run.
   server.
 - When the link is opened, the subscription is confirmed and an **event** updates the
   statistics.
-- Every Monday a **scheduled task** sends the subscribers a digest.
+- Every Monday a **scheduled task** sends the team a summary of the week.
 - A **command** imports a list of subscribers from a CSV file.
 - **Logs** and **health checks** say how the application is doing once it runs on a server.
 
@@ -29,7 +29,7 @@ kinds of process, each started with its own command:
 |---|---|---|
 | Web | `uvicorn main:api` | answers the API |
 | Worker | `remige queue:work` | sends the emails waiting in the queue |
-| Scheduler | `remige schedule:work` | starts the weekly digest on time |
+| Scheduler | `remige schedule:work` | starts the weekly summary on time |
 | Commands | `remige subscribers:import ...` | one-off jobs, run by hand or by a script |
 
 All four use the same services, the same database and the same settings: that is the point of
@@ -46,8 +46,10 @@ the [service container](../architecture/container.md).
 6. [**Sending from a worker**](worker.md): the queue in the database, and the process that
    sends the emails.
 7. [**Reacting to a confirmation**](events.md): an event, and two listeners that react to it.
+8. [**A weekly summary**](schedule.md): a task that starts by itself every Monday, and the
+   scheduler that starts it.
 
-The next chapters arrive one at a time: the scheduler and the cache, the import command, logs
+The next chapters arrive one at a time: the cache, the import command, logs
 and health checks, tests, and deployment (a container image, Kubernetes, Cloud Run).
 
 ## Before you start

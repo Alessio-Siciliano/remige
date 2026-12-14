@@ -16,7 +16,7 @@ produzione. Ogni capitolo aggiunge un pezzo e finisce con qualcosa che puoi prov
   di posta.
 - Quando il link viene aperto, l'iscrizione è confermata e un **evento** aggiorna le
   statistiche.
-- Ogni lunedì un'**attività pianificata** manda agli iscritti un riepilogo.
+- Ogni lunedì un'**attività pianificata** manda al team un riepilogo della settimana.
 - Un **comando** importa una lista di iscritti da un file CSV.
 - **Log** e **controlli di salute** dicono come sta l'applicazione quando gira su un server.
 
@@ -46,8 +46,10 @@ senso del [service container](../architecture/container.md).
 6. [**Spedire da un worker**](worker.md): la coda nel database, e il processo che spedisce le
    email.
 7. [**Reagire a una conferma**](events.md): un evento, e due listener che ci reagiscono.
+8. [**Un riepilogo ogni settimana**](schedule.md): un'attività che parte da sola ogni lunedì, e
+   lo scheduler che la fa partire.
 
-I capitoli successivi arrivano uno alla volta: lo scheduler e la cache, il comando di
+I capitoli successivi arrivano uno alla volta: la cache, il comando di
 importazione, log e controlli di salute, i test, e il deploy (un'immagine container, Kubernetes,
 Cloud Run).
 
