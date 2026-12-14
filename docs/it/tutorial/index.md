@@ -39,8 +39,9 @@ senso del [service container](../architecture/container.md).
 
 1. **Cosa costruiamo**: questa pagina.
 2. [**Creare il progetto**](project.md): `remige new`, il database, il primo test.
+3. [**La tabella degli iscritti**](database.md): una migrazione, e un test che ci scrive.
 
-I capitoli successivi arrivano uno alla volta: la tabella degli iscritti, il servizio e l'API,
+I capitoli successivi arrivano uno alla volta: il servizio e l'API,
 l'email di conferma in coda, gli eventi, lo scheduler e la cache, il comando di importazione,
 log e controlli di salute, i test, e il deploy (un'immagine container, Kubernetes, Cloud Run).
 

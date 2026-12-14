@@ -79,4 +79,4 @@ At <http://127.0.0.1:8000/docs> FastAPI shows the API, which for now has only th
 - PostgreSQL running, and the application connected to it.
 - `pytest` green, and the API answering.
 
-Next: the subscribers table, with a migration.
+Next: [the subscribers table](database.md), with a migration.

@@ -142,6 +142,7 @@ plugins:
             Getting started: Per iniziare
             What we build: Cosa costruiamo
             Creating the project: Creare il progetto
+            The subscribers table: La tabella degli iscritti
             Installation: Installazione
             Your first project: Il primo progetto
             Configuration: Configurazione
@@ -184,6 +185,7 @@ nav:
   - Tutorial:
       - What we build: tutorial/index.md
       - Creating the project: tutorial/project.md
+      - The subscribers table: tutorial/database.md
   - Architecture:
       - Lifecycle: architecture/lifecycle.md
       - Service container: architecture/container.md

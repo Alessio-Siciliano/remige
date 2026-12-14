@@ -8,8 +8,9 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ### Aggiunto
 - Un tutorial nel sito: una newsletter costruita passo dopo passo, dalla prima riga alla
-  produzione. I primi due capitoli: cosa costruiamo, e creare il progetto. Il codice sta solo
-  nelle pagine: un test ricompone il progetto in ogni lingua e ne lancia i test
+  produzione. I primi tre capitoli: cosa costruiamo, creare il progetto, la tabella degli
+  iscritti. Il codice sta solo nelle pagine: un test ricompone il progetto in ogni lingua e ne
+  lancia i test
   ([#11](https://github.com/Alessio-Siciliano/remige/issues/11)).
 
 ### Modificato
