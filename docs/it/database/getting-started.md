@@ -28,8 +28,8 @@ migrazioni (`make:migration`, `migrate`...), `schema:dump`, `schema:import`, i s
 `db:export`/`db:import`. All'avvio legge `DATABASE_URL` e controlla che il driver ci sia.
 
 Senza, un servizio che chiede `Connection` si ferma con un messaggio che dice di aggiungere
-`DatabaseProvider`, e `remige migrate` non esiste. Con `remige new --postgres` il modulo è già
-attivo. Lo vogliono anche `CACHE_DRIVER=database`, `QUEUE_DRIVER=database` e
+`DatabaseProvider`, e `remige migrate` non esiste. Con `remige new --sqlite` o
+`remige new --postgres` il modulo è già attivo. Lo vogliono anche `CACHE_DRIVER=database`, `QUEUE_DRIVER=database` e
 `without_overlapping()` dello scheduler.
 
 ## Configurazione

@@ -134,7 +134,7 @@ shop/
 └── pyproject.toml           # the dependencies: remige, and pytest for development
 ```
 
-Everything about `remige new`, with the `--postgres` and `--fastapi` options, is in
+Everything about `remige new`, with the `--sqlite`, `--postgres` and `--fastapi` options, is in
 [Installation](installation.md#creating-a-project-remige-new).
 
 ### 2. Turning the database on
@@ -186,7 +186,8 @@ Per attivarlo aggiungi DatabaseProvider ai provider dell'applicazione, in bootst
 Guida: https://alessio-siciliano.github.io/remige/it/database/getting-started/
 ```
 
-With `remige new shop --postgres` the database is already on, with PostgreSQL. How to turn on
+With `remige new shop --sqlite` (or `--postgres`) the database is already on, with SQLite (or
+PostgreSQL). How to turn on
 the other modules (mail, cache, queue...) is in
 [Built-in modules](../digging-deeper/modules.md#enabling-modules); every setting is listed in
 [Configuration](configuration.md).

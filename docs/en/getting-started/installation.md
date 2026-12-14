@@ -136,8 +136,8 @@ The project starts **light**: no Remige module is enabled, not even the database
 `bootstrap/app.py` there is the `ENABLED_PROVIDERS` list, with only `AppProvider` (yours); every
 module you need (database, mail, cache, queue, scheduler...) is turned on by adding its provider
 there, as its guide explains. The first one almost everybody adds is the database: step 2 of
-[Your first project](first-project.md#2-turning-the-database-on) does it, or `--postgres` does it
-straight away. All the modules and how to enable them:
+[Your first project](first-project.md#2-turning-the-database-on) does it, or `--sqlite` and
+`--postgres` do it straight away. All the modules and how to enable them:
 [Enabling modules](../digging-deeper/modules.md#enabling-modules).
 
 | Command | What it creates |
@@ -145,10 +145,13 @@ straight away. All the modules and how to enable them:
 | `remige new shop` | the `shop/` folder, with no modules enabled |
 | `remige new .` | the project in the folder you are in, if it is empty (a folder with only `.git` is fine) |
 | `remige new projects/shop` | the `shop/` folder inside `projects/` |
+| `remige new shop --sqlite` | also the database module enabled (`DatabaseProvider` in `ENABLED_PROVIDERS`), with SQLite: `.env` points to `database.sqlite3`, a file in the project folder (kept out of git), so there is no server to install; a test that runs the migrations, and `remige migrate` among the printed steps |
 | `remige new shop --postgres` | also the database module enabled (`DatabaseProvider` in `ENABLED_PROVIDERS`), `.env` already set up for PostgreSQL, the `remige[postgres]` dependency and a test that runs the migrations; the printed steps include `remige migrate` too |
 | `remige new shop --fastapi` | also `main.py`, a web API with FastAPI and `RemigeMiddleware`, and its test |
 
-The options can be combined: `remige new shop --postgres --fastapi`.
+The options can be combined: `remige new shop --sqlite --fastapi`. `--sqlite` and `--postgres`
+exclude each other: the database is one. Switching later only takes a different `DATABASE_URL`
+in `.env` (and `remige[postgres]` for PostgreSQL): the migrations are the same.
 
 ### The files it creates
 

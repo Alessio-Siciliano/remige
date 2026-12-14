@@ -136,17 +136,20 @@ Il progetto parte **leggero**: nessun modulo di Remige è attivo, nemmeno il dat
 modulo che ti serve (database, mail, cache, coda, scheduler...) si accende aggiungendo lì il suo
 provider, come spiega la sua guida. Il primo che quasi tutti aggiungono è il database: lo fa il
 passo 2 del [Primo progetto](first-project.md#2-attivare-il-database), o direttamente
-`--postgres`. Tutti i moduli e come si attivano: [Attivare i moduli](../digging-deeper/modules.md#attivare-i-moduli).
+`--sqlite` e `--postgres`. Tutti i moduli e come si attivano: [Attivare i moduli](../digging-deeper/modules.md#attivare-i-moduli).
 
 | Comando | Cosa crea |
 |---|---|
 | `remige new negozio` | la cartella `negozio/`, senza moduli attivi |
 | `remige new .` | il progetto nella cartella in cui sei, se è vuota (una cartella con solo `.git` va bene) |
 | `remige new progetti/negozio` | la cartella `negozio/` dentro `progetti/` |
+| `remige new negozio --sqlite` | in più il modulo database attivo (`DatabaseProvider` in `ENABLED_PROVIDERS`), con SQLite: `.env` punta a `database.sqlite3`, un file nella cartella del progetto (fuori da git), quindi non c'è un server da installare; un test che lancia le migrazioni, e `remige migrate` tra i passi stampati |
 | `remige new negozio --postgres` | in più il modulo database attivo (`DatabaseProvider` in `ENABLED_PROVIDERS`), `.env` già con PostgreSQL, la dipendenza `remige[postgres]` e un test che lancia le migrazioni; tra i passi stampati c'è anche `remige migrate` |
 | `remige new negozio --fastapi` | in più `main.py`, un'API web con FastAPI e `RemigeMiddleware`, e il suo test |
 
-Le opzioni si combinano: `remige new negozio --postgres --fastapi`.
+Le opzioni si combinano: `remige new negozio --sqlite --fastapi`. `--sqlite` e `--postgres` si
+escludono: il database è uno. Cambiarlo dopo chiede solo un altro `DATABASE_URL` in `.env` (e
+`remige[postgres]` per PostgreSQL): le migrazioni sono le stesse.
 
 ### I file creati
 

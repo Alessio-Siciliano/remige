@@ -69,7 +69,7 @@ app = Application(providers=ENABLED_PROVIDERS)
 ```
 
 `ENABLED_PROVIDERS` is the list of enabled modules: `remige new` creates it with just
-`AppProvider` (plus `DatabaseProvider` with `--postgres`), and every module is turned on by adding
+`AppProvider` (plus `DatabaseProvider` with `--sqlite` or `--postgres`), and every module is turned on by adding
 its provider here. `tests/conftest.py` imports it too, so the tests have the same modules as the
 application. See [Enabling modules](../digging-deeper/modules.md#enabling-modules).
 

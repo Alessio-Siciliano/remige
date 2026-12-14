@@ -105,7 +105,7 @@ To start a new project, ready to install and test:
 
 ```bash
 pipx install remige               # once, as a command-line tool (or: uv tool install remige)
-remige new shop                   # add --postgres for PostgreSQL, --fastapi for a web API
+remige new shop                   # add --sqlite or --postgres for the database, --fastapi for a web API
 ```
 
 Details: [Creating a project](https://alessio-siciliano.github.io/remige/getting-started/installation/#creating-a-project-remige-new).
@@ -572,7 +572,8 @@ with app.override(Mailer, FakeMailer()), app.scope():
 - [x] **Scheduler**: tasks at fixed times written in a provider's `schedule()` method, run by
   `remige schedule:run` (cron, Kubernetes CronJob) or `remige schedule:work`.
 - [x] **`remige new`**: a new project with folders, settings, dependencies and a first test,
-  optionally with PostgreSQL (`--postgres`) and a FastAPI app (`--fastapi`).
+  optionally with the database, SQLite (`--sqlite`) or PostgreSQL (`--postgres`), and a FastAPI
+  app (`--fastapi`).
 - [x] **Modules off until enabled**: `ENABLED_PROVIDERS` in `bootstrap/app.py`, with explicit
   errors naming the provider to add and the file.
 - [x] **Passwords, signing and encryption**: `Hasher` (scrypt), `Signer` (HMAC, with expiry

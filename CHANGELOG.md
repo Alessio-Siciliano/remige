@@ -13,6 +13,10 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   originale resta in `__cause__`. Gli altri errori del driver non cambiano.
 
 ### Aggiunto
+- `remige new --sqlite`: il database attivo con un file SQLite, senza un server da installare.
+  `.env` punta a `database.sqlite3`, nella cartella del progetto e fuori da git; niente
+  dipendenza `remige[postgres]`. Esclude `--postgres`
+  ([#36](https://github.com/Alessio-Siciliano/remige/issues/36)).
 - Errori di integrità uguali con ogni database: `UniqueViolation`, `ForeignKeyViolation`,
   `NotNullViolation` e il loro padre `IntegrityError`, con la tabella, le colonne e il vincolo
   quando il database li dice, e un messaggio che non contiene mai i valori. Valgono per
