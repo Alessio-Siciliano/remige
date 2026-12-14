@@ -148,4 +148,4 @@ produzione.
 L'API, il worker, e lo stesso codice di prima. Come tenere acceso il worker in produzione lo
 spiega il capitolo sul deploy, e [Il worker in produzione](../digging-deeper/queues.md#8-il-worker-in-produzione).
 
-Prossimo passo: un evento quando qualcuno conferma, e chi ci reagisce.
+Prossimo passo: [un evento quando qualcuno conferma](events.md), e chi ci reagisce.

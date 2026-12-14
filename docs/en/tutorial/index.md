@@ -45,10 +45,10 @@ the [service container](../architecture/container.md).
    that confirms.
 6. [**Sending from a worker**](worker.md): the queue in the database, and the process that
    sends the emails.
+7. [**Reacting to a confirmation**](events.md): an event, and two listeners that react to it.
 
-The next chapters arrive one at a time: events, the scheduler and the cache, the import
-command, logs and health checks, tests, and deployment (a container image, Kubernetes, Cloud
-Run).
+The next chapters arrive one at a time: the scheduler and the cache, the import command, logs
+and health checks, tests, and deployment (a container image, Kubernetes, Cloud Run).
 
 ## Before you start
 

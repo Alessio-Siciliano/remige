@@ -146,6 +146,7 @@ plugins:
             Subscribing: Iscriversi
             Confirming the address: Confermare l'indirizzo
             Sending from a worker: Spedire da un worker
+            Reacting to a confirmation: Reagire a una conferma
             Installation: Installazione
             Your first project: Il primo progetto
             Configuration: Configurazione
@@ -192,6 +193,7 @@ nav:
       - Subscribing: tutorial/subscribe.md
       - Confirming the address: tutorial/confirm.md
       - Sending from a worker: tutorial/worker.md
+      - Reacting to a confirmation: tutorial/events.md
   - Architecture:
       - Lifecycle: architecture/lifecycle.md
       - Service container: architecture/container.md
