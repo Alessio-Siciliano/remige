@@ -14,8 +14,8 @@ production. Each chapter adds one piece and ends with something you can run.
 - Remige sends them an **email with a confirmation link**, signed so that nobody can forge it.
   The email leaves from a **queue**: the API answers at once, without waiting for the mail
   server.
-- When the link is opened, the subscription is confirmed and an **event** updates the
-  statistics.
+- When the link is opened, the subscription is confirmed and an **event** sends a welcome
+  email and updates the subscriber count, kept in a **cache**.
 - Every Monday a **scheduled task** sends the team a summary of the week.
 - A **command** imports a list of subscribers from a CSV file.
 - **Logs** and **health checks** say how the application is doing once it runs on a server.
@@ -48,8 +48,10 @@ the [service container](../architecture/container.md).
 7. [**Reacting to a confirmation**](events.md): an event, and two listeners that react to it.
 8. [**A weekly summary**](schedule.md): a task that starts by itself every Monday, and the
    scheduler that starts it.
+9. [**Counting the subscribers**](cache.md): a number kept in the cache, and forgotten when
+   it changes.
 
-The next chapters arrive one at a time: the cache, the import command, logs
+The next chapters arrive one at a time: the import command, logs
 and health checks, tests, and deployment (a container image, Kubernetes, Cloud Run).
 
 ## Before you start

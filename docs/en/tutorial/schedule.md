@@ -461,4 +461,4 @@ the scheduler running in production is in the deployment chapter, and in
 [Running the scheduler](../digging-deeper/scheduling.md#6-running-the-scheduler-schedulerun-or-schedulework).
 Everything about the scheduler is in [Task scheduling](../digging-deeper/scheduling.md).
 
-Next: the subscriber count, kept in the cache.
+Next: [the subscriber count](cache.md), kept in the cache.
