@@ -63,7 +63,7 @@ class LogTransport(Transport):
     """Non invia niente: scrive l'email nel log, con destinatari, allegati e testo. Per lo sviluppo.
 
     Args:
-        log: il logger (default ``remige.mail``). Con ``LogProvider`` attivo, il provider passa
+        log: il logger (default ``remige.mail``). Con ``MAIL_DRIVER=log`` il provider passa
             quello dell'applicazione.
     """
 

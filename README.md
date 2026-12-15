@@ -266,7 +266,7 @@ app = Application(providers=[DatabaseProvider, MailProvider])
 | `remige.modules.storage` | `Storage` | disk, memory (`STORAGE_DRIVER`) |
 | `remige.modules.archive` | `ZipArchiver` | zip files in storage, protected against *zip slip* and *zip bombs* |
 | `remige.modules.cache` | `Cache` | in memory or in a database table shared by every pod (`CACHE_DRIVER`, `CACHE_TTL`, `CACHE_TABLE`): `many`, `remember`, atomic `add`/`increment`, locks, async; `cache:table`, `cache:clear`, `cache:prune` |
-| `remige.modules.log` | `logging.Logger` | standard error or file (`LOG_LEVEL`, `LOG_FILE`) |
+| `remige.modules.log` | `logging.Logger`, always on | standard output or file (`LOG_LEVEL`, `LOG_FILE`) |
 | `remige.modules.events` | `Events` | events and listeners, also after the commit or in the queue; `FakeEvents` for tests |
 | `remige.modules.queue` | `Queue` | jobs run at once or by `remige queue:work` (`QUEUE_DRIVER`); `FakeQueue` for tests |
 | `remige.modules.schedule` | `Schedule` | scheduled tasks in the code, run by `remige schedule:run` every minute or `remige schedule:work` |

@@ -55,7 +55,6 @@ MODULES: dict[str, Module] = {
         Module("mail", "MailProvider", "digging-deeper/mail/", ("remige.modules.mail.mailer.Mailer",)),
         Module("storage", "StorageProvider", "digging-deeper/storage/", ("remige.modules.storage.Storage",)),
         Module("cache", "CacheProvider", "digging-deeper/cache/", ("remige.modules.cache.base.Cache",)),
-        Module("log", "LogProvider", "digging-deeper/logging/", ("logging.Logger",)),
         Module(
             "eventi",
             "EventsProvider",

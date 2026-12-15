@@ -20,7 +20,7 @@ che ogni minuto guarda l'orologio e fa partire quelle a cui tocca.
 Un modulo in più in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
-```python title="bootstrap/app.py" hl_lines="11 27"
+```python title="bootstrap/app.py" hl_lines="10 25"
 """Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
 
 from providers.app_provider import AppProvider
@@ -28,7 +28,6 @@ from remige import (
     Application,
     DatabaseProvider,
     EventsProvider,
-    LogProvider,
     MailProvider,
     QueueProvider,
     ScheduleProvider,
@@ -41,7 +40,6 @@ from remige import (
 # I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
 # l'ultimo, così AppProvider può sostituirne uno con il tuo.
 ENABLED_PROVIDERS = [
-    LogProvider,  # il log: in sviluppo le email si scrivono qui
     DatabaseProvider,  # il database di DATABASE_URL (SQLite)
     SecurityProvider,  # i link firmati
     EventsProvider,  # gli eventi, e chi ci reagisce

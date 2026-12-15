@@ -24,7 +24,7 @@ cloud, and the same command reads the file you uploaded to it.
 One more module in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
-```python title="bootstrap/app.py" hl_lines="14 31"
+```python title="bootstrap/app.py" hl_lines="13 29"
 """Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
 
 from providers.app_provider import AppProvider
@@ -33,7 +33,6 @@ from remige import (
     CacheProvider,
     DatabaseProvider,
     EventsProvider,
-    LogProvider,
     MailProvider,
     QueueProvider,
     ScheduleProvider,
@@ -47,7 +46,6 @@ from remige import (
 # I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
 # l'ultimo, così AppProvider può sostituirne uno con il tuo.
 ENABLED_PROVIDERS = [
-    LogProvider,  # the log: in development the emails are written here
     DatabaseProvider,  # il database di DATABASE_URL (SQLite)
     CacheProvider,  # the cache: CACHE_DRIVER=database, shared by every process
     SecurityProvider,  # the signed links

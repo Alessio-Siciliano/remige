@@ -22,7 +22,7 @@ Ogni modulo ha:
 | `remige.modules.storage` | `Storage` | `LocalStorage`, `MemoryStorage` | [Storage](storage.md) |
 | `remige.modules.archive` | `ZipArchiver` | zip nello storage | [Storage](storage.md#archivi-zip) |
 | `remige.modules.cache` | `Cache` | `MemoryCache`, `DatabaseCache` | [Cache](cache.md) |
-| `remige.modules.log` | `logging.Logger` | standard error o file | [Log](logging.md) |
+| `remige.modules.log` | `logging.Logger` | standard output o file | [Log](logging.md) |
 | `remige.modules.events` | `Events` | `Events`, `FakeEvents` | [Eventi](events.md) |
 | `remige.modules.queue` | `Queue` | `SyncQueue`, `DatabaseQueue`, `FakeQueue` (`QUEUE_DRIVER`) | [Code e job](queues.md) |
 | `remige.modules.schedule` | `Schedule` | le attività del metodo `schedule()` dei provider, lanciate da `schedule:run` | [Attività pianificate](scheduling.md) |
@@ -79,12 +79,14 @@ sostituire un servizio di un modulo (vedi [Aggiungere un'implementazione](#aggiu
 | mail | `MailProvider` | `Mailer` | [Mail](mail.md#attivarlo) |
 | storage | `StorageProvider` | `Storage` (e quindi `ZipArchiver`) | [Storage](storage.md#attivarlo) |
 | cache | `CacheProvider` | `Cache`; `cache:table`, `cache:clear`, `cache:prune` | [Cache](cache.md#attivarla) |
-| log | `LogProvider` | `logging.Logger`, configurato da `LOG_*` | [Log](logging.md#attivarlo) |
 | eventi | `EventsProvider` | `Events`; il dizionario `listen` dei provider; `event:list`, `make:event`, `make:listener` | [Eventi](events.md#attivarlo) |
 | coda | `QueueProvider` | `Queue`; `queue:*`, `make:job` | [Code e job](queues.md#attivarlo) |
 | scheduler | `ScheduleProvider` | `Schedule`, `Scheduler`; il metodo `schedule()` dei provider; `schedule:*` | [Attività pianificate](scheduling.md#attivarlo) |
 | sicurezza | `SecurityProvider` | `Hasher`, `Signer`, `Encrypter`; `key:generate` | [Password, firme e cifratura](security.md#attivarlo) |
 | salute | `HealthProvider` | `Health`; il metodo `health()` dei provider; `health`; `health_app()` e `--health-port` | [Salute dell'applicazione](health.md#attivarlo) |
+
+Il log non è un modulo: è sempre acceso, e `logging.Logger` si può chiedere sempre
+([Log](logging.md#sempre-acceso)).
 
 Tutti i provider si importano da `remige` (`from remige import MailProvider`). Importarli
 costa poco: ogni modulo si carica solo quando si usa uno dei suoi nomi.
@@ -150,8 +152,7 @@ traceback.
 
 Alcuni moduli invece **si adattano** a quelli accesi, senza errori: `remige health` controlla
 solo i moduli attivi; lo scheduler senza database funziona ma non ricorda niente tra un giro e
-l'altro; `LogTransport` (con `MAIL_DRIVER=log`) scrive nel logger dell'applicazione se c'è `LogProvider`, altrimenti nel
-logger `remige.mail`.
+l'altro.
 
 ### Fuori da un progetto
 
@@ -179,7 +180,6 @@ from remige import (
     CacheProvider,
     Config,
     DatabaseProvider,
-    LogProvider,
     MailProvider,
     StorageProvider,
     transactional,
@@ -250,8 +250,8 @@ config = Config(
         "MAIL_FROM": "Esempio <noreply@example.com>",
     }
 )
-# i moduli che usa: database, storage (anche per lo zip), mail, cache e log
-providers = [DatabaseProvider, StorageProvider, MailProvider, CacheProvider, LogProvider]
+# i moduli che usa: database, storage (anche per lo zip), mail e cache; il log è sempre acceso
+providers = [DatabaseProvider, StorageProvider, MailProvider, CacheProvider]
 app = Application(providers=providers, config=config)
 
 with app.scope():   # un solo scope: il database in memoria vive con la sua connessione

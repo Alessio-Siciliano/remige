@@ -559,8 +559,8 @@ Il trasporto è chi consegna l'email. Il codice dell'applicazione non cambia: ca
 
 ### `log`
 
-Non invia niente: scrive nel log chi, cosa e quali allegati, poi il testo. Con `LogProvider`
-attivo usa il log dell'applicazione:
+Non invia niente: scrive nel log dell'applicazione ([sempre acceso](logging.md#sempre-acceso))
+chi, cosa e quali allegati, poi il testo:
 
 ```text
 INFO     negozio: Email (non inviata, MAIL_DRIVER=log)
@@ -790,7 +790,9 @@ class MailProviderApp(ServiceProvider):
     listen = {MailSending: [Blocca, PrefissoStaging], MailSent: [Registra]}
 
 
-app = Application(providers=[EventsProvider, MailProvider, MailProviderApp], config=Config({}))
+# le righe di log senza la data, così l'output qui sotto è sempre lo stesso
+config = Config({"LOG_FORMAT": "%(levelname)-8s %(name)s: %(message)s"})
+app = Application(providers=[EventsProvider, MailProvider, MailProviderApp], config=config)
 app.instance(Mailer, Mailer(Stampa(), sender="noreply@negozio.it", app=app))
 
 mailer = app.resolve(Mailer)
@@ -801,8 +803,11 @@ print(mailer.send(Message(to="non-scrivermi@example.com", subject="Offerte", tex
 ```text
 inviata: [STAGING] Benvenuta!
 registrata: True, rifiutati: []
+INFO     remige.mail: Email "Offerte" fermata da un listener di MailSending: non inviata.
 None
 ```
+
+L'email bloccata lascia una riga nel log, e `send` restituisce `None`.
 
 I listener vanno nel dizionario `listen` di un provider, come ogni evento. Cambiare o fermare
 l'email funziona con i listener eseguiti subito: uno `queued` riceve una copia, troppo tardi.

@@ -19,17 +19,16 @@ si porta dietro la sua scadenza.
 
 ## Accendere i moduli
 
-Il capitolo usa quattro moduli in più. Aggiungili a `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+Il capitolo usa tre moduli in più. Aggiungili a `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
-```python title="bootstrap/app.py" hl_lines="7-10 19 21-23"
+```python title="bootstrap/app.py" hl_lines="7-9 19-21"
 """Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
 
 from providers.app_provider import AppProvider
 from remige import (
     Application,
     DatabaseProvider,
-    LogProvider,
     MailProvider,
     QueueProvider,
     SecurityProvider,
@@ -41,7 +40,6 @@ from remige import (
 # I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
 # l'ultimo, così AppProvider può sostituirne uno con il tuo.
 ENABLED_PROVIDERS = [
-    LogProvider,  # il log: in sviluppo le email si scrivono qui
     DatabaseProvider,  # il database di DATABASE_URL (SQLite)
     SecurityProvider,  # i link firmati
     MailProvider,  # le email
@@ -54,10 +52,12 @@ app = Application(providers=ENABLED_PROVIDERS)
 
 | Modulo | Cosa dà |
 |---|---|
-| `LogProvider` | il log dell'applicazione. In sviluppo le email non partono: si scrivono lì |
 | `SecurityProvider` | `Signer`, che firma e controlla i link, con l'`APP_KEY` che `remige new` ha scritto in `.env` |
 | `MailProvider` | `Mailer`, che spedisce le email |
 | `QueueProvider` | la coda: la richiesta non aspetta il server di posta |
+
+Il log non ha bisogno di un modulo: è sempre acceso. In sviluppo le email non partono: si
+scrivono nel log, nel terminale ([Log](../digging-deeper/logging.md)).
 
 Poi due righe in `.env`:
 

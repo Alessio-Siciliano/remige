@@ -23,7 +23,7 @@ they are, nor how many.
 One more module in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
-```python title="bootstrap/app.py" hl_lines="7 23"
+```python title="bootstrap/app.py" hl_lines="7 21"
 """Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
 
 from providers.app_provider import AppProvider
@@ -31,7 +31,6 @@ from remige import (
     Application,
     DatabaseProvider,
     EventsProvider,
-    LogProvider,
     MailProvider,
     QueueProvider,
     SecurityProvider,
@@ -43,7 +42,6 @@ from remige import (
 # I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
 # l'ultimo, così AppProvider può sostituirne uno con il tuo.
 ENABLED_PROVIDERS = [
-    LogProvider,  # the log: in development the emails are written here
     DatabaseProvider,  # il database di DATABASE_URL (SQLite)
     SecurityProvider,  # the signed links
     EventsProvider,  # the events, and who reacts to them
@@ -150,7 +148,7 @@ class LogNewSubscriber:
         self.log.info("New confirmed subscriber: %s", event.subscriber_id)
 ```
 
-`logging.Logger` is the application log, the one of `LogProvider`: the line ends up where the
+`logging.Logger` is the application log, always on: the line ends up where the
 emails of chapter 5 ended up.
 
 ## Linking them

@@ -10,10 +10,11 @@ l'API risponde alle domande che Kubernetes fa per sapere se mandarle traffico.
 
 ## Il log
 
-Il log è acceso dal capitolo 5, con `LogProvider`: ci finiscono le email di `MAIL_DRIVER=log`,
-e il listener del capitolo 7 scrive una riga per ogni nuovo iscritto. Sul tuo computer le righe
-compaiono nel terminale; su un server le raccoglie la piattaforma (Kubernetes, Cloud Run e
-Docker leggono quello che il processo scrive), e le leggi lì, anche giorni dopo.
+Il log è sempre acceso, senza un modulo: ci finiscono le email di `MAIL_DRIVER=log` del
+capitolo 5, e il listener del capitolo 7 scrive una riga per ogni nuovo iscritto. Sul tuo
+computer le righe compaiono nel terminale; su un server le raccoglie la piattaforma
+(Kubernetes, Cloud Run e Docker leggono quello che il processo scrive), e le leggi lì, anche
+giorni dopo.
 
 L'import del capitolo 10 dice il risultato solo a chi l'ha lanciato, nel terminale. Una riga nel
 log lascia una traccia per chi viene dopo:
@@ -112,7 +113,7 @@ quello che c'è sopra, `WARNING` solo i problemi. Una scelta comune è `INFO` me
 Un modulo in più in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
-```python title="bootstrap/app.py" hl_lines="9 33"
+```python title="bootstrap/app.py" hl_lines="9 31"
 """Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
 
 from providers.app_provider import AppProvider
@@ -122,7 +123,6 @@ from remige import (
     DatabaseProvider,
     EventsProvider,
     HealthProvider,
-    LogProvider,
     MailProvider,
     QueueProvider,
     ScheduleProvider,
@@ -136,7 +136,6 @@ from remige import (
 # I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
 # l'ultimo, così AppProvider può sostituirne uno con il tuo.
 ENABLED_PROVIDERS = [
-    LogProvider,  # il log: in sviluppo le email si scrivono qui
     DatabaseProvider,  # il database di DATABASE_URL (SQLite)
     CacheProvider,  # la cache: CACHE_DRIVER=database, condivisa da tutti i processi
     SecurityProvider,  # i link firmati

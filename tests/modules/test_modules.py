@@ -105,7 +105,9 @@ def test_un_servizio_di_un_modulo_spento_dice_cosa_aggiungere(modulo: str, servi
 
 
 def test_ogni_provider_ha_il_suo_modulo() -> None:
-    assert {modulo.provider for modulo in _activation.MODULES.values()} == set(remige.modules.__all__)
+    # LogProvider resta solo per i progetti che lo elencano: il log è sempre acceso
+    providers = set(remige.modules.__all__) - {"LogProvider"}
+    assert {modulo.provider for modulo in _activation.MODULES.values()} == providers
 
 
 class Cambi:
@@ -128,7 +130,8 @@ def test_chi_lo_chiede_nel_costruttore() -> None:
 
 def test_un_parametro_facoltativo_resta_vuoto() -> None:
     cambi = Application(config=Config({})).resolve(CambiFacoltativi)
-    assert cambi.cache is None and cambi.log is None
+    assert cambi.cache is None
+    assert isinstance(cambi.log, logging.Logger)  # il log invece c'è sempre
 
 
 def test_il_file_dell_applicazione(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

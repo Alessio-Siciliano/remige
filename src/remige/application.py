@@ -14,6 +14,7 @@ Nessun modulo è attivo da solo: si attivano elencando i loro provider::
 
 from __future__ import annotations
 
+import logging
 import os
 import sys
 from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Iterable
@@ -24,6 +25,7 @@ from .config import Config
 from .console import ConsoleApp
 from .container import Container, Scope, ScopeType, activate_scope
 from .exceptions import ConfigError
+from .modules.log import configure_logging
 from .provider import ServiceProvider
 
 T = TypeVar("T")
@@ -66,6 +68,9 @@ class Application:
         self.container.instance(Container, self.container)
         self.container.instance(ConsoleApp, self.console)
         self.container.instance(Config, self.config)
+        # Il log è sempre acceso: il logger dell'applicazione si può chiedere nel costruttore, e
+        # le righe di Remige (email di MAIL_DRIVER=log, errori dei job...) si vedono.
+        self.container.instance(logging.Logger, configure_logging(self.config))
 
         for provider_cls in providers:
             self.register_provider(provider_cls)
