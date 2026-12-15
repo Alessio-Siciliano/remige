@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, NoReturn
 
@@ -237,7 +238,9 @@ class SmtpTransport(Transport):
                 to_addrs=recipients,
             )
         except Exception as exc:
-            _raise(exc, self)
+            _raise(
+                exc, self, [address for item in message._all() for address in (item.email, item.ascii_email)]
+            )
         accepted = len(recipients) - len(refused)
         # il numero, non gli indirizzi: sono dati personali, e i log si conservano a lungo
         elapsed = round((time.monotonic() - start) * 1000)
@@ -259,48 +262,64 @@ class SmtpTransport(Transport):
         return tuple(refused)
 
 
-def smtp_error(exc: BaseException, transport: SmtpTransport) -> BaseException:
+def smtp_error(exc: BaseException, transport: SmtpTransport, recipients: Sequence[str] = ()) -> BaseException:
     """L'errore di ``smtplib`` (o della rete) come :class:`MailError`, con un messaggio chiaro.
 
-    Gli errori che non vengono da SMTP o dalla rete restano come sono.
+    Gli errori che non vengono da SMTP o dalla rete restano come sono. Gli indirizzi in
+    ``recipients`` (i destinatari dell'email) diventano ``<destinatario>`` nella risposta del
+    server: il messaggio finisce nel log, e gli indirizzi sono dati personali.
     """
     import smtplib
     import socket
     import ssl
 
+    hide = _hider(recipients)
     where = transport.describe()
     if isinstance(exc, smtplib.SMTPAuthenticationError):
         return MailError(
-            f"{where}: utente e password rifiutati ({_reply(exc)}). Controlla MAIL_USERNAME e MAIL_PASSWORD.",
+            f"{where}: utente e password rifiutati ({_reply(exc, hide)}). "
+            "Controlla MAIL_USERNAME e MAIL_PASSWORD.",
             temporary=_temporary(exc.smtp_code),
         )
     if isinstance(exc, smtplib.SMTPSenderRefused):
         return MailError(
-            f"{where}: mittente {exc.sender} rifiutato ({_reply(exc)}). Il server accetta solo i mittenti "
-            "che ti permette di usare (spesso un dominio verificato): controlla MAIL_FROM.",
+            f"{where}: mittente {exc.sender} rifiutato ({_reply(exc, hide)}). "
+            "Il server accetta solo i mittenti che ti permette di usare (spesso un dominio verificato): "
+            "controlla MAIL_FROM.",
             temporary=_temporary(exc.smtp_code),
         )
     if isinstance(exc, smtplib.SMTPRecipientsRefused):
-        detail = ", ".join(
-            f"{address} ({code} {text.decode(errors='replace')})"
-            for address, (code, text) in exc.recipients.items()
+        refused = tuple(exc.recipients)
+        hide = _hider([*recipients, *refused])
+        # una volta per risposta: con 100 destinatari "utente sconosciuto" si legge una volta sola
+        replies = dict.fromkeys(
+            hide(f"{code} {text.decode(errors='replace')}".strip()) for code, text in exc.recipients.values()
         )
-        temporary = bool(exc.recipients) and all(_temporary(code) for code, _ in exc.recipients.values())
-        return MailError(f"{where}: tutti i destinatari rifiutati: {detail}.", temporary=temporary)
+        temporary = bool(refused) and all(_temporary(code) for code, _ in exc.recipients.values())
+        count = len(refused)
+        what = (
+            "il destinatario è stato rifiutato" if count == 1 else f"tutti e {count} i destinatari rifiutati"
+        )
+        return MailError(
+            f"{where}: {what} ({'; '.join(replies)}). Gli indirizzi sono in MailError.refused.",
+            temporary=temporary,
+            refused=refused,
+        )
     if isinstance(exc, smtplib.SMTPNotSupportedError):
         return MailError(
-            f"{where}: il server non supporta quello che chiedi ({exc}). Porta 587: MAIL_STARTTLS=true e "
-            "MAIL_SSL=false; porta 465: MAIL_SSL=true. Senza utente e password, lascia vuoto MAIL_USERNAME.",
+            f"{where}: il server non supporta quello che chiedi ({hide(str(exc))}). Porta 587: "
+            "MAIL_STARTTLS=true e MAIL_SSL=false; porta 465: MAIL_SSL=true. Senza utente e password, "
+            "lascia vuoto MAIL_USERNAME.",
             temporary=False,
         )
     if isinstance(exc, smtplib.SMTPResponseException):
         return MailError(
-            f"{where}: il server ha risposto {_reply(exc)}.", temporary=_temporary(exc.smtp_code)
+            f"{where}: il server ha risposto {_reply(exc, hide)}.", temporary=_temporary(exc.smtp_code)
         )
     if isinstance(exc, smtplib.SMTPServerDisconnected):
-        return MailError(f"{where}: la connessione si è chiusa ({exc}).", temporary=True)
+        return MailError(f"{where}: la connessione si è chiusa ({hide(str(exc))}).", temporary=True)
     if isinstance(exc, smtplib.SMTPException):
-        return MailError(f"{where}: {exc}.", temporary=True)
+        return MailError(f"{where}: {hide(str(exc))}.", temporary=True)
     if isinstance(exc, ssl.SSLCertVerificationError):
         reason = getattr(exc, "verify_message", None) or exc
         return MailError(
@@ -330,19 +349,34 @@ def smtp_error(exc: BaseException, transport: SmtpTransport) -> BaseException:
     return exc
 
 
-def _raise(exc: Exception, transport: SmtpTransport) -> NoReturn:
-    error = smtp_error(exc, transport)
+def _raise(exc: Exception, transport: SmtpTransport, recipients: Sequence[str] = ()) -> NoReturn:
+    error = smtp_error(exc, transport, recipients)
     if error is exc:
         raise exc
     raise error from exc
+
+
+def _hider(recipients: Sequence[str]) -> Callable[[str], str]:
+    """Una funzione che sostituisce gli indirizzi dei destinatari con ``<destinatario>``.
+
+    Maiuscole e minuscole non contano: il server può riscriverli. I più lunghi prima, così
+    ``ada@example.com`` non lascia un pezzo di ``ada@example.com.it``.
+    """
+    addresses = sorted({address for address in recipients if address}, key=len, reverse=True)
+    if not addresses:
+        return lambda text: text
+    any_of = "|".join(re.escape(address) for address in addresses)
+    # <ada@example.com>, come lo scrivono molti server, diventa <destinatario> e non <<destinatario>>
+    pattern = re.compile(f"<(?:{any_of})>|(?:{any_of})", re.IGNORECASE)
+    return lambda text: pattern.sub("<destinatario>", text)
 
 
 def _temporary(code: int) -> bool:
     return 400 <= code < 500
 
 
-def _reply(exc: smtplib.SMTPResponseException) -> str:
+def _reply(exc: smtplib.SMTPResponseException, hide: Callable[[str], str]) -> str:
     text = (
         exc.smtp_error.decode(errors="replace") if isinstance(exc.smtp_error, bytes) else str(exc.smtp_error)
     )
-    return f"{exc.smtp_code} {text}".strip()
+    return hide(f"{exc.smtp_code} {text}".strip())

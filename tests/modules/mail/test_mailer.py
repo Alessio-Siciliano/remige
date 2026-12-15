@@ -274,13 +274,14 @@ def test_send_many_dice_quante_sono_partite() -> None:
     class TerzaRotta(Registra):
         def send(self, message: Message) -> Sequence[str] | None:
             if message.subject == "N. 2":
-                raise MailError("server giù", temporary=True)
+                raise MailError("server giù", temporary=True, refused=["ada@example.com"])
             return super().send(message)
 
     mailer = Mailer(TerzaRotta())
     with pytest.raises(MailError, match=r"server giù \(inviate 2 di 3 prima dell'errore\)") as errore:
         mailer.send_many([email(subject=f"N. {numero}") for numero in range(3)])
     assert errore.value.temporary is True
+    assert errore.value.refused == ("ada@example.com",)  # chi riceve l'errore li trova ancora
     with pytest.raises(MailError, match="^server giù$"):
         mailer.send(email(subject="N. 2"))
 
@@ -629,6 +630,19 @@ def test_failover_tutti_falliti() -> None:
     with pytest.raises(MailError) as errore:
         definitivo.send(email())
     assert errore.value.temporary is False
+    assert errore.value.refused == ()
+
+
+def test_failover_tiene_i_rifiutati_dell_ultimo() -> None:
+    failover = FailoverTransport(
+        [
+            Registra([MailError("uno", temporary=False, refused=["bob@example.com"])]),
+            Registra([MailError("due", temporary=False, refused=["ada@example.com"])]),
+        ]
+    )
+    with pytest.raises(MailError) as errore:
+        failover.send(email())
+    assert errore.value.refused == ("ada@example.com",)  # la risposta che ha deciso
 
 
 def test_failover_non_insiste_con_un_messaggio_sbagliato() -> None:

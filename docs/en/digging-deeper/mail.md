@@ -525,11 +525,28 @@ Two exceptions, for two different moments:
 | the server answers `4xx` (busy, too many emails) | `True` | `smtp (...): il server ha risposto 451 riprova più tardi.` |
 | wrong credentials | `False` | `smtp (...): utente e password rifiutati (535 ...). Controlla MAIL_USERNAME e MAIL_PASSWORD.` |
 | sender not allowed | `False` | `smtp (...): mittente noreply@x.it rifiutato (553 ...). ... controlla MAIL_FROM.` |
-| all recipients refused with `5xx` | `False` | `smtp (...): tutti i destinatari rifiutati: nobody@example.com (550 utente sconosciuto).` |
+| all recipients refused with `5xx` | `False` | `smtp (...): tutti e 2 i destinatari rifiutati (550 5.1.1 <destinatario>: Recipient address rejected). Gli indirizzi sono in MailError.refused.` |
 | invalid TLS certificate, wrong port and encryption | `False` | `smtp (...): errore TLS (...). Porta 465: MAIL_SSL=true; porta 587: ...` |
 
-Remige's messages are in Italian; they name the setting to check. With `queue()` the
-`temporary=True` ones are retried, the others aren't. With `send()` you decide:
+Remige's messages are in Italian; they name the setting to check.
+
+The `MailError` message never contains the recipients' addresses, because it ends up in the log
+(written by the worker, the `remige` command, or your code): they are personal data. The
+server's reply stays, with its code and reason, but every address you were sending to becomes
+`<destinatario>` ("recipient"). Your sender and the server's name stay: you need them to
+understand the error. If the server refuses all recipients, the addresses are in `refused`
+(empty for the other errors):
+
+```python
+try:
+    self.mailer.send(email)
+except MailError as error:
+    for address in error.refused:
+        ...  # for example: mark the address as invalid
+```
+
+With `queue()` the `temporary=True` ones are retried, the others aren't. With `send()` you
+decide:
 
 ```python
 from remige.modules.mail import MailError
