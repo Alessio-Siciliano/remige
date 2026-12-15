@@ -80,17 +80,27 @@ app.instance(logging.Logger, logging.getLogger("negozio.ordini"))
 | Impostazione | Default | Cosa fa |
 |---|---|---|
 | `LOG_NAME` | `APP_NAME`, oppure `app` | il nome del logger dell'applicazione |
-| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
+| `LOG_LEVEL` | `DEBUG`; `INFO` con `APP_ENV=production` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
 | `LOG_FILE` | nessuno | il file; senza, scrive sullo standard output |
 | `LOG_FORMAT` | `%(asctime)s %(levelname)-8s %(name)s: %(message)s` | il [formato di `logging`](https://docs.python.org/3/library/logging.html#logrecord-attributes) |
 
 Valgono per il logger dell'applicazione e per quello di Remige. Un `LOG_LEVEL` sbagliato ferma
 l'avvio: `LOG_LEVEL 'VERBOSE' non valido. Ammessi: DEBUG, INFO, WARNING, ERROR, CRITICAL.`
 
-=== "Sviluppo"
+Senza `LOG_LEVEL` il livello segue `APP_ENV`; se imposti `LOG_LEVEL`, vince sempre lui:
+
+| Nel `.env` | Livello | Cosa vedi |
+|---|---|---|
+| niente `LOG_LEVEL`, `APP_ENV=local`, `APP_ENV=testing` o niente `APP_ENV` | `DEBUG` | tutto, anche i dettagli |
+| niente `LOG_LEVEL`, `APP_ENV=production` | `INFO` | gli eventi e i problemi, senza i dettagli |
+| `LOG_LEVEL=WARNING` (qualunque `APP_ENV`) | `WARNING` | quello che dice `LOG_LEVEL` |
+
+Ogni `APP_ENV` diverso da `production` conta come sviluppo.
+
+=== "Sviluppo, meno righe"
 
     ```ini title=".env"
-    LOG_LEVEL=DEBUG
+    LOG_LEVEL=INFO
     ```
 
 === "Produzione"

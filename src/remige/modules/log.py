@@ -21,7 +21,8 @@ radice, pytest), l'uscita di Remige tace e le righe vanno a quella configurazion
 Impostazioni:
 
     ``LOG_NAME``    nome del logger dell'applicazione (default: ``APP_NAME``, oppure ``app``)
-    ``LOG_LEVEL``   ``DEBUG``, ``INFO`` (default), ``WARNING``, ``ERROR``, ``CRITICAL``
+    ``LOG_LEVEL``   ``DEBUG``, ``INFO``, ``WARNING``, ``ERROR``, ``CRITICAL`` (default: ``DEBUG``,
+                    oppure ``INFO`` con ``APP_ENV=production``)
     ``LOG_FILE``    file in cui scrivere (default: lo standard output)
     ``LOG_FORMAT``  formato delle righe (default: data, livello, nome, messaggio)
 """
@@ -77,7 +78,9 @@ def _unless_configured(record: logging.LogRecord) -> bool:
 
 
 def _level(config: Config) -> int:
-    name = config.get_str("LOG_LEVEL", "INFO").upper()
+    """``LOG_LEVEL``; senza, ``DEBUG`` in sviluppo (si vede tutto) e ``INFO`` in produzione."""
+    production = config.get_str("APP_ENV", "local").lower() == "production"
+    name = config.get_str("LOG_LEVEL", "INFO" if production else "DEBUG").upper()
     level = logging.getLevelNamesMapping().get(name)
     if level is None:
         raise ConfigError(f"LOG_LEVEL '{name}' non valido. Ammessi: DEBUG, INFO, WARNING, ERROR, CRITICAL.")

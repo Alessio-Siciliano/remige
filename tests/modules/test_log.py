@@ -147,3 +147,34 @@ def test_log_provider_c_e_ancora_ma_non_serve(capsys: pytest.CaptureFixture[str]
         app.resolve(logging.Logger).info("come prima")
 
     assert capsys.readouterr().out.endswith("INFO     negozio: come prima\n")
+
+
+@pytest.mark.parametrize(
+    ("impostazioni", "livello"),
+    [
+        ({}, logging.DEBUG),  # senza APP_ENV si è in sviluppo: si vede tutto
+        ({"APP_ENV": "local"}, logging.DEBUG),
+        ({"APP_ENV": "testing"}, logging.DEBUG),
+        ({"APP_ENV": "production"}, logging.INFO),
+        ({"APP_ENV": "Production"}, logging.INFO),
+        ({"APP_ENV": "production", "LOG_LEVEL": "debug"}, logging.DEBUG),  # LOG_LEVEL vince sempre
+        ({"APP_ENV": "local", "LOG_LEVEL": "WARNING"}, logging.WARNING),
+    ],
+)
+def test_senza_log_level_debug_in_sviluppo_e_info_in_produzione(
+    impostazioni: dict[str, str], livello: int
+) -> None:
+    app = Application(config=Config({"APP_NAME": "negozio", **impostazioni}))
+    assert app.resolve(logging.Logger).level == livello
+    assert logging.getLogger("remige").level == livello
+
+
+def test_in_sviluppo_si_vedono_anche_le_righe_debug(capsys: pytest.CaptureFixture[str]) -> None:
+    with senza_configurazione():
+        app = Application(config=Config({"APP_ENV": "local", "LOG_FORMAT": "%(levelname)s %(message)s"}))
+        app.resolve(logging.Logger).debug("dettaglio")
+        Application(config=Config({"APP_ENV": "production", "LOG_FORMAT": "%(levelname)s %(message)s"}))
+        app.resolve(logging.Logger).debug("nascosta in produzione")
+        app.resolve(logging.Logger).info("evento")
+
+    assert capsys.readouterr().out == "DEBUG dettaglio\nINFO evento\n"

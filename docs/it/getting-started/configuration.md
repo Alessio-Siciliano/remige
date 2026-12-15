@@ -219,7 +219,7 @@ Valgono solo con `CacheProvider` tra i provider. Vedi
 | Impostazione | Default | Cosa fa |
 |---|---|---|
 | `LOG_NAME` | `APP_NAME`, oppure `app` | il nome del logger |
-| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
+| `LOG_LEVEL` | `DEBUG`; `INFO` con `APP_ENV=production` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
 | `LOG_FILE` | nessuno | il file; senza, scrive sullo standard output |
 | `LOG_FORMAT` | `%(asctime)s %(levelname)-8s %(name)s: %(message)s` | il formato di `logging` |
 
@@ -309,7 +309,7 @@ STORAGE_ROOT=storage
 CACHE_DRIVER=memory
 # CACHE_TTL=300
 
-LOG_LEVEL=INFO
+# LOG_LEVEL=INFO   # default: DEBUG, INFO con APP_ENV=production
 # LOG_FILE=storage/logs/app.log
 
 # Coda: "sync" in sviluppo, "database" + remige queue:work in produzione

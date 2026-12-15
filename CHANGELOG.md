@@ -7,6 +7,10 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 ## [Unreleased]
 
 ### ⚠️ Cambiamenti incompatibili
+- Senza `LOG_LEVEL` il livello del log segue `APP_ENV`: `DEBUG` in sviluppo (`APP_ENV=local`, il
+  default, o qualunque valore diverso da `production`), `INFO` con `APP_ENV=production`. Prima
+  era sempre `INFO`: in sviluppo ora si vedono anche le righe `debug`. Per tornare a prima,
+  `LOG_LEVEL=INFO` nel `.env`, che vince sempre.
 - Il log scrive sullo standard output invece che sullo standard error, quando `LOG_FILE` non
   c'è. Chi leggeva il log da standard error, o separava i due flussi, va aggiornato.
 - Il logger dell'applicazione passa le righe al logger radice (prima `propagate=False`): se
