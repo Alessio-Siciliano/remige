@@ -135,6 +135,13 @@ commas:
 Without `LOG_CHANNELS` the log goes to the terminal, or to `LOG_FILE` if you set it: an older
 `.env` keeps working as it is.
 
+!!! tip "No log file"
+
+    It's the default: without `LOG_CHANNELS` and without `LOG_FILE` the log goes only to the
+    terminal, and Remige creates no file. If you want to spell it out, `LOG_CHANNELS=console`.
+    Watch out for a `LOG_FILE` left in `.env`: on its own it turns on the `file` channel. If
+    you'd rather keep the line, leave it empty: `LOG_FILE=` counts as not written.
+
 ### Several channels together
 
 ```ini title=".env"
@@ -254,7 +261,8 @@ A wrong channel stops startup, before any file is opened, like a wrong `LOG_LEVE
 
 (The messages say: invalid channel, invalid level for `daily`, `daily` needs `LOG_FILE`, the
 channel appears twice, `null` turns the log off and doesn't go with other channels, at least 1
-day.) Case and spaces don't matter: `Console, daily:warning` is fine. Python's short names
+day.) Case and spaces don't matter: `Console, daily:warning` is fine. An empty `LOG_` setting
+(`LOG_LEVEL=`, `LOG_FILE=`) counts as not written: it uses its default. Python's short names
 `WARN` and `FATAL` are fine too, and mean `WARNING` and `CRITICAL`.
 
 If you use [your own logging](#using-your-own-logging), the channels stay quiet like the

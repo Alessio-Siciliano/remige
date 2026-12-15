@@ -77,6 +77,9 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   resta com'è, e Ctrl+C resta come prima.
 
 ### Corretto
+- Un'impostazione `LOG_` vuota nel `.env` vale come non scritta: `LOG_LEVEL=` usa il livello di
+  default invece di fermare l'avvio, `LOG_FORMAT=` il formato di sempre invece di righe senza data
+  né livello. `LOG_FILE=` e `LOG_CHANNELS=` lasciano il log sul terminale.
 - Le righe di Remige si vedono sempre, anche senza `LogProvider`: con `MAIL_DRIVER=log` (il
   default) l'email non sparisce più in un progetto appena creato o con `uvicorn main:api`, e gli
   avvisi di worker e scheduler escono con data, livello e nome invece che nudi. Quando nasce,

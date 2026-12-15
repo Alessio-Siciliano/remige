@@ -135,6 +135,13 @@ virgola:
 Senza `LOG_CHANNELS` il log va sul terminale, oppure in `LOG_FILE` se l'hai impostato: un
 `.env` di prima continua a funzionare così com'è.
 
+!!! tip "Nessun file di log"
+
+    È il default: senza `LOG_CHANNELS` e senza `LOG_FILE` il log va solo sul terminale, e
+    Remige non crea nessun file. Se vuoi scriverlo, `LOG_CHANNELS=console`. Attento a una
+    `LOG_FILE` rimasta nel `.env`: da sola accende il canale `file`. Se preferisci tenere la
+    riga, lasciala vuota: `LOG_FILE=` vale come non scritta.
+
 ### Più canali insieme
 
 ```ini title=".env"
@@ -252,7 +259,8 @@ sbagliato:
 | `LOG_CHANNELS=null,console` | `LOG_CHANNELS: null spegne il log, non va insieme ad altri canali.` |
 | `LOG_RETENTION_DAYS=0` | `LOG_RETENTION_DAYS deve essere almeno 1 (il file di oggi).` |
 
-Maiuscole e spazi non contano: `Console, daily:warning` va bene. Anche i nomi brevi di Python
+Maiuscole e spazi non contano: `Console, daily:warning` va bene. Un'impostazione `LOG_` vuota
+(`LOG_LEVEL=`, `LOG_FILE=`) vale come non scritta: usa il suo default. Anche i nomi brevi di Python
 `WARN` e `FATAL` vanno bene, e valgono `WARNING` e `CRITICAL`.
 
 Se usi [il tuo logging](#usare-il-tuo-logging), i canali tacciono come il terminale: le righe

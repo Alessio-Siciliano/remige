@@ -218,7 +218,8 @@ def _channels(config: Config) -> list[_Channel]:
 def _level(config: Config) -> int:
     """``LOG_LEVEL``; senza, ``DEBUG`` in sviluppo (si vede tutto) e ``INFO`` in produzione."""
     production = config.get_str("APP_ENV", "local").lower() == "production"
-    name = config.get_str("LOG_LEVEL", "INFO" if production else "DEBUG")
+    # una riga vuota nel .env (LOG_LEVEL=) vale come non scritta, come per ogni impostazione LOG_
+    name = config.get("LOG_LEVEL") or ("INFO" if production else "DEBUG")
     return _parse_level(name, f"LOG_LEVEL '{name.upper()}' non valido.")
 
 
@@ -246,7 +247,7 @@ def _handler(channel: _Channel, config: Config) -> logging.Handler:
     else:  # null: le righe non vanno da nessuna parte (senza, Python le stamperebbe sullo stderr)
         handler = logging.NullHandler()
     handler.setLevel(channel.level)
-    handler.setFormatter(logging.Formatter(config.get_str("LOG_FORMAT", DEFAULT_FORMAT)))
+    handler.setFormatter(logging.Formatter(config.get("LOG_FORMAT") or DEFAULT_FORMAT))
     handler.addFilter(_unless_configured)
     handler.set_name(_HANDLER_NAME)
     return handler

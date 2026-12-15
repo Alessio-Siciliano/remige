@@ -328,6 +328,17 @@ def test_il_livello_di_un_canale_puo_essere_piu_basso_di_log_level(
     ]
 
 
+def test_le_impostazioni_vuote_valgono_come_non_scritte(capsys: pytest.CaptureFixture[str]) -> None:
+    vuote = {"LOG_CHANNELS": "", "LOG_FILE": "", "LOG_LEVEL": "", "LOG_FORMAT": "", "LOG_RETENTION_DAYS": ""}
+    with senza_configurazione():
+        app = Application(config=Config({"APP_NAME": "negozio", **vuote}))
+        app.resolve(logging.Logger).debug("come senza le righe")
+
+    # il terminale, DEBUG in sviluppo, il formato di sempre, e nessun file
+    assert re.fullmatch(r"[\d:, -]+ DEBUG    negozio: come senza le righe\n", capsys.readouterr().out)
+    assert modules_log.where_errors_go() == (True, [])
+
+
 def test_null_spegne_il_log(capsys: pytest.CaptureFixture[str]) -> None:
     with senza_configurazione():
         app = Application(config=Config({"LOG_CHANNELS": "null"}))
