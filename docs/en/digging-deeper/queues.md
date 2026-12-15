@@ -399,6 +399,10 @@ So in Grafana or Datadog you find "the `SendInvoice` jobs that failed today" or 
 time of each job" without reading the text. All the fields are in the
 [log's table](logging.md#remiges-fields).
 
+A job carries the [`trace_id`](logging.md#following-a-piece-of-work-trace_id-and-span_id) of
+whoever queued it: filtering by that id you see the request and its job together, even if they
+run in different processes. Every attempt has its own `span_id`.
+
 **More workers.** To do more work at the same time, start more workers (more processes, or
 more replicas). With PostgreSQL each job goes to only one worker (`FOR UPDATE SKIP LOCKED`).
 With SQLite, which writes one thing at a time, one worker is the right number.

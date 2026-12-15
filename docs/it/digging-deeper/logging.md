@@ -295,7 +295,7 @@ Una riga di log è una riga JSON. Qui è "aperta" per leggerla meglio:
     "logger": "remige",
     "code.function.name": "_failed",
     "code.file.path": "/app/.venv/lib/python3.12/site-packages/remige/console.py",
-    "code.line.number": 344,
+    "code.line.number": 348,
     "thread.name": "MainThread",
     "exception.type": "remige.modules.mail.errors.MailError",
     "exception.message": "smtp (smtp.example.com:587): timeout",
@@ -305,7 +305,9 @@ Una riga di log è una riga JSON. Qui è "aperta" per leggerla meglio:
     "service.name": "negozio",
     "deployment.environment.name": "production",
     "process.pid": 4211
-  }
+  },
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "span_id": "00f067aa0ba902b7"
 }
 ```
 
@@ -320,6 +322,7 @@ lo standard aperto per i log che quegli strumenti conoscono già:
 | `body` | il messaggio |
 | `attributes` | i dettagli: chi ha scritto la riga (logger, funzione, file, riga, thread), i [campi di Remige](#i-campi-di-remige), i [tuoi campi](#i-tuoi-campi-extra) e, se c'è, l'errore con il traceback |
 | `resource` | chi è il programma: `service.name` (`LOG_NAME`, oppure `APP_NAME`), `deployment.environment.name` (`APP_ENV`) e il numero del processo |
+| `trace_id`, `span_id` | la storia e il pezzo di lavoro a cui appartiene la riga ([sotto](#seguire-un-lavoro-trace_id-e-span_id)); fuori da un'unità di lavoro non ci sono |
 
 Il traceback sta **dentro la riga**, nel campo `exception.stacktrace`: un errore è una riga
 sola, non dieci. `resource` distingue i progetti e gli ambienti quando i log di tutti finiscono
@@ -397,6 +400,130 @@ L'oggetto dell'email è nel testo della riga e nei campi: **non metterci dati pe
 | `remige.service.not_closed` | un servizio con chiusura asincrona non si può chiudere qui | `remige.service.name` |
 | `remige.health.listening` | i controlli di salute di `--health-port` sono accesi | `remige.health.port` |
 
+### Seguire un lavoro: `trace_id` e `span_id`
+
+Un utente si iscrive: la richiesta web scrive le sue righe, mette in coda l'email, e il worker,
+in un altro processo, scrive le sue. Con 50 iscrizioni al minuto quelle righe si mescolano con
+le altre. Per tenerle insieme, ogni riga in JSON ha due campi in più:
+
+```json
+{"body": "Iscrizione di un nuovo utente", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "00f067aa0ba902b7", ...}
+{"body": "Job SendMail: in corso", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "b7ad6b7169203331", ...}
+{"body": "Job SendMail: fallito (tentativo 1 di 3, 5012 ms), riprovo tra 60 s: timeout", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "b7ad6b7169203331", ...}
+{"body": "Job SendMail: in corso", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "e1c2d3f405a6b7c8", ...}
+{"body": "Job SendMail: fatto in 120 ms", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "e1c2d3f405a6b7c8", ...}
+```
+
+- **`trace_id` è tutta la storia**: uguale dalla richiesta all'ultima riga del job, anche se il
+  job gira in un altro processo e un minuto dopo. L'iscrizione successiva ha un altro
+  `trace_id`.
+- **`span_id` è il pezzo della storia**: la richiesta ha il suo, ogni tentativo del job il suo.
+  Così sai se una riga l'ha scritta la richiesta, il primo tentativo o il secondo.
+
+Nello strumento filtri per `trace_id` e vedi solo quella storia, dall'inizio alla fine. Gli
+strumenti di tracce (Grafana Tempo, Jaeger, Datadog APM) usano anche `span_id`, per mostrare ogni
+riga sotto il suo pezzo.
+
+**Non devi fare niente**: Remige crea i codici da solo per ogni **unità di lavoro**.
+
+| Unità di lavoro | `trace_id` | `span_id` |
+|---|---|---|
+| una richiesta web ([`RemigeMiddleware`](../basics/web.md#cosa-fa-il-middleware)) | nuovo; se arriva l'intestazione `traceparent`, continua quella storia | nuovo |
+| un job in coda ([Code](queues.md)) | quello di chi l'ha messo in coda (una richiesta, un'attività, un comando) | nuovo a ogni tentativo |
+| un'attività pianificata ([Pianificazione](scheduling.md)) | nuovo a ogni esecuzione | nuovo |
+| un comando `remige` | nuovo a ogni comando | nuovo |
+| uno script, l'avvio dell'applicazione | nessuno: la riga non ha questi campi | nessuno |
+
+Un job eredita la storia di chi lo mette in coda: un'attività che mette in coda 100 email lega
+a sé tutte le 100. Con `QUEUE_DRIVER=sync` il job gira subito, ma ha comunque il suo pezzo.
+
+**Dove vive.** Durante il lavoro il trace sta in memoria, in una variabile di contesto di Python
+(come lo scope di Remige): ogni richiesta ha la sua, e finito il lavoro sparisce. Quando il lavoro
+mette in coda un job, il `trace_id` viene salvato dentro il job, nella tabella della coda: il
+worker lo rilegge da lì, anche ore dopo, in un altro processo, a ogni tentativo. Non serve una
+migrazione; un job messo in coda prima di questa versione inizia una storia nuova.
+
+**Una storia è un lavoro, non un utente.** Se Ada si iscrive e cinque minuti dopo cambia la
+password, sono due richieste, quindi due `trace_id`. Per vedere tutto quello che ha fatto Ada,
+aggiungi tu il suo identificativo con [`extra`](#i-tuoi-campi-extra) e filtra per quello:
+
+```python
+self.log.info("Password cambiata", extra={"user_id": utente.id})
+```
+
+**`traceparent`.** È l'intestazione HTTP dello standard
+[W3C Trace Context](https://www.w3.org/TR/trace-context/), che usano OpenTelemetry, Datadog, i
+load balancer e i servizi cloud:
+
+```text
+traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+```
+
+Se un altro servizio, o il tuo load balancer, la manda con la richiesta, la richiesta continua la
+sua storia: i log dei due servizi hanno lo stesso `trace_id`. Un'intestazione sbagliata non è un
+errore: la richiesta inizia una storia nuova, come chiede lo standard.
+
+**Nel formato testo** i due campi non si vedono. In un [formato tuo](#un-formato-tuo) li aggiungi
+con `%(trace_id)s` e `%(span_id)s`; fuori da un'unità di lavoro sono vuoti:
+
+```ini title=".env"
+LOG_FORMAT=%(asctime)s [%(trace_id)s] %(levelname)s %(name)s: %(message)s
+```
+
+```text
+2026-12-15 10:00:03,412 [4bf92f3577b34da6a3ce929d0e0e4736] INFO remige.queue: Job SendMail: fatto in 120 ms
+```
+
+### Il trace id nel tuo codice: `current_trace_id()`
+
+`current_trace_id()` restituisce il `trace_id` del lavoro in corso, lo stesso delle righe del
+log. Mostrato all'utente, ti porta dritto alle righe di quella storia: l'utente ti manda il
+codice, tu lo cerchi nel log.
+
+```python
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+from remige import current_trace_id
+
+
+@api.exception_handler(PagamentoRifiutato)
+async def pagamento_rifiutato(request: Request, exc: PagamentoRifiutato) -> JSONResponse:
+    return JSONResponse(
+        {"errore": "Il pagamento non è andato a buon fine.", "codice": current_trace_id()},
+        status_code=402,
+    )
+```
+
+```json
+{"errore": "Il pagamento non è andato a buon fine.", "codice": "4bf92f3577b34da6a3ce929d0e0e4736"}
+```
+
+- Funziona negli endpoint, nei servizi che chiamano, nei job, nelle attività e nei comandi.
+- Fuori da un'unità di lavoro (uno script, l'avvio) restituisce `None`.
+- Funziona nei gestori delle **tue** eccezioni (`@api.exception_handler(PagamentoRifiutato)`),
+  ma **non** in quello generico degli errori 500 (`@api.exception_handler(Exception)`): FastAPI e
+  Starlette lo eseguono fuori da tutti i middleware, quando la richiesta di Remige è già finita, e
+  lì `current_trace_id()` è `None`.
+
+### Il trace e i thread
+
+Il trace segue il lavoro da solo dentro `async def`, nei task di `asyncio`, negli endpoint `def`
+di FastAPI e Starlette (che girano in un thread) e con `asyncio.to_thread`. **Un thread avviato
+da te** (`threading.Thread`, `ThreadPoolExecutor`) invece parte senza: le sue righe non hanno
+`trace_id`. Se ti serve, fallo partire con una copia del contesto:
+
+```python
+import contextvars
+import threading
+
+contesto = contextvars.copy_context()
+threading.Thread(target=contesto.run, args=(importa_file, percorso)).start()
+```
+
+Due richieste che girano insieme non si mescolano mai: ognuna ha il suo trace, anche nello
+stesso processo.
+
 ### I tuoi campi: `extra`
 
 Con `extra`, il parametro di `logging`, aggiungi alla riga i dati che servono a ritrovarla:
@@ -445,6 +572,7 @@ volta sola:
     ```
 
     I job finiti in più di 2 secondi. Con `| line_format "{{.body}}"` vedi solo il messaggio.
+    Tutta la storia di un'iscrizione: `{app="negozio"} | json | trace_id="4bf92f3577b34da6a3ce929d0e0e4736"`.
 
 === "Datadog"
 
@@ -471,6 +599,7 @@ volta sola:
     | `body` | il body |
     | `attributes` | gli attributi |
     | `resource` | la resource |
+    | `trace_id`, `span_id` | il trace id e lo span id |
 
     I dettagli sono nella documentazione del
     [ricevitore filelog](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/filelogreceiver).

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from ._trace import current_trace_id
 from .application import Application
 from .config import Config
 from .console import Command, ConsoleApp
@@ -128,6 +129,7 @@ __all__ = [
     "resolve",
     "get_active_scope",
     "get_active_app",
+    "current_trace_id",
     "RemigeError",
     "ServiceNotRegisteredError",
     "UnresolvableDependencyError",

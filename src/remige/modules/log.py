@@ -50,6 +50,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, TextIO
 
+from .. import _trace
 from ..config import Config
 from ..exceptions import ConfigError
 from ..provider import ServiceProvider
@@ -151,6 +152,18 @@ def describe_error(error: BaseException) -> str:
         return str(error)
     message = str(error)
     return f"{type(error).__name__}: {message}" if message else type(error).__name__
+
+
+def _with_trace(record: logging.LogRecord) -> bool:
+    """Aggiunge alla riga ``trace_id`` e ``span_id`` dell'unità di lavoro in corso (o ``""``).
+
+    Così li usano il formato ``json`` e un formato tuo (``%(trace_id)s``). Non scarta niente.
+    """
+    if not hasattr(record, "trace_id"):
+        trace = _trace.current()
+        record.trace_id = trace.trace_id if trace else ""
+        record.span_id = trace.span_id if trace else ""
+    return True
 
 
 def _unless_configured(record: logging.LogRecord) -> bool:
@@ -270,9 +283,11 @@ def _formatter(config: Config) -> logging.Formatter:
         raise ConfigError(error) from None
 
 
-#: i campi che ogni ``LogRecord`` ha già: quello che non è qui l'ha aggiunto ``extra``.
+#: i campi che ogni ``LogRecord`` ha già, e quelli che aggiunge Remige (``trace_id``,
+#: ``span_id``): quello che non è qui l'ha aggiunto ``extra``.
 _RECORD_FIELDS = frozenset(
-    logging.LogRecord("", 0, "", 0, "", None, None).__dict__.keys() | {"message", "asctime"}
+    logging.LogRecord("", 0, "", 0, "", None, None).__dict__.keys()
+    | {"message", "asctime", "trace_id", "span_id"}
 )
 
 
@@ -320,6 +335,10 @@ class _JsonFormatter(logging.Formatter):
             "attributes": attributes,
             "resource": {**self._resource, "process.pid": record.process},
         }
+        # fuori da un'unità di lavoro (uno script, l'avvio) la riga non ha trace
+        if trace_id := getattr(record, "trace_id", ""):
+            line["trace_id"] = trace_id
+            line["span_id"] = getattr(record, "span_id", "")
         return json.dumps(line, ensure_ascii=False, default=str)
 
 
@@ -357,6 +376,7 @@ def _handler(channel: _Channel, formatter: logging.Formatter, config: Config) ->
         handler = logging.NullHandler()
     handler.setLevel(channel.level)
     handler.setFormatter(formatter)
+    handler.addFilter(_with_trace)
     handler.addFilter(_unless_configured)
     handler.set_name(_HANDLER_NAME)
     return handler

@@ -41,12 +41,17 @@ class UnsupportedValue(PayloadError):
         self.kind = kind
 
 
-def dumps(value: Any, same_process: bool = False) -> str:
+def dumps(value: Any, same_process: bool = False, trace_id: str | None = None) -> str:
     """Il valore come testo JSON. Solleva :class:`PayloadError` per un tipo non ammesso.
 
     ``same_process``: il testo sarà letto dallo stesso processo (vedi :func:`class_path`).
+    ``trace_id``: la storia a cui appartiene il job, salvata accanto ai suoi campi: il worker
+    la continua (vedi ``remige._trace``). :func:`loads` la ignora.
     """
-    return json.dumps(encode(value, "job", same_process), ensure_ascii=False, separators=(",", ":"))
+    encoded = encode(value, "job", same_process)
+    if trace_id and isinstance(encoded, dict):
+        encoded["trace_id"] = trace_id
+    return json.dumps(encoded, ensure_ascii=False, separators=(",", ":"))
 
 
 def loads(text: str) -> Any:

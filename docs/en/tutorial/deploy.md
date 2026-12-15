@@ -607,7 +607,10 @@ What the trial on your computer doesn't check:
   platform doesn't keep the pods' logs long enough, add a collector (e.g. Loki, or your
   cloud's), not a file, and `LOG_FORMAT=json` in the Secret: the collector reads level,
   message and traceback as fields, instead of guessing them from the text
-  ([The format](../digging-deeper/logging.md#the-format-text-or-json)). `LOG_LEVEL=WARNING` if
+  ([The format](../digging-deeper/logging.md#the-format-text-or-json)). In JSON every line also
+  has the [`trace_id`](../digging-deeper/logging.md#following-a-piece-of-work-trace_id-and-span_id):
+  the `POST /subscribers` of a subscription and the job of its confirmation email have the same
+  one, so an email that doesn't arrive can be traced starting from the request. `LOG_LEVEL=WARNING` if
   the `INFO` lines are too many to read.
 - [ ] **`HEALTH_TOKEN`** in the Secret, if the monitoring has to see the details of
   `/health/healthz`.
