@@ -154,7 +154,7 @@ class FailoverTransport(Transport):
                             message.subject,
                             transport.describe(),
                             "" if last else ", provo il successivo",
-                            exc,
+                            _reason(transport, exc),
                             extra={
                                 "event.name": "remige.mail.failover",
                                 "remige.mail.subject": message.subject,
@@ -162,7 +162,9 @@ class FailoverTransport(Transport):
                             },
                         )
                         errors.append((transport, exc))
-                summary = "; ".join(f"{transport.describe()}: {error}" for transport, error in errors)
+                summary = "; ".join(
+                    f"{transport.describe()}: {_reason(transport, error)}" for transport, error in errors
+                )
                 temporary = any(getattr(error, "temporary", True) for _, error in errors)
                 # i rifiutati dell'ultimo trasporto provato: è la sua risposta che ha deciso
                 refused = getattr(errors[-1][1], "refused", ())
@@ -216,3 +218,12 @@ def format_size(size: int) -> str:
     if size < 1024 * 1024:
         return f"{round(size / 1024)} KB"
     return f"{size / (1024 * 1024):.1f} MB"
+
+
+def _reason(transport: Transport, error: Exception) -> str:
+    """Il testo dell'errore senza il nome del trasporto, se comincia già con quello.
+
+    Gli errori di :class:`SmtpTransport` cominciano con ``smtp (host:porta): ``: il failover mette
+    il nome davanti a ogni errore, e senza questo comparirebbe due volte.
+    """
+    return str(error).removeprefix(f"{transport.describe()}: ")

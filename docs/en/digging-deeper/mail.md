@@ -786,8 +786,14 @@ MAIL_BACKUP_PASSWORD=...
 `MAIL_BACKUP_KEEPALIVE` and `MAIL_BACKUP_INSECURE_LOGIN` work like the ones without the name. `log` or `file` at the end of
 the list don't send, but keep a record of the content if every server is down. An error in the
 message (`InvalidMessage`) doesn't move on to the next one, since it would be the same; if none
-succeeds, `MailError` reports the errors of all of them. With `send_many`, if the first server
-fails, the following emails go straight to the backup, over a single connection.
+succeeds, `MailError` reports the errors of all of them, each with the name of its server:
+
+```text
+Nessun trasporto ha inviato l'email. smtp (email-smtp.eu-west-1.amazonaws.com:587): nessuna risposta entro 10 s.; backup (smtp.postmarkapp.com:587): il server ha risposto 421 riprova più tardi.
+```
+
+With `send_many`, if the first server fails, the following emails go straight to the backup,
+over a single connection.
 
 ### In staging: `MAIL_TO_OVERRIDE`
 

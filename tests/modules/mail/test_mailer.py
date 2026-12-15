@@ -682,3 +682,25 @@ def test_failover_con_smtp_vero(smtp_server: FakeSmtpServer) -> None:
         assert [m.email["Subject"] for m in riserva.messages] == ["Arriva lo stesso"]
     finally:
         riserva.stop()
+
+
+def test_failover_dice_il_nome_del_server_una_volta(smtp_server: FakeSmtpServer) -> None:
+    smtp_server.reject_data = (421, "occupato")
+    primo = SmtpTransport(smtp_server.host, smtp_server.port, starttls=False, timeout=5)
+    riserva = SmtpTransport(smtp_server.host, smtp_server.port, starttls=False, timeout=5, name="riserva")
+    server = f"{smtp_server.host}:{smtp_server.port}"
+    with righe_del_log("remige.mail") as righe, pytest.raises(MailError) as errore:
+        FailoverTransport([primo, riserva, Registra([OSError("rete giù")])]).send(
+            email(subject="Fattura", sender="noreply@negozio.it")
+        )
+    occupato = "il server ha risposto 421 occupato."
+    assert str(errore.value) == (
+        f"Nessun trasporto ha inviato l'email. smtp ({server}): {occupato}; "
+        f"riserva ({server}): {occupato}; Registra: rete giù"  # senza il nome nell'errore: lo aggiunge
+    )
+    poi = "non riuscito, provo il successivo"
+    assert righe == [
+        f'WARNING Email "Fattura": invio con smtp ({server}) {poi}: {occupato}',
+        f'WARNING Email "Fattura": invio con riserva ({server}) {poi}: {occupato}',
+        'WARNING Email "Fattura": invio con Registra non riuscito: rete giù',
+    ]

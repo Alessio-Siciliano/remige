@@ -782,8 +782,14 @@ MAIL_RISERVA_PASSWORD=...
 `MAIL_RISERVA_KEEPALIVE` e `MAIL_RISERVA_INSECURE_LOGIN` funzionano come quelle senza il nome. `log` o `file` in fondo
 alla lista non inviano, ma tengono traccia del contenuto se tutti i server sono giù. Un errore
 nel messaggio (`InvalidMessage`) non passa al successivo, perché sarebbe uguale; se nessuno
-riesce, `MailError` riporta gli errori di tutti. Con `send_many`, se il primo server cade,
-le email successive vanno direttamente alla riserva, con una connessione sola.
+riesce, `MailError` riporta gli errori di tutti, ognuno con il nome del suo server:
+
+```text
+Nessun trasporto ha inviato l'email. smtp (email-smtp.eu-west-1.amazonaws.com:587): nessuna risposta entro 10 s.; riserva (smtp.postmarkapp.com:587): il server ha risposto 421 riprova più tardi.
+```
+
+Con `send_many`, se il primo server cade, le email successive vanno direttamente alla riserva,
+con una connessione sola.
 
 ### In staging: `MAIL_TO_OVERRIDE`
 
