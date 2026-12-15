@@ -239,7 +239,8 @@ class Mailer:
         )
         refused = tuple(deliver(loaded) or ())
         if refused:
-            logger.warning(
+            # ERROR: per loro l'email non parte, e nessuna eccezione lo dice (gli altri l'hanno avuta)
+            logger.error(
                 'Email "%s": destinatari rifiutati dal server: %s', message.subject, ", ".join(refused)
             )
         return refused
@@ -290,4 +291,4 @@ def _join(addresses: object) -> str:
 
 
 def _cancelled(message: Message) -> None:
-    logger.info('Email "%s" fermata da un listener di MailSending: non inviata.', message.subject)
+    logger.info('Email "%s": fermata da un listener di MailSending, non inviata', message.subject)

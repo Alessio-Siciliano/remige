@@ -119,8 +119,9 @@ Ogni `APP_ENV` diverso da `production` conta come sviluppo.
 ## Chi altro scrive nel log
 
 - `LogTransport` (con `MAIL_DRIVER=log`) scrive le email nel log dell'applicazione;
-  `remige.mail` riceve i destinatari rifiutati dal server, le email salvate da
-  `MAIL_DRIVER=file` e quelle fermate da un listener.
+  `remige.mail` riceve le email inviate, salvate da `MAIL_DRIVER=file` o fermate da un
+  listener, i server del failover che non rispondono e i destinatari rifiutati
+  ([Email](mail.md#nel-log)).
 - `remige.queue` riceve il racconto del worker: avvio, ogni job, arresto
   ([Code](queues.md)); `remige.schedule` quello dello scheduler: avvio, ogni attività, arresto
   ([Pianificazione](scheduling.md#9-log-ed-errori)). In corso a `DEBUG`, fatti a `INFO`, problemi a `WARNING` o

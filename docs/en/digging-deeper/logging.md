@@ -119,8 +119,8 @@ Every `APP_ENV` other than `production` counts as development.
 ## Who else writes to the log
 
 - `LogTransport` (with `MAIL_DRIVER=log`) writes emails to the application log; `remige.mail`
-  gets the recipients refused by the server, the emails saved by `MAIL_DRIVER=file` and the
-  ones stopped by a listener.
+  gets the emails sent, saved by `MAIL_DRIVER=file` or stopped by a listener, the failover
+  servers that don't answer and the refused recipients ([Email](mail.md#in-the-log)).
 - `remige.queue` gets the worker's story: start, every job, stop ([Queues](queues.md));
   `remige.schedule` the scheduler's: start, every task, stop
   ([Scheduling](scheduling.md#9-logs-and-errors)). Running at `DEBUG`, done at `INFO`, problems at `WARNING`

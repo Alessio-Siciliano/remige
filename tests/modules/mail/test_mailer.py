@@ -251,10 +251,13 @@ def test_send_legge_gli_allegati_e_restituisce_l_email(tmp_path: Path) -> None:
     assert trasporto.inviate[0].message_id == inviata.message_id
 
 
-def test_destinatari_rifiutati_nel_log(caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.WARNING, logger="remige.mail"):
+def test_destinatari_rifiutati_un_error_solo() -> None:
+    # nessuna eccezione (Ada l'ha avuta): l'unico a dirlo è il log, una volta sola
+    with righe_del_log("remige") as righe:
         Mailer(Registra()).send(email(to=["ada@example.com", "rifiutato@example.com"], subject="Fattura"))
-    assert 'Email "Fattura": destinatari rifiutati dal server: rifiutato@example.com' in caplog.text
+    assert [riga for riga in righe if riga.startswith("ERROR")] == [
+        'ERROR Email "Fattura": destinatari rifiutati dal server: rifiutato@example.com'
+    ]
 
 
 def test_send_many_una_sessione() -> None:
@@ -346,7 +349,7 @@ def test_mail_sending_ferma(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.INFO, logger="remige.mail"):
         assert mailer.send(email(subject="Dato segreto")) is None
     assert trasporto.inviate == [] and trasporto.sessioni == 0  # nemmeno una connessione
-    assert 'Email "Dato segreto" fermata da un listener di MailSending' in caplog.text
+    assert 'Email "Dato segreto": fermata da un listener di MailSending, non inviata' in caplog.text
     inviate = mailer.send_many([email(subject="segreto 1"), email(subject="ok")])
     assert [m.subject for m in inviate] == ["[STAGING] ok"]
 
@@ -463,9 +466,12 @@ def test_queue_nel_database_non_riprova_gli_errori_definitivi(
     trasporto = Registra([errore])
     app_coda.instance(Mailer, Mailer(trasporto, sender="noreply@negozio.it", queue="mail", app=app_coda))
     app_coda.resolve(Mailer).queue(email(subject="Fattura"))
-    righe = lavora(app_coda, [time.time()])
+    with righe_del_log("remige") as tutte:
+        righe = lavora(app_coda, [time.time()])
     assert righe[-1].startswith('ERROR Job SendMail "Fattura": fallito definitivamente (tentativo 1 di 3')
     assert trasporto.inviate == []
+    # un errore solo in tutto il log di Remige: quello del worker, non anche quello del mailer
+    assert [riga for riga in tutte if riga.startswith("ERROR")] == [righe[-1]]
 
 
 def test_send_mail_should_retry() -> None:
@@ -567,7 +573,21 @@ def test_failover_passa_al_successivo(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.WARNING, logger="remige.mail"):
         Mailer(failover).send(email())
     assert len(buono.inviate) == 1
-    assert "Invio con Registra non riuscito, provo il successivo: giù" in caplog.text
+    assert 'Email "Prova": invio con Registra non riuscito, provo il successivo: giù' in caplog.text
+    assert "ERROR" not in caplog.text  # il secondo l'ha inviata: niente da segnalare come errore
+
+
+def test_un_email_non_partita_non_scrive_error_la_scrive_chi_la_riceve() -> None:
+    # il mailer solleva MailError e basta: un ERROR qui sarebbe un doppione di quello di chi la riceve
+    failover = FailoverTransport(
+        [Registra([MailError("uno", temporary=True)]), Registra([MailError("due", temporary=True)])]
+    )
+    with righe_del_log("remige") as righe, pytest.raises(MailError):
+        Mailer(failover).send(email(subject="Fattura"))
+    assert righe == [
+        'WARNING Email "Fattura": invio con Registra non riuscito, provo il successivo: uno',
+        'WARNING Email "Fattura": invio con Registra non riuscito: due',  # l'ultimo: non c'è un successivo
+    ]
 
 
 def test_failover_tutti_falliti() -> None:

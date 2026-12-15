@@ -541,9 +541,44 @@ except MailError as errore:
         ...  # avvisa: c'è da correggere qualcosa
 ```
 
-Se il server rifiuta **alcuni** destinatari e accetta gli altri, l'email parte: i rifiutati
-finiscono in un avviso nel log e nell'evento [`MailSent`](#eventi-mailsending-e-mailsent)
-(`refused`).
+Se il server rifiuta **alcuni** destinatari e accetta gli altri, l'email parte e `send()` non
+solleva niente: i rifiutati finiscono in una riga `ERROR` del log e nell'evento
+[`MailSent`](#eventi-mailsending-e-mailsent) (`refused`).
+
+### Nel log
+
+Il mailer scrive nel [log](logging.md), nel logger `remige.mail`, una riga
+`Email "<oggetto>": <stato>`:
+
+```text
+INFO     remige.mail: Email "Conferma l'iscrizione": inviata con smtp (smtp.example.com:587) in 120 ms, 1 destinatario
+INFO     remige.mail: Email "Conferma l'iscrizione": salvata in storage/mail/20261215-103000-123456-conferma-l-iscrizione.eml (MAIL_DRIVER=file, non inviata)
+INFO     remige.mail: Email "Offerte": fermata da un listener di MailSending, non inviata
+WARNING  remige.mail: Email "Fattura": invio con smtp (smtp.example.com:587) non riuscito, provo il successivo: timeout
+ERROR    remige.mail: Email "Fattura": destinatari rifiutati dal server: bob@example.com
+```
+
+| Riga | Livello |
+|---|---|
+| inviata con SMTP | `INFO` |
+| salvata in un file (`MAIL_DRIVER=file`), fermata da un listener | `INFO` |
+| un server del [failover](#failover-un-server-di-riserva) non riesce, prova il successivo | `WARNING`: se il successivo riesce, l'email parte; se non riesce nessuno, arriva `MailError` (sotto) |
+| alcuni destinatari rifiutati | `ERROR`: per loro l'email non parte |
+
+"Inviata" dice quanti destinatari, non chi: gli indirizzi sono dati personali, e i log si
+conservano a lungo e finiscono spesso in servizi esterni. Per ritrovare un'email bastano
+l'oggetto e l'orario.
+
+**Un'email che non parte non ha una riga del mailer:** c'è `MailError`, e la scrive nel log
+chi la riceve, una volta sola.
+
+- In coda: il worker, `Job SendMail "Fattura": fallito ...` (`WARNING` se riprova, `ERROR`
+  all'ultimo tentativo, con il traceback).
+- Con `send()` in una richiesta web, se non la gestisci: il server web (uvicorn), con la
+  risposta 500.
+- Se la gestisci con `except MailError`: tu, se ti serve, con `log.exception(...)`.
+
+Se la scrivesse anche il mailer, vedresti ogni errore due volte.
 
 ## I trasporti: `MAIL_DRIVER`
 
@@ -803,7 +838,7 @@ print(mailer.send(Message(to="non-scrivermi@example.com", subject="Offerte", tex
 ```text
 inviata: [STAGING] Benvenuta!
 registrata: True, rifiutati: []
-INFO     remige.mail: Email "Offerte" fermata da un listener di MailSending: non inviata.
+INFO     remige.mail: Email "Offerte": fermata da un listener di MailSending, non inviata
 None
 ```
 
@@ -820,6 +855,7 @@ Dopo aver configurato SMTP, o dopo un deploy, il primo controllo:
 ```text
 $ remige mail:test tu@example.com
 Invio a tu@example.com con smtp (smtp.example.com:587)...
+2026-12-15 10:30:00,412 INFO     remige.mail: Email "Email di prova da Negozio": inviata con smtp (smtp.example.com:587) in 230 ms, 1 destinatario
 Inviata. Se non arriva, guarda anche nello spam.
 Message-ID: <4f0c9e2b8a1d4c7e9f3a6b5d2c1e0f9a@negozio.it>
 ```
