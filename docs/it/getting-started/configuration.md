@@ -219,8 +219,10 @@ Valgono solo con `CacheProvider` tra i provider. Vedi
 | Impostazione | Default | Cosa fa |
 |---|---|---|
 | `LOG_NAME` | `APP_NAME`, oppure `app` | il nome del logger |
-| `LOG_LEVEL` | `DEBUG`; `INFO` con `APP_ENV=production` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
-| `LOG_FILE` | nessuno | il file; senza, scrive sullo standard output |
+| `LOG_LEVEL` | `DEBUG`; `INFO` con `APP_ENV=production` | il livello minimo: `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
+| `LOG_CHANNELS` | `console`; `file` se c'è `LOG_FILE` | dove va il log: `console`, `file`, `daily`, `null`, ognuno con il suo livello se serve (`daily:WARNING`) |
+| `LOG_FILE` | nessuno | il file dei canali `file` e `daily` |
+| `LOG_RETENTION_DAYS` | `14` | quanti giorni di file tiene `daily`, oggi compreso |
 | `LOG_FORMAT` | `%(asctime)s %(levelname)-8s %(name)s: %(message)s` | il formato di `logging` |
 
 ### Eventi
@@ -310,7 +312,9 @@ CACHE_DRIVER=memory
 # CACHE_TTL=300
 
 # LOG_LEVEL=INFO   # default: DEBUG, INFO con APP_ENV=production
-# LOG_FILE=storage/logs/app.log
+# LOG_CHANNELS=console,daily:WARNING   # default: console (il terminale)
+# LOG_FILE=storage/logs/app.log        # per file e daily
+# LOG_RETENTION_DAYS=14                # daily: quanti giorni tenere
 
 # Coda: "sync" in sviluppo, "database" + remige queue:work in produzione
 QUEUE_DRIVER=sync

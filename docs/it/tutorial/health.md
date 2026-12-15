@@ -106,8 +106,9 @@ Riga 4, non è un'email: 'not-an-email'
 Quanto finisce nel log lo decide `LOG_LEVEL`, in `.env`. Senza, il livello segue `APP_ENV`:
 `DEBUG` sul tuo computer, così vedi tutto, e `INFO` con `APP_ENV=production`. Tutti e due
 scrivono quello che c'è sopra; `WARNING` scrive solo i problemi, una scelta comune in
-produzione, dove le righe sono tante e qualcuno le deve leggere. Vedi
-[Log](../digging-deeper/logging.md) per il formato e `LOG_FILE`.
+produzione, dove le righe sono tante e qualcuno le deve leggere. Dove va il log (il
+terminale, un file al giorno) lo vedi nel capitolo del deploy; tutte le impostazioni sono in
+[Log](../digging-deeper/logging.md).
 
 ## Accendere i controlli di salute
 

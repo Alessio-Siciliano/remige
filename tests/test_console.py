@@ -8,6 +8,7 @@ import asyncio
 import subprocess
 import sys
 from collections.abc import Callable, Iterator
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -549,6 +550,46 @@ def test_con_log_file_il_terminale_dice_dove_guardare(
     assert capsys.readouterr() == ("", f"Comando fallito: i dettagli sono nel log ({file}).\n")
     # un errore di Remige spiega già cosa fare: niente traceback
     assert file.read_text() == "ERROR Comando configura fallito: Manca SERVIZIO_URL: aggiungilo al .env.\n"
+
+
+APP_CON_CANALI = """
+from remige import Application, Command, Config
+
+
+class Rompe(Command):
+    name = "rompe"
+
+    def handle(self, args):
+        raise RuntimeError("rotto")
+
+
+app = Application(config=Config({{"LOG_CHANNELS": {canali!r}, "LOG_FILE": "logs/app.log"}}))
+app.console.add(Rompe)
+"""
+
+
+def test_con_daily_il_terminale_dice_il_file_di_oggi(
+    progetto: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (progetto / "app.py").write_text(APP_CON_CANALI.format(canali="daily"))
+    try:
+        with senza_configurazione():
+            assert main(["rompe"]) == 1
+    finally:
+        configure_logging(Config({}))
+    oggi = f"logs/app-{date.today().isoformat()}.log"
+    assert capsys.readouterr() == ("", f"Comando fallito: i dettagli sono nel log ({oggi}).\n")
+    assert "Comando rompe fallito: RuntimeError: rotto" in (progetto / oggi).read_text()
+
+
+def test_con_il_log_spento_l_errore_va_sullo_standard_error(
+    progetto: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (progetto / "app.py").write_text(APP_CON_CANALI.format(canali="null"))
+    with senza_configurazione():
+        assert main(["rompe"]) == 1
+    # nessun canale scrive la riga: il messaggio non va perso
+    assert capsys.readouterr() == ("", "Comando fallito: RuntimeError: rotto\n")
 
 
 def test_con_il_tuo_logging_il_terminale_dice_di_guardare_il_log(

@@ -17,7 +17,7 @@ MAIL_HOST=smtp.example.com
 MAIL_USERNAME=noreply@example.com
 MAIL_PASSWORD=...
 MAIL_FROM=Negozio <noreply@example.com>
-LOG_LEVEL=WARNING
+LOG_CHANNELS=console,daily:WARNING
 LOG_FILE=/var/log/negozio/app.log
 STORAGE_ROOT=/srv/negozio/storage
 ```
@@ -29,6 +29,11 @@ Controlla che:
   `remige mail:test tu@example.com` prova un invio vero;
 - `STORAGE_ROOT` sia una cartella che sopravvive ai deploy (un volume, non la cartella del
   codice);
+- il log vada dove qualcuno lo legge. Qui, su un server senza container: sul terminale, e
+  nel file del giorno (`app-2026-12-15.log`) solo da `WARNING` in su, con i file più vecchi di
+  14 giorni cancellati da soli. In un container togli `LOG_CHANNELS` e `LOG_FILE`: il log
+  resta sul terminale, e `docker logs` o `kubectl logs` lo leggono da lì (vedi
+  [Quale canale scegliere](../digging-deeper/logging.md#quale-scegliere));
 - PostgreSQL sia installato con l'extra: `pip install "remige[postgres]"`.
 
 Un'impostazione mancante o sbagliata ferma l'avvio con un `ConfigError`: il deploy fallisce
@@ -183,7 +188,8 @@ completi per GKE, con `preStop` per non perdere richieste durante i deploy, sono
 - [ ] se usi firme o cifratura: una `APP_KEY` di produzione, diversa da quella di sviluppo, come segreto (`remige key:generate --show`)
 - [ ] `remige migrate --force` a ogni deploy, prima del riavvio
 - [ ] `MAIL_DRIVER=smtp`, con STARTTLS o SSL, `MAIL_FROM` di un dominio con SPF, DKIM e DMARC, e `remige mail:test` riuscito
-- [ ] `STORAGE_ROOT` e `LOG_FILE` su un disco che sopravvive ai deploy
+- [ ] `STORAGE_ROOT` su un disco che sopravvive ai deploy
+- [ ] il log: sul terminale in un container; su un server, `LOG_CHANNELS=console,daily` con `LOG_FILE` su un disco che sopravvive ai deploy
 - [ ] `DB_POOL=true` con PostgreSQL, e `worker × DB_POOL_MAX` sotto `max_connections`
 - [ ] `database/exports/` e `storage/` fuori da git
 - [ ] con `QUEUE_DRIVER=database`: `remige queue:work` acceso, e riavviato a ogni deploy
