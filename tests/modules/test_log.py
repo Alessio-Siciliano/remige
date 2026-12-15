@@ -214,6 +214,12 @@ def test_un_thread_con_un_errore_non_gestito_lo_scrive_nel_log(monkeypatch: pyte
     assert righe == ['ERROR Errore non gestito nel thread "importa": ValueError: riga illeggibile']
 
 
+def test_l_errore_di_un_thread_ha_il_suo_evento(caplog: pytest.LogCaptureFixture) -> None:
+    modules_log._unhandled_in_thread(threading.ExceptHookArgs((KeyError, KeyError("x"), None, None)))
+    [record] = caplog.records
+    assert record.__dict__["event.name"] == "remige.error.unhandled"
+
+
 def test_un_thread_che_esce_con_sys_exit_non_e_un_errore() -> None:
     with righe_del_log("remige") as righe:
         modules_log._unhandled_in_thread(threading.ExceptHookArgs((SystemExit, SystemExit(), None, None)))
@@ -263,6 +269,7 @@ def test_il_gancio_scrive_critical_con_il_traceback(caplog: pytest.LogCaptureFix
     assert (record.levelname, record.name) == ("CRITICAL", "remige")
     assert record.getMessage() == "Errore non gestito, il programma si ferma: RuntimeError: servizio giù"
     assert record.exc_info is not None and record.exc_info[1] is errore
+    assert record.__dict__["event.name"] == "remige.error.unhandled"
 
 
 # -- canali ------------------------------------------------------------------------------------

@@ -175,7 +175,8 @@ class Database:
             pool.close()
         if self._async_pool is not None:
             logging.getLogger("remige").warning(
-                "Remige: il pool asincrono del database si chiude con `await app.shutdown_async()`."
+                "Remige: il pool asincrono del database si chiude con `await app.shutdown_async()`.",
+                extra={"event.name": "remige.service.not_closed", "remige.service.name": "database"},
             )
 
     async def aclose(self) -> None:

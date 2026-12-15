@@ -333,6 +333,9 @@ async def test_shutdown_sincrono_avvisa_se_il_pool_e_asincrono(caplog: pytest.Lo
     with caplog.at_level(logging.WARNING, logger="remige"):
         app.resolve(Database).close()
     assert "shutdown_async" in caplog.text
+    [avviso] = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert avviso.__dict__["event.name"] == "remige.service.not_closed"
+    assert avviso.__dict__["remige.service.name"] == "database"
 
 
 async def test_senza_pool_asincrono_apre_connessioni_normali() -> None:

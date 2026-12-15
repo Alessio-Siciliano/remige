@@ -124,6 +124,7 @@ def _unhandled(kind: type[BaseException], error: BaseException, traceback: Trace
         "Errore non gestito, il programma si ferma: %s",
         describe_error(error),
         exc_info=(kind, error, traceback),
+        extra={"event.name": "remige.error.unhandled"},
     )
 
 
@@ -138,6 +139,7 @@ def _unhandled_in_thread(args: threading.ExceptHookArgs) -> None:
         name,
         describe_error(error),
         exc_info=(args.exc_type, error, args.exc_traceback),
+        extra={"event.name": "remige.error.unhandled"},
     )
 
 

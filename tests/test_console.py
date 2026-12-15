@@ -600,6 +600,8 @@ def test_con_il_tuo_logging_il_terminale_dice_di_guardare_il_log(
     assert capsys.readouterr().err == "Comando fallito: i dettagli sono nel log.\n"
     [record] = [r for r in caplog.records if r.levelname == "ERROR"]
     assert record.getMessage() == "Comando rompe fallito: RuntimeError: rotto" and record.exc_info
+    assert record.__dict__["event.name"] == "remige.command.failed"
+    assert record.__dict__["remige.command.name"] == "rompe"
 
 
 def test_ctrl_c_in_un_comando_non_e_un_errore(progetto: Path) -> None:

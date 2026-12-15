@@ -15,7 +15,7 @@ from remige import Application, Config, DatabaseProvider, ScheduleProvider, Serv
 from remige.modules.schedule import Schedule, Scheduler
 from remige.modules.schedule import commands as schedule_commands
 
-from ...helpers import righe_del_log
+from ...helpers import campi_del_log, righe_del_log
 from ..queue.sample import LOG
 
 LUNEDI_8 = datetime(2026, 12, 14, 8, 0)
@@ -93,9 +93,10 @@ def test_schedule_run_con_un_errore_esce_con_1() -> None:
 def test_schedule_run_senza_niente_da_fare() -> None:
     app = app_con(Attivita)
     app.resolve(Scheduler).clock = lambda: LUNEDI_8.replace(hour=10, minute=7)
-    with righe_del_log("remige.schedule") as righe:
+    with righe_del_log("remige.schedule") as righe, campi_del_log("remige.schedule") as campi:
         assert app.console.run(["schedule:run"]) == 0
     assert righe == ["DEBUG Nessuna attività da eseguire alle 10:07."]
+    assert campi == [{"event.name": "remige.scheduler.idle"}]
 
 
 def test_schedule_run_e_work_senza_database_per_i_lucchetti(capsys: pytest.CaptureFixture[str]) -> None:
@@ -129,8 +130,13 @@ def test_schedule_work(monkeypatch: pytest.MonkeyPatch, _segnali: list[Any]) -> 
 
     monkeypatch.setattr(schedule_commands, "ScheduleWorker", FintoWorker)
     app = app_con(Attivita)
-    with righe_del_log("remige.schedule") as righe:
+    with righe_del_log("remige.schedule") as righe, campi_del_log("remige.schedule") as campi:
         assert app.console.run(["schedule:work"]) == 0
+    assert campi == [
+        {"event.name": "remige.scheduler.started"},
+        {"event.name": "remige.scheduler.stopping"},
+        {"event.name": "remige.scheduler.stopped"},
+    ]
     assert avviati == [app.resolve(Scheduler), "stop"]
     assert [numero for numero, _ in _segnali] == [signal.SIGTERM, signal.SIGINT]
     assert righe == [

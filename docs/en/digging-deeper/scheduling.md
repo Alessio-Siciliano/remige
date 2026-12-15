@@ -660,6 +660,12 @@ minute with cron) appear in development, or with `LOG_LEVEL=DEBUG`.
 
 A missing table explains itself: in that case the `ERROR` line has no traceback.
 
+With [`LOG_FORMAT=json`](logging.md#the-format-text-or-json) every line also carries its
+fields: `event.name` (`remige.task.done`, `remige.task.failed`, `remige.task.skipped`, ...), the
+task's name, when it runs (`remige.task.schedule`, e.g. `0 8 * * 1`) and the duration in
+milliseconds. An alert on `event.name = "remige.task.failed"` warns you when a task fails. All
+the fields are in the [log's table](logging.md#remiges-fields).
+
 A failed task doesn't stop the others. `schedule:run` exits with code 1 if at least one task
 failed, 0 otherwise. A task that was skipped because the server was down (nobody ran
 `schedule:run` at 02:00) is **not** recovered later: like cron, the scheduler only looks at

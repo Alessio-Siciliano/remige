@@ -15,7 +15,7 @@ from remige import ConfigError
 from remige.modules.mail import Attachment, InvalidMessage, MailError, Message, SmtpTransport
 from remige.modules.mail.smtp import smtp_error
 
-from ...helpers import righe_del_log
+from ...helpers import campi_del_log, righe_del_log
 from .smtp_server import FakeSmtpServer
 
 
@@ -44,8 +44,16 @@ def test_consegna_al_server(smtp_server: FakeSmtpServer) -> None:
         attachments=[Attachment("fattura.pdf", b"%PDF-1.7")],
         message_id="<1@negozio.it>",
     )
-    with righe_del_log("remige.mail") as righe:
+    with righe_del_log("remige.mail") as righe, campi_del_log("remige.mail") as campi:
         assert trasporto(smtp_server).send(inviata) == ()
+    [campi_inviata] = campi
+    assert isinstance(campi_inviata.pop("remige.mail.duration_ms"), int)
+    assert campi_inviata == {
+        "event.name": "remige.mail.sent",
+        "remige.mail.subject": "Fattura è pronta",
+        "remige.mail.transport": f"smtp ({smtp_server.host}:{smtp_server.port})",
+        "remige.mail.recipients": 3,  # quanti, mai chi
+    }
     # quanti destinatari, non chi: gli indirizzi sono dati personali
     assert re.fullmatch(
         rf'INFO Email "Fattura è pronta": inviata con smtp \({smtp_server.host}:{smtp_server.port}\) '

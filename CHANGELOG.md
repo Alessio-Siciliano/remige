@@ -40,8 +40,19 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   `Comando fallito: i dettagli sono nel log (storage/logs/app.log).`. Va aggiornato chi cercava
   `Errore:` nell'output di un comando. Gli errori prima che l'applicazione esista (`remige` fuori
   da un progetto, un `.env` sbagliato) restano `Errore: ...`.
+- La riga del log dei destinatari rifiutati dice quanti, non chi: `Email "Fattura": 1 destinatario
+  rifiutato dal server (gli indirizzi sono in MailSent.refused)`. Prima elencava gli indirizzi,
+  che sono dati personali. Gli indirizzi restano nell'evento `MailSent` (`refused`). Va aggiornato
+  chi cercava `destinatari rifiutati dal server:` nel log.
 
 ### Aggiunto
+- Ogni riga del log di Remige ha i suoi campi, che con `LOG_FORMAT=json` finiscono in
+  `attributes`: `event.name`, un nome fisso per ogni evento (`remige.job.done`,
+  `remige.task.failed`, `remige.mail.sent`, `remige.command.failed`, ...), e i campi `remige.*`
+  del job (nome, numero, coda, tentativo, durata in ms), dell'attività (nome, quando parte,
+  durata), dell'email (oggetto, transport, durata, quanti destinatari) e del comando. Allarmi e
+  grafici si costruiscono su questi campi invece che sul testo, che può cambiare. Nel formato
+  testo non cambia niente.
 - I canali del log, con `LOG_CHANNELS`: dove va il log, anche in più posti insieme. `console` (il
   terminale), `file` (sempre `LOG_FILE`), `daily` (un file al giorno, `app-2026-12-15.log`, che
   cancella da solo quelli più vecchi di `LOG_RETENTION_DAYS` giorni, default 14) e `null` (da

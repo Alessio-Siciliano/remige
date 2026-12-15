@@ -383,6 +383,22 @@ send) the worker **finishes the job in progress**, then exits:
 2026-12-11 18:02:40,530 INFO     remige.queue: Worker fermato: 12 job eseguiti.
 ```
 
+**In the JSON log.** With [`LOG_FORMAT=json`](logging.md#the-format-text-or-json) every line
+of the worker also carries its fields: `event.name` (`remige.job.done`, `remige.job.retry`,
+`remige.job.failed`, ...), the job's name, its number, the queue, the attempt and the duration
+in milliseconds.
+
+```json
+{"severity_text": "INFO", "body": "Job SendInvoice: fatto in 16 ms",
+ "attributes": {..., "event.name": "remige.job.done", "remige.job.name": "SendInvoice",
+   "remige.job.id": 42, "remige.job.queue": "default", "remige.job.attempt": 1,
+   "remige.job.duration_ms": 16}}
+```
+
+So in Grafana or Datadog you find "the `SendInvoice` jobs that failed today" or "the average
+time of each job" without reading the text. All the fields are in the
+[log's table](logging.md#remiges-fields).
+
 **More workers.** To do more work at the same time, start more workers (more processes, or
 more replicas). With PostgreSQL each job goes to only one worker (`FOR UPDATE SKIP LOCKED`).
 With SQLite, which writes one thing at a time, one worker is the right number.

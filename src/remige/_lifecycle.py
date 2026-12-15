@@ -73,7 +73,12 @@ def close_sync(label: str, instance: Any) -> None:
     try:
         result = closer()
     except Exception:  # noqa: BLE001 - il teardown non deve mai propagare
-        logger.warning("Remige: errore chiudendo il servizio '%s'", label, exc_info=True)
+        logger.warning(
+            "Remige: errore chiudendo il servizio '%s'",
+            label,
+            exc_info=True,
+            extra={"event.name": "remige.service.close_failed", "remige.service.name": label},
+        )
         return
     if inspect.isawaitable(result):
         _discard(result)
@@ -95,7 +100,12 @@ async def close_async(label: str, instance: Any) -> None:
         if inspect.isawaitable(result):
             await result
     except Exception:  # noqa: BLE001 - il teardown non deve mai propagare
-        logger.warning("Remige: errore chiudendo il servizio '%s'", label, exc_info=True)
+        logger.warning(
+            "Remige: errore chiudendo il servizio '%s'",
+            label,
+            exc_info=True,
+            extra={"event.name": "remige.service.close_failed", "remige.service.name": label},
+        )
 
 
 def _warn_async_close(label: str) -> None:
@@ -104,6 +114,7 @@ def _warn_async_close(label: str) -> None:
         "Usa `app.scope_async()` / `app.run_in_context_async()` per i servizi scoped "
         "e `await app.shutdown_async()` per gli app_singleton.",
         label,
+        extra={"event.name": "remige.service.not_closed", "remige.service.name": label},
     )
 
 

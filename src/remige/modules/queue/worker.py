@@ -110,28 +110,66 @@ class Worker:
             if not isinstance(job, Job):
                 raise PayloadError("il testo in coda non è un Job.")
         except Exception as exc:  # noqa: BLE001 - illeggibile: inutile riprovarlo
-            logger.error("Job #%s: illeggibile: %s", reserved.id, exc)
+            logger.error(
+                "Job #%s: illeggibile: %s",
+                reserved.id,
+                exc,
+                extra={
+                    "event.name": "remige.job.unreadable",
+                    "remige.job.id": reserved.id,
+                    "remige.job.queue": reserved.queue,
+                },
+            )
             self.queue.fail(db, reserved, _describe(exc), int(self.clock()))
             return False
 
         name = job.description()
         start = self.clock()
-        logger.debug("Job %s: in corso", name)
+        # i campi della riga, per chi legge il log in JSON (nel testo non si vedono)
+        fields = {
+            "remige.job.name": name,
+            "remige.job.id": reserved.id,
+            "remige.job.queue": reserved.queue,
+            "remige.job.attempt": reserved.attempts,
+        }
+        logger.debug("Job %s: in corso", name, extra={"event.name": "remige.job.started", **fields})
         try:
             self._execute(job)
         except Exception as exc:  # noqa: BLE001 - un job fallito non ferma il worker
-            attempt = f"tentativo {reserved.attempts} di {job.max_tries()}, {self._elapsed(start)}"
+            elapsed = self._ms(start)  # una misura sola: il testo e il campo dicono lo stesso tempo
+            attempt = f"tentativo {reserved.attempts} di {job.max_tries()}, {elapsed} ms"
+            fields |= {"remige.job.max_tries": job.max_tries(), "remige.job.duration_ms": elapsed}
             if reserved.attempts < job.max_tries() and job.should_retry(exc):
                 delay = job.retry_delay(reserved.attempts)
-                logger.warning("Job %s: fallito (%s), riprovo tra %s s: %s", name, attempt, delay, exc)
+                logger.warning(
+                    "Job %s: fallito (%s), riprovo tra %s s: %s",
+                    name,
+                    attempt,
+                    delay,
+                    exc,
+                    extra={"event.name": "remige.job.retry", **fields, "remige.job.retry_in_s": delay},
+                )
                 self.queue.release(db, reserved.id, delay, int(self.clock()))
             else:
-                logger.error("Job %s: fallito definitivamente (%s): %s", name, attempt, exc, exc_info=exc)
+                logger.error(
+                    "Job %s: fallito definitivamente (%s): %s",
+                    name,
+                    attempt,
+                    exc,
+                    exc_info=exc,
+                    extra={"event.name": "remige.job.failed", **fields},
+                )
                 self.queue.fail(db, reserved, _describe(exc), int(self.clock()))
                 self._failed(job, exc)
             return False
+        elapsed = self._ms(start)  # appena finito il job: il suo tempo, non anche quello del database
         self.queue.delete(db, reserved.id)
-        logger.info("Job %s: fatto in %s", name, self._elapsed(start))
+        logger.info(
+            "Job %s: fatto in %s ms",
+            name,
+            elapsed,
+            extra={"event.name": "remige.job.done", **fields, "remige.job.duration_ms": elapsed},
+        )
         return True
 
     def _execute(self, job: Job) -> None:
@@ -148,10 +186,14 @@ class Worker:
             else:
                 self.app.run_in_context(job.failed, error)
         except Exception:  # noqa: BLE001
-            logger.exception("Job %s: errore in failed()", job.description())
+            logger.exception(
+                "Job %s: errore in failed()",
+                job.description(),
+                extra={"event.name": "remige.job.failed_hook_error", "remige.job.name": job.description()},
+            )
 
-    def _elapsed(self, start: float) -> str:
-        return f"{(self.clock() - start) * 1000:.0f} ms"
+    def _ms(self, start: float) -> int:
+        return round((self.clock() - start) * 1000)
 
 
 def _call(job: Job) -> None:

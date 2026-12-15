@@ -29,7 +29,7 @@ from remige.modules.queue import (
     WorkerOptions,
 )
 
-from ...helpers import righe_del_log
+from ...helpers import campi_del_log, righe_del_log
 from .sample import (
     LOG,
     ContaUtenti,
@@ -311,6 +311,53 @@ def test_tentativi_backoff_e_job_falliti(app: Application) -> None:
     assert "RuntimeError: rotto" in falliti[0].exception
 
 
+def test_ogni_riga_del_worker_ha_i_suoi_campi(app: Application) -> None:
+    orologio = Orologio()
+    app.resolve(Queue).push(Saluta("Ada"))
+    app.resolve(Queue).push(Fallisce("rotto"))
+    w = worker(app, orologio)
+    with campi_del_log("remige.queue") as campi:
+        w.run(WorkerOptions(stop_when_empty=True))
+        orologio.ora += 5
+        w.run(WorkerOptions(stop_when_empty=True))
+        orologio.ora += 30
+        w.run(WorkerOptions(stop_when_empty=True))
+
+    saluta = {"remige.job.name": "Saluta", "remige.job.id": 1, "remige.job.queue": "default"}
+    fallisce = {"remige.job.name": "Fallisce", "remige.job.id": 2, "remige.job.queue": "default"}
+    durata = {"remige.job.duration_ms": 0}
+    assert campi == [
+        {"event.name": "remige.job.started", **saluta, "remige.job.attempt": 1},
+        {"event.name": "remige.job.done", **saluta, "remige.job.attempt": 1, **durata},
+        {"event.name": "remige.job.started", **fallisce, "remige.job.attempt": 1},
+        {
+            "event.name": "remige.job.retry",
+            **fallisce,
+            "remige.job.attempt": 1,
+            "remige.job.max_tries": 3,
+            **durata,
+            "remige.job.retry_in_s": 5,
+        },
+        {"event.name": "remige.job.started", **fallisce, "remige.job.attempt": 2},
+        {
+            "event.name": "remige.job.retry",
+            **fallisce,
+            "remige.job.attempt": 2,
+            "remige.job.max_tries": 3,
+            **durata,
+            "remige.job.retry_in_s": 30,
+        },
+        {"event.name": "remige.job.started", **fallisce, "remige.job.attempt": 3},
+        {
+            "event.name": "remige.job.failed",
+            **fallisce,
+            "remige.job.attempt": 3,
+            "remige.job.max_tries": 3,
+            **durata,
+        },
+    ]
+
+
 def test_should_retry_false_fallisce_subito(app: Application) -> None:
     app.resolve(Queue).push(DatoSbagliato("x"))
     with righe_del_log("remige.queue") as righe:
@@ -330,6 +377,9 @@ def test_failed_async_e_failed_che_fallisce(app: Application, caplog: pytest.Log
     assert worker(app, Orologio()).run(WorkerOptions(stop_when_empty=True)) == 2
     assert LOG == ["fallito async: async rotto"]
     assert "Job FailedRotto: errore in failed()" in caplog.text
+    [record] = [r for r in caplog.records if r.getMessage() == "Job FailedRotto: errore in failed()"]
+    assert record.__dict__["event.name"] == "remige.job.failed_hook_error"
+    assert record.__dict__["remige.job.name"] == "FailedRotto"
 
 
 def test_job_illeggibile_va_tra_i_falliti(app: Application) -> None:
@@ -344,8 +394,12 @@ def test_job_illeggibile_va_tra_i_falliti(app: Application) -> None:
                 {"queue": "default", "payload": payload, "attempts": 0, "available_at": 0, "created_at": 0}
             )
         db.commit()
-    with righe_del_log("remige.queue") as righe:
+    with righe_del_log("remige.queue") as righe, campi_del_log("remige.queue") as campi:
         assert worker(app, Orologio()).run(WorkerOptions(stop_when_empty=True)) == 2
+    assert campi == [
+        {"event.name": "remige.job.unreadable", "remige.job.id": 1, "remige.job.queue": "default"},
+        {"event.name": "remige.job.unreadable", "remige.job.id": 2, "remige.job.queue": "default"},
+    ]
     assert [riga.split(": ")[:2] for riga in righe] == [
         ["ERROR Job #1", "illeggibile"],
         ["ERROR Job #2", "illeggibile"],

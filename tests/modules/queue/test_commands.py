@@ -13,9 +13,9 @@ import pytest
 
 from remige import Application, Config, DatabaseProvider, EventsProvider, QueueProvider, ServiceProvider
 from remige.modules.queue import Queue
-from remige.modules.queue.commands import _on_stop_signals
+from remige.modules.queue.commands import _on_stop_signals, _said
 
-from ...helpers import righe_del_log
+from ...helpers import campi_del_log, righe_del_log
 from .sample import LOG, FailedRotto, InCoda, MandaMail, Saluta, ScriviStatistica, UtenteRegistrato
 
 
@@ -170,9 +170,11 @@ def test_queue_work(app: Application, capsys: pytest.CaptureFixture[str], _nient
     queue = app.resolve(Queue)
     queue.push(Saluta("Ada"))
     queue.push(Saluta("Bob"), queue="alta")
-    with righe_del_log("remige.queue") as righe:
+    with righe_del_log("remige.queue") as righe, campi_del_log("remige.queue") as campi:
         code, _ = esegui(app, capsys, "queue:work", "--queue", "alta,default", "--stop-when-empty")
     assert code == 0
+    assert campi[0] == {"event.name": "remige.worker.started", "remige.worker.queues": ["alta", "default"]}
+    assert campi[-1] == {"event.name": "remige.worker.stopped", "remige.worker.processed": 2}
     assert LOG == ["ciao Bob", "ciao Ada"]
     assert righe[0] == "INFO Worker avviato sulle code: alta, default. Ctrl+C per fermarlo."
     assert righe[-1] == "INFO Worker fermato: 2 job eseguiti."
@@ -198,12 +200,13 @@ def test_segnali(capsys: pytest.CaptureFixture[str], _niente_segnali: list[Any])
 
 def test_il_worker_scrive_l_arresto_nel_log(_niente_segnali: list[Any]) -> None:
     fermato: list[bool] = []
-    _on_stop_signals(lambda: fermato.append(True), say=logging.getLogger("remige.queue").info)
+    _on_stop_signals(lambda: fermato.append(True), say=_said(logging.getLogger("remige.queue"), "remige.x"))
     _, gestore = _niente_segnali[0]
-    with righe_del_log("remige.queue") as righe:
+    with righe_del_log("remige.queue") as righe, campi_del_log("remige.queue") as campi:
         gestore(signal.SIGINT, None)
     assert fermato == [True]
     assert righe == ["INFO Arresto richiesto: finisco il job in corso."]
+    assert campi == [{"event.name": "remige.x"}]
 
 
 def test_segnali_fuori_dal_thread_principale(monkeypatch: pytest.MonkeyPatch) -> None:

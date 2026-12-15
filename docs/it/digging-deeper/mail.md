@@ -542,7 +542,7 @@ except MailError as errore:
 ```
 
 Se il server rifiuta **alcuni** destinatari e accetta gli altri, l'email parte e `send()` non
-solleva niente: i rifiutati finiscono in una riga `ERROR` del log e nell'evento
+solleva niente: quanti sono finisce in una riga `ERROR` del log, e gli indirizzi nell'evento
 [`MailSent`](#eventi-mailsending-e-mailsent) (`refused`).
 
 ### Nel log
@@ -555,7 +555,7 @@ INFO     remige.mail: Email "Conferma l'iscrizione": inviata con smtp (smtp.exam
 INFO     remige.mail: Email "Conferma l'iscrizione": salvata in storage/mail/20261215-103000-123456-conferma-l-iscrizione.eml (MAIL_DRIVER=file, non inviata)
 INFO     remige.mail: Email "Offerte": fermata da un listener di MailSending, non inviata
 WARNING  remige.mail: Email "Fattura": invio con smtp (smtp.example.com:587) non riuscito, provo il successivo: timeout
-ERROR    remige.mail: Email "Fattura": destinatari rifiutati dal server: bob@example.com
+ERROR    remige.mail: Email "Fattura": 1 destinatario rifiutato dal server (gli indirizzi sono in MailSent.refused)
 ```
 
 | Riga | Livello |
@@ -565,9 +565,15 @@ ERROR    remige.mail: Email "Fattura": destinatari rifiutati dal server: bob@exa
 | un server del [failover](#failover-un-server-di-riserva) non riesce, prova il successivo | `WARNING`: se il successivo riesce, l'email parte; se non riesce nessuno, arriva `MailError` (sotto) |
 | alcuni destinatari rifiutati | `ERROR`: per loro l'email non parte |
 
-"Inviata" dice quanti destinatari, non chi: gli indirizzi sono dati personali, e i log si
-conservano a lungo e finiscono spesso in servizi esterni. Per ritrovare un'email bastano
-l'oggetto e l'orario.
+"Inviata" e "rifiutati" dicono quanti destinatari, non chi: gli indirizzi sono dati personali,
+e i log si conservano a lungo e finiscono spesso in servizi esterni. Per ritrovare un'email
+bastano l'oggetto e l'orario; chi è stato rifiutato lo dice l'evento `MailSent`.
+
+Con [`LOG_FORMAT=json`](logging.md#il-formato-testo-o-json) ogni riga porta anche i suoi campi:
+`event.name` (`remige.mail.sent`, `remige.mail.refused`, ...), l'oggetto, il transport, la
+durata in millisecondi, quanti destinatari. "Le email più lente di 5 secondi di oggi" diventa
+un filtro su `remige.mail.duration_ms`. Tutti i campi sono nella
+[tabella del log](logging.md#i-campi-di-remige).
 
 **Un'email che non parte non ha una riga del mailer:** c'è `MailError`, e la scrive nel log
 chi la riceve, una volta sola.
