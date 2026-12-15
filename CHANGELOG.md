@@ -6,6 +6,15 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+## [0.1.0a10] - 2026-12-15
+
+Il log rifatto, a piccoli passi: sempre acceso, con i canali (`LOG_CHANNELS`, anche un file al
+giorno che si pulisce da solo), il formato JSON con i nomi dei campi di OpenTelemetry
+(`LOG_FORMAT=json`), i campi di Remige su ogni riga (`event.name`, `remige.*`) e `trace_id` e
+`span_id` per seguire un lavoro dall'inizio alla fine. Worker, scheduler, mail e comandi
+`remige` scrivono nel log invece che con `print`, e gli indirizzi email non ci finiscono più.
+Ci sono diversi cambiamenti incompatibili: leggili prima di aggiornare.
+
 ### ⚠️ Cambiamenti incompatibili
 - Senza `LOG_LEVEL` il livello del log segue `APP_ENV`: `DEBUG` in sviluppo (`APP_ENV=local`, il
   default, o qualunque valore diverso da `production`), `INFO` con `APP_ENV=production`. Prima
