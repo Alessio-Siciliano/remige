@@ -11,7 +11,7 @@ it traffic.
 
 ## The log
 
-The log has been on since chapter 5, with `LogProvider`: the emails of `MAIL_DRIVER=log` end up
+The log is always on, without a module: the emails of `MAIL_DRIVER=log` of chapter 5 end up
 there, and the listener of chapter 7 writes a line for every new subscriber. On your computer
 the lines appear in the terminal; on a server, the platform collects them (Kubernetes, Cloud Run
 and Docker read what the process writes), and you read them there, also days later.
@@ -112,7 +112,7 @@ everything above, `WARNING` only the problems. A common choice is `INFO` while d
 One more module in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
-```python title="bootstrap/app.py" hl_lines="9 33"
+```python title="bootstrap/app.py" hl_lines="9 31"
 """Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
 
 from providers.app_provider import AppProvider
@@ -122,7 +122,6 @@ from remige import (
     DatabaseProvider,
     EventsProvider,
     HealthProvider,
-    LogProvider,
     MailProvider,
     QueueProvider,
     ScheduleProvider,
@@ -136,7 +135,6 @@ from remige import (
 # I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
 # l'ultimo, così AppProvider può sostituirne uno con il tuo.
 ENABLED_PROVIDERS = [
-    LogProvider,  # the log: in development the emails are written here
     DatabaseProvider,  # il database di DATABASE_URL (SQLite)
     CacheProvider,  # the cache: CACHE_DRIVER=database, shared by every process
     SecurityProvider,  # the signed links

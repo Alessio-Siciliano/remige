@@ -102,7 +102,6 @@ See [Included modules](../digging-deeper/modules.md#adding-an-implementation).
 | `MailProvider` | `Mailer` | [Mail](../digging-deeper/mail.md) |
 | `StorageProvider` | `Storage` | [Storage](../digging-deeper/storage.md) |
 | `CacheProvider` | `Cache` and the `cache:*` commands | [Cache](../digging-deeper/cache.md) |
-| `LogProvider` | `logging.Logger` | [Logging](../digging-deeper/logging.md) |
 | `EventsProvider` | `Events` and the `event:list`, `make:event`, `make:listener` commands | [Events](../digging-deeper/events.md) |
 | `QueueProvider` | `Queue` and the `queue:*`, `make:job` commands | [Queues and jobs](../digging-deeper/queues.md) |
 | `ScheduleProvider` | `Schedule`, `Scheduler` and the `schedule:*` commands | [Task scheduling](../digging-deeper/scheduling.md) |

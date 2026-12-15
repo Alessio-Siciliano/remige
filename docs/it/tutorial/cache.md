@@ -21,7 +21,7 @@ pronto. Quando cambia, l'applicazione lo **dimentica**, e la richiesta dopo cont
 Un modulo in più in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
-```python title="bootstrap/app.py" hl_lines="6 24"
+```python title="bootstrap/app.py" hl_lines="6 22"
 """Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
 
 from providers.app_provider import AppProvider
@@ -30,7 +30,6 @@ from remige import (
     CacheProvider,
     DatabaseProvider,
     EventsProvider,
-    LogProvider,
     MailProvider,
     QueueProvider,
     ScheduleProvider,
@@ -43,7 +42,6 @@ from remige import (
 # I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
 # l'ultimo, così AppProvider può sostituirne uno con il tuo.
 ENABLED_PROVIDERS = [
-    LogProvider,  # il log: in sviluppo le email si scrivono qui
     DatabaseProvider,  # il database di DATABASE_URL (SQLite)
     CacheProvider,  # la cache: CACHE_DRIVER=database, condivisa da tutti i processi
     SecurityProvider,  # i link firmati

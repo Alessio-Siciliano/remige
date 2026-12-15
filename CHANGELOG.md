@@ -6,6 +6,28 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+### ⚠️ Cambiamenti incompatibili
+- Il log scrive sullo standard output invece che sullo standard error, quando `LOG_FILE` non
+  c'è. Chi leggeva il log da standard error, o separava i due flussi, va aggiornato.
+- Il logger dell'applicazione passa le righe al logger radice (prima `propagate=False`): se
+  configuri tu il `logging` di Python, le righe arrivano alla tua configurazione invece che
+  all'uscita di Remige. Nei test `caplog` le vede senza sostituire il logger.
+- Un `LOG_LEVEL` sbagliato ferma l'avvio anche senza `LogProvider`.
+
+### Cambiato
+- Il log è sempre acceso: `logging.Logger` si può chiedere nel costruttore senza attivare
+  niente, e `LogProvider` non serve più. I progetti che lo elencano continuano a funzionare.
+
+### Corretto
+- Le righe di Remige si vedono sempre, anche senza `LogProvider`: con `MAIL_DRIVER=log` (il
+  default) l'email non sparisce più in un progetto appena creato o con `uvicorn main:api`, e gli
+  avvisi di worker e scheduler escono con data, livello e nome invece che nudi. Quando nasce,
+  l'`Application` collega allo standard output (o a `LOG_FILE`) il logger dell'applicazione e
+  quello di Remige (`remige`, `remige.mail`, `remige.queue`, `remige.schedule`). Se il `logging`
+  di Python è già configurato (`logging.basicConfig()`, un `dictConfig`, pytest), prima o dopo
+  aver creato l'`Application`, le righe vanno lì, una volta sola
+  ([#40](https://github.com/Alessio-Siciliano/remige/issues/40)).
+
 ## [0.1.0a9] - 2026-12-14
 
 I bug trovati scrivendo il tutorial: SQLite che legge e poi scrive mentre un'altra connessione

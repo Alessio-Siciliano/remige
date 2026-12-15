@@ -1,7 +1,7 @@
 # Log
 
-Il modulo log configura il `logging` della libreria standard di Python dalle impostazioni, e lo
-mette a disposizione nel costruttore come qualsiasi servizio.
+Il log è **sempre acceso**: Remige configura il `logging` della libreria standard di Python dalle
+impostazioni, e puoi chiederlo nel costruttore come qualsiasi servizio, senza attivare niente.
 
 ```python
 import logging
@@ -17,7 +17,7 @@ class Ordini:
 
 | Chiedi | Scope | Provider |
 |---|---|---|
-| `logging.Logger` | `app_singleton` | `LogProvider` |
+| `logging.Logger` | `app_singleton` | nessuno: sempre acceso |
 
 È un `logging.Logger` vero: `debug`, `info`, `warning`, `error`, `exception`, con i
 segnaposto `%s` e `%d` (meglio delle f-string: il testo si compone solo se la riga viene
@@ -27,39 +27,65 @@ scritta).
 2026-12-11 09:15:02,114 INFO     negozio: Ordine 42 confermato
 ```
 
-## Attivarlo
+## Sempre acceso
 
-Il modulo è **spento** finché non aggiungi `LogProvider` ai provider dell'applicazione. In un
-progetto creato con `remige new` la lista è `ENABLED_PROVIDERS`, in `bootstrap/app.py`:
+Quando nasce, l'`Application` collega allo standard output due logger:
 
-```python title="bootstrap/app.py"
-from providers.app_provider import AppProvider
-from remige import Application, LogProvider
+- **il logger dell'applicazione**, quello che ricevi con `logging.Logger`, che si chiama come
+  `APP_NAME`;
+- **il logger di Remige**, `remige`, con i suoi figli: `remige.mail`, `remige.queue`,
+  `remige.schedule`.
 
-ENABLED_PROVIDERS = [
-    LogProvider,
-    AppProvider,
-]
+Così si vedono anche le righe di Remige, con data, livello e nome, anche in un progetto appena
+creato con `remige new` o avviato con `uvicorn main:api`. Le email di `MAIL_DRIVER=log`, per
+esempio, si scrivono nel terminale:
 
-app = Application(providers=ENABLED_PROVIDERS)
+```text
+2026-12-15 10:00:00,001 INFO     negozio: Email (non inviata, MAIL_DRIVER=log)
+  Da:         noreply@negozio.it
+  A:          ada@example.com
+  Oggetto:    Benvenuta!
 ```
 
-Con `LogProvider` puoi chiedere `logging.Logger`: il logger dell'applicazione, configurato
-da `LOG_*` (un `LOG_LEVEL` sbagliato ferma l'avvio). Senza, un servizio che chiede
-`logging.Logger` si ferma con un messaggio che dice di aggiungere `LogProvider`; un parametro
-con un default (`log: logging.Logger | None = None`) resta invece al default.
+`LogProvider` non serve più. Un progetto che lo elenca ancora tra i provider continua a
+funzionare: puoi toglierlo quando vuoi.
+
+## Usare il tuo logging
+
+Se il `logging` di Python lo configuri già tu, Remige si fa da parte: le righe, le sue e quelle
+dell'applicazione, vanno alla tua configurazione, **una volta sola**. Non importa se lo configuri
+prima o dopo aver creato l'`Application`:
+
+```python
+import logging
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
+```
+
+```text
+INFO [negozio] Ordine 42 confermato
+```
+
+Succede lo stesso con un `dictConfig` sul logger radice, con una libreria che lo configura per
+te, e con pytest (vedi [Nei test](#nei-test)).
+
+Per dare invece ai servizi un logger tuo, registralo come qualsiasi servizio:
+
+```python
+app.instance(logging.Logger, logging.getLogger("negozio.ordini"))
+```
 
 ## Impostazioni
 
 | Impostazione | Default | Cosa fa |
 |---|---|---|
-| `LOG_NAME` | `APP_NAME`, oppure `app` | il nome del logger |
+| `LOG_NAME` | `APP_NAME`, oppure `app` | il nome del logger dell'applicazione |
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
-| `LOG_FILE` | nessuno | il file; senza, scrive sullo standard error |
+| `LOG_FILE` | nessuno | il file; senza, scrive sullo standard output |
 | `LOG_FORMAT` | `%(asctime)s %(levelname)-8s %(name)s: %(message)s` | il [formato di `logging`](https://docs.python.org/3/library/logging.html#logrecord-attributes) |
 
-Un `LOG_LEVEL` sbagliato ferma l'avvio:
-`LOG_LEVEL 'VERBOSE' non valido. Ammessi: DEBUG, INFO, WARNING, ERROR, CRITICAL.`
+Valgono per il logger dell'applicazione e per quello di Remige. Un `LOG_LEVEL` sbagliato ferma
+l'avvio: `LOG_LEVEL 'VERBOSE' non valido. Ammessi: DEBUG, INFO, WARNING, ERROR, CRITICAL.`
 
 === "Sviluppo"
 
@@ -82,8 +108,11 @@ Un `LOG_LEVEL` sbagliato ferma l'avvio:
 
 ## Chi altro scrive nel log
 
-- `LogTransport` (con `MAIL_DRIVER=log`) scrive le email nel log dell'applicazione, e il `Mailer` vi
-  segnala i destinatari rifiutati dal server.
+- `LogTransport` (con `MAIL_DRIVER=log`) scrive le email nel log dell'applicazione;
+  `remige.mail` riceve i destinatari rifiutati dal server, le email salvate da
+  `MAIL_DRIVER=file` e quelle fermate da un listener.
+- `remige.queue` riceve i job che falliscono, `remige.schedule` le attività pianificate che
+  falliscono.
 - Gli errori di chiusura delle risorse a fine scope vanno nel logger `remige`.
 
 ## Errori con il traceback
@@ -100,21 +129,15 @@ except PagamentoRifiutato:
 
 ## Nei test
 
-Il logger di Remige non passa le righe al logger radice (`propagate=False`), quindi `caplog` di
-pytest non le vede. Nei test sostituiscilo con un logger normale, che `caplog` cattura:
+pytest configura il `logging` per catturare le righe, quindi Remige si fa da parte e `caplog` le
+vede tutte, quelle dell'applicazione e quelle di Remige:
 
 ```python
-import logging
-
 import pytest
 
 
 def test_conferma_scrive_nel_log(app: Application, caplog: pytest.LogCaptureFixture) -> None:
-    with (
-        app.override(logging.Logger, logging.getLogger("test")),
-        caplog.at_level("INFO", logger="test"),
-        app.scope(),
-    ):
+    with caplog.at_level("INFO"), app.scope():
         app.resolve(Ordini).conferma(42)
     assert "Ordine 42 confermato" in caplog.text
 ```

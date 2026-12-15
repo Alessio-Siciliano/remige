@@ -19,7 +19,6 @@ from remige import (
     ConfigError,
     DatabaseProvider,
     EventsProvider,
-    LogProvider,
     MailProvider,
     QueueProvider,
     ServiceProvider,
@@ -91,7 +90,7 @@ def app_con(*providers: type[ServiceProvider], **impostazioni: str) -> Applicati
 def test_il_default_e_il_log() -> None:
     mailer = app_con().resolve(Mailer)
     assert isinstance(mailer.transport, LogTransport)
-    assert mailer.transport.log.name == "remige.mail"
+    assert mailer.transport.log.name == "app"  # il logger dell'applicazione, sempre acceso
     assert (mailer.sender, mailer.reply_to, mailer.to_override, mailer.queue_name) == (None, (), (), None)
 
 
@@ -184,8 +183,8 @@ def test_failover_dalle_impostazioni(tmp_path: Path) -> None:
     )
 
 
-def test_con_log_provider_usa_il_logger_dell_applicazione() -> None:
-    mailer = app_con(LogProvider, LOG_NAME="negozio-mail").resolve(Mailer)
+def test_usa_il_logger_dell_applicazione() -> None:
+    mailer = app_con(LOG_NAME="negozio-mail").resolve(Mailer)
     assert isinstance(mailer.transport, LogTransport)
     assert mailer.transport.log.name == "negozio-mail"
 

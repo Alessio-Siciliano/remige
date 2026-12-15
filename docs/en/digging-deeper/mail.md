@@ -561,8 +561,8 @@ does.
 
 ### `log`
 
-Sends nothing: it logs who, what and which attachments, then the text. With `LogProvider`
-enabled it uses the application log:
+Sends nothing: it logs who, what and which attachments, then the text, in the application log
+([always on](logging.md#always-on)):
 
 ```text
 INFO     shop: Email (non inviata, MAIL_DRIVER=log)
@@ -792,7 +792,9 @@ class AppMailProvider(ServiceProvider):
     listen = {MailSending: [Block, StagingPrefix], MailSent: [Record]}
 
 
-app = Application(providers=[EventsProvider, MailProvider, AppMailProvider], config=Config({}))
+# log lines without the date, so the output below is always the same
+config = Config({"LOG_FORMAT": "%(levelname)-8s %(name)s: %(message)s"})
+app = Application(providers=[EventsProvider, MailProvider, AppMailProvider], config=config)
 app.instance(Mailer, Mailer(Print(), sender="noreply@shop.com", app=app))
 
 mailer = app.resolve(Mailer)
@@ -803,8 +805,12 @@ print(mailer.send(Message(to="dont-write-me@example.com", subject="Offers", text
 ```text
 sent: [STAGING] Welcome!
 recorded: True, refused: []
+INFO     remige.mail: Email "Offers" fermata da un listener di MailSending: non inviata.
 None
 ```
+
+The blocked email leaves a line in the log ("stopped by a MailSending listener: not sent"), and
+`send` returns `None`.
 
 Listeners go in a provider's `listen` dictionary, like any event. Changing or stopping the email
 works with listeners run right away: a `queued` one gets a copy, too late. With `send_async`,

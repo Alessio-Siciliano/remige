@@ -222,7 +222,7 @@ They apply only with `CacheProvider` among the providers. See
 |---|---|---|
 | `LOG_NAME` | `APP_NAME`, or `app` | the logger name |
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
-| `LOG_FILE` | none | the file; without it, logs go to standard error |
+| `LOG_FILE` | none | the file; without it, logs go to standard output |
 | `LOG_FORMAT` | `%(asctime)s %(levelname)-8s %(name)s: %(message)s` | the `logging` format |
 
 ### Events

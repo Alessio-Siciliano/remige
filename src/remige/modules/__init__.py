@@ -8,7 +8,7 @@ implementazioni e un provider che le registra in base alle impostazioni:
 - ``remige.modules.storage``: ``Storage`` (``StorageProvider``)
 - ``remige.modules.archive``: ``ZipArchiver`` (si costruisce da solo; vuole ``StorageProvider``)
 - ``remige.modules.cache``: ``Cache`` (``CacheProvider``)
-- ``remige.modules.log``: ``logging.Logger`` (``LogProvider``)
+- ``remige.modules.log``: ``logging.Logger`` (sempre acceso, senza provider)
 - ``remige.modules.events``: ``Events`` (``EventsProvider``)
 - ``remige.modules.queue``: ``Queue`` (``QueueProvider``)
 - ``remige.modules.schedule``: ``Schedule`` (``ScheduleProvider``)
