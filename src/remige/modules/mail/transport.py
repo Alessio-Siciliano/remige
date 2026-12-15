@@ -94,7 +94,7 @@ class FileTransport(Transport):
         slug = re.sub(r"[^a-z0-9]+", "-", message.subject.lower()).strip("-")[:40] or "email"
         file = self.directory / f"{stamp}-{slug}.eml"
         file.write_bytes(message.to_email(include_bcc=True).as_bytes())
-        logger.info("Email salvata in %s (MAIL_DRIVER=file, non inviata)", file)
+        logger.info('Email "%s": salvata in %s (MAIL_DRIVER=file, non inviata)', message.subject, file)
 
     def describe(self) -> str:
         return f"file (in {self.directory}, non partono)"
@@ -133,8 +133,15 @@ class FailoverTransport(Transport):
                         raise
                     except Exception as exc:  # noqa: BLE001 - un trasporto tuo può sollevare di tutto
                         open_sessions.pop(index, None)  # la prossima email riapre una sessione nuova
+                        # WARNING: se il successivo riesce l'email parte; se non riesce nessuno,
+                        # MailError lo dice a chi ha chiamato, che lo scrive nel log come ERROR
+                        last = index == len(self.transports) - 1
                         logger.warning(
-                            "Invio con %s non riuscito, provo il successivo: %s", transport.describe(), exc
+                            'Email "%s": invio con %s non riuscito%s: %s',
+                            message.subject,
+                            transport.describe(),
+                            "" if last else ", provo il successivo",
+                            exc,
                         )
                         errors.append((transport, exc))
                 summary = "; ".join(f"{transport.describe()}: {error}" for transport, error in errors)

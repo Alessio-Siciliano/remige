@@ -543,9 +543,44 @@ except MailError as error:
         ...  # alert: something needs fixing
 ```
 
-If the server refuses **some** recipients and accepts the others, the email leaves: the refused
-ones end up in a log warning and in the [`MailSent`](#events-mailsending-and-mailsent) event
-(`refused`).
+If the server refuses **some** recipients and accepts the others, the email leaves and `send()`
+raises nothing: the refused ones end up in an `ERROR` line of the log and in the
+[`MailSent`](#events-mailsending-and-mailsent) event (`refused`).
+
+### In the log
+
+The mailer writes to the [log](logging.md), in the `remige.mail` logger, one line
+`Email "<subject>": <status>`:
+
+```text
+INFO     remige.mail: Email "Confirm your subscription": inviata con smtp (smtp.example.com:587) in 120 ms, 1 destinatario
+INFO     remige.mail: Email "Confirm your subscription": salvata in storage/mail/20261215-103000-123456-confirm-your-subscription.eml (MAIL_DRIVER=file, non inviata)
+INFO     remige.mail: Email "Offers": fermata da un listener di MailSending, non inviata
+WARNING  remige.mail: Email "Invoice": invio con smtp (smtp.example.com:587) non riuscito, provo il successivo: timeout
+ERROR    remige.mail: Email "Invoice": destinatari rifiutati dal server: bob@example.com
+```
+
+| Line | Level |
+|---|---|
+| sent with SMTP ("inviata con") | `INFO` |
+| saved to a file ("salvata in", `MAIL_DRIVER=file`), stopped by a listener ("fermata da un listener") | `INFO` |
+| a [failover](#failover-a-backup-server) server fails, the next one is tried ("non riuscito, provo il successivo") | `WARNING`: if the next one succeeds, the email leaves; if none does, `MailError` comes (below) |
+| some recipients refused ("destinatari rifiutati") | `ERROR`: for them the email doesn't leave |
+
+"Sent" says how many recipients, not who: addresses are personal data, and logs are kept for a
+long time and often end up in external services. To find an email, the subject and the time
+are enough.
+
+**An email that doesn't leave has no line from the mailer:** there is `MailError`, and whoever
+receives it writes it to the log, once.
+
+- In the queue: the worker, `Job SendMail "Invoice": fallito ...` (`WARNING` if it retries,
+  `ERROR` at the last attempt, with the traceback).
+- With `send()` in a web request, if you don't handle it: the web server (uvicorn), with the
+  500 response.
+- If you handle it with `except MailError`: you, if you need to, with `log.exception(...)`.
+
+If the mailer wrote it too, you would see every error twice.
 
 ## Transports: `MAIL_DRIVER`
 
@@ -805,7 +840,7 @@ print(mailer.send(Message(to="dont-write-me@example.com", subject="Offers", text
 ```text
 sent: [STAGING] Welcome!
 recorded: True, refused: []
-INFO     remige.mail: Email "Offers" fermata da un listener di MailSending: non inviata.
+INFO     remige.mail: Email "Offers": fermata da un listener di MailSending, non inviata
 None
 ```
 
@@ -823,6 +858,7 @@ After configuring SMTP, or after a deploy, the first check:
 ```text
 $ remige mail:test you@example.com
 Invio a you@example.com con smtp (smtp.example.com:587)...
+2026-12-15 10:30:00,412 INFO     remige.mail: Email "Email di prova da Shop": inviata con smtp (smtp.example.com:587) in 230 ms, 1 destinatario
 Inviata. Se non arriva, guarda anche nello spam.
 Message-ID: <4f0c9e2b8a1d4c7e9f3a6b5d2c1e0f9a@shop.com>
 ```

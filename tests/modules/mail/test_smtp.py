@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import smtplib
 import socket
 import ssl
@@ -14,6 +15,7 @@ from remige import ConfigError
 from remige.modules.mail import Attachment, InvalidMessage, MailError, Message, SmtpTransport
 from remige.modules.mail.smtp import smtp_error
 
+from ...helpers import righe_del_log
 from .smtp_server import FakeSmtpServer
 
 
@@ -42,7 +44,14 @@ def test_consegna_al_server(smtp_server: FakeSmtpServer) -> None:
         attachments=[Attachment("fattura.pdf", b"%PDF-1.7")],
         message_id="<1@negozio.it>",
     )
-    assert trasporto(smtp_server).send(inviata) == ()
+    with righe_del_log("remige.mail") as righe:
+        assert trasporto(smtp_server).send(inviata) == ()
+    # quanti destinatari, non chi: gli indirizzi sono dati personali
+    assert re.fullmatch(
+        rf'INFO Email "Fattura è pronta": inviata con smtp \({smtp_server.host}:{smtp_server.port}\) '
+        r"in \d+ ms, 3 destinatari",
+        righe[0],
+    )
     [arrivata] = smtp_server.messages
     assert arrivata.sender == "noreply@negozio.it"
     assert arrivata.recipients == ["ada@example.com", "bob@example.com", "segreto@example.com"]  # la busta
@@ -74,8 +83,10 @@ def test_una_connessione_sola_per_piu_email(smtp_server: FakeSmtpServer) -> None
 
 def test_alcuni_destinatari_rifiutati(smtp_server: FakeSmtpServer) -> None:
     smtp_server.reject_rcpt["nessuno@example.com"] = (550, "utente sconosciuto")
-    rifiutati = trasporto(smtp_server).send(email(to=["ada@example.com", "nessuno@example.com"]))
+    with righe_del_log("remige.mail") as righe:
+        rifiutati = trasporto(smtp_server).send(email(to=["ada@example.com", "nessuno@example.com"]))
     assert rifiutati == ("nessuno@example.com",)
+    assert righe[0].endswith(" ms, 1 destinatario")  # solo quelli accettati
     assert smtp_server.messages[0].recipients == ["ada@example.com"]
 
 

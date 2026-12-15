@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import threading
 import time
@@ -13,6 +14,8 @@ from ...exceptions import ConfigError
 from .errors import InvalidMessage, MailError
 from .message import Message
 from .transport import Deliver, Transport
+
+logger = logging.getLogger("remige.mail")
 
 if TYPE_CHECKING:
     import smtplib
@@ -226,6 +229,7 @@ class SmtpTransport(Transport):
                 "o passa sender=... al Message."
             )
         recipients = [address.ascii_email for address in message._all()]
+        start = time.monotonic()
         try:
             refused = connection.send_message(
                 message.to_email(),
@@ -234,6 +238,16 @@ class SmtpTransport(Transport):
             )
         except Exception as exc:
             _raise(exc, self)
+        accepted = len(recipients) - len(refused)
+        # il numero, non gli indirizzi: sono dati personali, e i log si conservano a lungo
+        logger.info(
+            'Email "%s": inviata con %s in %s ms, %s %s',
+            message.subject,
+            self.describe(),
+            round((time.monotonic() - start) * 1000),
+            accepted,
+            "destinatario" if accepted == 1 else "destinatari",
+        )
         return tuple(refused)
 
 

@@ -27,6 +27,11 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   `INFO`, fallita a `ERROR` con il traceback. "Nessuna attività da eseguire alle 08:01" è `DEBUG`:
   con cron in produzione non riempie più il log a ogni minuto. `Scheduler(output=...)` non esiste
   più.
+- Le righe del log delle email hanno il formato `Email "<oggetto>": <stato>`, come job e
+  attività: cambia il testo delle righe del file salvato (`MAIL_DRIVER=file`), dell'email
+  fermata da un listener e del server del failover che non risponde. I destinatari rifiutati dal
+  server passano da `WARNING` a `ERROR`: per loro l'email non parte, e nessuna eccezione lo dice.
+  Va aggiornato chi cerca quelle frasi o quel livello nel log (ad esempio un allarme).
 
 ### Cambiato
 - Il worker scrive una riga sola per ogni evento, con il livello giusto: `WARNING` per un job
@@ -36,6 +41,9 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   di salute (`--health-port`) e quello dell'arresto con `Ctrl+C` sono righe di log.
 - Anche lo scheduler scrive una riga sola per un'attività fallita, invece di una stampata
   (`FALLITA`) e una nel log.
+- Un'email inviata con SMTP lascia una riga `INFO` nel log: `Email "Fattura": inviata con smtp
+  (smtp.example.com:587) in 120 ms, 1 destinatario`. Prima l'invio riuscito non lasciava
+  traccia. La riga dice quanti destinatari, non chi: gli indirizzi sono dati personali.
 - Il log è sempre acceso: `logging.Logger` si può chiedere nel costruttore senza attivare
   niente, e `LogProvider` non serve più. I progetti che lo elencano continuano a funzionare.
 
