@@ -31,26 +31,30 @@ Impostazioni:
                             Default: ``console``, oppure ``file`` se c'è ``LOG_FILE``
     ``LOG_FILE``            il file di ``file``; per ``daily`` il nome da cui nascono quelli datati
     ``LOG_RETENTION_DAYS``  ``daily``: quanti giorni tenere, oggi compreso (default: 14)
-    ``LOG_FORMAT``          formato delle righe (default: data, livello, nome, messaggio)
+    ``LOG_FORMAT``          ``text`` (default: data, livello, nome, messaggio), ``json`` (una
+                            riga JSON con i campi di OpenTelemetry), oppure un formato di
+                            ``logging`` (``%(levelname)s %(message)s``)
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
 import sys
 import threading
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import TracebackType
-from typing import TextIO
+from typing import Any, TextIO
 
 from ..config import Config
 from ..exceptions import ConfigError
 from ..provider import ServiceProvider
 
+#: il formato ``text``, quello di default.
 DEFAULT_FORMAT = "%(asctime)s %(levelname)-8s %(name)s: %(message)s"
 
 #: il logger di Remige: i moduli scrivono nei suoi figli (``remige.mail``, ``remige.queue``, ...).
@@ -81,7 +85,8 @@ def configure_logging(config: Config) -> logging.Logger:
     """
     # tutte le impostazioni si controllano prima di aprire un file: un errore non lascia file aperti
     channels = _channels(config)
-    handlers = [_handler(channel, config) for channel in channels]
+    formatter = _formatter(config)
+    handlers = [_handler(channel, formatter, config) for channel in channels]
     # il logger lascia passare quello che serve al canale più "chiacchierone"; ogni canale filtra il suo
     level = min(channel.level for channel in channels)
     app_logger = logging.getLogger(config.get("LOG_NAME") or config.get("APP_NAME") or "app")
@@ -235,8 +240,110 @@ def _retention_days(config: Config) -> int:
     return config.get_int("LOG_RETENTION_DAYS", DEFAULT_RETENTION_DAYS)
 
 
-def _handler(channel: _Channel, config: Config) -> logging.Handler:
-    """L'uscita di un canale, con il suo livello e ``LOG_FORMAT``."""
+def _formatter(config: Config) -> logging.Formatter:
+    """``LOG_FORMAT``: ``text``, ``json`` o un formato di ``logging``; altrimenti un ``ConfigError``.
+
+    Un formato tuo deve avere almeno un campo di ``logging`` (``%(message)s``): senza, ogni riga
+    del log sarebbe lo stesso testo, ed è quasi sempre un errore di battitura (``jsn``).
+    """
+    written = config.get("LOG_FORMAT") or "text"
+    if written.strip().lower() == "text":
+        return logging.Formatter(DEFAULT_FORMAT)
+    if written.strip().lower() == "json":
+        return _JsonFormatter(
+            {
+                "service.name": config.get("LOG_NAME") or config.get("APP_NAME") or "app",
+                "deployment.environment.name": config.get("APP_ENV") or "local",
+            }
+        )
+    error = (
+        f"LOG_FORMAT '{written}' non valido. Ammessi: text, json, oppure un formato di logging "
+        "(es. %(levelname)s %(message)s)."
+    )
+    if "%(" not in written:
+        raise ConfigError(error)
+    try:
+        return logging.Formatter(written, validate=True)
+    except ValueError:  # es. "%(levelname" senza la chiusura
+        raise ConfigError(error) from None
+
+
+#: i campi che ogni ``LogRecord`` ha già: quello che non è qui l'ha aggiunto ``extra``.
+_RECORD_FIELDS = frozenset(
+    logging.LogRecord("", 0, "", 0, "", None, None).__dict__.keys() | {"message", "asctime"}
+)
+
+
+class _JsonFormatter(logging.Formatter):
+    """Una riga JSON per ogni riga del log, con i nomi dei campi di OpenTelemetry.
+
+    ::
+
+        {"timestamp": "2026-12-15T08:00:03.412+01:00", "severity_text": "ERROR",
+         "severity_number": 17, "body": "Comando newsletter:send fallito: ...",
+         "attributes": {"logger": "remige", "exception.type": "...", ...},
+         "resource": {"service.name": "negozio", "deployment.environment.name": "production",
+                      "process.pid": 4211}}
+
+    I campi passati con ``extra`` (``log.info("...", extra={"order_id": 42})``) vanno in
+    ``attributes``. Un valore che JSON non conosce (una data, un ``Decimal``) diventa testo.
+    """
+
+    def __init__(self, resource: dict[str, str]) -> None:
+        super().__init__()
+        self._resource = resource
+
+    def format(self, record: logging.LogRecord) -> str:
+        attributes: dict[str, Any] = {
+            "logger": record.name,
+            "code.function.name": record.funcName,
+            "code.file.path": record.pathname,
+            "code.line.number": record.lineno,
+            "thread.name": record.threadName,
+        }
+        attributes.update((key, value) for key, value in record.__dict__.items() if key not in _RECORD_FIELDS)
+        if record.exc_info and record.exc_info[1] is not None:
+            error = record.exc_info[1]
+            attributes["exception.type"] = _type_name(type(error))
+            attributes["exception.message"] = str(error)
+            attributes["exception.stacktrace"] = self.formatException(record.exc_info)
+        if record.stack_info:
+            attributes["code.stacktrace"] = record.stack_info
+        moment = datetime.fromtimestamp(record.created).astimezone()  # con il fuso: +01:00, oppure +00:00
+        line = {
+            "timestamp": moment.isoformat(timespec="milliseconds"),
+            "severity_text": record.levelname,
+            "severity_number": _severity_number(record.levelno),
+            "body": record.getMessage(),
+            "attributes": attributes,
+            "resource": {**self._resource, "process.pid": record.process},
+        }
+        return json.dumps(line, ensure_ascii=False, default=str)
+
+
+def _type_name(kind: type[BaseException]) -> str:
+    """Il nome completo del tipo d'errore, come lo vuole OpenTelemetry: ``ValueError``, ``remige.X``."""
+    return kind.__qualname__ if kind.__module__ == "builtins" else f"{kind.__module__}.{kind.__qualname__}"
+
+
+def _severity_number(level: int) -> int:
+    """Il numero di gravità di OpenTelemetry: DEBUG 5, INFO 9, WARNING 13, ERROR 17, CRITICAL 21.
+
+    Un livello tuo (es. 25, tra INFO e WARNING) prende il numero del livello di Python sotto di lui.
+    """
+    for threshold, number in (
+        (logging.CRITICAL, 21),
+        (logging.ERROR, 17),
+        (logging.WARNING, 13),
+        (logging.INFO, 9),
+    ):
+        if level >= threshold:
+            return number
+    return 5
+
+
+def _handler(channel: _Channel, formatter: logging.Formatter, config: Config) -> logging.Handler:
+    """L'uscita di un canale, con il suo livello e il formato di ``LOG_FORMAT``."""
     handler: logging.Handler
     if channel.name == "console":
         handler = _StdoutHandler()
@@ -247,7 +354,7 @@ def _handler(channel: _Channel, config: Config) -> logging.Handler:
     else:  # null: le righe non vanno da nessuna parte (senza, Python le stamperebbe sullo stderr)
         handler = logging.NullHandler()
     handler.setLevel(channel.level)
-    handler.setFormatter(logging.Formatter(config.get("LOG_FORMAT") or DEFAULT_FORMAT))
+    handler.setFormatter(formatter)
     handler.addFilter(_unless_configured)
     handler.set_name(_HANDLER_NAME)
     return handler

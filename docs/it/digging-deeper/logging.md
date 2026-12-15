@@ -87,7 +87,7 @@ app.instance(logging.Logger, logging.getLogger("negozio.ordini"))
 | `LOG_CHANNELS` | `console`; `file` se c'è `LOG_FILE` | dove va il log: `console`, `file`, `daily`, `null` ([i canali](#dove-va-il-log-i-canali)) |
 | `LOG_FILE` | nessuno | il file dei canali `file` e `daily` |
 | `LOG_RETENTION_DAYS` | `14` | quanti giorni di file tiene `daily`, oggi compreso |
-| `LOG_FORMAT` | `%(asctime)s %(levelname)-8s %(name)s: %(message)s` | il [formato di `logging`](https://docs.python.org/3/library/logging.html#logrecord-attributes) |
+| `LOG_FORMAT` | `text` | `text`, `json`, oppure un formato tuo ([il formato](#il-formato-testo-o-json)) |
 
 Valgono per il logger dell'applicazione e per quello di Remige. Un `LOG_LEVEL` sbagliato ferma
 l'avvio: `LOG_LEVEL 'VERBOSE' non valido. Ammessi: DEBUG, INFO, WARNING, ERROR, CRITICAL.`
@@ -114,10 +114,10 @@ Ogni `APP_ENV` diverso da `production` conta come sviluppo.
     LOG_LEVEL=WARNING
     ```
 
-=== "Formato JSON-like"
+=== "Produzione, letto da un programma"
 
     ```ini
-    LOG_FORMAT={"ora": "%(asctime)s", "livello": "%(levelname)s", "messaggio": "%(message)s"}
+    LOG_FORMAT=json
     ```
 
 ## Dove va il log: i canali
@@ -223,7 +223,8 @@ storage/logs/
 
     Il log resta sul terminale: `docker compose logs` e `kubectl logs` lo leggono da lì, e la
     piattaforma lo conserva e lo ruota per te. Un file dentro il container sparirebbe con il
-    container.
+    container. Se un raccoglitore legge i log del cluster (Loki, Datadog, il log del tuo
+    cloud), aggiungi `LOG_FORMAT=json`.
 
 === "Server con systemd"
 
@@ -265,6 +266,115 @@ Maiuscole e spazi non contano: `Console, daily:warning` va bene. Un'impostazione
 
 Se usi [il tuo logging](#usare-il-tuo-logging), i canali tacciono come il terminale: le righe
 vanno alla tua configurazione.
+
+## Il formato: testo o JSON
+
+`LOG_FORMAT` decide come è scritta ogni riga, in tutti i canali:
+
+| `LOG_FORMAT` | Per chi | Una riga |
+|---|---|---|
+| `text` (il default) | per te, che leggi | `2026-12-15 08:00:03,412 ERROR    remige: Comando newsletter:send fallito: timeout` |
+| `json` | per un programma che raccoglie i log | `{"timestamp": "2026-12-15T08:00:03.412+01:00", "severity_text": "ERROR", ...}` |
+| un formato tuo | per te, a modo tuo | quello che scrivi, es. `%(levelname)s [%(name)s] %(message)s` |
+
+**Scegli `json` quando un programma legge i tuoi log**: Grafana Loki, Datadog, Elastic, il log
+del tuo cloud, un agente come Vector o Fluent Bit. Se li leggi tu (il terminale,
+`journalctl`, il file del giorno), resta su `text`.
+
+### Una riga in JSON
+
+Una riga di log è una riga JSON. Qui è "aperta" per leggerla meglio:
+
+```json
+{
+  "timestamp": "2026-12-15T08:00:03.412+01:00",
+  "severity_text": "ERROR",
+  "severity_number": 17,
+  "body": "Comando newsletter:send fallito: smtp (smtp.example.com:587): timeout",
+  "attributes": {
+    "logger": "remige",
+    "code.function.name": "_failed",
+    "code.file.path": "/app/.venv/lib/python3.12/site-packages/remige/console.py",
+    "code.line.number": 344,
+    "thread.name": "MainThread",
+    "exception.type": "remige.modules.mail.errors.MailError",
+    "exception.message": "smtp (smtp.example.com:587): timeout",
+    "exception.stacktrace": "Traceback (most recent call last):\n  ..."
+  },
+  "resource": {
+    "service.name": "negozio",
+    "deployment.environment.name": "production",
+    "process.pid": 4211
+  }
+}
+```
+
+I nomi sono quelli di [OpenTelemetry](https://opentelemetry.io/docs/specs/otel/logs/data-model/),
+lo standard aperto per i log che quegli strumenti conoscono già:
+
+| Campo | Cosa contiene |
+|---|---|
+| `timestamp` | data e ora, con il fuso orario |
+| `severity_text` | il livello: `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
+| `severity_number` | il livello in numero, per filtrare "da qui in su": `DEBUG` 5, `INFO` 9, `WARNING` 13, `ERROR` 17, `CRITICAL` 21 |
+| `body` | il messaggio |
+| `attributes` | i dettagli: chi ha scritto la riga (logger, funzione, file, riga, thread), i [tuoi campi](#i-tuoi-campi-extra) e, se c'è, l'errore con il traceback |
+| `resource` | chi è il programma: `service.name` (`LOG_NAME`, oppure `APP_NAME`), `deployment.environment.name` (`APP_ENV`) e il numero del processo |
+
+Il traceback sta **dentro la riga**, nel campo `exception.stacktrace`: un errore è una riga
+sola, non dieci. `resource` distingue i progetti e gli ambienti quando i log di tutti finiscono
+nello stesso posto.
+
+### I tuoi campi: `extra`
+
+Con `extra`, il parametro di `logging`, aggiungi alla riga i dati che servono a ritrovarla:
+
+```python
+class Ordini:
+    def __init__(self, log: logging.Logger) -> None:
+        self.log = log
+
+    def conferma(self, ordine_id: int, totale: float) -> None:
+        self.log.info("Ordine confermato", extra={"order_id": ordine_id, "total": totale})
+```
+
+```json
+{"timestamp": "...", "severity_text": "INFO", "body": "Ordine confermato", "attributes": {"logger": "negozio", ..., "order_id": 42, "total": 99.9}, "resource": {...}}
+```
+
+Nello strumento cerchi `order_id = 42` e trovi tutte le righe di quell'ordine, senza cercare nel
+testo.
+
+- In `text` i campi di `extra` non si vedono: puoi passarli sempre, anche se oggi il log è
+  testo.
+- Un valore che JSON non conosce (una data, un `Decimal`) diventa testo: `"2026-12-15"`.
+- Alcuni nomi li usa già `logging` e non si possono passare: `message`, `msg`, `args`, `name`,
+  `levelname` e gli altri [campi di `LogRecord`](https://docs.python.org/3/library/logging.html#logrecord-attributes).
+  Python solleva un `KeyError` (`Attempt to overwrite 'name' in LogRecord`) quando la riga
+  viene scritta: scegli un nome tuo (`order_id`, non `name`).
+- **Niente dati personali** (email, nomi, indirizzi): un log è letto da molti e tenuto a lungo.
+  Un identificativo (`customer_id`) basta a ritrovare il resto.
+
+### Un formato tuo
+
+Se `text` non ti va, scrivi il tuo con i [campi di `logging`](https://docs.python.org/3/library/logging.html#logrecord-attributes):
+
+```ini title=".env"
+LOG_FORMAT=%(levelname)s [%(name)s] %(message)s
+```
+
+```text
+ERROR [remige] Comando newsletter:send fallito: timeout
+```
+
+Un formato che non è `text`, `json` o un formato di `logging` con almeno un campo `%(...)s`
+ferma l'avvio. Così un errore di battitura non riempie il log di righe tutte uguali:
+
+```text
+LOG_FORMAT 'jsn' non valido. Ammessi: text, json, oppure un formato di logging (es. %(levelname)s %(message)s).
+```
+
+`text` e `json` si possono scrivere anche in maiuscolo.
 
 ## Chi altro scrive nel log
 

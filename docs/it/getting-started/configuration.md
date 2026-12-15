@@ -223,7 +223,7 @@ Valgono solo con `CacheProvider` tra i provider. Vedi
 | `LOG_CHANNELS` | `console`; `file` se c'è `LOG_FILE` | dove va il log: `console`, `file`, `daily`, `null`, ognuno con il suo livello se serve (`daily:WARNING`) |
 | `LOG_FILE` | nessuno | il file dei canali `file` e `daily` |
 | `LOG_RETENTION_DAYS` | `14` | quanti giorni di file tiene `daily`, oggi compreso |
-| `LOG_FORMAT` | `%(asctime)s %(levelname)-8s %(name)s: %(message)s` | il formato di `logging` |
+| `LOG_FORMAT` | `text` | `text` (data, livello, nome, messaggio), `json` (per i programmi che raccolgono i log), oppure un formato di `logging` |
 
 ### Eventi
 
@@ -315,6 +315,7 @@ CACHE_DRIVER=memory
 # LOG_CHANNELS=console,daily:WARNING   # default: console (il terminale)
 # LOG_FILE=storage/logs/app.log        # per file e daily
 # LOG_RETENTION_DAYS=14                # daily: quanti giorni tenere
+# LOG_FORMAT=json                     # default: text
 
 # Coda: "sync" in sviluppo, "database" + remige queue:work in produzione
 QUEUE_DRIVER=sync

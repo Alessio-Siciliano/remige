@@ -50,8 +50,18 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   `daily` non rinomina mai i file, quindi più processi (server web, worker, scheduler) possono
   scriverci insieme. Senza `LOG_CHANNELS` non cambia niente: il terminale, oppure `LOG_FILE` se
   c'è. Un canale sbagliato ferma l'avvio con un `ConfigError`.
+- `LOG_FORMAT=json`: ogni riga del log diventa una riga JSON con i campi di OpenTelemetry
+  (`timestamp` con il fuso, `severity_text`, `severity_number`, `body`, `attributes`, `resource`),
+  per gli strumenti che raccolgono i log (Grafana Loki, Datadog, Elastic, il log del cloud). Il
+  traceback sta nella stessa riga (`exception.stacktrace`); `resource` dice `service.name`
+  (`APP_NAME`) e `deployment.environment.name` (`APP_ENV`). I campi passati con `extra`
+  (`log.info("Ordine confermato", extra={"order_id": 42})`) vanno in `attributes`. Il default
+  resta `text`, la riga di sempre.
 
 ### Cambiato
+- `LOG_FORMAT` accetta `text` (il default), `json` o un formato di `logging` con almeno un campo
+  `%(...)s`. Qualunque altro valore (es. `jsn`) ferma l'avvio con un `ConfigError`: prima ogni
+  riga del log diventava quel testo.
 - La cartella di `LOG_FILE` si crea da sola se manca (prima l'avvio falliva con un
   `FileNotFoundError`); se non si può creare, l'avvio si ferma con un `ConfigError` che dice
   quale cartella.

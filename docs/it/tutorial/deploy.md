@@ -143,7 +143,8 @@ Nessuna impostazione `LOG_`, ed è voluto. Il log va sul terminale del container
 `console`, e lì lo legge `docker compose logs`, più avanti `kubectl logs`: la piattaforma
 lo conserva e lo ruota per te. Un file di log dentro il container sparirebbe con il container
 a ogni deploy. Con `APP_ENV=production` il livello è `INFO`: gli eventi e i problemi, senza i
-dettagli.
+dettagli. E il formato resta `text`, perché qui il log lo leggi tu; quando lo leggerà un
+programma, sarà `LOG_FORMAT=json` (vedi [Prima degli utenti veri](#prima-degli-utenti-veri)).
 
 Se un giorno la metti su un server senza container, il log lo vuoi anche su disco, un file al
 giorno che non cresce per sempre:
@@ -597,7 +598,10 @@ Quello che la prova sul tuo computer non controlla:
   ([Quante connessioni al database?](../getting-started/deployment.md#quante-connessioni-al-database)).
 - [ ] **Il log**: chi lo guarda, e dove. In Kubernetes resta sul terminale; se la piattaforma
   non conserva i log dei pod abbastanza a lungo, aggiungi un raccoglitore (es. Loki, o quello
-  del tuo cloud), non un file. `LOG_LEVEL=WARNING` se le righe `INFO` sono troppe da leggere.
+  del tuo cloud), non un file, e `LOG_FORMAT=json` nel Secret: il raccoglitore legge livello,
+  messaggio e traceback come campi, invece di indovinarli dal testo
+  ([Il formato](../digging-deeper/logging.md#il-formato-testo-o-json)). `LOG_LEVEL=WARNING`
+  se le righe `INFO` sono troppe da leggere.
 - [ ] **`HEALTH_TOKEN`** nel Secret, se il monitoraggio deve vedere i dettagli di
   `/health/healthz`.
 

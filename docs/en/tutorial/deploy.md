@@ -144,7 +144,8 @@ No `LOG_` setting, on purpose. The log goes to the container's terminal, the `co
 and `docker compose logs` reads it there, later `kubectl logs`: the platform keeps and rotates
 it for you. A log file inside the container would vanish with the container at every deploy.
 With `APP_ENV=production` the level is `INFO`: the events and the problems, without the
-details.
+details. And the format stays `text`, because here you read the log yourself; when a program
+reads it, it'll be `LOG_FORMAT=json` (see [Before the real users](#before-the-real-users)).
 
 If one day you put it on a server without containers, you want the log on disk too, one file
 per day that doesn't grow forever:
@@ -604,7 +605,10 @@ What the trial on your computer doesn't check:
   ([How many database connections?](../getting-started/deployment.md#how-many-database-connections)).
 - [ ] **The log**: who looks at it, and where. In Kubernetes it stays on the terminal; if the
   platform doesn't keep the pods' logs long enough, add a collector (e.g. Loki, or your
-  cloud's), not a file. `LOG_LEVEL=WARNING` if the `INFO` lines are too many to read.
+  cloud's), not a file, and `LOG_FORMAT=json` in the Secret: the collector reads level,
+  message and traceback as fields, instead of guessing them from the text
+  ([The format](../digging-deeper/logging.md#the-format-text-or-json)). `LOG_LEVEL=WARNING` if
+  the `INFO` lines are too many to read.
 - [ ] **`HEALTH_TOKEN`** in the Secret, if the monitoring has to see the details of
   `/health/healthz`.
 
