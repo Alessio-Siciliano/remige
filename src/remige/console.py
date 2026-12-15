@@ -38,6 +38,7 @@ import sys
 from collections.abc import Awaitable
 from typing import TYPE_CHECKING, Any, ClassVar, NoReturn
 
+from . import _trace
 from .exceptions import RemigeError
 
 if TYPE_CHECKING:
@@ -319,9 +320,12 @@ def main(argv: list[str] | None = None) -> int:
         if NewCommand.name not in app.console.commands:
             app.console.add(NewCommand)  # per vederlo in remige --help
         try:
-            return app.console.run(args)
-        except Exception as exc:  # noqa: BLE001 - un comando che fallisce: nel log, ed exit code 1
-            return _failed(args, exc)
+            # ogni comando è una storia nel log (trace_id): i job che mette in coda la continuano
+            with _trace.traced():
+                try:
+                    return app.console.run(args)
+                except Exception as exc:  # noqa: BLE001 - un comando che fallisce: nel log, ed exit 1
+                    return _failed(args, exc)
         finally:
             app.shutdown()  # dopo un comando async non resta niente da chiudere
     except RemigeError as exc:  # prima che l'applicazione esista: il log non è ancora acceso

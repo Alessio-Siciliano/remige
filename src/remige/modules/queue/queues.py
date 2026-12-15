@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
+from ... import _trace
 from ...container import get_active_scope
 from ...exceptions import AsyncResourceError, NoActiveScopeError
 from ..database.connection import quote
@@ -74,7 +75,10 @@ class Queue(ABC):
         seconds = delay.total_seconds() if isinstance(delay, timedelta) else float(delay)
         if seconds < 0:
             raise ValueError(f"delay non può essere negativo: {delay!r}.")
-        return queue or job.queue_name() or self.default_queue, dumps(job, self.same_process), seconds
+        # il job continua la storia di chi lo mette in coda: nel log hanno lo stesso trace_id
+        trace = _trace.current()
+        payload = dumps(job, self.same_process, trace.trace_id if trace else None)
+        return queue or job.queue_name() or self.default_queue, payload, seconds
 
     @abstractmethod
     def _store(self, job: Job, payload: str, queue: str, delay: float) -> None:
@@ -117,11 +121,13 @@ class SyncQueue(Queue):
                 f"Il job {copy.description()} è async: con QUEUE_DRIVER=sync mettilo in coda con "
                 "`await queue.push_async(...)`."
             )
-        self.app.run_in_context(_run_sync, copy)
+        with _trace.traced(_trace.from_payload(payload)):  # come nel worker: un pezzo suo
+            self.app.run_in_context(_run_sync, copy)
 
     async def _store_async(self, job: Job, payload: str, queue: str, delay: float) -> None:
         copy: Job = loads(payload)
-        await self.app.run_in_context_async(_run_async, copy)
+        with _trace.traced(_trace.from_payload(payload)):
+            await self.app.run_in_context_async(_run_async, copy)
 
 
 def _run_sync(job: Job) -> None:

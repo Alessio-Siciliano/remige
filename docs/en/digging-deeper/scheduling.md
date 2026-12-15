@@ -666,6 +666,10 @@ task's name, when it runs (`remige.task.schedule`, e.g. `0 8 * * 1`) and the dur
 milliseconds. An alert on `event.name = "remige.task.failed"` warns you when a task fails. All
 the fields are in the [log's table](logging.md#remiges-fields).
 
+Every run of a task has its own
+[`trace_id`](logging.md#following-a-piece-of-work-trace_id-and-span_id), and the jobs it queues
+inherit it: "Monday's report and the 100 emails it sent" are one story in the log.
+
 A failed task doesn't stop the others. `schedule:run` exits with code 1 if at least one task
 failed, 0 otherwise. A task that was skipped because the server was down (nobody ran
 `schedule:run` at 02:00) is **not** recovered later: like cron, the scheduler only looks at

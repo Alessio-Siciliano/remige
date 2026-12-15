@@ -10,6 +10,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from ... import _trace
 from ...container import get_active_scope
 from .job import Job
 from .payload import PayloadError, loads
@@ -104,7 +105,15 @@ class Worker:
         return processed
 
     def process(self, db: Connection, reserved: Reserved) -> bool:
-        """Esegue un job preso dalla coda; ``True`` se è riuscito."""
+        """Esegue un job preso dalla coda; ``True`` se è riuscito.
+
+        Ogni tentativo è un pezzo nuovo (``span_id``) della storia di chi ha messo in coda il
+        job (``trace_id``): nel log le sue righe si legano a quelle della richiesta.
+        """
+        with _trace.traced(_trace.from_payload(reserved.payload)):
+            return self._process(db, reserved)
+
+    def _process(self, db: Connection, reserved: Reserved) -> bool:
         try:
             job: Job = loads(reserved.payload)
             if not isinstance(job, Job):

@@ -117,7 +117,7 @@ web = Starlette(
 
 | ASGI event | What Remige does |
 |---|---|
-| `http`, `websocket` | the request runs inside `app.scope_async()`; when the response ends the `scoped` resources are closed, even if the endpoint raises an exception |
+| `http`, `websocket` | the request runs inside `app.scope_async()`; when the response ends the `scoped` resources are closed, even if the endpoint raises an exception. The request's log lines have its [`trace_id`](../digging-deeper/logging.md#following-a-piece-of-work-trace_id-and-span_id): it continues the one of the `traceparent` header, if it arrives |
 | `lifespan` (shutdown) | calls `app.shutdown_async()`, which closes the `app_singleton`s (pools, HTTP clients, ...) |
 
 To handle shutdown yourself: `RemigeMiddleware(..., shutdown_on_lifespan=False)`.

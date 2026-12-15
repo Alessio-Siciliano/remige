@@ -600,7 +600,10 @@ Quello che la prova sul tuo computer non controlla:
   non conserva i log dei pod abbastanza a lungo, aggiungi un raccoglitore (es. Loki, o quello
   del tuo cloud), non un file, e `LOG_FORMAT=json` nel Secret: il raccoglitore legge livello,
   messaggio e traceback come campi, invece di indovinarli dal testo
-  ([Il formato](../digging-deeper/logging.md#il-formato-testo-o-json)). `LOG_LEVEL=WARNING`
+  ([Il formato](../digging-deeper/logging.md#il-formato-testo-o-json)). In JSON ogni riga ha
+  anche il [`trace_id`](../digging-deeper/logging.md#seguire-un-lavoro-trace_id-e-span_id):
+  la `POST /subscribers` di un'iscrizione e il job della sua email di conferma hanno lo stesso,
+  quindi un'email che non arriva si ritrova partendo dalla richiesta. `LOG_LEVEL=WARNING`
   se le righe `INFO` sono troppe da leggere.
 - [ ] **`HEALTH_TOKEN`** nel Secret, se il monitoraggio deve vedere i dettagli di
   `/health/healthz`.

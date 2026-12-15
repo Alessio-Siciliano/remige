@@ -669,6 +669,10 @@ nome dell'attività, quando parte (`remige.task.schedule`, es. `0 8 * * 1`) e la
 millisecondi. Un allarme su `event.name = "remige.task.failed"` ti avvisa quando un'attività
 fallisce. Tutti i campi sono nella [tabella del log](logging.md#i-campi-di-remige).
 
+Ogni esecuzione di un'attività ha un suo [`trace_id`](logging.md#seguire-un-lavoro-trace_id-e-span_id),
+e i job che mette in coda lo ereditano: "il report di lunedì e le 100 email che ha mandato"
+sono una storia sola nel log.
+
 Un'attività fallita non ferma le altre. `schedule:run` esce con codice 1 se almeno un'attività è
 fallita, altrimenti 0. Un'attività saltata perché il server era spento (nessuno ha lanciato
 `schedule:run` alle 02:00) **non** viene recuperata dopo: come cron, lo scheduler guarda solo

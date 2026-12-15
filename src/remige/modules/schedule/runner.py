@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
+from ... import _trace
 from ...exceptions import ConfigError
 from .state import DONE, FAILED, ScheduleTableError
 
@@ -101,7 +102,15 @@ class Scheduler:
         ]
 
     def run_task(self, task: Task, minute: datetime) -> TaskResult:
-        """Esegue un'attività, con il suo lucchetto e il suo stato."""
+        """Esegue un'attività, con il suo lucchetto e il suo stato.
+
+        Ogni esecuzione è una storia nuova nel log (``trace_id``): i job che mette in coda la
+        continuano.
+        """
+        with _trace.traced():
+            return self._run_task(task, minute)
+
+    def _run_task(self, task: Task, minute: datetime) -> TaskResult:
         try:
             skipped = self._skip_reason(task)
         except Exception as exc:  # noqa: BLE001 - es. la tabella manca

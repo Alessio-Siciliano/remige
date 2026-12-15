@@ -397,6 +397,10 @@ in millisecondi.
 Così in Grafana o Datadog trovi "i job `MandaFattura` falliti oggi" o "il tempo medio di ogni
 job" senza leggere il testo. Tutti i campi sono nella [tabella del log](logging.md#i-campi-di-remige).
 
+Un job si porta dietro il [`trace_id`](logging.md#seguire-un-lavoro-trace_id-e-span_id) di chi
+l'ha messo in coda: filtrando per quel codice vedi la richiesta e il suo job insieme, anche se
+girano in processi diversi. Ogni tentativo ha il suo `span_id`.
+
 **Più worker.** Per fare più lavoro insieme, avvia più worker (più processi, o più repliche).
 Con PostgreSQL ogni job va a un worker solo (`FOR UPDATE SKIP LOCKED`). Con SQLite, che scrive
 una cosa alla volta, un worker è il numero giusto.

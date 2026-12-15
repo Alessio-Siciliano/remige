@@ -68,6 +68,14 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   (`APP_NAME`) e `deployment.environment.name` (`APP_ENV`). I campi passati con `extra`
   (`log.info("Ordine confermato", extra={"order_id": 42})`) vanno in `attributes`. Il default
   resta `text`, la riga di sempre.
+- `trace_id` e `span_id` (W3C Trace Context) in ogni riga del log in JSON: legano le righe dello
+  stesso lavoro. Ogni richiesta web, tentativo di un job, attività pianificata e comando `remige`
+  ha il suo `span_id`; un job eredita il `trace_id` di chi l'ha messo in coda (salvato nel
+  payload, senza migrazioni), così richiesta e job sono una storia sola anche in processi
+  diversi. Una richiesta con l'intestazione `traceparent` continua quella storia. In un formato
+  tuo si mostrano con `%(trace_id)s` e `%(span_id)s`; il formato `text` non cambia.
+- `current_trace_id()` (da `remige`): il `trace_id` del lavoro in corso, per mostrarlo all'utente
+  (es. "codice dell'errore") e ritrovare le righe del log; `None` fuori da un'unità di lavoro.
 
 ### Cambiato
 - `LOG_FORMAT` accetta `text` (il default), `json` o un formato di `logging` con almeno un campo

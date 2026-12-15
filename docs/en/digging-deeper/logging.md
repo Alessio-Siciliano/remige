@@ -297,7 +297,7 @@ A log line is a JSON line. Here it's "opened up" to read it better:
     "logger": "remige",
     "code.function.name": "_failed",
     "code.file.path": "/app/.venv/lib/python3.12/site-packages/remige/console.py",
-    "code.line.number": 344,
+    "code.line.number": 348,
     "thread.name": "MainThread",
     "exception.type": "remige.modules.mail.errors.MailError",
     "exception.message": "smtp (smtp.example.com:587): timeout",
@@ -307,7 +307,9 @@ A log line is a JSON line. Here it's "opened up" to read it better:
     "service.name": "shop",
     "deployment.environment.name": "production",
     "process.pid": 4211
-  }
+  },
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "span_id": "00f067aa0ba902b7"
 }
 ```
 
@@ -322,6 +324,7 @@ open standard for logs that those tools already know:
 | `body` | the message |
 | `attributes` | the details: who wrote the line (logger, function, file, line, thread), [Remige's fields](#remiges-fields), [your fields](#your-fields-extra) and, if there is one, the error with the traceback |
 | `resource` | who the program is: `service.name` (`LOG_NAME`, or `APP_NAME`), `deployment.environment.name` (`APP_ENV`) and the process number |
+| `trace_id`, `span_id` | the story and the piece of work the line belongs to ([below](#following-a-piece-of-work-trace_id-and-span_id)); outside a unit of work they're not there |
 
 The traceback is **inside the line**, in the `exception.stacktrace` field: an error is one line,
 not ten. `resource` tells projects and environments apart when everyone's logs end up in the
@@ -399,6 +402,128 @@ it** ("Hi Mario, your order…"), because it would end up in the log.
 | `remige.service.not_closed` | a service with an async close can't be closed here | `remige.service.name` |
 | `remige.health.listening` | the `--health-port` health checks are on | `remige.health.port` |
 
+### Following a piece of work: `trace_id` and `span_id`
+
+A user subscribes: the web request writes its lines, queues the email, and the worker, in
+another process, writes its own. With 50 subscriptions a minute those lines mix with the others.
+To keep them together, every JSON line has two more fields:
+
+```json
+{"body": "New user subscribed", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "00f067aa0ba902b7", ...}
+{"body": "Job SendMail: in corso", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "b7ad6b7169203331", ...}
+{"body": "Job SendMail: fallito (tentativo 1 di 3, 5012 ms), riprovo tra 60 s: timeout", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "b7ad6b7169203331", ...}
+{"body": "Job SendMail: in corso", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "e1c2d3f405a6b7c8", ...}
+{"body": "Job SendMail: fatto in 120 ms", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "e1c2d3f405a6b7c8", ...}
+```
+
+- **`trace_id` is the whole story**: the same from the request to the job's last line, even if
+  the job runs in another process and a minute later. The next subscription has another
+  `trace_id`.
+- **`span_id` is the piece of the story**: the request has its own, every attempt of the job its
+  own. So you know whether a line was written by the request, the first attempt or the second.
+
+In the tool you filter by `trace_id` and see only that story, from start to end. Tracing tools
+(Grafana Tempo, Jaeger, Datadog APM) also use `span_id`, to show each line under its piece.
+
+**You don't have to do anything**: Remige creates the ids on its own for every **unit of work**.
+
+| Unit of work | `trace_id` | `span_id` |
+|---|---|---|
+| a web request ([`RemigeMiddleware`](../basics/web.md#what-the-middleware-does)) | new; if the `traceparent` header arrives, it continues that story | new |
+| a queued job ([Queues](queues.md)) | the one of whoever queued it (a request, a task, a command) | new at every attempt |
+| a scheduled task ([Scheduling](scheduling.md)) | new at every run | new |
+| a `remige` command | new at every command | new |
+| a script, the application's startup | none: the line doesn't have these fields | none |
+
+A job inherits the story of whoever queues it: a task that queues 100 emails ties all 100 to
+itself. With `QUEUE_DRIVER=sync` the job runs right away, but still has its own piece.
+
+**Where it lives.** During the work the trace is in memory, in a Python context variable (like
+Remige's scope): each request has its own, and when the work ends it's gone. When the work queues
+a job, the `trace_id` is saved inside the job, in the queue table: the worker reads it back from
+there, even hours later, in another process, at every attempt. No migration is needed; a job
+queued before this version starts a new story.
+
+**A story is a piece of work, not a user.** If Ada subscribes and five minutes later changes the
+password, those are two requests, so two `trace_id`s. To see everything Ada did, add their
+identifier yourself with [`extra`](#your-fields-extra) and filter by it:
+
+```python
+self.log.info("Password changed", extra={"user_id": user.id})
+```
+
+**`traceparent`.** It's the HTTP header of the
+[W3C Trace Context](https://www.w3.org/TR/trace-context/) standard, used by OpenTelemetry,
+Datadog, load balancers and cloud services:
+
+```text
+traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+```
+
+If another service, or your load balancer, sends it with the request, the request continues its
+story: the logs of the two services have the same `trace_id`. A wrong header isn't an error: the
+request starts a new story, as the standard asks.
+
+**In the text format** the two fields don't show. In a [format of your own](#a-format-of-your-own)
+you add them with `%(trace_id)s` and `%(span_id)s`; outside a unit of work they're empty:
+
+```ini title=".env"
+LOG_FORMAT=%(asctime)s [%(trace_id)s] %(levelname)s %(name)s: %(message)s
+```
+
+```text
+2026-12-15 10:00:03,412 [4bf92f3577b34da6a3ce929d0e0e4736] INFO remige.queue: Job SendMail: fatto in 120 ms
+```
+
+### The trace id in your code: `current_trace_id()`
+
+`current_trace_id()` returns the `trace_id` of the work in progress, the same as the log lines.
+Shown to the user, it takes you straight to the lines of that story: the user sends you the id,
+you search for it in the log.
+
+```python
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+from remige import current_trace_id
+
+
+@api.exception_handler(PaymentRefused)
+async def payment_refused(request: Request, exc: PaymentRefused) -> JSONResponse:
+    return JSONResponse(
+        {"error": "The payment didn't go through.", "code": current_trace_id()},
+        status_code=402,
+    )
+```
+
+```json
+{"error": "The payment didn't go through.", "code": "4bf92f3577b34da6a3ce929d0e0e4736"}
+```
+
+- It works in endpoints, in the services they call, in jobs, tasks and commands.
+- Outside a unit of work (a script, the startup) it returns `None`.
+- It works in the handlers of **your** exceptions (`@api.exception_handler(PaymentRefused)`),
+  but **not** in the generic one for 500 errors (`@api.exception_handler(Exception)`): FastAPI
+  and Starlette run it outside all middlewares, when Remige's request is already over, and there
+  `current_trace_id()` is `None`.
+
+### The trace and threads
+
+The trace follows the work on its own inside `async def`, in `asyncio` tasks, in FastAPI and
+Starlette `def` endpoints (which run in a thread) and with `asyncio.to_thread`. **A thread you
+start yourself** (`threading.Thread`, `ThreadPoolExecutor`) starts without it: its lines have no
+`trace_id`. If you need it, start it with a copy of the context:
+
+```python
+import contextvars
+import threading
+
+context = contextvars.copy_context()
+threading.Thread(target=context.run, args=(import_file, path)).start()
+```
+
+Two requests running together never mix: each has its own trace, even in the same process.
+
 ### Your fields: `extra`
 
 With `extra`, the `logging` parameter, you add to the line the data you need to find it again:
@@ -448,7 +573,8 @@ once:
     ```
 
     The jobs that took more than 2 seconds. With `| line_format "{{.body}}"` you see only the
-    message.
+    message. The whole story of a subscription:
+    `{app="shop"} | json | trace_id="4bf92f3577b34da6a3ce929d0e0e4736"`.
 
 === "Datadog"
 
@@ -475,6 +601,7 @@ once:
     | `body` | the body |
     | `attributes` | the attributes |
     | `resource` | the resource |
+    | `trace_id`, `span_id` | the trace id and the span id |
 
     The details are in the documentation of the
     [filelog receiver](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/filelogreceiver).

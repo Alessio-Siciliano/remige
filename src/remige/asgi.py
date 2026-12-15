@@ -29,6 +29,8 @@ import asyncio
 from collections.abc import Awaitable, Callable, MutableMapping
 from typing import TYPE_CHECKING, Any
 
+from . import _trace
+
 if TYPE_CHECKING:
     from .application import Application
 
@@ -74,8 +76,10 @@ class RemigeMiddleware:
         connection_type = asgi_scope["type"]
 
         if connection_type in SCOPED_CONNECTION_TYPES:
-            async with self.application.scope_async():
-                await self.app(asgi_scope, receive, send)
+            # ogni richiesta è un pezzo di storia nel log: continua quella di `traceparent`, se arriva
+            with _trace.traced(_trace.from_traceparent(_header(asgi_scope, b"traceparent"))):
+                async with self.application.scope_async():
+                    await self.app(asgi_scope, receive, send)
             return
 
         if connection_type == "lifespan" and self.shutdown_on_lifespan:
@@ -93,6 +97,14 @@ class RemigeMiddleware:
             await send(message)
 
         return wrapped_send
+
+
+def _header(asgi_scope: ASGIScope, name: bytes) -> str | None:
+    """Il valore dell'intestazione ``name`` (in minuscolo, come in ASGI), o ``None``."""
+    for key, value in asgi_scope.get("headers") or []:
+        if key == name:
+            return bytes(value).decode("latin-1")
+    return None
 
 
 def health_app(application: Application) -> ASGIApp:
