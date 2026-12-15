@@ -866,8 +866,9 @@ Message-ID: <4f0c9e2b8a1d4c7e9f3a6b5d2c1e0f9a@shop.com>
 It sends **right away**, without the queue, an email with the application name, the environment
 and the transport used. `--subject` changes the subject. With `MAIL_DRIVER=log` or `file` it
 says so ("non è partita davvero", it didn't really leave), and with `MAIL_TO_OVERRIDE` it says
-where it went. If sending fails it prints the `MailError`
-(`Errore: smtp (...): utente e password rifiutati...`) and exits with code `1`.
+where it went. If sending fails it writes the `MailError` to the
+log (`Comando mail:test fallito: smtp (...): utente e password rifiutati...`) and exits with
+code `1`.
 
 For continuous checking, the SMTP server can join the [Health](health.md#mail) checks with
 `HEALTH_MAIL=true`.

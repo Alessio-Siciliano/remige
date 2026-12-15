@@ -13,11 +13,12 @@ from pathlib import Path
 import pytest
 
 import remige
-from remige import Application, Command
+from remige import Application, Command, Config
 from remige.console import ApplicationNotFound, load_app, main
 from remige.modules.database import DatabaseProvider
+from remige.modules.log import configure_logging
 
-from .helpers import FakeResource
+from .helpers import FakeResource, senza_configurazione
 
 
 class Connessione(FakeResource):
@@ -500,9 +501,78 @@ def test_remige_chiude_i_servizi_anche_dopo_un_errore(
     progetto: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     (progetto / "app.py").write_text(APP_CON_RISORSE)
-    with pytest.raises(RuntimeError, match="rotto"):
-        main(["rompe"])
-    assert capsys.readouterr().out == "chiusa\n"
+    assert main(["rompe"]) == 1
+    assert capsys.readouterr().out.endswith("chiusa\n")
+
+
+def test_un_comando_che_fallisce_scrive_nel_log_con_il_traceback(
+    progetto: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (progetto / "app.py").write_text(APP_CON_RISORSE)
+    with senza_configurazione():  # come fuori da pytest: scrive l'uscita di Remige
+        assert main(["rompe"]) == 1
+    uscita = capsys.readouterr()
+    righe = uscita.out.splitlines()
+    assert righe[0].endswith(" ERROR    remige: Comando rompe fallito: RuntimeError: rotto")
+    assert righe[1] == "Traceback (most recent call last):"  # un errore qualunque: serve il punto
+    assert righe[-1] == "chiusa"
+    assert uscita.err == ""  # il log va già sul terminale: niente da aggiungere
+
+
+APP_CHE_FALLISCE = """
+from remige import Application, Command, Config
+from remige.exceptions import ConfigError
+
+
+class Configura(Command):
+    name = "configura"
+
+    def handle(self, args):
+        raise ConfigError("Manca SERVIZIO_URL: aggiungilo al .env.")
+
+
+app = Application(config=Config({{"LOG_FILE": {file!r}, "LOG_FORMAT": "%(levelname)s %(message)s"}}))
+app.console.add(Configura)
+"""
+
+
+def test_con_log_file_il_terminale_dice_dove_guardare(
+    progetto: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    file = progetto / "app.log"
+    (progetto / "app.py").write_text(APP_CHE_FALLISCE.format(file=str(file)))
+    try:
+        with senza_configurazione():
+            assert main(["configura"]) == 1
+    finally:
+        configure_logging(Config({}))  # il log torna sullo standard output, per gli altri test
+    assert capsys.readouterr() == ("", f"Comando fallito: i dettagli sono nel log ({file}).\n")
+    # un errore di Remige spiega già cosa fare: niente traceback
+    assert file.read_text() == "ERROR Comando configura fallito: Manca SERVIZIO_URL: aggiungilo al .env.\n"
+
+
+def test_con_il_tuo_logging_il_terminale_dice_di_guardare_il_log(
+    progetto: Path, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    (progetto / "app.py").write_text(APP_CON_RISORSE)  # pytest ha configurato il logger radice
+    assert main(["rompe"]) == 1
+    assert capsys.readouterr().err == "Comando fallito: i dettagli sono nel log.\n"
+    [record] = [r for r in caplog.records if r.levelname == "ERROR"]
+    assert record.getMessage() == "Comando rompe fallito: RuntimeError: rotto" and record.exc_info
+
+
+def test_ctrl_c_in_un_comando_non_e_un_errore(progetto: Path) -> None:
+    (progetto / "app.py").write_text(
+        "from remige import Application, Command, Config\n"
+        "class Ferma(Command):\n"
+        "    name = 'ferma'\n"
+        "    def handle(self, args):\n"
+        "        raise KeyboardInterrupt\n"
+        "app = Application(config=Config({}))\n"
+        "app.console.add(Ferma)\n"
+    )
+    with pytest.raises(KeyboardInterrupt):
+        main(["ferma"])
 
 
 def test_console_run_non_chiude_niente(progetto: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import inspect
+import logging
 import os
 import sys
 from collections.abc import Awaitable
@@ -281,8 +282,10 @@ def main(argv: list[str] | None = None) -> int:
     ``remige new`` (crea un progetto, quindi non carica nessuna applicazione), ``--help`` e
     ``--version``; ogni altro comando dà :class:`ApplicationNotFound`.
 
-    Un errore di Remige (impostazioni, migrazioni, ...) viene mostrato come messaggio,
-    senza traceback, con exit code ``1``.
+    Un comando che fallisce scrive nel log ``ERROR Comando X fallito: ...`` ed esce con exit
+    code ``1``: senza traceback per un errore di Remige (il messaggio dice cosa fare), con il
+    traceback per ogni altro. Un errore prima che l'applicazione esista (non trovata, un ``.env``
+    sbagliato) è un messaggio ``Errore: ...`` sullo standard error: il log non è ancora acceso.
 
     Alla fine, anche dopo un errore, chiude i servizi dell'applicazione (``app.shutdown()``):
     il pool del database, la connessione SMTP tenuta aperta da ``MAIL_KEEPALIVE``...
@@ -317,11 +320,33 @@ def main(argv: list[str] | None = None) -> int:
             app.console.add(NewCommand)  # per vederlo in remige --help
         try:
             return app.console.run(args)
+        except Exception as exc:  # noqa: BLE001 - un comando che fallisce: nel log, ed exit code 1
+            return _failed(app, args, exc)
         finally:
             app.shutdown()  # dopo un comando async non resta niente da chiudere
-    except RemigeError as exc:
+    except RemigeError as exc:  # prima che l'applicazione esista: il log non è ancora acceso
         print(f"Errore: {exc}", file=sys.stderr)
         return 1
+
+
+def _failed(app: Application, args: list[str], exc: Exception) -> int:
+    """Scrive nel log che il comando è fallito; se il log non va sul terminale, dice dove guardare.
+
+    Un errore di Remige ha un messaggio che spiega cosa fare: niente traceback. Ogni altro
+    errore (un bug, il database...) ha il traceback, per trovare il punto.
+    """
+    from .modules.log import REMIGE_LOGGER, describe_error
+
+    name = next((arg for arg in args if not arg.startswith("-")), "?")
+    trace = not isinstance(exc, RemigeError) and exc
+    logging.getLogger(REMIGE_LOGGER).error(
+        "Comando %s fallito: %s", name, describe_error(exc), exc_info=trace
+    )
+    if logging.getLogger().handlers:  # il tuo logging: Remige non sa dove scrive
+        print("Comando fallito: i dettagli sono nel log.", file=sys.stderr)
+    elif log_file := app.config.get("LOG_FILE"):
+        print(f"Comando fallito: i dettagli sono nel log ({log_file}).", file=sys.stderr)
+    return 1
 
 
 class ApplicationNotFound(RemigeError):

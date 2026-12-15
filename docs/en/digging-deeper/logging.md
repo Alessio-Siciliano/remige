@@ -137,8 +137,84 @@ try:
     self.payments.charge(customer, amount)
 except PaymentDeclined:
     self.log.exception("Payment declined for %s", customer)
-    raise
+    return False
 ```
+
+Write the error where you **handle** it. If instead you raise it again with `raise`, don't write
+it: whoever receives it writes it (the worker, the web server, `remige`), and you would see it
+twice.
+
+## Errors nobody handles
+
+An exception travels up from a function to its caller, until someone stops it with an `except`.
+If it reaches the top without anyone stopping it, Remige writes it to the log, in the `remige`
+logger, with the traceback. So no error stays out of the log, and none ends up there twice:
+
+| Where | Who writes the error |
+|---|---|
+| a queued job | the worker: `Job X: fallito ...` ([Queues](queues.md)) |
+| a scheduled task | the scheduler: `Attività X: fallita ...` ([Scheduling](scheduling.md#9-logs-and-errors)) |
+| a web request | the web server (uvicorn), with the 500 response |
+| your `except` | you, if you need to, with `log.exception(...)` |
+| a `remige` command | `remige`: `ERROR` |
+| a script or program of yours | Remige: `CRITICAL`, the program stops |
+| a thread | Remige: `ERROR`, the rest of the program goes on |
+
+### A `remige` command that fails
+
+```text
+$ remige newsletter:send
+2026-12-15 08:00:03,412 ERROR    remige: Comando newsletter:send fallito: smtp (smtp.example.com:587): timeout
+```
+
+("Command newsletter:send failed".) A Remige error (`MailError`, `ConfigError`, ...) has a
+message that already says what to do: one line. Any other error (a bug, the database) also has
+the traceback, to find the spot. `remige` exits with code `1` and closes the services, as
+always.
+
+With `LOG_FILE` the line goes to the file. Whoever ran the command sees on the terminal where to
+look:
+
+```text
+$ remige newsletter:send
+Comando fallito: i dettagli sono nel log (storage/logs/app.log).
+```
+
+("Command failed: the details are in the log".) With your own `logging` the line goes there, and
+the terminal only says `Comando fallito: i dettagli sono nel log.`: Remige doesn't know where you
+write.
+
+The errors that come **before** the application exists stay a message on the standard error,
+`Errore: ...`: `remige` run outside a project, or a `.env` that doesn't work (e.g. a wrong
+`LOG_LEVEL`). There the log isn't on yet.
+
+### A script, a thread
+
+In a program of yours (`python send.py`), an error nobody handles stops the program. Python
+would print the bare traceback on the standard error; with an `Application` created, it ends up
+in the log:
+
+```text
+$ python send.py
+2026-12-15 12:40:02,118 CRITICAL remige: Errore non gestito, il programma si ferma: smtp (smtp.example.com:587): timeout
+Traceback (most recent call last):
+  File "send.py", line 12, in <module>
+    mailer.send(email)
+  ...
+remige.modules.mail.errors.MailError: smtp (smtp.example.com:587): timeout
+```
+
+("Unhandled error, the program stops".) `CRITICAL` because the program stops. A thread that
+dies because of an error is `ERROR` (`Errore non gestito nel thread "name": ...`, "unhandled
+error in the thread"): the rest of the program goes on.
+
+It works with Python's hooks for unhandled errors, `sys.excepthook` and `threading.excepthook`,
+which Remige sets when the `Application` is created:
+
+- it sets them only if they are still Python's: a hook of yours, or of a tool like Sentry, stays
+  as it is;
+- Ctrl+C (`KeyboardInterrupt`) isn't an error: it stays as before;
+- the traceback shows up once, in the log.
 
 ## In tests
 

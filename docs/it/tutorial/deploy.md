@@ -230,6 +230,15 @@ worker: Up 31 seconds (healthy)
 `--wait` torna quando tutti i container sono sani, o dice quale non lo è. `migrate` è uscito
 con 0: ha fatto il suo lavoro.
 
+Se una migrazione fallisce, `migrate` esce con 1 e web, worker e scheduler non partono. Il
+perché è nel suo log, in una riga `ERROR`
+([Errori che nessuno gestisce](../digging-deeper/logging.md#errori-che-nessuno-gestisce)):
+
+```text
+$ docker compose logs migrate
+migrate-1  | 2026-12-14 13:59:12,804 ERROR    remige: Comando migrate fallito: La migrazione '2026_12_20_090000_add_name_to_subscribers_table' (up) è fallita: ...
+```
+
 ### Un'iscrizione, dall'inizio alla fine
 
 ```text

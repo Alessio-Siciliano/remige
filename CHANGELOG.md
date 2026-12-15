@@ -32,6 +32,14 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   fermata da un listener e del server del failover che non risponde. I destinatari rifiutati dal
   server passano da `WARNING` a `ERROR`: per loro l'email non parte, e nessuna eccezione lo dice.
   Va aggiornato chi cerca quelle frasi o quel livello nel log (ad esempio un allarme).
+- Un comando `remige` che fallisce scrive nel log `ERROR remige: Comando X fallito: ...` invece
+  di stampare `Errore: ...` sullo standard error: con data e livello, e in `LOG_FILE` se c'è. Un
+  errore di Remige resta senza traceback; ogni altro errore, che prima usciva come traceback
+  nudo di Python, ora è nel log con il traceback, e `remige` esce con codice 1 chiudendo i
+  servizi. Con `LOG_FILE` (o il tuo `logging`) il terminale dice dove guardare:
+  `Comando fallito: i dettagli sono nel log (storage/logs/app.log).`. Va aggiornato chi cercava
+  `Errore:` nell'output di un comando. Gli errori prima che l'applicazione esista (`remige` fuori
+  da un progetto, un `.env` sbagliato) restano `Errore: ...`.
 
 ### Cambiato
 - Il worker scrive una riga sola per ogni evento, con il livello giusto: `WARNING` per un job
@@ -46,6 +54,11 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   traccia. La riga dice quanti destinatari, non chi: gli indirizzi sono dati personali.
 - Il log è sempre acceso: `logging.Logger` si può chiedere nel costruttore senza attivare
   niente, e `LogProvider` non serve più. I progetti che lo elencano continuano a funzionare.
+- Un errore che nessuno gestisce finisce nel log: `CRITICAL` se ferma il programma (uno
+  script, un tuo programma), `ERROR` se ferma un thread. Prima era il traceback nudo di Python
+  sullo standard error, fuori dal log. Remige imposta `sys.excepthook` e `threading.excepthook`
+  quando nasce l'`Application`, solo se sono ancora quelli di Python: un gancio tuo (o di Sentry)
+  resta com'è, e Ctrl+C resta come prima.
 
 ### Corretto
 - Le righe di Remige si vedono sempre, anche senza `LogProvider`: con `MAIL_DRIVER=log` (il
