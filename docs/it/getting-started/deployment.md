@@ -33,7 +33,9 @@ Controlla che:
   nel file del giorno (`app-2026-12-15.log`) solo da `WARNING` in su, con i file più vecchi di
   14 giorni cancellati da soli. In un container togli `LOG_CHANNELS` e `LOG_FILE`: il log
   resta sul terminale, e `docker logs` o `kubectl logs` lo leggono da lì (vedi
-  [Quale canale scegliere](../digging-deeper/logging.md#quale-scegliere));
+  [Quale canale scegliere](../digging-deeper/logging.md#quale-scegliere)). Se un programma
+  raccoglie i log (Loki, Datadog, il log del tuo cloud), aggiungi `LOG_FORMAT=json`
+  ([Il formato](../digging-deeper/logging.md#il-formato-testo-o-json));
 - PostgreSQL sia installato con l'extra: `pip install "remige[postgres]"`.
 
 Un'impostazione mancante o sbagliata ferma l'avvio con un `ConfigError`: il deploy fallisce

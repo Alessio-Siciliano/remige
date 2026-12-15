@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 import re
 import subprocess
 import sys
@@ -10,6 +12,7 @@ import threading
 from collections.abc import Iterator
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -474,3 +477,107 @@ def test_dove_finiscono_gli_errori(
     configure_logging(Config(impostazioni))
     attesi = [file if f == "LOG" else str(oggi(Path(file))) for f in dove[1]]
     assert modules_log.where_errors_go() == (dove[0], attesi)
+
+
+# -- formato -----------------------------------------------------------------------------------
+
+
+def righe_json(capsys: pytest.CaptureFixture[str]) -> list[dict[str, Any]]:
+    return [json.loads(riga) for riga in capsys.readouterr().out.splitlines()]
+
+
+def test_in_json_una_riga_ha_i_campi_di_opentelemetry(capsys: pytest.CaptureFixture[str]) -> None:
+    impostazioni = {"APP_NAME": "negozio", "APP_ENV": "production", "LOG_FORMAT": "json"}
+    with senza_configurazione():
+        app = Application(config=Config(impostazioni))
+        app.resolve(logging.Logger).warning("Scorte basse: %s pezzi", 3)
+
+    [riga] = righe_json(capsys)
+    assert datetime.fromisoformat(riga.pop("timestamp")).utcoffset() is not None  # con il fuso
+    attributi = riga.pop("attributes")
+    assert riga == {
+        "severity_text": "WARNING",
+        "severity_number": 13,
+        "body": "Scorte basse: 3 pezzi",
+        "resource": {
+            "service.name": "negozio",
+            "deployment.environment.name": "production",
+            "process.pid": os.getpid(),
+        },
+    }
+    assert attributi == {
+        "logger": "negozio",
+        "code.function.name": "test_in_json_una_riga_ha_i_campi_di_opentelemetry",
+        "code.file.path": __file__,
+        "code.line.number": attributi["code.line.number"],
+        "thread.name": "MainThread",
+    }
+
+
+def test_in_json_i_campi_di_extra_vanno_negli_attributi(capsys: pytest.CaptureFixture[str]) -> None:
+    with senza_configurazione():
+        app = Application(config=Config({"LOG_FORMAT": "JSON"}))  # maiuscole o minuscole
+        app.resolve(logging.Logger).info(
+            "Ordine confermato", extra={"order_id": 42, "total": 99.9, "giorno": date(2026, 12, 15)}
+        )
+
+    [riga] = righe_json(capsys)
+    assert riga["body"] == "Ordine confermato"
+    assert riga["attributes"]["order_id"] == 42
+    assert riga["attributes"]["total"] == 99.9
+    assert riga["attributes"]["giorno"] == "2026-12-15"  # JSON non ha le date: diventa testo
+    assert riga["resource"]["service.name"] == "app"
+    assert riga["resource"]["deployment.environment.name"] == "local"
+
+
+def test_in_json_l_errore_e_il_traceback_stanno_nella_stessa_riga(capsys: pytest.CaptureFixture[str]) -> None:
+    with senza_configurazione():
+        app = Application(config=Config({"LOG_FORMAT": "json"}))
+        try:
+            raise ConfigError("Manca APP_KEY.")
+        except ConfigError:
+            app.resolve(logging.Logger).exception("Avvio fallito")
+        try:
+            raise ValueError("riga illeggibile")
+        except ValueError:
+            logging.getLogger("remige").critical("Fermo", stack_info=True, exc_info=True)
+
+    errore, critico = righe_json(capsys)  # due righe, non una per riga del traceback
+    assert (errore["severity_text"], errore["severity_number"]) == ("ERROR", 17)
+    assert errore["attributes"]["exception.type"] == "remige.exceptions.ConfigError"
+    assert errore["attributes"]["exception.message"] == "Manca APP_KEY."
+    assert errore["attributes"]["exception.stacktrace"].startswith("Traceback (most recent call last):")
+    assert critico["severity_number"] == 21
+    assert critico["attributes"]["exception.type"] == "ValueError"
+    assert critico["attributes"]["code.stacktrace"].startswith("Stack (most recent call last):")
+
+
+@pytest.mark.parametrize(
+    ("livello", "numero"),
+    [
+        (logging.DEBUG, 5),
+        (5, 5),
+        (logging.INFO, 9),
+        (25, 9),
+        (logging.WARNING, 13),
+        (logging.ERROR, 17),
+        (60, 21),
+    ],
+)
+def test_il_numero_di_gravita_di_opentelemetry(livello: int, numero: int) -> None:
+    assert modules_log._severity_number(livello) == numero
+
+
+def test_text_e_il_formato_di_default(capsys: pytest.CaptureFixture[str]) -> None:
+    with senza_configurazione():
+        app = Application(config=Config({"LOG_FORMAT": " Text "}))
+        app.resolve(logging.Logger).info("Ordine confermato", extra={"order_id": 42})
+    # extra non si vede nel testo: chi non usa JSON non nota niente
+    assert re.fullmatch(r"[\d:, -]+ INFO     app: Ordine confermato\n", capsys.readouterr().out)
+
+
+@pytest.mark.parametrize("formato", ["jsn", "%(levelname"])
+def test_un_formato_sbagliato_ferma_l_avvio(formato: str) -> None:
+    errore = f"LOG_FORMAT '{formato}' non valido. Ammessi: text, json, oppure un formato di logging"
+    with pytest.raises(ConfigError, match=re.escape(errore)):
+        Application(config=Config({"LOG_FORMAT": formato}))
