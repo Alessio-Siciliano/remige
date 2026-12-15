@@ -29,7 +29,7 @@ scritta).
 
 ## Sempre acceso
 
-Quando nasce, l'`Application` collega allo standard output due logger:
+Quando nasce, l'`Application` collega al terminale (lo standard output) due logger:
 
 - **il logger dell'applicazione**, quello che ricevi con `logging.Logger`, che si chiama come
   `APP_NAME`;
@@ -46,6 +46,9 @@ esempio, si scrivono nel terminale:
   A:          ada@example.com
   Oggetto:    Benvenuta!
 ```
+
+Il terminale è solo il punto di partenza: con `LOG_CHANNELS` il log può andare anche, o
+invece, in un file, uno al giorno (vedi [Dove va il log](#dove-va-il-log-i-canali)).
 
 `LogProvider` non serve più. Un progetto che lo elenca ancora tra i provider continua a
 funzionare: puoi toglierlo quando vuoi.
@@ -80,8 +83,10 @@ app.instance(logging.Logger, logging.getLogger("negozio.ordini"))
 | Impostazione | Default | Cosa fa |
 |---|---|---|
 | `LOG_NAME` | `APP_NAME`, oppure `app` | il nome del logger dell'applicazione |
-| `LOG_LEVEL` | `DEBUG`; `INFO` con `APP_ENV=production` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
-| `LOG_FILE` | nessuno | il file; senza, scrive sullo standard output |
+| `LOG_LEVEL` | `DEBUG`; `INFO` con `APP_ENV=production` | il livello minimo: `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
+| `LOG_CHANNELS` | `console`; `file` se c'è `LOG_FILE` | dove va il log: `console`, `file`, `daily`, `null` ([i canali](#dove-va-il-log-i-canali)) |
+| `LOG_FILE` | nessuno | il file dei canali `file` e `daily` |
+| `LOG_RETENTION_DAYS` | `14` | quanti giorni di file tiene `daily`, oggi compreso |
 | `LOG_FORMAT` | `%(asctime)s %(levelname)-8s %(name)s: %(message)s` | il [formato di `logging`](https://docs.python.org/3/library/logging.html#logrecord-attributes) |
 
 Valgono per il logger dell'applicazione e per quello di Remige. Un `LOG_LEVEL` sbagliato ferma
@@ -103,11 +108,10 @@ Ogni `APP_ENV` diverso da `production` conta come sviluppo.
     LOG_LEVEL=INFO
     ```
 
-=== "Produzione"
+=== "Produzione, solo i problemi"
 
     ```ini
     LOG_LEVEL=WARNING
-    LOG_FILE=/var/log/negozio/app.log
     ```
 
 === "Formato JSON-like"
@@ -115,6 +119,144 @@ Ogni `APP_ENV` diverso da `production` conta come sviluppo.
     ```ini
     LOG_FORMAT={"ora": "%(asctime)s", "livello": "%(levelname)s", "messaggio": "%(message)s"}
     ```
+
+## Dove va il log: i canali
+
+Un **canale** è un posto in cui il log scrive. Li scegli con `LOG_CHANNELS`, separati da
+virgola:
+
+| Canale | Dove scrive | Quando serve |
+|---|---|---|
+| `console` | il terminale (lo standard output) | sempre in sviluppo; in Docker, Kubernetes e systemd, che raccolgono il terminale |
+| `file` | sempre lo stesso file, `LOG_FILE` | quando un altro programma (es. `logrotate`) gestisce già i file |
+| `daily` | un file al giorno, con la data nel nome, e cancella i vecchi | su un server senza container, per avere i log su disco senza che crescano per sempre |
+| `null` | da nessuna parte | uno strumento da riga di comando che deve restare in silenzio |
+
+Senza `LOG_CHANNELS` il log va sul terminale, oppure in `LOG_FILE` se l'hai impostato: un
+`.env` di prima continua a funzionare così com'è.
+
+### Più canali insieme
+
+```ini title=".env"
+LOG_CHANNELS=console,daily
+LOG_FILE=storage/logs/app.log
+```
+
+Ogni riga va sia sul terminale sia nel file di oggi, `storage/logs/app-2026-12-15.log`.
+
+### Il livello di un canale
+
+Dopo il nome del canale, con i due punti, puoi scrivere il suo **livello minimo**: il canale
+scrive le righe da quel livello in su. Un canale senza livello usa `LOG_LEVEL`.
+
+```ini title=".env"
+LOG_LEVEL=INFO
+LOG_CHANNELS=console,daily:WARNING
+LOG_FILE=storage/logs/app.log
+```
+
+| Riga | Terminale (`INFO`, da `LOG_LEVEL`) | File di oggi (`WARNING`) |
+|---|---|---|
+| `DEBUG` | no | no |
+| `INFO` | sì | no |
+| `WARNING` | sì | sì |
+| `ERROR` | sì | sì |
+| `CRITICAL` | sì | sì |
+
+Il terminale mostra tutto il racconto, il file tiene solo quello che va guardato, e resta
+piccolo. Un errore più grave del livello minimo entra sempre: non c'è modo di perdere un
+`CRITICAL` dimenticandolo.
+
+Il livello di un canale può anche essere **più basso** di `LOG_LEVEL`: con
+`LOG_LEVEL=WARNING` e `LOG_CHANNELS=console,daily:DEBUG` il terminale mostra solo i problemi e
+il file tiene ogni dettaglio, per quando serve indagare.
+
+### Un file al giorno: `daily`
+
+```ini title=".env"
+LOG_CHANNELS=daily
+LOG_FILE=storage/logs/app.log
+LOG_RETENTION_DAYS=30
+```
+
+`LOG_FILE` dà il nome, `daily` ci aggiunge la data:
+
+```text
+storage/logs/
+├── app-2026-11-16.log
+├── app-2026-11-17.log
+├── ...
+└── app-2026-12-15.log    ← oggi
+```
+
+- **Un file per giorno**, con le righe di quel giorno: dopo 20 giorni hai 20 file. A
+  mezzanotte le righe nuove vanno nel file del giorno dopo.
+- **`LOG_RETENTION_DAYS` giorni, oggi compreso** (default `14`): i file più vecchi si
+  cancellano da soli, all'avvio e a ogni cambio di giorno. Con `14`, se oggi è il
+  15 dicembre, il più vecchio che resta è quello del 2 dicembre.
+- **Un giorno senza righe non crea il file.**
+- **Si cancellano solo i file di `daily`**, quelli con il nome `app-AAAA-MM-GG.log`: gli altri
+  file della cartella restano dove sono.
+- **Più processi possono scrivere insieme**: il server web con più worker, `queue:work`,
+  `schedule:work`. Nessun file viene rinominato: a mezzanotte ognuno apre il file del giorno
+  dopo, senza pestare i piedi agli altri.
+- **La cartella di `LOG_FILE` si crea da sola** se manca, anche con `file`.
+
+### Quale scegliere
+
+=== "Sviluppo"
+
+    Niente: il log va sul terminale, con ogni dettaglio.
+
+=== "Docker o Kubernetes"
+
+    ```ini
+    APP_ENV=production
+    ```
+
+    Il log resta sul terminale: `docker compose logs` e `kubectl logs` lo leggono da lì, e la
+    piattaforma lo conserva e lo ruota per te. Un file dentro il container sparirebbe con il
+    container.
+
+=== "Server con systemd"
+
+    ```ini
+    APP_ENV=production
+    ```
+
+    Anche qui il terminale: systemd lo raccoglie nel journal, e lo leggi con
+    `journalctl -u negozio`.
+
+=== "Server senza container"
+
+    ```ini
+    APP_ENV=production
+    LOG_CHANNELS=console,daily:WARNING
+    LOG_FILE=/var/log/negozio/app.log
+    LOG_RETENTION_DAYS=30
+    ```
+
+    Il terminale per chi guarda il processo, un file al giorno con i problemi dell'ultimo mese.
+
+### Errori di configurazione
+
+Un canale sbagliato ferma l'avvio, prima di aprire qualunque file, come un `LOG_LEVEL`
+sbagliato:
+
+| Nel `.env` | Errore |
+|---|---|
+| `LOG_CHANNELS=cosole` | `LOG_CHANNELS: canale 'cosole' non valido. Ammessi: console, file, daily, null.` |
+| `LOG_CHANNELS=console,daily:AVVISO` | `LOG_CHANNELS: livello 'AVVISO' non valido per daily. Ammessi: DEBUG, INFO, WARNING, ERROR, CRITICAL.` |
+| `LOG_CHANNELS=daily`, senza `LOG_FILE` | `LOG_CHANNELS contiene daily: serve LOG_FILE, il file in cui scrivere (es. LOG_FILE=storage/logs/app.log).` |
+| `LOG_CHANNELS=console,console:ERROR` | `LOG_CHANNELS: il canale console compare due volte.` |
+| `LOG_CHANNELS=null,console` | `LOG_CHANNELS: null spegne il log, non va insieme ad altri canali.` |
+| `LOG_RETENTION_DAYS=0` | `LOG_RETENTION_DAYS deve essere almeno 1 (il file di oggi).` |
+
+Maiuscole e spazi non contano: `Console, daily:warning` va bene. Anche i nomi brevi di Python
+`WARN` e `FATAL` vanno bene, e valgono `WARNING` e `CRITICAL`.
+
+Se usi [il tuo logging](#usare-il-tuo-logging), i canali tacciono come il terminale: le righe
+vanno alla tua configurazione.
 
 ## Chi altro scrive nel log
 
@@ -172,15 +314,24 @@ Un errore di Remige (`MailError`, `ConfigError`, ...) ha un messaggio che dice g
 riga sola. Ogni altro errore (un bug, il database) ha anche il traceback, per trovare il punto.
 `remige` esce con codice `1` e chiude i servizi, come sempre.
 
-Con `LOG_FILE` la riga va nel file. Chi ha lanciato il comando vede sul terminale dove guardare:
+Se il terminale non è tra i [canali](#dove-va-il-log-i-canali), la riga va nel file, e chi ha
+lanciato il comando vede sul terminale dove guardare. Con `daily`, il file di oggi:
 
 ```text
 $ remige newsletter:send
-Comando fallito: i dettagli sono nel log (storage/logs/app.log).
+Comando fallito: i dettagli sono nel log (storage/logs/app-2026-12-15.log).
 ```
 
 Con il tuo `logging` la riga va lì, e il terminale dice solo `Comando fallito: i dettagli sono
 nel log.`: Remige non sa dove scrivi.
+
+Se nessun canale scrive la riga (`LOG_CHANNELS=null`, o un canale da `CRITICAL`), il messaggio
+va sullo standard error, perché un comando fallito non resti mai senza spiegazione:
+
+```text
+$ remige newsletter:send
+Comando fallito: smtp (smtp.example.com:587): timeout
+```
 
 Gli errori che arrivano **prima** che l'applicazione esista restano un messaggio sullo standard
 error, `Errore: ...`: `remige` lanciato fuori da un progetto, o un `.env` che non va (es.

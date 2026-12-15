@@ -321,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             return app.console.run(args)
         except Exception as exc:  # noqa: BLE001 - un comando che fallisce: nel log, ed exit code 1
-            return _failed(app, args, exc)
+            return _failed(args, exc)
         finally:
             app.shutdown()  # dopo un comando async non resta niente da chiudere
     except RemigeError as exc:  # prima che l'applicazione esista: il log non è ancora acceso
@@ -329,23 +329,30 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
 
-def _failed(app: Application, args: list[str], exc: Exception) -> int:
+def _failed(args: list[str], exc: Exception) -> int:
     """Scrive nel log che il comando è fallito; se il log non va sul terminale, dice dove guardare.
 
     Un errore di Remige ha un messaggio che spiega cosa fare: niente traceback. Ogni altro
-    errore (un bug, il database...) ha il traceback, per trovare il punto.
+    errore (un bug, il database...) ha il traceback, per trovare il punto. Se nessun canale
+    scrive la riga (``LOG_CHANNELS=null``, o canali da ``CRITICAL``), il messaggio va sullo
+    standard error: un comando fallito non resta mai senza spiegazione.
     """
-    from .modules.log import REMIGE_LOGGER, describe_error
+    from .modules.log import REMIGE_LOGGER, describe_error, where_errors_go
 
     name = next((arg for arg in args if not arg.startswith("-")), "?")
     trace = not isinstance(exc, RemigeError) and exc
     logging.getLogger(REMIGE_LOGGER).error(
         "Comando %s fallito: %s", name, describe_error(exc), exc_info=trace
     )
+    on_console, files = where_errors_go()
     if logging.getLogger().handlers:  # il tuo logging: Remige non sa dove scrive
         print("Comando fallito: i dettagli sono nel log.", file=sys.stderr)
-    elif log_file := app.config.get("LOG_FILE"):
-        print(f"Comando fallito: i dettagli sono nel log ({log_file}).", file=sys.stderr)
+    elif on_console:
+        pass  # la riga è già sul terminale
+    elif files:
+        print(f"Comando fallito: i dettagli sono nel log ({', '.join(files)}).", file=sys.stderr)
+    else:
+        print(f"Comando fallito: {describe_error(exc)}", file=sys.stderr)
     return 1
 
 

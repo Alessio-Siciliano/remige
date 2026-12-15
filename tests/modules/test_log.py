@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Iterator
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -259,3 +260,206 @@ def test_il_gancio_scrive_critical_con_il_traceback(caplog: pytest.LogCaptureFix
     assert (record.levelname, record.name) == ("CRITICAL", "remige")
     assert record.getMessage() == "Errore non gestito, il programma si ferma: RuntimeError: servizio giù"
     assert record.exc_info is not None and record.exc_info[1] is errore
+
+
+# -- canali ------------------------------------------------------------------------------------
+
+FORMATO = "%(levelname)s %(name)s: %(message)s"
+OGGI = date.today()
+
+
+def oggi(file: Path, giorno: date = OGGI) -> Path:
+    """Il file di ``daily`` per ``giorno``: ``app.log`` → ``app-2026-12-15.log``."""
+    return file.with_name(f"{file.stem}-{giorno.isoformat()}{file.suffix}")
+
+
+def scrivi(app: Application) -> None:
+    app.resolve(logging.Logger).debug("dettaglio")
+    app.resolve(logging.Logger).info("ordine confermato")
+    logging.getLogger("remige.mail").warning("server lento")
+    logging.getLogger("remige.queue").error("job fallito")
+
+
+def test_console_e_daily_con_il_loro_livello(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    file = tmp_path / "logs" / "app.log"  # la cartella non c'è: la crea
+    impostazioni = {
+        "APP_NAME": "negozio",
+        "LOG_LEVEL": "INFO",
+        "LOG_CHANNELS": "console,daily:WARNING",
+        "LOG_FILE": str(file),
+        "LOG_FORMAT": FORMATO,
+    }
+    with senza_configurazione():
+        app = Application(config=Config(impostazioni))
+        scrivi(app)
+    configure_logging(Config({}))  # chiude il file
+
+    assert capsys.readouterr().out == (
+        "INFO negozio: ordine confermato\n"
+        "WARNING remige.mail: server lento\n"
+        "ERROR remige.queue: job fallito\n"
+    )
+    assert oggi(file).read_text() == "WARNING remige.mail: server lento\nERROR remige.queue: job fallito\n"
+    assert not file.exists()  # daily scrive solo nei file con la data
+
+
+def test_il_livello_di_un_canale_puo_essere_piu_basso_di_log_level(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    file = tmp_path / "app.log"
+    impostazioni = {
+        "LOG_LEVEL": "WARNING",
+        "LOG_CHANNELS": " Console , file:debug ",  # spazi e maiuscole non contano
+        "LOG_FILE": str(file),
+        "LOG_FORMAT": FORMATO,
+    }
+    with senza_configurazione():
+        app = Application(config=Config(impostazioni))
+        scrivi(app)
+    configure_logging(Config({}))
+
+    assert app.resolve(logging.Logger).level == logging.DEBUG  # passa quello che serve a file
+    assert capsys.readouterr().out == "WARNING remige.mail: server lento\nERROR remige.queue: job fallito\n"
+    assert file.read_text().splitlines() == [
+        "DEBUG app: dettaglio",
+        "INFO app: ordine confermato",
+        "WARNING remige.mail: server lento",
+        "ERROR remige.queue: job fallito",
+    ]
+
+
+def test_null_spegne_il_log(capsys: pytest.CaptureFixture[str]) -> None:
+    with senza_configurazione():
+        app = Application(config=Config({"LOG_CHANNELS": "null"}))
+        scrivi(app)
+    # niente, nemmeno sullo standard error: senza un'uscita Python stamperebbe gli errori lì
+    assert capsys.readouterr() == ("", "")
+
+
+def test_una_virgola_in_piu_non_fa_danni(capsys: pytest.CaptureFixture[str]) -> None:
+    with senza_configurazione():
+        app = Application(config=Config({"LOG_CHANNELS": "console,,", "LOG_FORMAT": FORMATO}))
+        app.resolve(logging.Logger).info("una volta")
+    assert capsys.readouterr().out == "INFO app: una volta\n"
+
+
+@pytest.mark.parametrize(
+    ("impostazioni", "errore"),
+    [
+        (
+            {"LOG_CHANNELS": "cosole"},
+            "LOG_CHANNELS: canale 'cosole' non valido. Ammessi: console, file, daily, null.",
+        ),
+        ({"LOG_CHANNELS": "console,console:ERROR"}, "LOG_CHANNELS: il canale console compare due volte."),
+        (
+            {"LOG_CHANNELS": "null,console"},
+            "LOG_CHANNELS: null spegne il log, non va insieme ad altri canali.",
+        ),
+        ({"LOG_CHANNELS": "daily"}, "LOG_CHANNELS contiene daily: serve LOG_FILE, il file in cui scrivere"),
+        ({"LOG_CHANNELS": "console,file"}, "LOG_CHANNELS contiene file: serve LOG_FILE"),
+        (
+            {"LOG_CHANNELS": "console,daily:AVVISO", "LOG_FILE": "app.log"},
+            "LOG_CHANNELS: livello 'AVVISO' non valido per daily. "
+            "Ammessi: DEBUG, INFO, WARNING, ERROR, CRITICAL.",
+        ),
+        ({"LOG_CHANNELS": "console:"}, "LOG_CHANNELS: livello '' non valido per console."),
+        ({"LOG_RETENTION_DAYS": "0"}, "LOG_RETENTION_DAYS deve essere almeno 1 (il file di oggi)."),
+        (
+            {"LOG_RETENTION_DAYS": "un mese"},
+            "'LOG_RETENTION_DAYS' deve essere un numero intero, non 'un mese'.",
+        ),
+    ],
+)
+def test_un_canale_sbagliato_ferma_l_avvio(impostazioni: dict[str, str], errore: str) -> None:
+    with pytest.raises(ConfigError, match=re.escape(errore)):
+        Application(config=Config(impostazioni))
+
+
+def test_un_errore_nei_canali_non_lascia_file(tmp_path: Path) -> None:
+    file = tmp_path / "app.log"
+    config = Config({"LOG_CHANNELS": "file,daily:TANTO", "LOG_FILE": str(file)})
+    with pytest.raises(ConfigError):
+        Application(config=config)
+    assert list(tmp_path.iterdir()) == []  # si controlla tutto prima di aprire un file
+
+
+def test_una_cartella_impossibile_ferma_l_avvio(tmp_path: Path) -> None:
+    (tmp_path / "logs").write_text("sono un file, non una cartella")
+    config = Config({"LOG_FILE": str(tmp_path / "logs" / "app.log")})
+    with pytest.raises(ConfigError, match="LOG_FILE: non riesco a creare la cartella '.*logs'"):
+        Application(config=config)
+
+
+def test_daily_senza_righe_non_crea_il_file(tmp_path: Path) -> None:
+    file = tmp_path / "app.log"
+    configure_logging(Config({"LOG_CHANNELS": "daily", "LOG_FILE": str(file)}))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_daily_tace_se_il_logging_e_gia_configurato(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    file = tmp_path / "app.log"
+    app = Application(config=Config({"LOG_CHANNELS": "daily", "LOG_FILE": str(file)}))
+    app.resolve(logging.Logger).warning("va a pytest")
+    assert list(tmp_path.iterdir()) == []
+    assert caplog.messages == ["va a pytest"]
+
+
+def riga(giorno: date, testo: str) -> logging.LogRecord:
+    record = logging.LogRecord("app", logging.INFO, __file__, 1, testo, None, None)
+    record.created = datetime.combine(giorno, datetime.min.time()).timestamp() + 3600
+    return record
+
+
+def test_daily_a_mezzanotte_passa_al_file_del_giorno_dopo(tmp_path: Path) -> None:
+    file = tmp_path / "app.log"
+    domani = OGGI + timedelta(days=1)
+    handler = modules_log._DailyFileHandler(str(file), 14)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    handler.handle(riga(OGGI, "prima di mezzanotte"))
+    handler.handle(riga(domani, "dopo mezzanotte"))
+    handler.handle(riga(OGGI, "in ritardo"))  # un thread lento: non torna al file di ieri
+    handler.close()
+
+    assert oggi(file).read_text() == "prima di mezzanotte\n"
+    assert oggi(file, domani).read_text() == "dopo mezzanotte\nin ritardo\n"
+    assert handler.path == str(oggi(file, domani))
+
+
+def test_daily_cancella_i_file_piu_vecchi_dei_giorni_da_tenere(tmp_path: Path) -> None:
+    file = tmp_path / "app.log"
+    for giorni_fa in range(5):
+        oggi(file, OGGI - timedelta(days=giorni_fa)).write_text("vecchio\n")
+    altri = ["app.log", "app-2026-13-45.log", "altro-2020-01-01.log", "app-2020-01-01.txt"]
+    for nome in altri:
+        (tmp_path / nome).write_text("non è di daily\n")
+
+    handler = modules_log._DailyFileHandler(str(file), 3)  # oggi, ieri e l'altro ieri
+    restano = sorted(f.name for f in tmp_path.iterdir())
+    assert restano == sorted([*altri, *(oggi(file, OGGI - timedelta(days=n)).name for n in range(3))])
+
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    handler.handle(riga(OGGI + timedelta(days=1), "domani"))  # cambia il giorno: un altro va via
+    handler.close()
+    assert not oggi(file, OGGI - timedelta(days=2)).exists()
+    assert oggi(file, OGGI - timedelta(days=1)).exists()
+
+
+@pytest.mark.parametrize(
+    ("impostazioni", "dove"),
+    [
+        ({}, (True, [])),
+        ({"LOG_CHANNELS": "console:CRITICAL"}, (False, [])),
+        ({"LOG_LEVEL": "CRITICAL"}, (False, [])),
+        ({"LOG_CHANNELS": "null"}, (False, [])),
+        ({"LOG_CHANNELS": "file,daily", "LOG_FILE": "LOG"}, (False, ["LOG", "DAILY"])),
+        ({"LOG_CHANNELS": "console:ERROR,file", "LOG_FILE": "LOG"}, (True, ["LOG"])),
+    ],
+)
+def test_dove_finiscono_gli_errori(
+    tmp_path: Path, impostazioni: dict[str, str], dove: tuple[bool, list[str]]
+) -> None:
+    file = str(tmp_path / "app.log")
+    impostazioni = {chiave: valore.replace("LOG", file) for chiave, valore in impostazioni.items()}
+    configure_logging(Config(impostazioni))
+    attesi = [file if f == "LOG" else str(oggi(Path(file))) for f in dove[1]]
+    assert modules_log.where_errors_go() == (dove[0], attesi)

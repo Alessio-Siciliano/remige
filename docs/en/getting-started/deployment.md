@@ -17,7 +17,7 @@ MAIL_HOST=smtp.example.com
 MAIL_USERNAME=noreply@example.com
 MAIL_PASSWORD=...
 MAIL_FROM=Shop <noreply@example.com>
-LOG_LEVEL=WARNING
+LOG_CHANNELS=console,daily:WARNING
 LOG_FILE=/var/log/shop/app.log
 STORAGE_ROOT=/srv/shop/storage
 ```
@@ -28,6 +28,11 @@ Make sure that:
 - `MAIL_DRIVER=smtp`: with `log` emails end up in the log and never leave. After the deploy,
   `remige mail:test you@example.com` tries a real send;
 - `STORAGE_ROOT` is a folder that survives deployments (a volume, not the code folder);
+- the log goes where someone reads it. Here, on a server without containers: to the terminal,
+  and to the day's file (`app-2026-12-15.log`) only from `WARNING` up, with files older than
+  14 days deleted on their own. In a container remove `LOG_CHANNELS` and `LOG_FILE`: the log
+  stays on the terminal, and `docker logs` or `kubectl logs` read it from there (see
+  [Which channel to choose](../digging-deeper/logging.md#which-one-to-choose));
 - PostgreSQL is installed with the extra: `pip install "remige[postgres]"`.
 
 A missing or wrong setting stops startup with a `ConfigError`: the deployment fails right
@@ -182,7 +187,8 @@ YAML for GKE, with `preStop` so no requests are lost during deployments, is in
 - [ ] if you use signing or encryption: a production `APP_KEY`, different from the development one, as a secret (`remige key:generate --show`)
 - [ ] `remige migrate --force` on every deployment, before the restart
 - [ ] `MAIL_DRIVER=smtp`, with STARTTLS or SSL, a `MAIL_FROM` from a domain with SPF, DKIM and DMARC, and a successful `remige mail:test`
-- [ ] `STORAGE_ROOT` and `LOG_FILE` on a disk that survives deployments
+- [ ] `STORAGE_ROOT` on a disk that survives deployments
+- [ ] the log: on the terminal in a container; on a server, `LOG_CHANNELS=console,daily` with `LOG_FILE` on a disk that survives deployments
 - [ ] `DB_POOL=true` with PostgreSQL, and `workers × DB_POOL_MAX` below `max_connections`
 - [ ] `database/exports/` and `storage/` kept out of git
 - [ ] with `QUEUE_DRIVER=database`: `remige queue:work` running, restarted on every deployment

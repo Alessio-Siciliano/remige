@@ -181,8 +181,10 @@ $ remige migrate
 ```
 
 ("Command migrate failed".) A Remige error has a message that says what to do, without a
-traceback; any other error also has the traceback. With `LOG_FILE` the terminal says where to
-look (`Comando fallito: i dettagli sono nel log (storage/logs/app.log).`). The errors that come
+traceback; any other error also has the traceback. If the log goes to a file and not to the
+terminal ([`LOG_CHANNELS`](../digging-deeper/logging.md#where-the-log-goes-the-channels)), the
+terminal says where to look
+(`Comando fallito: i dettagli sono nel log (storage/logs/app-2026-12-15.log).`). The errors that come
 before the application exists, like the one above, stay `Errore: ...` on the standard error.
 All the cases are in [Logging](../digging-deeper/logging.md#errors-nobody-handles).
 

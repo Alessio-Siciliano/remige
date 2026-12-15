@@ -41,7 +41,23 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   `Errore:` nell'output di un comando. Gli errori prima che l'applicazione esista (`remige` fuori
   da un progetto, un `.env` sbagliato) restano `Errore: ...`.
 
+### Aggiunto
+- I canali del log, con `LOG_CHANNELS`: dove va il log, anche in più posti insieme. `console` (il
+  terminale), `file` (sempre `LOG_FILE`), `daily` (un file al giorno, `app-2026-12-15.log`, che
+  cancella da solo quelli più vecchi di `LOG_RETENTION_DAYS` giorni, default 14) e `null` (da
+  nessuna parte). Ogni canale può avere il suo livello minimo dopo i due punti:
+  `LOG_CHANNELS=console,daily:WARNING` mette tutto sul terminale e solo i problemi nel file.
+  `daily` non rinomina mai i file, quindi più processi (server web, worker, scheduler) possono
+  scriverci insieme. Senza `LOG_CHANNELS` non cambia niente: il terminale, oppure `LOG_FILE` se
+  c'è. Un canale sbagliato ferma l'avvio con un `ConfigError`.
+
 ### Cambiato
+- La cartella di `LOG_FILE` si crea da sola se manca (prima l'avvio falliva con un
+  `FileNotFoundError`); se non si può creare, l'avvio si ferma con un `ConfigError` che dice
+  quale cartella.
+- Un comando `remige` che fallisce dice dove guardare secondo i canali: il file di oggi con
+  `daily`, niente se la riga è già sul terminale. Se nessun canale la scrive (`LOG_CHANNELS=null`),
+  il messaggio va sullo standard error: `Comando fallito: ...`.
 - Il worker scrive una riga sola per ogni evento, con il livello giusto: `WARNING` per un job
   fallito che verrà riprovato (`Job SendMail "Fattura": fallito (tentativo 1 di 3, 12 ms),
   riprovo tra 60 s: ...`), `ERROR` con il traceback per uno fallito all'ultimo tentativo o illeggibile.

@@ -140,6 +140,24 @@ Kubernetes, later, would keep them as part of the address.
 `SCHEDULE_TIMEZONE` matters more here than on your computer: the clock of the containers is in
 UTC, and "Monday at 08:00" would be 08:00 in London.
 
+No `LOG_` setting, on purpose. The log goes to the container's terminal, the `console` channel,
+and `docker compose logs` reads it there, later `kubectl logs`: the platform keeps and rotates
+it for you. A log file inside the container would vanish with the container at every deploy.
+With `APP_ENV=production` the level is `INFO`: the events and the problems, without the
+details.
+
+If one day you put it on a server without containers, you want the log on disk too, one file
+per day that doesn't grow forever:
+
+```ini
+LOG_CHANNELS=console,daily:WARNING
+LOG_FILE=/var/log/newsletter/app.log
+LOG_RETENTION_DAYS=30
+```
+
+The terminal as before, and in `/var/log/newsletter/app-2026-12-20.log` only the day's
+problems, kept for a month ([The channels](../digging-deeper/logging.md#where-the-log-goes-the-channels)).
+
 ## Trying it with Docker Compose
 
 Docker Compose starts several containers together, described in one file. Here they are
@@ -584,7 +602,9 @@ What the trial on your computer doesn't check:
   and scheduler has its own pool: with 2 pods × 2 uvicorn processes, plus worker, scheduler and
   commands, the total must stay under the server's `max_connections`
   ([How many database connections?](../getting-started/deployment.md#how-many-database-connections)).
-- [ ] **`LOG_LEVEL=WARNING`**, if the `INFO` lines are too many to read.
+- [ ] **The log**: who looks at it, and where. In Kubernetes it stays on the terminal; if the
+  platform doesn't keep the pods' logs long enough, add a collector (e.g. Loki, or your
+  cloud's), not a file. `LOG_LEVEL=WARNING` if the `INFO` lines are too many to read.
 - [ ] **`HEALTH_TOKEN`** in the Secret, if the monitoring has to see the details of
   `/health/healthz`.
 

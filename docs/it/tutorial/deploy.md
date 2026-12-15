@@ -139,6 +139,24 @@ Kubernetes, più avanti, le terrebbe come parte dell'indirizzo.
 `SCHEDULE_TIMEZONE` qui conta più che sul tuo computer: l'orologio dei container è in UTC, e
 "lunedì alle 08:00" sarebbero le 08:00 di Londra.
 
+Nessuna impostazione `LOG_`, ed è voluto. Il log va sul terminale del container, il canale
+`console`, e lì lo legge `docker compose logs`, più avanti `kubectl logs`: la piattaforma
+lo conserva e lo ruota per te. Un file di log dentro il container sparirebbe con il container
+a ogni deploy. Con `APP_ENV=production` il livello è `INFO`: gli eventi e i problemi, senza i
+dettagli.
+
+Se un giorno la metti su un server senza container, il log lo vuoi anche su disco, un file al
+giorno che non cresce per sempre:
+
+```ini
+LOG_CHANNELS=console,daily:WARNING
+LOG_FILE=/var/log/newsletter/app.log
+LOG_RETENTION_DAYS=30
+```
+
+Terminale come prima, e in `/var/log/newsletter/app-2026-12-20.log` solo i problemi del
+giorno, tenuti un mese ([I canali](../digging-deeper/logging.md#dove-va-il-log-i-canali)).
+
 ## Provarla con Docker Compose
 
 Docker Compose avvia insieme più container, descritti in un file. Qui sono PostgreSQL e i
@@ -577,7 +595,9 @@ Quello che la prova sul tuo computer non controlla:
   e scheduler ha il suo pool: con 2 pod × 2 processi uvicorn, più worker, scheduler e
   comandi, il totale deve restare sotto il `max_connections` del server
   ([Quante connessioni al database?](../getting-started/deployment.md#quante-connessioni-al-database)).
-- [ ] **`LOG_LEVEL=WARNING`**, se le righe `INFO` sono troppe da leggere.
+- [ ] **Il log**: chi lo guarda, e dove. In Kubernetes resta sul terminale; se la piattaforma
+  non conserva i log dei pod abbastanza a lungo, aggiungi un raccoglitore (es. Loki, o quello
+  del tuo cloud), non un file. `LOG_LEVEL=WARNING` se le righe `INFO` sono troppe da leggere.
 - [ ] **`HEALTH_TOKEN`** nel Secret, se il monitoraggio deve vedere i dettagli di
   `/health/healthz`.
 

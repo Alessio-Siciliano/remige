@@ -175,8 +175,9 @@ $ remige migrate
 ```
 
 Un errore di Remige ha un messaggio che dice cosa fare, senza traceback; ogni altro errore ha
-anche il traceback. Con `LOG_FILE` il terminale dice dove guardare
-(`Comando fallito: i dettagli sono nel log (storage/logs/app.log).`). Gli errori che arrivano
+anche il traceback. Se il log va in un file e non sul terminale
+([`LOG_CHANNELS`](../digging-deeper/logging.md#dove-va-il-log-i-canali)), il terminale dice dove
+guardare (`Comando fallito: i dettagli sono nel log (storage/logs/app-2026-12-15.log).`). Gli errori che arrivano
 prima che l'applicazione esista, come quello qui sopra, restano `Errore: ...` sullo standard
 error. Tutti i casi sono in [Log](../digging-deeper/logging.md#errori-che-nessuno-gestisce).
 
