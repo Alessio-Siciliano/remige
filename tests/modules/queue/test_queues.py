@@ -29,6 +29,7 @@ from remige.modules.queue import (
     WorkerOptions,
 )
 
+from ...helpers import righe_del_log
 from .sample import (
     LOG,
     ContaUtenti,
@@ -94,9 +95,8 @@ class Orologio:
         self.ora += secondi
 
 
-def worker(app: Application, orologio: Orologio, righe: list[str] | None = None) -> Worker:
-    out = righe if righe is not None else []
-    return Worker(app, coda(app), output=out.append, clock=orologio, sleeper=orologio.dormi)
+def worker(app: Application, orologio: Orologio) -> Worker:
+    return Worker(app, coda(app), clock=orologio, sleeper=orologio.dormi)
 
 
 # -- configurazione ----------------------------------------------------------------------------
@@ -237,13 +237,20 @@ def test_worker_esegue_i_job_in_ordine_e_per_coda(app: Application) -> None:
         assert coda(app).size(app.resolve(Connection)) == 3
         assert coda(app).size(app.resolve(Connection), "report") == 2
 
-    righe: list[str] = []
-    eseguiti = worker(app, Orologio(), righe).run(
-        WorkerOptions(queues=["report", "default"], stop_when_empty=True)
-    )
+    with righe_del_log("remige.queue") as righe:
+        eseguiti = worker(app, Orologio()).run(
+            WorkerOptions(queues=["report", "default"], stop_when_empty=True)
+        )
     assert eseguiti == 3
     assert LOG == ["utenti: 2", "ciao Bob", "ciao Ada"]  # prima la coda "report"
-    assert sum("fatto" in riga for riga in righe) == 3
+    assert [riga.split(" in 0 ms")[0] for riga in righe] == [
+        "DEBUG Job ContaUtenti: in corso",
+        "DEBUG Job ContaUtenti: fatto",
+        "DEBUG Job Saluta: in corso",
+        "DEBUG Job Saluta: fatto",
+        "DEBUG Job Saluta: in corso",
+        "DEBUG Job Saluta: fatto",
+    ]
     with app.scope():
         assert coda(app).size(app.resolve(Connection)) == 0
 
@@ -277,18 +284,21 @@ def test_job_async_nel_worker(app: Application) -> None:
 def test_tentativi_backoff_e_job_falliti(app: Application) -> None:
     orologio = Orologio()
     app.resolve(Queue).push(Fallisce("rotto"))
-    righe: list[str] = []
-    w = worker(app, orologio, righe)
+    w = worker(app, orologio)
 
-    assert w.run(WorkerOptions(stop_when_empty=True)) == 1  # tentativo 1: torna in coda tra 5 s
-    assert "riprovo tra 5 s" in righe[-1]
-    assert w.run(WorkerOptions(stop_when_empty=True)) == 0
-    orologio.ora += 5
-    assert w.run(WorkerOptions(stop_when_empty=True)) == 1  # tentativo 2: tra 30 s
-    assert "riprovo tra 30 s" in righe[-1]
-    orologio.ora += 30
-    assert w.run(WorkerOptions(stop_when_empty=True)) == 1  # tentativo 3: fallito
-    assert righe[-1].endswith("ms)") and "FALLITO (" in righe[-1]
+    with righe_del_log("remige.queue") as righe:
+        assert w.run(WorkerOptions(stop_when_empty=True)) == 1  # tentativo 1: torna in coda tra 5 s
+        assert w.run(WorkerOptions(stop_when_empty=True)) == 0
+        orologio.ora += 5
+        assert w.run(WorkerOptions(stop_when_empty=True)) == 1  # tentativo 2: tra 30 s
+        orologio.ora += 30
+        assert w.run(WorkerOptions(stop_when_empty=True)) == 1  # tentativo 3: fallito
+    problemi = [riga for riga in righe if not riga.startswith("DEBUG")]
+    assert problemi == [
+        "WARNING Job Fallisce: fallito (tentativo 1 di 3, 0 ms), riprovo tra 5 s: rotto",
+        "WARNING Job Fallisce: fallito (tentativo 2 di 3, 0 ms), riprovo tra 30 s: rotto",
+        "ERROR Job Fallisce: fallito definitivamente (tentativo 3 di 3, 0 ms): rotto",
+    ]
     assert LOG == ["fallito: rotto"]
 
     with app.scope():
@@ -303,9 +313,12 @@ def test_tentativi_backoff_e_job_falliti(app: Application) -> None:
 
 def test_should_retry_false_fallisce_subito(app: Application) -> None:
     app.resolve(Queue).push(DatoSbagliato("x"))
-    righe: list[str] = []
-    assert worker(app, Orologio(), righe).run(WorkerOptions(stop_when_empty=True)) == 1
-    assert "FALLITO (" in righe[-1] and "riprovo" not in righe[-1]  # al primo di 3 tentativi
+    with righe_del_log("remige.queue") as righe:
+        assert worker(app, Orologio()).run(WorkerOptions(stop_when_empty=True)) == 1
+    # al primo di 3 tentativi, senza riprovare
+    assert righe[-1] == (
+        "ERROR Job DatoSbagliato: fallito definitivamente (tentativo 1 di 3, 0 ms): valore non valido: x"
+    )
     assert LOG == ["fallito subito: valore non valido: x"]
     with app.scope():
         assert len(coda(app).failed(app.resolve(Connection))) == 1
@@ -316,7 +329,7 @@ def test_failed_async_e_failed_che_fallisce(app: Application, caplog: pytest.Log
     app.resolve(Queue).push(FailedRotto())
     assert worker(app, Orologio()).run(WorkerOptions(stop_when_empty=True)) == 2
     assert LOG == ["fallito async: async rotto"]
-    assert "Errore in FailedRotto.failed()" in caplog.text
+    assert "Job FailedRotto: errore in failed()" in caplog.text
 
 
 def test_job_illeggibile_va_tra_i_falliti(app: Application) -> None:
@@ -331,9 +344,12 @@ def test_job_illeggibile_va_tra_i_falliti(app: Application) -> None:
                 {"queue": "default", "payload": payload, "attempts": 0, "available_at": 0, "created_at": 0}
             )
         db.commit()
-    righe: list[str] = []
-    assert worker(app, Orologio(), righe).run(WorkerOptions(stop_when_empty=True)) == 2
-    assert all("ILLEGGIBILE" in riga for riga in righe)
+    with righe_del_log("remige.queue") as righe:
+        assert worker(app, Orologio()).run(WorkerOptions(stop_when_empty=True)) == 2
+    assert [riga.split(": ")[:2] for riga in righe] == [
+        ["ERROR Job #1", "illeggibile"],
+        ["ERROR Job #2", "illeggibile"],
+    ]
     with app.scope():
         falliti = coda(app).failed(app.resolve(Connection))
     assert [job.name for job in falliti] == ["?", "Indirizzo"]

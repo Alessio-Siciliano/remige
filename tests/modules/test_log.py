@@ -65,11 +65,11 @@ def test_senza_log_provider_l_email_si_vede(capsys: pytest.CaptureFixture[str]) 
 def test_anche_le_righe_di_remige_hanno_livello_e_nome(capsys: pytest.CaptureFixture[str]) -> None:
     with senza_configurazione():
         Application(config=Config({"LOG_FORMAT": "%(levelname)s %(name)s: %(message)s"}))
-        logging.getLogger("remige.queue").warning("Job SendMail fallito (tentativo 1): timeout")
+        logging.getLogger("remige.queue").warning("Job SendMail: fallito, riprovo tra 60 s: timeout")
         logging.getLogger("remige.mail").info("Email salvata in storage/mail/1.eml")
 
     assert capsys.readouterr() == (
-        "WARNING remige.queue: Job SendMail fallito (tentativo 1): timeout\n"
+        "WARNING remige.queue: Job SendMail: fallito, riprovo tra 60 s: timeout\n"
         "INFO remige.mail: Email salvata in storage/mail/1.eml\n",
         "",
     )

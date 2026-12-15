@@ -52,7 +52,7 @@ def test_worker_e_job_falliti(app: Application) -> None:
     events.listen(UtenteRegistrato, InCoda)
     events.dispatch(UtenteRegistrato(1, "ada@example.com"))
 
-    worker = Worker(app, queue, output=lambda riga: None)
+    worker = Worker(app, queue)
     assert worker.run(WorkerOptions(queues=["mail", "default"], stop_when_empty=True)) == 3
     assert LOG == ["in coda ada@example.com", "ciao Ada"]
     with app.scope():
@@ -72,7 +72,7 @@ def test_due_worker_non_prendono_mai_lo_stesso_job(app: Application) -> None:
     contati: list[int] = []
 
     def lavora() -> None:
-        worker = Worker(app, queue, output=lambda riga: None)
+        worker = Worker(app, queue)
         contati.append(worker.run(WorkerOptions(stop_when_empty=True)))
 
     threads = [threading.Thread(target=lavora) for _ in range(2)]

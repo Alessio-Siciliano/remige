@@ -98,17 +98,19 @@ Subscribe with the `curl` of chapter 4. The API answers at once, and the email a
 **worker's** terminal, no longer in the API's:
 
 ```text
-Worker avviato sulle code: default. Ctrl+C per fermarlo.
-2026-12-14 13:26:48  SendMail "Confirm your subscription"     in corso
+2026-12-14 13:26:40,012 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.
+2026-12-14 13:26:48,293 DEBUG    remige.queue: Job SendMail "Confirm your subscription": in corso
 2026-12-14 13:26:48,301 INFO     Newsletter: Email (non inviata, MAIL_DRIVER=log)
   Da:         Newsletter <newsletter@example.com>
   A:          ada@example.com
   Oggetto:    Confirm your subscription
   ...
-2026-12-14 13:26:48  SendMail "Confirm your subscription"     fatto (8 ms)
+2026-12-14 13:26:48,301 DEBUG    remige.queue: Job SendMail "Confirm your subscription": fatto in 8 ms
 ```
 
-("Worker avviato" means "Worker started", "in corso" "running", "fatto" "done".)
+("Worker avviato" means "Worker started", "in corso" "running", "fatto" "done".) The
+`DEBUG` lines, one when the job starts and one when it's done, appear on your computer; in
+production the log starts from `INFO`, and only the email and the problems remain.
 
 Try stopping the worker with `Ctrl+C` and subscribing again: the API still answers, and the
 email waits in `jobs`. When you start the worker again, it leaves.

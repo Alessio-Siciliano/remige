@@ -155,20 +155,25 @@ $ remige migrate                           # 2. crea le tabelle
 Eseguita: 2026_12_11_172901_create_jobs_table
 $ echo "QUEUE_DRIVER=database" >> .env     # 3. accende la coda vera
 $ remige queue:work                        # 4. avvia il worker (e lo lascia acceso)
-Worker avviato sulle code: default. Ctrl+C per fermarlo.
+2026-12-11 17:29:01,204 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.
 ```
 
 Da qui in poi `push` scrive una riga in `jobs` e torna. Il worker, in un altro terminale (o in
-un altro container), esegue i job e scrive una riga per ciascuno:
+un altro container), esegue i job e li scrive nel log, nel logger `remige.queue`:
 
 ```text
-2026-12-11 17:29:11  MandaFattura                             in corso
-2026-12-11 17:29:11  MandaFattura                             fatto (16 ms)
-2026-12-11 17:29:11  MandaFattura                             in corso
-2026-12-11 17:29:11  MandaFattura                             FALLITO, riprovo tra 30 s (0 ms)
-2026-12-11 17:29:11  MandaMailDiBenvenuto (UtenteRegistrato)  in corso
-2026-12-11 17:29:11  MandaMailDiBenvenuto (UtenteRegistrato)  fatto (9 ms)
+2026-12-11 17:29:11,018 DEBUG    remige.queue: Job MandaFattura: in corso
+2026-12-11 17:29:11,034 DEBUG    remige.queue: Job MandaFattura: fatto in 16 ms
+2026-12-11 17:29:11,035 DEBUG    remige.queue: Job MandaFattura: in corso
+2026-12-11 17:29:11,035 WARNING  remige.queue: Job MandaFattura: fallito (tentativo 1 di 3, 0 ms), riprovo tra 30 s: SMTP timeout
+2026-12-11 17:29:11,036 DEBUG    remige.queue: Job MandaMailDiBenvenuto (UtenteRegistrato): in corso
+2026-12-11 17:29:11,045 DEBUG    remige.queue: Job MandaMailDiBenvenuto (UtenteRegistrato): fatto in 9 ms
 ```
+
+Ogni job è una riga `DEBUG` quando parte e quando è fatto, un `WARNING` se fallisce e verrà
+riprovato, un `ERROR` se fallisce all'ultimo tentativo, con il traceback. In produzione il
+livello è `INFO` ([Log](logging.md#impostazioni)): vedi l'avvio, l'arresto e i problemi, non
+ogni job fatto.
 
 Il tuo codice non cambia tra `sync` e `database`: cambia solo l'impostazione.
 
@@ -373,8 +378,8 @@ systemd) il worker **finisce il job in corso**, poi esce:
 
 ```text
 ^C
-Arresto richiesto: finisco il job in corso.
-Worker fermato: 12 job eseguiti.
+2026-12-11 18:02:40,512 INFO     remige.queue: Arresto richiesto: finisco il job in corso.
+2026-12-11 18:02:40,530 INFO     remige.queue: Worker fermato: 12 job eseguiti.
 ```
 
 **Più worker.** Per fare più lavoro insieme, avvia più worker (più processi, o più repliche).

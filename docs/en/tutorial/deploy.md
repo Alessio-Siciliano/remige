@@ -239,9 +239,8 @@ $ curl -X POST http://localhost:8000/subscribers \
     -H 'content-type: application/json' -d '{"email": "ada@example.com"}'
 {"message":"Check your inbox to confirm the subscription."}
 $ docker compose logs worker
-worker-1  | Controlli di salute su :8081 (/livez, /readyz, /healthz).
-worker-1  | Worker avviato sulle code: default. Ctrl+C per fermarlo.
-worker-1  | 2026-12-14 13:59:27  SendMail "Confirm your subscription"     in corso
+worker-1  | 2026-12-14 13:59:20,114 INFO     remige.health: Controlli di salute su :8081 (/livez, /readyz, /healthz).
+worker-1  | 2026-12-14 13:59:20,115 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.
 worker-1  | 2026-12-14 13:59:27,340 INFO     Newsletter: Email (non inviata, MAIL_DRIVER=log)
 worker-1  |   Da:         Newsletter <newsletter@example.com>
 worker-1  |   A:          ada@example.com
@@ -249,7 +248,6 @@ worker-1  |   Oggetto:    Confirm your subscription
 ...
 worker-1  | http://localhost:8000/subscribers/confirm?token=eyJpZCI6MX0.1797861565.JnRkX1hK94DsEge58gw2UDV5Iup-c40m_nJ5pEdh_l8
 ...
-worker-1  | 2026-12-14 13:59:27  SendMail "Confirm your subscription"     fatto (5 ms)
 ```
 
 The API answered, the worker sent the email: two containers, one database. Open the link and
@@ -292,8 +290,8 @@ volume shared by web, worker and scheduler, and it survives `docker compose down
 ```text
 $ docker compose stop
 $ docker compose logs worker scheduler --tail 2
-worker-1     | Arresto richiesto: finisco il job in corso.
-worker-1     | Worker fermato: 1 job eseguito.
+worker-1     | 2026-12-14 14:05:02,410 INFO     remige.queue: Arresto richiesto: finisco il job in corso.
+worker-1     | 2026-12-14 14:05:02,415 INFO     remige.queue: Worker fermato: 1 job eseguito.
 scheduler-1  | Arresto richiesto: aspetto le attività in corso.
 scheduler-1  | Scheduler fermato.
 ```
