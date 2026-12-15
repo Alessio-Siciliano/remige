@@ -87,9 +87,15 @@ app.instance(logging.Logger, logging.getLogger("shop.orders"))
 They apply to the application logger and to Remige's. A wrong `LOG_LEVEL` stops startup:
 `LOG_LEVEL 'VERBOSE' non valido. Ammessi: DEBUG, INFO, WARNING, ERROR, CRITICAL.`
 
-Without `LOG_LEVEL` the level follows `APP_ENV`: on your computer (`APP_ENV=local`, the default)
-it's `DEBUG`, so you see everything; with `APP_ENV=production` it's `INFO`, so the details stay
-out. If you set `LOG_LEVEL`, it always wins.
+Without `LOG_LEVEL` the level follows `APP_ENV`; if you set `LOG_LEVEL`, it always wins:
+
+| In `.env` | Level | What you see |
+|---|---|---|
+| no `LOG_LEVEL`, `APP_ENV=local`, `APP_ENV=testing` or no `APP_ENV` | `DEBUG` | everything, details included |
+| no `LOG_LEVEL`, `APP_ENV=production` | `INFO` | the events and the problems, without the details |
+| `LOG_LEVEL=WARNING` (any `APP_ENV`) | `WARNING` | what `LOG_LEVEL` says |
+
+Every `APP_ENV` other than `production` counts as development.
 
 === "Development, fewer lines"
 
