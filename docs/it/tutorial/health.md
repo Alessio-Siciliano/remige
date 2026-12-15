@@ -103,9 +103,10 @@ Già iscritti: 0
 Riga 4, non è un'email: 'not-an-email'
 ```
 
-Quanto finisce nel log lo decide `LOG_LEVEL`, in `.env`: `INFO` (il default) scrive tutto
-quello che c'è sopra, `WARNING` solo i problemi. Una scelta comune è `INFO` mentre sviluppi e
-`WARNING` in produzione, dove le righe sono tante e qualcuno le deve leggere. Vedi
+Quanto finisce nel log lo decide `LOG_LEVEL`, in `.env`. Senza, il livello segue `APP_ENV`:
+`DEBUG` sul tuo computer, così vedi tutto, e `INFO` con `APP_ENV=production`. Tutti e due
+scrivono quello che c'è sopra; `WARNING` scrive solo i problemi, una scelta comune in
+produzione, dove le righe sono tante e qualcuno le deve leggere. Vedi
 [Log](../digging-deeper/logging.md) per il formato e `LOG_FILE`.
 
 ## Accendere i controlli di salute

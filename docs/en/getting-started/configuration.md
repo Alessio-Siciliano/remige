@@ -221,7 +221,7 @@ They apply only with `CacheProvider` among the providers. See
 | Setting | Default | What it does |
 |---|---|---|
 | `LOG_NAME` | `APP_NAME`, or `app` | the logger name |
-| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
+| `LOG_LEVEL` | `DEBUG`; `INFO` with `APP_ENV=production` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
 | `LOG_FILE` | none | the file; without it, logs go to standard output |
 | `LOG_FORMAT` | `%(asctime)s %(levelname)-8s %(name)s: %(message)s` | the `logging` format |
 
@@ -311,7 +311,7 @@ STORAGE_ROOT=storage
 CACHE_DRIVER=memory
 # CACHE_TTL=300
 
-LOG_LEVEL=INFO
+# LOG_LEVEL=INFO   # default: DEBUG, INFO with APP_ENV=production
 # LOG_FILE=storage/logs/app.log
 
 # Queue: "sync" in development, "database" + remige queue:work in production

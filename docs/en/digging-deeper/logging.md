@@ -80,17 +80,21 @@ app.instance(logging.Logger, logging.getLogger("shop.orders"))
 | Setting | Default | What it does |
 |---|---|---|
 | `LOG_NAME` | `APP_NAME`, or `app` | the name of the application logger |
-| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
+| `LOG_LEVEL` | `DEBUG`; `INFO` with `APP_ENV=production` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
 | `LOG_FILE` | none | the file; without it, writes to standard output |
 | `LOG_FORMAT` | `%(asctime)s %(levelname)-8s %(name)s: %(message)s` | the [`logging` format](https://docs.python.org/3/library/logging.html#logrecord-attributes) |
 
 They apply to the application logger and to Remige's. A wrong `LOG_LEVEL` stops startup:
 `LOG_LEVEL 'VERBOSE' non valido. Ammessi: DEBUG, INFO, WARNING, ERROR, CRITICAL.`
 
-=== "Development"
+Without `LOG_LEVEL` the level follows `APP_ENV`: on your computer (`APP_ENV=local`, the default)
+it's `DEBUG`, so you see everything; with `APP_ENV=production` it's `INFO`, so the details stay
+out. If you set `LOG_LEVEL`, it always wins.
+
+=== "Development, fewer lines"
 
     ```ini title=".env"
-    LOG_LEVEL=DEBUG
+    LOG_LEVEL=INFO
     ```
 
 === "Production"
