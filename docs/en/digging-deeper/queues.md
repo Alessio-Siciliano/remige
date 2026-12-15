@@ -156,20 +156,25 @@ $ remige migrate                           # 2. creates the tables
 Eseguita: 2026_12_11_172901_create_jobs_table
 $ echo "QUEUE_DRIVER=database" >> .env     # 3. turns on the real queue
 $ remige queue:work                        # 4. starts the worker (and leaves it running)
-Worker avviato sulle code: default. Ctrl+C per fermarlo.
+2026-12-11 17:29:01,204 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.
 ```
 
 From now on `push` writes a row in `jobs` and returns. The worker, in another terminal (or
-another container), runs the jobs and writes a line for each:
+another container), runs the jobs and writes them in the log, in the `remige.queue` logger:
 
 ```text
-2026-12-11 17:29:11  SendInvoice                              in corso
-2026-12-11 17:29:11  SendInvoice                              fatto (16 ms)
-2026-12-11 17:29:11  SendInvoice                              in corso
-2026-12-11 17:29:11  SendInvoice                              FALLITO, riprovo tra 30 s (0 ms)
-2026-12-11 17:29:11  SendWelcomeEmail (UserRegistered)        in corso
-2026-12-11 17:29:11  SendWelcomeEmail (UserRegistered)        fatto (9 ms)
+2026-12-11 17:29:11,018 DEBUG    remige.queue: SendInvoice in corso
+2026-12-11 17:29:11,034 DEBUG    remige.queue: SendInvoice fatto (16 ms)
+2026-12-11 17:29:11,035 DEBUG    remige.queue: SendInvoice in corso
+2026-12-11 17:29:11,035 WARNING  remige.queue: SendInvoice fallito (tentativo 1 di 3, 0 ms), riprovo tra 30 s: SMTP timeout
+2026-12-11 17:29:11,036 DEBUG    remige.queue: SendWelcomeEmail (UserRegistered) in corso
+2026-12-11 17:29:11,045 DEBUG    remige.queue: SendWelcomeEmail (UserRegistered) fatto (9 ms)
 ```
+
+Each job is a `DEBUG` line when it starts and when it's done, a `WARNING` if it fails and will
+be retried, an `ERROR` if it fails at the last attempt, with the traceback. In production the
+level is `INFO` ([Logging](logging.md#settings)): you see the start, the stop and the problems,
+not every job done.
 
 Your code doesn't change between `sync` and `database`: only the setting does.
 
@@ -374,8 +379,8 @@ send) the worker **finishes the job in progress**, then exits:
 
 ```text
 ^C
-Arresto richiesto: finisco il job in corso.
-Worker fermato: 12 job eseguiti.
+2026-12-11 18:02:40,512 INFO     remige.queue: Arresto richiesto: finisco il job in corso.
+2026-12-11 18:02:40,530 INFO     remige.queue: Worker fermato: 12 job eseguiti.
 ```
 
 **More workers.** To do more work at the same time, start more workers (more processes, or

@@ -17,8 +17,18 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   configuri tu il `logging` di Python, le righe arrivano alla tua configurazione invece che
   all'uscita di Remige. Nei test `caplog` le vede senza sostituire il logger.
 - Un `LOG_LEVEL` sbagliato ferma l'avvio anche senza `LogProvider`.
+- `remige queue:work` scrive le sue righe nel log (logger `remige.queue`) invece che con
+  `print`: hanno data e livello, e seguono `LOG_LEVEL`. Un job in corso e fatto è `DEBUG`, quindi
+  in produzione (`INFO`) non compare più: restano l'avvio, l'arresto e i problemi
+  (`LOG_LEVEL=DEBUG` per vedere tutto). `Worker(output=...)` non esiste più: le righe si leggono
+  dal log, nei test con `caplog`.
 
 ### Cambiato
+- Il worker scrive una riga sola per ogni evento, con il livello giusto: `WARNING` per un job
+  fallito che verrà riprovato (`SendMail "Fattura" fallito (tentativo 1 di 3, 12 ms), riprovo
+  tra 60 s: ...`), `ERROR` con il traceback per uno fallito all'ultimo tentativo o illeggibile.
+  Prima un job fallito dava due righe, una stampata e una nel log. Anche l'avviso dei controlli
+  di salute (`--health-port`) e quello dell'arresto con `Ctrl+C` sono righe di log.
 - Il log è sempre acceso: `logging.Logger` si può chiedere nel costruttore senza attivare
   niente, e `LogProvider` non serve più. I progetti che lo elencano continuano a funzionare.
 

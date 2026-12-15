@@ -27,6 +27,8 @@ from remige.modules.queue import commands as queue_commands
 from remige.modules.schedule import Schedule, Scheduler, ScheduleWorker
 from remige.modules.schedule import commands as schedule_commands
 
+from ...helpers import righe_del_log
+
 
 def va() -> Result:
     return Result.ok("risponde")
@@ -144,7 +146,7 @@ def test_queue_work_con_health_port(
     visto: dict[str, int] = {}
 
     def gira(worker: Worker, options: Any) -> int:
-        porta = int(capsys.readouterr().out.split("Controlli di salute su :")[1].split(" ")[0])
+        porta = int(righe[-1].split("Controlli di salute su :")[1].split(" ")[0])
         visto["livez"], visto["readyz"] = chiedi(porta, "/livez"), chiedi(porta, "/readyz")
         segnali[0][1](signal.SIGTERM, None)  # arriva SIGTERM: si ferma, e non è più pronto
         visto["dopo"] = chiedi(porta, "/readyz")
@@ -152,7 +154,9 @@ def test_queue_work_con_health_port(
 
     monkeypatch.setattr(Worker, "run", gira)
     porta_libera = 0
-    assert app.console.run(["queue:work", "--health-port", str(porta_libera)]) == 0
+    with righe_del_log("remige.health") as righe:
+        assert app.console.run(["queue:work", "--health-port", str(porta_libera)]) == 0
+    assert righe[0].startswith("INFO Controlli di salute su :")
     assert visto == {"livez": 200, "readyz": 200, "dopo": 503}
     assert app.resolve(Health).draining
 
@@ -199,14 +203,15 @@ def test_schedule_work_con_health_port(
     visto: list[int] = []
 
     def gira(worker: ScheduleWorker, max_minutes: int | None = None) -> int:
-        porta = int(capsys.readouterr().out.split("Controlli di salute su :")[1].split(" ")[0])
+        porta = int(righe[-1].split("Controlli di salute su :")[1].split(" ")[0])
         visto.append(chiedi(porta, "/livez"))
         segnali[0][1](signal.SIGTERM, None)
         visto.append(chiedi(porta, "/readyz"))
         return 0
 
     monkeypatch.setattr(ScheduleWorker, "run", gira)
-    assert app.console.run(["schedule:work", "--health-port", "0"]) == 0
+    with righe_del_log("remige.health") as righe:
+        assert app.console.run(["schedule:work", "--health-port", "0"]) == 0
     assert visto == [200, 503]
     assert capsys.readouterr().out.endswith("Scheduler fermato.\n")
 

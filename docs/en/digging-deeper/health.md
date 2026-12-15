@@ -491,8 +491,8 @@ paths:
 
 ```text
 $ remige queue:work --health-port 8081
-Controlli di salute su :8081 (/livez, /readyz, /healthz).
-Worker avviato sulle code: default. Ctrl+C per fermarlo.
+2026-12-14 10:00:00,101 INFO     remige.health: Controlli di salute su :8081 (/livez, /readyz, /healthz).
+2026-12-14 10:00:00,102 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.
 ```
 
 For a worker, though, "being alive" means something precise: **its loop is still running**.

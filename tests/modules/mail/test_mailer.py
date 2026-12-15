@@ -47,6 +47,7 @@ from remige.modules.queue.payload import dumps, loads
 from remige.modules.queue.queues import DatabaseQueue
 from remige.modules.storage import Storage
 
+from ...helpers import righe_del_log
 from .smtp_server import FakeSmtpServer
 
 PDF = b"%PDF-1.7"
@@ -429,11 +430,12 @@ def app_coda(tmp_path: Path) -> Application:
 
 
 def lavora(app: Application, adesso: list[float]) -> list[str]:
-    righe: list[str] = []
+    """Fa girare il worker sulla coda "mail"; restituisce le sue righe di log."""
     queue = app.resolve(Queue)
     assert isinstance(queue, DatabaseQueue)
-    worker = Worker(app, queue, output=righe.append, clock=lambda: adesso[0], sleeper=lambda s: None)
-    worker.run(WorkerOptions(stop_when_empty=True, queues=("mail",)))
+    worker = Worker(app, queue, clock=lambda: adesso[0], sleeper=lambda s: None)
+    with righe_del_log("remige.queue") as righe:
+        worker.run(WorkerOptions(stop_when_empty=True, queues=("mail",)))
     return righe
 
 
@@ -443,10 +445,11 @@ def test_queue_nel_database_riprova_gli_errori_temporanei(app_coda: Application)
     app_coda.resolve(Mailer).queue(email(subject="Fattura"), delay=0)
     adesso = [time.time()]
     righe = lavora(app_coda, adesso)
-    assert 'SendMail "Fattura"' in righe[-1] and "riprovo tra 60 s" in righe[-1]
+    assert righe[-1].startswith('WARNING SendMail "Fattura" fallito (tentativo 1 di 3')
+    assert righe[-1].endswith("riprovo tra 60 s: server giù")
     adesso[0] += 60
     righe = lavora(app_coda, adesso)
-    assert "fatto" in righe[-1]
+    assert righe[-1].startswith('DEBUG SendMail "Fattura" fatto')
     assert [m.subject for m in trasporto.inviate] == ["Fattura"]
 
 
@@ -461,7 +464,7 @@ def test_queue_nel_database_non_riprova_gli_errori_definitivi(
     app_coda.instance(Mailer, Mailer(trasporto, sender="noreply@negozio.it", queue="mail", app=app_coda))
     app_coda.resolve(Mailer).queue(email(subject="Fattura"))
     righe = lavora(app_coda, [time.time()])
-    assert "FALLITO (" in righe[-1] and "riprovo" not in righe[-1]
+    assert righe[-1].startswith('ERROR SendMail "Fattura" fallito definitivamente (tentativo 1 di 3')
     assert trasporto.inviate == []
 
 

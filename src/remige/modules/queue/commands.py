@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import re
 import signal
 import time
@@ -18,7 +19,7 @@ from ...console import Command
 from .._generate import make_class_file
 from ..database.migrations import MigrationCreator
 from .queues import DatabaseQueue, Queue
-from .worker import Worker, WorkerOptions
+from .worker import Worker, WorkerOptions, logger
 
 STUBS = Path(__file__).parent / "stubs"
 
@@ -79,10 +80,10 @@ class QueueWorkCommand(_DatabaseQueueCommand):
         )
         worker = Worker(self.app, queue)
         with health_server(self.app, args.health_port, worker.alive, worker.stop) as stop:
-            _on_stop_signals(stop)
-            print(f"Worker avviato sulle code: {', '.join(names)}. Ctrl+C per fermarlo.")
+            _on_stop_signals(stop, say=logger.info)
+            logger.info("Worker avviato sulle code: %s. Ctrl+C per fermarlo.", ", ".join(names))
             processed = worker.run(options)
-        print(f"Worker fermato: {processed} job " + ("eseguito." if processed == 1 else "eseguiti."))
+        logger.info("Worker fermato: %s job %s.", processed, "eseguito" if processed == 1 else "eseguiti")
         return 0
 
 
@@ -111,7 +112,9 @@ def health_server(
     from ..health import start_health_server
 
     server = start_health_server(app, port, alive)
-    print(f"Controlli di salute su :{server.port} (/livez, /readyz, /healthz).")
+    logging.getLogger("remige.health").info(
+        "Controlli di salute su :%s (/livez, /readyz, /healthz).", server.port
+    )
 
     def stopping() -> None:
         server.endpoints.health.drain()
@@ -123,11 +126,18 @@ def health_server(
         server.stop()
 
 
-def _on_stop_signals(stop: Any, message: str = "Arresto richiesto: finisco il job in corso.") -> None:
-    """SIGTERM (Docker, Kubernetes, systemd) e SIGINT (Ctrl+C): finisce il lavoro in corso ed esce."""
+def _on_stop_signals(
+    stop: Any,
+    message: str = "Arresto richiesto: finisco il job in corso.",
+    say: Callable[[str], None] = print,
+) -> None:
+    """SIGTERM (Docker, Kubernetes, systemd) e SIGINT (Ctrl+C): finisce il lavoro in corso ed esce.
+
+    ``say`` scrive ``message``: il worker lo passa al suo logger.
+    """
 
     def handler(signum: int, frame: FrameType | None) -> None:
-        print(message)
+        say(message)
         stop()
 
     for name in ("SIGTERM", "SIGINT"):

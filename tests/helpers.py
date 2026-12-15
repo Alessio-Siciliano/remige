@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import itertools
+import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 
 class FakeResource:
@@ -55,3 +58,26 @@ class ChiusuraRotta:
 
     def close(self) -> None:
         raise RuntimeError("chiusura fallita")
+
+
+@contextmanager
+def righe_del_log(nome: str) -> Iterator[list[str]]:
+    """Le righe scritte nel logger ``nome`` durante il blocco, come ``"LIVELLO messaggio"``.
+
+    Prende anche le righe ``DEBUG``, qualunque sia il livello configurato.
+    """
+    righe: list[str] = []
+
+    class Raccogli(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            righe.append(f"{record.levelname} {record.getMessage()}")
+
+    logger = logging.getLogger(nome)
+    gestore, livello = Raccogli(), logger.level
+    logger.addHandler(gestore)
+    logger.setLevel(logging.DEBUG)
+    try:
+        yield righe
+    finally:
+        logger.removeHandler(gestore)
+        logger.setLevel(livello)

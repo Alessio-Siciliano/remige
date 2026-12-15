@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import logging
 import signal
 from collections.abc import Iterator
 from pathlib import Path
@@ -14,6 +15,7 @@ from remige import Application, Config, DatabaseProvider, EventsProvider, QueueP
 from remige.modules.queue import Queue
 from remige.modules.queue.commands import _on_stop_signals
 
+from ...helpers import righe_del_log
 from .sample import LOG, FailedRotto, InCoda, MandaMail, Saluta, ScriviStatistica, UtenteRegistrato
 
 
@@ -168,17 +170,19 @@ def test_queue_work(app: Application, capsys: pytest.CaptureFixture[str], _nient
     queue = app.resolve(Queue)
     queue.push(Saluta("Ada"))
     queue.push(Saluta("Bob"), queue="alta")
-    code, out = esegui(app, capsys, "queue:work", "--queue", "alta,default", "--stop-when-empty")
+    with righe_del_log("remige.queue") as righe:
+        code, _ = esegui(app, capsys, "queue:work", "--queue", "alta,default", "--stop-when-empty")
     assert code == 0
     assert LOG == ["ciao Bob", "ciao Ada"]
-    assert "Worker avviato sulle code: alta, default." in out
-    assert "Worker fermato: 2 job eseguiti." in out
+    assert righe[0] == "INFO Worker avviato sulle code: alta, default. Ctrl+C per fermarlo."
+    assert righe[-1] == "INFO Worker fermato: 2 job eseguiti."
     assert [numero for numero, _ in _niente_segnali] == [signal.SIGTERM, signal.SIGINT]
 
     queue.push(Saluta("Eva"))
     queue.push(Saluta("Ivo"))
-    code, out = esegui(app, capsys, "queue:work", "--once")
-    assert LOG[-1] == "ciao Eva" and "1 job eseguito." in out
+    with righe_del_log("remige.queue") as righe:
+        code, _ = esegui(app, capsys, "queue:work", "--once")
+    assert LOG[-1] == "ciao Eva" and righe[-1] == "INFO Worker fermato: 1 job eseguito."
     code, out = esegui(app, capsys, "queue:work", "--max-jobs", "5", "--max-time", "0.01", "--sleep", "0.02")
     assert LOG[-1] == "ciao Ivo"
 
@@ -190,6 +194,16 @@ def test_segnali(capsys: pytest.CaptureFixture[str], _niente_segnali: list[Any])
     gestore(signal.SIGTERM, None)
     assert fermato == [True]
     assert "finisco il job in corso" in capsys.readouterr().out
+
+
+def test_il_worker_scrive_l_arresto_nel_log(_niente_segnali: list[Any]) -> None:
+    fermato: list[bool] = []
+    _on_stop_signals(lambda: fermato.append(True), say=logging.getLogger("remige.queue").info)
+    _, gestore = _niente_segnali[0]
+    with righe_del_log("remige.queue") as righe:
+        gestore(signal.SIGINT, None)
+    assert fermato == [True]
+    assert righe == ["INFO Arresto richiesto: finisco il job in corso."]
 
 
 def test_segnali_fuori_dal_thread_principale(monkeypatch: pytest.MonkeyPatch) -> None:

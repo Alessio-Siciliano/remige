@@ -46,19 +46,21 @@ class Worker:
       riprovare, o illeggibile: passa in ``failed_jobs`` e il worker chiama ``job.failed(errore)``.
 
     Un errore in un job non ferma il worker: viene scritto nel log e si passa al prossimo.
+
+    Ogni evento è una riga del logger ``remige.queue``: ``DEBUG`` per un job in corso e fatto,
+    ``WARNING`` per un job fallito che verrà riprovato, ``ERROR`` per uno fallito all'ultimo
+    tentativo o illeggibile.
     """
 
     def __init__(
         self,
         app: Application,
         queue: DatabaseQueue,
-        output: Callable[[str], None] = print,
         clock: Callable[[], float] = time.time,
         sleeper: Callable[[float], None] = time.sleep,
     ) -> None:
         self.app = app
         self.queue = queue
-        self.output = output
         self.clock = clock
         self.sleeper = sleeper
         self._stop = False
@@ -108,31 +110,28 @@ class Worker:
             if not isinstance(job, Job):
                 raise PayloadError("il testo in coda non è un Job.")
         except Exception as exc:  # noqa: BLE001 - illeggibile: inutile riprovarlo
-            self._line(f"job #{reserved.id}", "ILLEGGIBILE")
             logger.error("Job #%s illeggibile: %s", reserved.id, exc)
             self.queue.fail(db, reserved, _describe(exc), int(self.clock()))
             return False
 
         name = job.description()
         start = self.clock()
-        self._line(name, "in corso")
+        logger.debug("%s in corso", name)
         try:
             self._execute(job)
         except Exception as exc:  # noqa: BLE001 - un job fallito non ferma il worker
-            elapsed = self._elapsed(start)
+            attempt = f"tentativo {reserved.attempts} di {job.max_tries()}, {self._elapsed(start)}"
             if reserved.attempts < job.max_tries() and job.should_retry(exc):
                 delay = job.retry_delay(reserved.attempts)
-                self._line(name, f"FALLITO, riprovo tra {delay} s ({elapsed})")
-                logger.warning("Job %s fallito (tentativo %s): %s", name, reserved.attempts, exc)
+                logger.warning("%s fallito (%s), riprovo tra %s s: %s", name, attempt, delay, exc)
                 self.queue.release(db, reserved.id, delay, int(self.clock()))
             else:
-                self._line(name, f"FALLITO ({elapsed})")
-                logger.error("Job %s fallito definitivamente", name, exc_info=exc)
+                logger.error("%s fallito definitivamente (%s): %s", name, attempt, exc, exc_info=exc)
                 self.queue.fail(db, reserved, _describe(exc), int(self.clock()))
                 self._failed(job, exc)
             return False
         self.queue.delete(db, reserved.id)
-        self._line(name, f"fatto ({self._elapsed(start)})")
+        logger.debug("%s fatto (%s)", name, self._elapsed(start))
         return True
 
     def _execute(self, job: Job) -> None:
@@ -150,10 +149,6 @@ class Worker:
                 self.app.run_in_context(job.failed, error)
         except Exception:  # noqa: BLE001
             logger.exception("Errore in %s.failed()", job.description())
-
-    def _line(self, name: str, status: str) -> None:
-        stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.clock()))
-        self.output(f"{stamp}  {name:<40} {status}")
 
     def _elapsed(self, start: float) -> str:
         return f"{(self.clock() - start) * 1000:.0f} ms"
