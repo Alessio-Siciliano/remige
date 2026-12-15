@@ -6,6 +6,12 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+### Corretto
+- Con `MAIL_DRIVER=failover` il nome del server compare una volta sola, sia nel `MailError`
+  quando nessun server riesce (`Nessun trasporto ha inviato l'email. smtp (...): connessione
+  rifiutata...; riserva (...): ...`) sia nella riga `WARNING` del log per ogni server che non
+  riesce. Prima compariva due volte (`smtp (...): smtp (...): ...`).
+
 ## [0.1.0a10] - 2026-12-15
 
 Il log rifatto, a piccoli passi: sempre acceso, con i canali (`LOG_CHANNELS`, anche un file al
