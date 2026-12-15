@@ -121,7 +121,11 @@ Every `APP_ENV` other than `production` counts as development.
 - `LogTransport` (with `MAIL_DRIVER=log`) writes emails to the application log; `remige.mail`
   gets the recipients refused by the server, the emails saved by `MAIL_DRIVER=file` and the
   ones stopped by a listener.
-- `remige.queue` gets the jobs that fail, `remige.schedule` the scheduled tasks that fail.
+- `remige.queue` gets the worker's story: start, every job, stop ([Queues](queues.md));
+  `remige.schedule` the scheduler's: start, every task, stop
+  ([Scheduling](scheduling.md#9-logs-and-errors)). Running at `DEBUG`, done at `INFO`, problems at `WARNING`
+  or `ERROR`.
+- `remige.health` gets the health-check port of `--health-port`.
 - Errors when closing resources at the end of a scope go to the `remige` logger.
 
 ## Errors with the traceback

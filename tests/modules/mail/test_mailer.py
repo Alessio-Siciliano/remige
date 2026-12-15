@@ -449,7 +449,7 @@ def test_queue_nel_database_riprova_gli_errori_temporanei(app_coda: Application)
     assert righe[-1].endswith("riprovo tra 60 s: server giù")
     adesso[0] += 60
     righe = lavora(app_coda, adesso)
-    assert righe[-1].startswith('DEBUG Job SendMail "Fattura": fatto in ')
+    assert righe[-1].startswith('INFO Job SendMail "Fattura": fatto in ')
     assert [m.subject for m in trasporto.inviate] == ["Fattura"]
 
 

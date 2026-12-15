@@ -407,12 +407,12 @@ quella domanda: parte, guarda l'ora, esegue le attività di questo minuto ed **e
 
 ```text
 $ remige schedule:run          # lanciato alle 08:00
-2026-12-14 08:00:00  PulisciSessioniScadute                   in corso
-2026-12-14 08:00:00  PulisciSessioniScadute                   fatta (12 ms)
-2026-12-14 08:00:00  manda_report_settimanale                 in corso
-2026-12-14 08:00:00  manda_report_settimanale                 fatta (340 ms)
+2026-12-14 08:00:00,004 DEBUG    remige.schedule: Attività PulisciSessioniScadute: in corso
+2026-12-14 08:00:00,016 INFO     remige.schedule: Attività PulisciSessioniScadute: fatta in 12 ms
+2026-12-14 08:00:00,016 DEBUG    remige.schedule: Attività manda_report_settimanale: in corso
+2026-12-14 08:00:00,356 INFO     remige.schedule: Attività manda_report_settimanale: fatta in 340 ms
 $ remige schedule:run          # rilanciato alle 08:01
-Nessuna attività da eseguire alle 08:01.
+2026-12-14 08:01:00,003 DEBUG    remige.schedule: Nessuna attività da eseguire alle 08:01.
 ```
 
 Quindi qualcuno deve **lanciare `schedule:run` ogni minuto**. Chi lo fa dipende da dove sta
@@ -487,12 +487,12 @@ l'applicazione:
 
     ```text
     $ remige schedule:work
-    Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.
-    2026-12-14 10:15:00  PulisciSessioniScadute                   in corso
-    2026-12-14 10:15:00  PulisciSessioniScadute                   fatta (9 ms)
+    2026-12-14 10:14:12,530 INFO     remige.schedule: Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.
+    2026-12-14 10:15:00,002 DEBUG    remige.schedule: Attività PulisciSessioniScadute: in corso
+    2026-12-14 10:15:00,011 INFO     remige.schedule: Attività PulisciSessioniScadute: fatta in 9 ms
     ^C
-    Arresto richiesto: aspetto le attività in corso.
-    Scheduler fermato.
+    2026-12-14 10:15:21,804 INFO     remige.schedule: Arresto richiesto: aspetto le attività in corso.
+    2026-12-14 10:15:21,805 INFO     remige.schedule: Scheduler fermato.
     ```
 
 Cosa fa `schedule:work`, minuto per minuto:
@@ -643,16 +643,25 @@ Cancellate: 2.
     `scheduled_tasks`): con il nome della tabella vecchia lo scheduler non trova le colonne
     nuove e lo dice, con le istruzioni.
 
-## 9. Output, errori e log
+## 9. Log ed errori
 
-Per ogni attività `schedule:run` scrive una riga quando parte e una quando finisce:
+`schedule:run` e `schedule:work` scrivono nel [log](logging.md), nel logger `remige.schedule`,
+una riga `Attività <nome>: <stato>` per ogni passaggio:
 
-| Stato | Vuol dire |
-|---|---|
-| `in corso` | è partita |
-| `fatta (12 ms)` | è finita, in quel tempo |
-| `FALLITA (40 ms): messaggio` | ha sollevato un'eccezione (scritta anche nel log, logger `remige.schedule`, con il traceback) |
-| `saltata (già in corso, o già fatta in questo minuto)` | `without_overlapping`: l'attività è in corso qui o su un altro server, o un altro server l'ha appena fatta |
+| Riga | Livello | Vuol dire |
+|---|---|---|
+| `Attività X: in corso` | `DEBUG` | è partita |
+| `Attività X: fatta in 12 ms` | `INFO` | è finita, in quel tempo |
+| `Attività X: fallita (40 ms): messaggio` | `ERROR` | ha sollevato un'eccezione; sotto c'è il traceback |
+| `Attività X: saltata: già in corso, o già fatta in questo minuto` | `DEBUG` | `without_overlapping`: l'attività è in corso qui o su un altro server, o un altro server l'ha appena fatta |
+| `Nessuna attività da eseguire alle 08:01.` | `DEBUG` | `schedule:run` non aveva niente da fare in questo minuto |
+| `Scheduler avviato…`, `Arresto richiesto…`, `Scheduler fermato.` | `INFO` | `schedule:work` parte, riceve Ctrl+C o `SIGTERM`, esce |
+
+In produzione il livello è `INFO` ([Log](logging.md#impostazioni)): vedi l'avvio, le attività
+fatte, i problemi e l'arresto. Le righe `DEBUG` (una "nessuna attività" al minuto con cron)
+compaiono in sviluppo, o con `LOG_LEVEL=DEBUG`.
+
+Una tabella mancante si spiega da sola: in quel caso la riga `ERROR` non ha il traceback.
 
 Un'attività fallita non ferma le altre. `schedule:run` esce con codice 1 se almeno un'attività è
 fallita, altrimenti 0. Un'attività saltata perché il server era spento (nessuno ha lanciato

@@ -164,17 +164,17 @@ another container), runs the jobs and writes them in the log, in the `remige.que
 
 ```text
 2026-12-11 17:29:11,018 DEBUG    remige.queue: Job SendInvoice: in corso
-2026-12-11 17:29:11,034 DEBUG    remige.queue: Job SendInvoice: fatto in 16 ms
+2026-12-11 17:29:11,034 INFO     remige.queue: Job SendInvoice: fatto in 16 ms
 2026-12-11 17:29:11,035 DEBUG    remige.queue: Job SendInvoice: in corso
 2026-12-11 17:29:11,035 WARNING  remige.queue: Job SendInvoice: fallito (tentativo 1 di 3, 0 ms), riprovo tra 30 s: SMTP timeout
 2026-12-11 17:29:11,036 DEBUG    remige.queue: Job SendWelcomeEmail (UserRegistered): in corso
-2026-12-11 17:29:11,045 DEBUG    remige.queue: Job SendWelcomeEmail (UserRegistered): fatto in 9 ms
+2026-12-11 17:29:11,045 INFO     remige.queue: Job SendWelcomeEmail (UserRegistered): fatto in 9 ms
 ```
 
-Each job is a `DEBUG` line when it starts and when it's done, a `WARNING` if it fails and will
-be retried, an `ERROR` if it fails at the last attempt, with the traceback. In production the
-level is `INFO` ([Logging](logging.md#settings)): you see the start, the stop and the problems,
-not every job done.
+Each job is a `DEBUG` line when it starts, an `INFO` line when it's done, a `WARNING` if it
+fails and will be retried, an `ERROR` if it fails at the last attempt, with the traceback. In
+production the level is `INFO` ([Logging](logging.md#settings)): you see the start, the jobs
+done, the problems and the stop, without the "in corso" (running) lines.
 
 Your code doesn't change between `sync` and `database`: only the setting does.
 

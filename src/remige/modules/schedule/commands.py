@@ -12,7 +12,7 @@ from ...console import Command, production_confirmed
 from ...exceptions import ConfigError
 from ..database.migrations import MigrationCreator
 from ..queue.commands import _on_stop_signals, add_health_port, health_server
-from .runner import Scheduler, ScheduleWorker
+from .runner import Scheduler, ScheduleWorker, logger
 from .schedule import Schedule
 from .state import ScheduleTableError
 
@@ -33,7 +33,7 @@ class ScheduleRunCommand(Command):
             print(exc)
             return 1
         if not results:
-            print(f"Nessuna attività da eseguire alle {self.scheduler.clock():%H:%M}.")
+            logger.debug("Nessuna attività da eseguire alle %s.", f"{self.scheduler.clock():%H:%M}")
         # 1 se qualcosa è fallito: un CronJob Kubernetes lo segna come fallito
         return 1 if any(result.status == "fallito" for result in results) else 0
 
@@ -57,10 +57,12 @@ class ScheduleWorkCommand(Command):
             return 1
         worker = ScheduleWorker(self.scheduler)
         with health_server(self.scheduler.app, args.health_port, worker.alive, worker.stop) as stop:
-            _on_stop_signals(stop, "Arresto richiesto: aspetto le attività in corso.")
-            print("Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.")
+            _on_stop_signals(stop, "Arresto richiesto: aspetto le attività in corso.", say=logger.info)
+            logger.info(
+                "Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo."
+            )
             worker.run()
-        print("Scheduler fermato.")
+        logger.info("Scheduler fermato.")
         return 0
 
 
