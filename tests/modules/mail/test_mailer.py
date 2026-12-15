@@ -47,7 +47,7 @@ from remige.modules.queue.payload import dumps, loads
 from remige.modules.queue.queues import DatabaseQueue
 from remige.modules.storage import Storage
 
-from ...helpers import righe_del_log
+from ...helpers import campi_del_log, righe_del_log
 from .smtp_server import FakeSmtpServer
 
 PDF = b"%PDF-1.7"
@@ -255,9 +255,11 @@ def test_destinatari_rifiutati_un_error_solo() -> None:
     # nessuna eccezione (Ada l'ha avuta): l'unico a dirlo è il log, una volta sola
     with righe_del_log("remige") as righe:
         Mailer(Registra()).send(email(to=["ada@example.com", "rifiutato@example.com"], subject="Fattura"))
+    # quanti, non chi: gli indirizzi sono dati personali
     assert [riga for riga in righe if riga.startswith("ERROR")] == [
-        'ERROR Email "Fattura": destinatari rifiutati dal server: rifiutato@example.com'
+        'ERROR Email "Fattura": 1 destinatario rifiutato dal server (gli indirizzi sono in MailSent.refused)'
     ]
+    assert "rifiutato@example.com" not in "".join(righe)
 
 
 def test_send_many_una_sessione() -> None:
@@ -565,6 +567,30 @@ def test_file_transport(tmp_path: Path) -> None:
     contenuto = prima.read_text()
     assert "Bcc: segreto@example.com" in contenuto  # nel file sì, per controllarlo
     assert "From: noreply@negozio.it" in contenuto
+
+
+def test_ogni_riga_delle_email_ha_i_suoi_campi(tmp_path: Path) -> None:
+    with campi_del_log("remige.mail") as campi:
+        con_eventi(Ascoltatori, Registra()).send(email(subject="Dato segreto"))  # fermata
+        Mailer(LogTransport()).send(email(subject="Nel log"))
+        Mailer(FileTransport(tmp_path)).send(email(subject="Nel file"))
+        Mailer(FailoverTransport([Registra([MailError("giù", temporary=True)]), Registra()])).send(
+            email(subject="Riserva")
+        )
+        Mailer(Registra()).send(email(to=["ada@example.com", "rifiutato@example.com"], subject="Fattura"))
+
+    [file] = tmp_path.iterdir()
+    assert campi == [
+        {"event.name": "remige.mail.cancelled", "remige.mail.subject": "Dato segreto"},
+        {"event.name": "remige.mail.logged", "remige.mail.subject": "Nel log"},
+        {"event.name": "remige.mail.saved", "remige.mail.subject": "Nel file", "remige.mail.file": str(file)},
+        {
+            "event.name": "remige.mail.failover",
+            "remige.mail.subject": "Riserva",
+            "remige.mail.transport": "Registra",
+        },
+        {"event.name": "remige.mail.refused", "remige.mail.subject": "Fattura", "remige.mail.refused": 1},
+    ]
 
 
 def test_failover_passa_al_successivo(caplog: pytest.LogCaptureFixture) -> None:

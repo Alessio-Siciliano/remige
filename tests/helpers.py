@@ -84,6 +84,29 @@ def righe_del_log(nome: str) -> Iterator[list[str]]:
 
 
 @contextmanager
+def campi_del_log(nome: str) -> Iterator[list[dict[str, object]]]:
+    """I campi di Remige delle righe scritte in ``nome`` durante il blocco: ``event.name`` e
+    ``remige.*``, quelli che in JSON finiscono in ``attributes``. Anche le righe ``DEBUG``."""
+    campi: list[dict[str, object]] = []
+
+    class Raccogli(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            campi.append(
+                {k: v for k, v in record.__dict__.items() if k == "event.name" or k.startswith("remige.")}
+            )
+
+    logger = logging.getLogger(nome)
+    gestore, livello = Raccogli(), logger.level
+    logger.addHandler(gestore)
+    logger.setLevel(logging.DEBUG)
+    try:
+        yield campi
+    finally:
+        logger.removeHandler(gestore)
+        logger.setLevel(livello)
+
+
+@contextmanager
 def senza_configurazione() -> Iterator[None]:
     """Il logging di Python come in un progetto nuovo o con uvicorn: nessuno ha configurato il
     logger radice. Pytest invece lo configura all'inizio di ogni test, per catturare le righe:

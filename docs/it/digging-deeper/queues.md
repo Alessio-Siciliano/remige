@@ -382,6 +382,21 @@ systemd) il worker **finisce il job in corso**, poi esce:
 2026-12-11 18:02:40,530 INFO     remige.queue: Worker fermato: 12 job eseguiti.
 ```
 
+**Nel log in JSON.** Con [`LOG_FORMAT=json`](logging.md#il-formato-testo-o-json) ogni riga
+del worker porta anche i suoi campi: `event.name` (`remige.job.done`, `remige.job.retry`,
+`remige.job.failed`, ...), il nome del job, il suo numero, la coda, il tentativo e la durata
+in millisecondi.
+
+```json
+{"severity_text": "INFO", "body": "Job MandaFattura: fatto in 16 ms",
+ "attributes": {..., "event.name": "remige.job.done", "remige.job.name": "MandaFattura",
+   "remige.job.id": 42, "remige.job.queue": "default", "remige.job.attempt": 1,
+   "remige.job.duration_ms": 16}}
+```
+
+Così in Grafana o Datadog trovi "i job `MandaFattura` falliti oggi" o "il tempo medio di ogni
+job" senza leggere il testo. Tutti i campi sono nella [tabella del log](logging.md#i-campi-di-remige).
+
 **Più worker.** Per fare più lavoro insieme, avvia più worker (più processi, o più repliche).
 Con PostgreSQL ogni job va a un worker solo (`FOR UPDATE SKIP LOCKED`). Con SQLite, che scrive
 una cosa alla volta, un worker è il numero giusto.

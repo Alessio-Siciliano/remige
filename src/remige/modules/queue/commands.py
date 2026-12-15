@@ -80,10 +80,19 @@ class QueueWorkCommand(_DatabaseQueueCommand):
         )
         worker = Worker(self.app, queue)
         with health_server(self.app, args.health_port, worker.alive, worker.stop) as stop:
-            _on_stop_signals(stop, say=logger.info)
-            logger.info("Worker avviato sulle code: %s. Ctrl+C per fermarlo.", ", ".join(names))
+            _on_stop_signals(stop, say=_said(logger, "remige.worker.stopping"))
+            logger.info(
+                "Worker avviato sulle code: %s. Ctrl+C per fermarlo.",
+                ", ".join(names),
+                extra={"event.name": "remige.worker.started", "remige.worker.queues": names},
+            )
             processed = worker.run(options)
-        logger.info("Worker fermato: %s job %s.", processed, "eseguito" if processed == 1 else "eseguiti")
+        logger.info(
+            "Worker fermato: %s job %s.",
+            processed,
+            "eseguito" if processed == 1 else "eseguiti",
+            extra={"event.name": "remige.worker.stopped", "remige.worker.processed": processed},
+        )
         return 0
 
 
@@ -113,7 +122,9 @@ def health_server(
 
     server = start_health_server(app, port, alive)
     logging.getLogger("remige.health").info(
-        "Controlli di salute su :%s (/livez, /readyz, /healthz).", server.port
+        "Controlli di salute su :%s (/livez, /readyz, /healthz).",
+        server.port,
+        extra={"event.name": "remige.health.listening", "remige.health.port": server.port},
     )
 
     def stopping() -> None:
@@ -124,6 +135,11 @@ def health_server(
         yield stopping
     finally:
         server.stop()
+
+
+def _said(log: logging.Logger, event: str) -> Callable[[str], None]:
+    """Una funzione che scrive un messaggio a ``INFO`` con il suo ``event.name``: per ``say``."""
+    return lambda message: log.info(message, extra={"event.name": event})
 
 
 def _on_stop_signals(

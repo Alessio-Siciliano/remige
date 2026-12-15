@@ -544,7 +544,7 @@ except MailError as error:
 ```
 
 If the server refuses **some** recipients and accepts the others, the email leaves and `send()`
-raises nothing: the refused ones end up in an `ERROR` line of the log and in the
+raises nothing: how many end up in an `ERROR` line of the log, and the addresses in the
 [`MailSent`](#events-mailsending-and-mailsent) event (`refused`).
 
 ### In the log
@@ -557,7 +557,7 @@ INFO     remige.mail: Email "Confirm your subscription": inviata con smtp (smtp.
 INFO     remige.mail: Email "Confirm your subscription": salvata in storage/mail/20261215-103000-123456-confirm-your-subscription.eml (MAIL_DRIVER=file, non inviata)
 INFO     remige.mail: Email "Offers": fermata da un listener di MailSending, non inviata
 WARNING  remige.mail: Email "Invoice": invio con smtp (smtp.example.com:587) non riuscito, provo il successivo: timeout
-ERROR    remige.mail: Email "Invoice": destinatari rifiutati dal server: bob@example.com
+ERROR    remige.mail: Email "Invoice": 1 destinatario rifiutato dal server (gli indirizzi sono in MailSent.refused)
 ```
 
 | Line | Level |
@@ -565,11 +565,17 @@ ERROR    remige.mail: Email "Invoice": destinatari rifiutati dal server: bob@exa
 | sent with SMTP ("inviata con") | `INFO` |
 | saved to a file ("salvata in", `MAIL_DRIVER=file`), stopped by a listener ("fermata da un listener") | `INFO` |
 | a [failover](#failover-a-backup-server) server fails, the next one is tried ("non riuscito, provo il successivo") | `WARNING`: if the next one succeeds, the email leaves; if none does, `MailError` comes (below) |
-| some recipients refused ("destinatari rifiutati") | `ERROR`: for them the email doesn't leave |
+| some recipients refused ("destinatario rifiutato", "destinatari rifiutati") | `ERROR`: for them the email doesn't leave |
 
-"Sent" says how many recipients, not who: addresses are personal data, and logs are kept for a
-long time and often end up in external services. To find an email, the subject and the time
-are enough.
+"Sent" and "refused" say how many recipients, not who: addresses are personal data, and logs
+are kept for a long time and often end up in external services. To find an email, the subject
+and the time are enough; who was refused is told by the `MailSent` event.
+
+With [`LOG_FORMAT=json`](logging.md#the-format-text-or-json) every line also carries its
+fields: `event.name` (`remige.mail.sent`, `remige.mail.refused`, ...), the subject, the
+transport, the duration in milliseconds, how many recipients. "Today's emails slower than 5
+seconds" becomes a filter on `remige.mail.duration_ms`. All the fields are in the
+[log's table](logging.md#remiges-fields).
 
 **An email that doesn't leave has no line from the mailer:** there is `MailError`, and whoever
 receives it writes it to the log, once.

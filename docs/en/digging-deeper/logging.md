@@ -320,12 +320,84 @@ open standard for logs that those tools already know:
 | `severity_text` | the level: `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
 | `severity_number` | the level as a number, to filter "from here up": `DEBUG` 5, `INFO` 9, `WARNING` 13, `ERROR` 17, `CRITICAL` 21 |
 | `body` | the message |
-| `attributes` | the details: who wrote the line (logger, function, file, line, thread), [your fields](#your-fields-extra) and, if there is one, the error with the traceback |
+| `attributes` | the details: who wrote the line (logger, function, file, line, thread), [Remige's fields](#remiges-fields), [your fields](#your-fields-extra) and, if there is one, the error with the traceback |
 | `resource` | who the program is: `service.name` (`LOG_NAME`, or `APP_NAME`), `deployment.environment.name` (`APP_ENV`) and the process number |
 
 The traceback is **inside the line**, in the `exception.stacktrace` field: an error is one line,
 not ten. `resource` tells projects and environments apart when everyone's logs end up in the
 same place.
+
+### Remige's fields
+
+Every line Remige writes carries, besides the text, its **fields**: the job, the task, the
+email, how long it took. In `text` they don't show; in `json` they go to `attributes`, and with
+them you filter and chart without reading the text:
+
+```json
+{"severity_text": "INFO", "body": "Job SendMail: fatto in 120 ms",
+ "attributes": {"logger": "remige.queue", ...,
+   "event.name": "remige.job.done",
+   "remige.job.name": "SendMail", "remige.job.id": 1234, "remige.job.queue": "default",
+   "remige.job.attempt": 1, "remige.job.duration_ms": 120}}
+```
+
+- **`event.name` says what happened**, with a name that doesn't change: `remige.job.done`,
+  `remige.mail.sent`. The text of the line can change (a word fixed, one day another
+  language); `event.name` doesn't. An alert or a chart should be built on `event.name`, not on
+  the text.
+- **Remige's fields start with `remige.`**, so they don't clash with
+  [yours](#your-fields-extra): an `extra={"job": ...}` of yours stays yours.
+- **Durations are numbers in milliseconds** (`duration_ms`): they add up, and give averages
+  and percentiles.
+- **Never email addresses**: of the recipients there's the number, not who they are.
+
+**The worker** (`remige.queue`, [Queues](queues.md)):
+
+| `event.name` | When | Fields |
+|---|---|---|
+| `remige.worker.started` | the worker starts | `remige.worker.queues`: the queues, e.g. `["mail", "default"]` |
+| `remige.job.started` | a job starts (`DEBUG`) | `remige.job.name`, `remige.job.id`, `remige.job.queue`, `remige.job.attempt` |
+| `remige.job.done` | a job is done | the same, and `remige.job.duration_ms` |
+| `remige.job.retry` | a job failed and will be retried | the same, and `remige.job.duration_ms`, `remige.job.max_tries`, `remige.job.retry_in_s` |
+| `remige.job.failed` | a job failed at the last attempt | the same, and `remige.job.duration_ms`, `remige.job.max_tries` |
+| `remige.job.unreadable` | a job in the queue can't be read | `remige.job.id`, `remige.job.queue` |
+| `remige.job.failed_hook_error` | the job's `failed()` raises an exception | `remige.job.name` |
+| `remige.worker.stopping` | Ctrl+C or `SIGTERM` arrives | none |
+| `remige.worker.stopped` | the worker exits | `remige.worker.processed`: how many jobs it ran |
+
+**The scheduler** (`remige.schedule`, [Scheduling](scheduling.md#9-logs-and-errors)):
+
+| `event.name` | When | Fields |
+|---|---|---|
+| `remige.scheduler.started`, `remige.scheduler.stopping`, `remige.scheduler.stopped` | `schedule:work` starts, gets Ctrl+C or `SIGTERM`, exits | none |
+| `remige.scheduler.idle` | `schedule:run` has nothing to do this minute (`DEBUG`) | none |
+| `remige.task.started` | a task starts (`DEBUG`) | `remige.task.name`, `remige.task.schedule`: when it runs, e.g. `0 8 * * 1` |
+| `remige.task.done`, `remige.task.failed` | a task is done, or failed | the same, and `remige.task.duration_ms` |
+| `remige.task.skipped` | a task was skipped (`DEBUG`) | the same, and `remige.task.skip_reason` |
+
+**The emails** (`remige.mail`, [Mail](mail.md#in-the-log)):
+
+| `event.name` | When | Fields |
+|---|---|---|
+| `remige.mail.sent` | sent with SMTP | `remige.mail.subject`, `remige.mail.transport`, `remige.mail.duration_ms`, `remige.mail.recipients`: how many recipients |
+| `remige.mail.saved` | saved to a file (`MAIL_DRIVER=file`) | `remige.mail.subject`, `remige.mail.file` |
+| `remige.mail.logged` | written to the log (`MAIL_DRIVER=log`) | `remige.mail.subject` |
+| `remige.mail.cancelled` | stopped by a `MailSending` listener | `remige.mail.subject` |
+| `remige.mail.failover` | a failover server doesn't answer | `remige.mail.subject`, `remige.mail.transport` |
+| `remige.mail.refused` | the server refuses some recipients | `remige.mail.subject`, `remige.mail.refused`: how many |
+
+The email's subject is in the text of the line and in the fields: **don't put personal data in
+it** ("Hi Mario, your order…"), because it would end up in the log.
+
+**The rest**:
+
+| `event.name` | When | Fields |
+|---|---|---|
+| `remige.command.failed` | a `remige` command fails | `remige.command.name`, e.g. `newsletter:send` |
+| `remige.error.unhandled` | an error nobody handles stops the program or a thread | `thread.name` (always there) |
+| `remige.service.close_failed` | a service raises an exception while closing | `remige.service.name` |
+| `remige.service.not_closed` | a service with an async close can't be closed here | `remige.service.name` |
+| `remige.health.listening` | the `--health-port` health checks are on | `remige.health.port` |
 
 ### Your fields: `extra`
 
@@ -357,6 +429,59 @@ searching the text.
   written: pick a name of your own (`order_id`, not `name`).
 - **No personal data** (emails, names, addresses): a log is read by many and kept for long. An
   identifier (`customer_id`) is enough to find the rest.
+
+### Reading the JSON with the tools
+
+Remige writes JSON lines to the terminal or to a file; bringing them to the tool is the job of
+its collector (the Datadog agent, Promtail or Grafana Alloy for Loki, the OpenTelemetry
+Collector), which reads the containers' terminal or the files. Each tool needs configuring
+once:
+
+=== "Grafana Loki"
+
+    LogQL's `json` filter turns every field into a label: nested levels are joined with `_`,
+    and dots become `_` (`attributes` → `remige.job.name` becomes
+    `attributes_remige_job_name`).
+
+    ```text
+    {app="shop"} | json | attributes_event_name="remige.job.done" and attributes_remige_job_duration_ms > 2000
+    ```
+
+    The jobs that took more than 2 seconds. With `| line_format "{{.body}}"` you see only the
+    message.
+
+=== "Datadog"
+
+    The agent reads the JSON lines on its own, and every field is searchable right away:
+    `@attributes.event.name:remige.job.failed`. To have Datadog recognize message, level, date
+    and service, add these "remappers" to the logs pipeline, once:
+
+    | Remapper | Field |
+    |---|---|
+    | Message remapper | `body` |
+    | Status remapper | `severity_text` |
+    | Date remapper | `timestamp` |
+    | Service remapper | `resource.service.name` |
+
+=== "OpenTelemetry Collector"
+
+    The `filelog` receiver reads the files (or the containers' terminal) with a `json_parser`.
+    The field names are already OpenTelemetry's: you only need to say which field is what.
+
+    | In Remige's line | In the OpenTelemetry record |
+    |---|---|
+    | `timestamp` | the timestamp (ISO 8601 format, with the time zone) |
+    | `severity_number`, `severity_text` | the severity (the numbers are already the standard's) |
+    | `body` | the body |
+    | `attributes` | the attributes |
+    | `resource` | the resource |
+
+    The details are in the documentation of the
+    [filelog receiver](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/filelogreceiver).
+
+Remige doesn't send the logs straight to the tools (the OTLP protocol): it writes them, and the
+collector carries them. It's the recommended setup: if the tool doesn't answer, the collector
+retries, and the application doesn't slow down.
 
 ### A format of your own
 

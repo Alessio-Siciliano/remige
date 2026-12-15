@@ -663,6 +663,12 @@ compaiono in sviluppo, o con `LOG_LEVEL=DEBUG`.
 
 Una tabella mancante si spiega da sola: in quel caso la riga `ERROR` non ha il traceback.
 
+Con [`LOG_FORMAT=json`](logging.md#il-formato-testo-o-json) ogni riga porta anche i suoi
+campi: `event.name` (`remige.task.done`, `remige.task.failed`, `remige.task.skipped`, ...), il
+nome dell'attività, quando parte (`remige.task.schedule`, es. `0 8 * * 1`) e la durata in
+millisecondi. Un allarme su `event.name = "remige.task.failed"` ti avvisa quando un'attività
+fallisce. Tutti i campi sono nella [tabella del log](logging.md#i-campi-di-remige).
+
 Un'attività fallita non ferma le altre. `schedule:run` esce con codice 1 se almeno un'attività è
 fallita, altrimenti 0. Un'attività saltata perché il server era spento (nessuno ha lanciato
 `schedule:run` alle 02:00) **non** viene recuperata dopo: come cron, lo scheduler guarda solo

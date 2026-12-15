@@ -16,7 +16,7 @@ from remige.exceptions import ConfigError
 from remige.modules.database import Database
 from remige.modules.schedule import Schedule, Scheduler, ScheduleStore, ScheduleTableError, ScheduleWorker
 
-from ...helpers import righe_del_log
+from ...helpers import campi_del_log, righe_del_log
 from ..queue.sample import LOG
 
 LUNEDI_8 = datetime(2026, 12, 14, 8, 0)
@@ -64,6 +64,34 @@ def test_esegue_le_attivita_del_minuto_e_un_errore_non_ferma_le_altre(log: list[
     assert log[:3] == ["DEBUG Attività <lambda>: in corso", log[1], "DEBUG Attività si rompe: in corso"]
     assert re.fullmatch(r"INFO Attività <lambda>: fatta in \d+ ms", log[1])
     assert re.fullmatch(r"ERROR Attività si rompe: fallita \(\d+ ms\): servizio giù", log[3])
+
+
+def test_ogni_riga_dello_scheduler_ha_i_suoi_campi() -> None:
+    schedule = Schedule()
+    schedule.call(lambda: scrivi("fatta")).daily_at("08:00").name("report")
+    schedule.call(rompi).every_minute().name("si rompe")
+    with campi_del_log("remige.schedule") as campi, righe_del_log("remige.schedule") as righe:
+        scheduler(schedule).run()
+    # una misura sola: il testo e il campo dicono lo stesso tempo
+    assert righe[1] == f"INFO Attività report: fatta in {campi[1]['remige.task.duration_ms']} ms"
+    assert righe[3].startswith(f"ERROR Attività si rompe: fallita ({campi[3]['remige.task.duration_ms']} ms)")
+    report = {"remige.task.name": "report", "remige.task.schedule": "0 8 * * *"}
+    rompe = {"remige.task.name": "si rompe", "remige.task.schedule": "* * * * *"}
+    assert campi == [
+        {"event.name": "remige.task.started", **report},
+        {
+            "event.name": "remige.task.done",
+            **report,
+            "remige.task.duration_ms": campi[1]["remige.task.duration_ms"],
+        },
+        {"event.name": "remige.task.started", **rompe},
+        {
+            "event.name": "remige.task.failed",
+            **rompe,
+            "remige.task.duration_ms": campi[3]["remige.task.duration_ms"],
+        },
+    ]
+    assert isinstance(campi[1]["remige.task.duration_ms"], int)
 
 
 def test_un_attivita_fallita_ha_il_traceback(caplog: pytest.LogCaptureFixture) -> None:
@@ -211,7 +239,16 @@ def test_without_overlapping_un_giro_alla_volta(app: Application, log: list[str]
     assert [r.status for r in runner.run(LUNEDI_8)] == ["fatto"]
 
     ora.adesso = LUNEDI_8.replace(second=30)  # rilanciata nello stesso minuto: già fatta
-    risultati = runner.run(LUNEDI_8)
+    with campi_del_log("remige.schedule") as campi:
+        risultati = runner.run(LUNEDI_8)
+    assert campi == [
+        {
+            "event.name": "remige.task.skipped",
+            "remige.task.name": "<lambda>",
+            "remige.task.schedule": "* * * * *",
+            "remige.task.skip_reason": "già in corso, o già fatta in questo minuto",
+        }
+    ]
     assert [(r.status, r.detail) for r in risultati] == [
         ("saltato", "già in corso, o già fatta in questo minuto")
     ]

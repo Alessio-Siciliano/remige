@@ -71,7 +71,11 @@ class LogTransport(Transport):
         self.log = log or logger
 
     def send(self, message: Message) -> None:
-        self.log.info("%s", describe_message(message, "Email (non inviata, MAIL_DRIVER=log)"))
+        self.log.info(
+            "%s",
+            describe_message(message, "Email (non inviata, MAIL_DRIVER=log)"),
+            extra={"event.name": "remige.mail.logged", "remige.mail.subject": message.subject},
+        )
 
     def describe(self) -> str:
         return "log (le email finiscono nel log, non partono)"
@@ -94,7 +98,16 @@ class FileTransport(Transport):
         slug = re.sub(r"[^a-z0-9]+", "-", message.subject.lower()).strip("-")[:40] or "email"
         file = self.directory / f"{stamp}-{slug}.eml"
         file.write_bytes(message.to_email(include_bcc=True).as_bytes())
-        logger.info('Email "%s": salvata in %s (MAIL_DRIVER=file, non inviata)', message.subject, file)
+        logger.info(
+            'Email "%s": salvata in %s (MAIL_DRIVER=file, non inviata)',
+            message.subject,
+            file,
+            extra={
+                "event.name": "remige.mail.saved",
+                "remige.mail.subject": message.subject,
+                "remige.mail.file": str(file),
+            },
+        )
 
     def describe(self) -> str:
         return f"file (in {self.directory}, non partono)"
@@ -142,6 +155,11 @@ class FailoverTransport(Transport):
                             transport.describe(),
                             "" if last else ", provo il successivo",
                             exc,
+                            extra={
+                                "event.name": "remige.mail.failover",
+                                "remige.mail.subject": message.subject,
+                                "remige.mail.transport": transport.describe(),
+                            },
                         )
                         errors.append((transport, exc))
                 summary = "; ".join(f"{transport.describe()}: {error}" for transport, error in errors)

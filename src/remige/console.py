@@ -342,7 +342,11 @@ def _failed(args: list[str], exc: Exception) -> int:
     name = next((arg for arg in args if not arg.startswith("-")), "?")
     trace = not isinstance(exc, RemigeError) and exc
     logging.getLogger(REMIGE_LOGGER).error(
-        "Comando %s fallito: %s", name, describe_error(exc), exc_info=trace
+        "Comando %s fallito: %s",
+        name,
+        describe_error(exc),
+        exc_info=trace,
+        extra={"event.name": "remige.command.failed", "remige.command.name": name},
     )
     on_console, files = where_errors_go()
     if logging.getLogger().handlers:  # il tuo logging: Remige non sa dove scrive

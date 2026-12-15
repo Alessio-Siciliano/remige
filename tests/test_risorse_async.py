@@ -205,3 +205,4 @@ async def test_scope_async_con_close_che_fallisce(app: Application, caplog: pyte
     warning = _warning_di_remige(caplog)
     assert warning
     assert "errore chiudendo" in warning[0].getMessage()
+    assert warning[0].__dict__["event.name"] == "remige.service.close_failed"

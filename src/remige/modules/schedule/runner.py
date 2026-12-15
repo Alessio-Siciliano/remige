@@ -107,20 +107,37 @@ class Scheduler:
         except Exception as exc:  # noqa: BLE001 - es. la tabella manca
             return self._failed(task, exc, time.monotonic())
         if skipped:
-            logger.debug("Attività %s: saltata: %s", task.title, skipped)
+            logger.debug(
+                "Attività %s: saltata: %s",
+                task.title,
+                skipped,
+                extra={
+                    "event.name": "remige.task.skipped",
+                    **_fields(task),
+                    "remige.task.skip_reason": skipped,
+                },
+            )
             return TaskResult(task, "saltato", skipped)
-        start = time.monotonic()
-        logger.debug("Attività %s: in corso", task.title)
+        logger.debug(
+            "Attività %s: in corso", task.title, extra={"event.name": "remige.task.started", **_fields(task)}
+        )
         store = self.store
         if store is not None:
             self._remember(lambda: store.started(task.key, _unix(self.clock())))
+        start = time.monotonic()  # dopo il database: la durata è quella dell'attività, non anche la sua
         result: TaskResult
         try:
             task.run(self.app)
         except Exception as exc:  # noqa: BLE001 - un'attività fallita non ferma le altre
             result = self._failed(task, exc, start)
         else:
-            logger.info("Attività %s: fatta in %s", task.title, _elapsed(start))
+            elapsed = _milliseconds(start)  # una misura sola: il testo e il campo dicono lo stesso tempo
+            logger.info(
+                "Attività %s: fatta in %s ms",
+                task.title,
+                elapsed,
+                extra={"event.name": "remige.task.done", **_fields(task), "remige.task.duration_ms": elapsed},
+            )
             result = TaskResult(task, "fatto")
         if store is not None:
             status, error = (FAILED, result.detail) if result.status == "fallito" else (DONE, None)
@@ -150,7 +167,15 @@ class Scheduler:
     def _failed(self, task: Task, exc: Exception, start: float) -> TaskResult:
         # una tabella mancante si spiega da sola: niente traceback
         trace = not isinstance(exc, ScheduleTableError) and exc
-        logger.error("Attività %s: fallita (%s): %s", task.title, _elapsed(start), exc, exc_info=trace)
+        elapsed = _milliseconds(start)
+        logger.error(
+            "Attività %s: fallita (%s ms): %s",
+            task.title,
+            elapsed,
+            exc,
+            exc_info=trace,
+            extra={"event.name": "remige.task.failed", **_fields(task), "remige.task.duration_ms": elapsed},
+        )
         return TaskResult(task, "fallito", str(exc))
 
 
@@ -214,5 +239,6 @@ def _milliseconds(start: float) -> int:
     return round((time.monotonic() - start) * 1000)
 
 
-def _elapsed(start: float) -> str:
-    return f"{_milliseconds(start)} ms"
+def _fields(task: Task) -> dict[str, object]:
+    """I campi di un'attività nelle righe del log, per chi lo legge in JSON."""
+    return {"remige.task.name": task.title, "remige.task.schedule": task.expression}

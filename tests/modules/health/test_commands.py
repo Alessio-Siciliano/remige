@@ -27,7 +27,7 @@ from remige.modules.queue import commands as queue_commands
 from remige.modules.schedule import Schedule, Scheduler, ScheduleWorker
 from remige.modules.schedule import commands as schedule_commands
 
-from ...helpers import righe_del_log
+from ...helpers import campi_del_log, righe_del_log
 
 
 def va() -> Result:
@@ -154,9 +154,11 @@ def test_queue_work_con_health_port(
 
     monkeypatch.setattr(Worker, "run", gira)
     porta_libera = 0
-    with righe_del_log("remige.health") as righe:
+    with righe_del_log("remige.health") as righe, campi_del_log("remige.health") as campi:
         assert app.console.run(["queue:work", "--health-port", str(porta_libera)]) == 0
     assert righe[0].startswith("INFO Controlli di salute su :")
+    porta = int(righe[0].split(":")[1].split(" ")[0])
+    assert campi == [{"event.name": "remige.health.listening", "remige.health.port": porta}]
     assert visto == {"livez": 200, "readyz": 200, "dopo": 503}
     assert app.resolve(Health).draining
 

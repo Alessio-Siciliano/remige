@@ -125,6 +125,8 @@ def test_solo_aclose_registra_un_warning(app: Application, caplog: pytest.LogCap
     avvisi = [r for r in caplog.records if r.name.startswith("remige") and r.levelno >= logging.WARNING]
     assert avvisi
     assert "chiusura asincrona" in avvisi[0].getMessage()
+    assert avvisi[0].__dict__["event.name"] == "remige.service.not_closed"
+    assert avvisi[0].__dict__["remige.service.name"] == avvisi[0].args[0]  # type: ignore[index]
 
 
 def test_close_che_fallisce_non_interrompe_lo_scope(
@@ -136,6 +138,8 @@ def test_close_che_fallisce_non_interrompe_lo_scope(
     avvisi = [r for r in caplog.records if r.name.startswith("remige") and r.levelno >= logging.WARNING]
     assert avvisi
     assert "errore chiudendo" in avvisi[0].getMessage()
+    assert avvisi[0].__dict__["event.name"] == "remige.service.close_failed"
+    assert avvisi[0].__dict__["remige.service.name"] == avvisi[0].args[0]  # type: ignore[index]
 
 
 @pytest.fixture

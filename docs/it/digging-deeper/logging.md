@@ -318,12 +318,84 @@ lo standard aperto per i log che quegli strumenti conoscono già:
 | `severity_text` | il livello: `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
 | `severity_number` | il livello in numero, per filtrare "da qui in su": `DEBUG` 5, `INFO` 9, `WARNING` 13, `ERROR` 17, `CRITICAL` 21 |
 | `body` | il messaggio |
-| `attributes` | i dettagli: chi ha scritto la riga (logger, funzione, file, riga, thread), i [tuoi campi](#i-tuoi-campi-extra) e, se c'è, l'errore con il traceback |
+| `attributes` | i dettagli: chi ha scritto la riga (logger, funzione, file, riga, thread), i [campi di Remige](#i-campi-di-remige), i [tuoi campi](#i-tuoi-campi-extra) e, se c'è, l'errore con il traceback |
 | `resource` | chi è il programma: `service.name` (`LOG_NAME`, oppure `APP_NAME`), `deployment.environment.name` (`APP_ENV`) e il numero del processo |
 
 Il traceback sta **dentro la riga**, nel campo `exception.stacktrace`: un errore è una riga
 sola, non dieci. `resource` distingue i progetti e gli ambienti quando i log di tutti finiscono
 nello stesso posto.
+
+### I campi di Remige
+
+Ogni riga che Remige scrive porta, oltre al testo, i suoi **campi**: il job, l'attività,
+l'email, quanto è durata. In `text` non si vedono; in `json` finiscono in `attributes`, e con
+quelli filtri e fai grafici senza leggere il testo:
+
+```json
+{"severity_text": "INFO", "body": "Job SendMail: fatto in 120 ms",
+ "attributes": {"logger": "remige.queue", ...,
+   "event.name": "remige.job.done",
+   "remige.job.name": "SendMail", "remige.job.id": 1234, "remige.job.queue": "default",
+   "remige.job.attempt": 1, "remige.job.duration_ms": 120}}
+```
+
+- **`event.name` dice cosa è successo**, con un nome che non cambia: `remige.job.done`,
+  `remige.mail.sent`. Il testo della riga può cambiare (una parola corretta, un giorno
+  un'altra lingua); `event.name` no. Un allarme o un grafico va costruito su `event.name`, non
+  sul testo.
+- **I campi di Remige iniziano con `remige.`**, così non si scontrano con i
+  [tuoi](#i-tuoi-campi-extra): un tuo `extra={"job": ...}` resta tuo.
+- **Le durate sono numeri in millisecondi** (`duration_ms`): si sommano, si fanno medie e
+  percentili.
+- **Mai indirizzi email**: dei destinatari c'è il numero, non chi sono.
+
+**Il worker** (`remige.queue`, [Code](queues.md)):
+
+| `event.name` | Quando | Campi |
+|---|---|---|
+| `remige.worker.started` | il worker parte | `remige.worker.queues`: le code, es. `["mail", "default"]` |
+| `remige.job.started` | un job parte (`DEBUG`) | `remige.job.name`, `remige.job.id`, `remige.job.queue`, `remige.job.attempt` |
+| `remige.job.done` | un job è fatto | gli stessi, e `remige.job.duration_ms` |
+| `remige.job.retry` | un job è fallito e si riprova | gli stessi, e `remige.job.duration_ms`, `remige.job.max_tries`, `remige.job.retry_in_s` |
+| `remige.job.failed` | un job è fallito all'ultimo tentativo | gli stessi, e `remige.job.duration_ms`, `remige.job.max_tries` |
+| `remige.job.unreadable` | un job in coda non si legge | `remige.job.id`, `remige.job.queue` |
+| `remige.job.failed_hook_error` | `failed()` del job solleva un'eccezione | `remige.job.name` |
+| `remige.worker.stopping` | arriva Ctrl+C o `SIGTERM` | nessuno |
+| `remige.worker.stopped` | il worker esce | `remige.worker.processed`: quanti job ha eseguito |
+
+**Lo scheduler** (`remige.schedule`, [Pianificazione](scheduling.md#9-log-ed-errori)):
+
+| `event.name` | Quando | Campi |
+|---|---|---|
+| `remige.scheduler.started`, `remige.scheduler.stopping`, `remige.scheduler.stopped` | `schedule:work` parte, riceve Ctrl+C o `SIGTERM`, esce | nessuno |
+| `remige.scheduler.idle` | `schedule:run` non ha niente da fare in questo minuto (`DEBUG`) | nessuno |
+| `remige.task.started` | un'attività parte (`DEBUG`) | `remige.task.name`, `remige.task.schedule`: quando parte, es. `0 8 * * 1` |
+| `remige.task.done`, `remige.task.failed` | un'attività è fatta, o fallita | gli stessi, e `remige.task.duration_ms` |
+| `remige.task.skipped` | un'attività è saltata (`DEBUG`) | gli stessi, e `remige.task.skip_reason` |
+
+**Le email** (`remige.mail`, [Email](mail.md#nel-log)):
+
+| `event.name` | Quando | Campi |
+|---|---|---|
+| `remige.mail.sent` | inviata con SMTP | `remige.mail.subject`, `remige.mail.transport`, `remige.mail.duration_ms`, `remige.mail.recipients`: quanti destinatari |
+| `remige.mail.saved` | salvata in un file (`MAIL_DRIVER=file`) | `remige.mail.subject`, `remige.mail.file` |
+| `remige.mail.logged` | scritta nel log (`MAIL_DRIVER=log`) | `remige.mail.subject` |
+| `remige.mail.cancelled` | fermata da un listener di `MailSending` | `remige.mail.subject` |
+| `remige.mail.failover` | un server del failover non risponde | `remige.mail.subject`, `remige.mail.transport` |
+| `remige.mail.refused` | il server rifiuta alcuni destinatari | `remige.mail.subject`, `remige.mail.refused`: quanti |
+
+L'oggetto dell'email è nel testo della riga e nei campi: **non metterci dati personali**
+("Ciao Mario, il tuo ordine…"), perché finirebbero nel log.
+
+**Il resto**:
+
+| `event.name` | Quando | Campi |
+|---|---|---|
+| `remige.command.failed` | un comando `remige` fallisce | `remige.command.name`, es. `newsletter:send` |
+| `remige.error.unhandled` | un errore che nessuno gestisce ferma il programma o un thread | `thread.name` (c'è sempre) |
+| `remige.service.close_failed` | un servizio solleva un'eccezione mentre si chiude | `remige.service.name` |
+| `remige.service.not_closed` | un servizio con chiusura asincrona non si può chiudere qui | `remige.service.name` |
+| `remige.health.listening` | i controlli di salute di `--health-port` sono accesi | `remige.health.port` |
 
 ### I tuoi campi: `extra`
 
@@ -354,6 +426,58 @@ testo.
   viene scritta: scegli un nome tuo (`order_id`, non `name`).
 - **Niente dati personali** (email, nomi, indirizzi): un log è letto da molti e tenuto a lungo.
   Un identificativo (`customer_id`) basta a ritrovare il resto.
+
+### Leggere il JSON con gli strumenti
+
+Remige scrive righe JSON sul terminale o in un file; a portarle allo strumento ci pensa il suo
+raccoglitore (l'agente di Datadog, Promtail o Grafana Alloy per Loki, l'OpenTelemetry
+Collector), che legge il terminale dei container o i file. Ogni strumento va configurato una
+volta sola:
+
+=== "Grafana Loki"
+
+    Il filtro `json` di LogQL trasforma ogni campo in un'etichetta: i livelli annidati si
+    uniscono con `_`, e i punti diventano `_` (`attributes` → `remige.job.name` diventa
+    `attributes_remige_job_name`).
+
+    ```text
+    {app="negozio"} | json | attributes_event_name="remige.job.done" and attributes_remige_job_duration_ms > 2000
+    ```
+
+    I job finiti in più di 2 secondi. Con `| line_format "{{.body}}"` vedi solo il messaggio.
+
+=== "Datadog"
+
+    L'agente legge le righe JSON da solo, e ogni campo si cerca subito:
+    `@attributes.event.name:remige.job.failed`. Per far riconoscere a Datadog messaggio, livello,
+    data e servizio, aggiungi alla pipeline dei log, una volta, questi "remapper":
+
+    | Remapper | Campo |
+    |---|---|
+    | Message remapper | `body` |
+    | Status remapper | `severity_text` |
+    | Date remapper | `timestamp` |
+    | Service remapper | `resource.service.name` |
+
+=== "OpenTelemetry Collector"
+
+    Il ricevitore `filelog` legge i file (o il terminale dei container) con un `json_parser`.
+    I nomi dei campi sono già quelli di OpenTelemetry: va solo detto quale campo è cosa.
+
+    | Nella riga di Remige | Nel record di OpenTelemetry |
+    |---|---|
+    | `timestamp` | il timestamp (formato ISO 8601, con il fuso) |
+    | `severity_number`, `severity_text` | la gravità (i numeri sono già quelli dello standard) |
+    | `body` | il body |
+    | `attributes` | gli attributi |
+    | `resource` | la resource |
+
+    I dettagli sono nella documentazione del
+    [ricevitore filelog](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/filelogreceiver).
+
+Remige non manda i log direttamente agli strumenti (il protocollo OTLP): li scrive, e il
+raccoglitore li porta. È lo schema consigliato: se lo strumento non risponde, il raccoglitore
+riprova, e l'applicazione non rallenta.
 
 ### Un formato tuo
 

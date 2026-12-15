@@ -11,7 +11,7 @@ from ...config import Config
 from ...console import Command, production_confirmed
 from ...exceptions import ConfigError
 from ..database.migrations import MigrationCreator
-from ..queue.commands import _on_stop_signals, add_health_port, health_server
+from ..queue.commands import _on_stop_signals, _said, add_health_port, health_server
 from .runner import Scheduler, ScheduleWorker, logger
 from .schedule import Schedule
 from .state import ScheduleTableError
@@ -33,7 +33,11 @@ class ScheduleRunCommand(Command):
             print(exc)
             return 1
         if not results:
-            logger.debug("Nessuna attività da eseguire alle %s.", f"{self.scheduler.clock():%H:%M}")
+            logger.debug(
+                "Nessuna attività da eseguire alle %s.",
+                f"{self.scheduler.clock():%H:%M}",
+                extra={"event.name": "remige.scheduler.idle"},
+            )
         # 1 se qualcosa è fallito: un CronJob Kubernetes lo segna come fallito
         return 1 if any(result.status == "fallito" for result in results) else 0
 
@@ -57,12 +61,17 @@ class ScheduleWorkCommand(Command):
             return 1
         worker = ScheduleWorker(self.scheduler)
         with health_server(self.scheduler.app, args.health_port, worker.alive, worker.stop) as stop:
-            _on_stop_signals(stop, "Arresto richiesto: aspetto le attività in corso.", say=logger.info)
+            _on_stop_signals(
+                stop,
+                "Arresto richiesto: aspetto le attività in corso.",
+                say=_said(logger, "remige.scheduler.stopping"),
+            )
             logger.info(
-                "Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo."
+                "Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.",
+                extra={"event.name": "remige.scheduler.started"},
             )
             worker.run()
-        logger.info("Scheduler fermato.")
+        logger.info("Scheduler fermato.", extra={"event.name": "remige.scheduler.stopped"})
         return 0
 
 

@@ -240,13 +240,21 @@ class SmtpTransport(Transport):
             _raise(exc, self)
         accepted = len(recipients) - len(refused)
         # il numero, non gli indirizzi: sono dati personali, e i log si conservano a lungo
+        elapsed = round((time.monotonic() - start) * 1000)
         logger.info(
             'Email "%s": inviata con %s in %s ms, %s %s',
             message.subject,
             self.describe(),
-            round((time.monotonic() - start) * 1000),
+            elapsed,
             accepted,
             "destinatario" if accepted == 1 else "destinatari",
+            extra={
+                "event.name": "remige.mail.sent",
+                "remige.mail.subject": message.subject,
+                "remige.mail.transport": self.describe(),
+                "remige.mail.duration_ms": elapsed,
+                "remige.mail.recipients": accepted,
+            },
         )
         return tuple(refused)
 
