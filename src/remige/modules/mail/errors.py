@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from ...exceptions import RemigeError
 
 
@@ -22,9 +24,15 @@ class MailError(RemigeError):
       ("riprova più tardi"). Un'email messa in coda con ``mailer.queue()`` viene riprovata;
     - ``False``: un codice ``5xx`` (indirizzo inesistente, mittente non permesso, credenziali
       sbagliate). Riprovare darebbe lo stesso errore: l'email in coda passa subito tra i job falliti.
+
+    Il messaggio non contiene mai gli indirizzi dei destinatari, perché finisce nel log: nella
+    risposta del server diventano ``<destinatario>``. Se il server li rifiuta tutti, gli indirizzi
+    sono in ``refused``.
     """
 
-    def __init__(self, message: str, *, temporary: bool) -> None:
+    def __init__(self, message: str, *, temporary: bool, refused: Sequence[str] = ()) -> None:
         super().__init__(message)
         #: ``True`` se riprovare più tardi può funzionare.
         self.temporary = temporary
+        #: Gli indirizzi rifiutati dal server quando li ha rifiutati tutti (``()`` per gli altri errori).
+        self.refused = tuple(refused)

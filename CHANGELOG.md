@@ -44,6 +44,12 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   rifiutato dal server (gli indirizzi sono in MailSent.refused)`. Prima elencava gli indirizzi,
   che sono dati personali. Gli indirizzi restano nell'evento `MailSent` (`refused`). Va aggiornato
   chi cercava `destinatari rifiutati dal server:` nel log.
+- Il messaggio di `MailError` non contiene più gli indirizzi dei destinatari: finisce nel log, e
+  sono dati personali. Quando il server li rifiuta tutti, il messaggio dice quanti
+  (`il destinatario è stato rifiutato`, `tutti e 2 i destinatari rifiutati`) con la risposta del
+  server una volta per tipo, e gli indirizzi sono nel nuovo `MailError.refused`. In ogni
+  risposta del server riportata nel messaggio, gli indirizzi a cui stavi mandando l'email
+  diventano `<destinatario>`. Va aggiornato chi leggeva gli indirizzi dal testo dell'errore.
 
 ### Aggiunto
 - Ogni riga del log di Remige ha i suoi campi, che con `LOG_FORMAT=json` finiscono in

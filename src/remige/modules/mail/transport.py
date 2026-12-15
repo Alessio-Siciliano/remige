@@ -164,7 +164,11 @@ class FailoverTransport(Transport):
                         errors.append((transport, exc))
                 summary = "; ".join(f"{transport.describe()}: {error}" for transport, error in errors)
                 temporary = any(getattr(error, "temporary", True) for _, error in errors)
-                raise MailError(f"Nessun trasporto ha inviato l'email. {summary}", temporary=temporary)
+                # i rifiutati dell'ultimo trasporto provato: è la sua risposta che ha deciso
+                refused = getattr(errors[-1][1], "refused", ())
+                raise MailError(
+                    f"Nessun trasporto ha inviato l'email. {summary}", temporary=temporary, refused=refused
+                )
 
             yield deliver
 

@@ -227,7 +227,9 @@ class Mailer:
         except MailError as exc:
             if sent:
                 raise MailError(
-                    f"{exc} (inviate {len(sent)} di {len(ready)} prima dell'errore)", temporary=exc.temporary
+                    f"{exc} (inviate {len(sent)} di {len(ready)} prima dell'errore)",
+                    temporary=exc.temporary,
+                    refused=exc.refused,
                 ) from exc
             raise
         return sent

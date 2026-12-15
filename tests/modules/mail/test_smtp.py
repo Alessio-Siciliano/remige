@@ -100,15 +100,79 @@ def test_alcuni_destinatari_rifiutati(smtp_server: FakeSmtpServer) -> None:
 
 def test_tutti_i_destinatari_rifiutati(smtp_server: FakeSmtpServer) -> None:
     smtp_server.reject_rcpt["nessuno@example.com"] = (550, "utente sconosciuto")
-    with pytest.raises(
-        MailError, match=r"tutti i destinatari rifiutati: nessuno@example.com \(550 utente sconosciuto\)"
-    ) as errore:
+    with pytest.raises(MailError) as errore:
         trasporto(smtp_server).send(email(to="nessuno@example.com"))
+    assert str(errore.value) == (
+        f"smtp ({smtp_server.host}:{smtp_server.port}): il destinatario è stato rifiutato "
+        "(550 utente sconosciuto). Gli indirizzi sono in MailError.refused."
+    )
+    assert errore.value.refused == ("nessuno@example.com",)
     assert errore.value.temporary is False
     smtp_server.reject_rcpt["nessuno@example.com"] = (452, "casella piena, riprova")
     with pytest.raises(MailError) as errore:
         trasporto(smtp_server).send(email(to="nessuno@example.com"))
     assert errore.value.temporary is True
+
+
+def test_i_rifiutati_non_finiscono_nel_messaggio(smtp_server: FakeSmtpServer) -> None:
+    # il server ripete l'indirizzo nella risposta, come Postfix: il messaggio finisce nel log
+    for indirizzo in ("ada@example.com", "bob@example.com"):
+        smtp_server.reject_rcpt[indirizzo] = (550, f"5.1.1 <{indirizzo}>: Recipient address rejected")
+    with pytest.raises(MailError) as errore:
+        trasporto(smtp_server).send(email(to=["ada@example.com", "bob@example.com"]))
+    assert str(errore.value) == (
+        f"smtp ({smtp_server.host}:{smtp_server.port}): tutti e 2 i destinatari rifiutati "
+        "(550 5.1.1 <destinatario>: Recipient address rejected). Gli indirizzi sono in MailError.refused."
+    )
+    assert errore.value.refused == ("ada@example.com", "bob@example.com")
+
+
+def test_risposte_diverse_una_volta_ciascuna(smtp_server: FakeSmtpServer) -> None:
+    smtp_server.reject_rcpt["ada@example.com"] = (550, "utente sconosciuto")
+    smtp_server.reject_rcpt["bob@example.com"] = (452, "casella piena")
+    smtp_server.reject_rcpt["eva@example.com"] = (550, "utente sconosciuto")
+    with pytest.raises(
+        MailError, match=r"tutti e 3 i destinatari rifiutati \(550 utente sconosciuto; 452 casella piena\)\."
+    ) as errore:
+        trasporto(smtp_server).send(email(to=["ada@example.com", "bob@example.com", "eva@example.com"]))
+    assert errore.value.temporary is False  # uno è definitivo: riprovare non li salva tutti
+
+
+def test_l_indirizzo_si_nasconde_anche_riscritto_dal_server() -> None:
+    # maiuscole cambiate dal server, e un destinatario che contiene l'indirizzo di un altro
+    rifiutati = smtplib.SMTPRecipientsRefused(
+        {"ada@example.com": (550, b"ADA@EXAMPLE.COM.IT e Ada@Example.com sconosciuti")}
+    )
+    errore = smtp_error(
+        rifiutati, SmtpTransport("smtp.example.com"), ["ada@example.com", "ada@example.com.it"]
+    )
+    assert str(errore) == (
+        "smtp (smtp.example.com:587): il destinatario è stato rifiutato "
+        "(550 <destinatario> e <destinatario> sconosciuti). Gli indirizzi sono in MailError.refused."
+    )
+
+
+def test_dominio_accentato_nascosto_in_entrambe_le_forme() -> None:
+    errore = smtp_error(
+        smtplib.SMTPDataError(552, b"mario@xn--caff-8oa.it e mario@caff\xc3\xa8.it: casella piena"),
+        SmtpTransport("smtp.example.com"),
+        ["mario@caffè.it", "mario@xn--caff-8oa.it"],
+    )
+    assert str(errore) == (
+        "smtp (smtp.example.com:587): il server ha risposto "
+        "552 <destinatario> e <destinatario>: casella piena."
+    )
+
+
+def test_risposta_dopo_i_destinatari_senza_indirizzi(smtp_server: FakeSmtpServer) -> None:
+    smtp_server.reject_data = (552, "5.2.2 <ada@example.com>: Mailbox full")
+    with pytest.raises(MailError) as errore:
+        trasporto(smtp_server).send(email(to="ada@example.com"))
+    assert str(errore.value) == (
+        f"smtp ({smtp_server.host}:{smtp_server.port}): il server ha risposto "
+        "552 5.2.2 <destinatario>: Mailbox full."
+    )
+    assert errore.value.refused == ()  # non li ha rifiutati tutti: niente da elencare
 
 
 def test_mittente_rifiutato(smtp_server: FakeSmtpServer) -> None:
@@ -118,6 +182,37 @@ def test_mittente_rifiutato(smtp_server: FakeSmtpServer) -> None:
     ) as errore:
         trasporto(smtp_server).send(email())
     assert errore.value.temporary is False
+
+
+def test_mittente_rifiutato_resta_nel_messaggio(smtp_server: FakeSmtpServer) -> None:
+    # è il tuo MAIL_FROM, non il dato di una persona: serve vederlo per correggerlo
+    smtp_server.reject_mail = (553, "<noreply@negozio.it>: Sender address rejected")
+    with pytest.raises(MailError) as errore:
+        trasporto(smtp_server).send(email())
+    assert "mittente noreply@negozio.it rifiutato (553 <noreply@negozio.it>: Sender address rejected)" in str(
+        errore.value
+    )
+
+
+def test_altri_errori_smtp_senza_indirizzi() -> None:
+    transport = SmtpTransport("smtp.example.com")
+    destinatari = ["ada@example.com"]
+    casi = {
+        smtplib.SMTPServerDisconnected(
+            "chiusa dopo ada@example.com"
+        ): "la connessione si è chiusa (chiusa dopo <destinatario>)",
+        smtplib.SMTPException("ada@example.com?"): "smtp (smtp.example.com:587): <destinatario>?.",
+        smtplib.SMTPNotSupportedError(
+            "SMTPUTF8 per ada@example.com"
+        ): "non supporta quello che chiedi (SMTPUTF8 per <destinatario>)",
+        smtplib.SMTPAuthenticationError(
+            535, b"no per ada@example.com"
+        ): "utente e password rifiutati (535 no per <destinatario>)",
+    }
+    for eccezione, atteso in casi.items():
+        messaggio = str(smtp_error(eccezione, transport, destinatari))
+        assert atteso in messaggio
+        assert "ada@" not in messaggio
 
 
 def test_server_occupato_si_riprova(smtp_server: FakeSmtpServer) -> None:

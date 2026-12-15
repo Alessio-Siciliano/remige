@@ -524,8 +524,23 @@ Due eccezioni, per due momenti diversi:
 | il server risponde `4xx` (occupato, troppe email) | `True` | `smtp (...): il server ha risposto 451 riprova più tardi.` |
 | credenziali sbagliate | `False` | `smtp (...): utente e password rifiutati (535 ...). Controlla MAIL_USERNAME e MAIL_PASSWORD.` |
 | mittente non permesso | `False` | `smtp (...): mittente noreply@x.it rifiutato (553 ...). ... controlla MAIL_FROM.` |
-| tutti i destinatari rifiutati con `5xx` | `False` | `smtp (...): tutti i destinatari rifiutati: nessuno@example.com (550 utente sconosciuto).` |
+| tutti i destinatari rifiutati con `5xx` | `False` | `smtp (...): tutti e 2 i destinatari rifiutati (550 5.1.1 <destinatario>: Recipient address rejected). Gli indirizzi sono in MailError.refused.` |
 | certificato TLS non valido, porta e cifratura sbagliate | `False` | `smtp (...): errore TLS (...). Porta 465: MAIL_SSL=true; porta 587: ...` |
+
+Il messaggio di `MailError` non contiene mai gli indirizzi dei destinatari, perché finisce nel
+log (lo scrive il worker, il comando `remige`, o il tuo codice): sono dati personali. La risposta
+del server resta, con il codice e il motivo, ma ogni indirizzo a cui stavi mandando l'email
+diventa `<destinatario>`. Il tuo mittente e il nome del server restano: servono per capire
+l'errore. Se il server rifiuta tutti i destinatari, gli indirizzi sono in `refused` (vuoto per
+gli altri errori):
+
+```python
+try:
+    self.mailer.send(email)
+except MailError as errore:
+    for indirizzo in errore.refused:
+        ...  # ad esempio: segna l'indirizzo come non valido
+```
 
 Con `queue()` i `temporary=True` vengono riprovati, gli altri no. Con `send()` decidi tu:
 
