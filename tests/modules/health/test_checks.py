@@ -205,6 +205,11 @@ def test_coda_in_ritardo_bloccata_e_con_falliti(tmp_path: Path) -> None:
     queue = coda(app)
     adesso = messo_in_coda(queue, "Ada")
     queue.push(Saluta("Alan"), delay=3600)  # non ancora disponibile: non è in ritardo
+    # letto dal database: Alan può essere messo in coda un secondo dopo Ada
+    db = queue.database.connect()
+    alan = int(db.fetch_value("SELECT MAX(available_at) FROM jobs"))
+    db.close()
+    assert alan >= adesso + 3600
     assert QueueCheck(queue, 300, clock=lambda: adesso).check().detail == "1 in attesa, nessuno fallito"
     assert QueueCheck(queue, 300, clock=lambda: adesso + 301).check().status == WARN
 
@@ -212,9 +217,10 @@ def test_coda_in_ritardo_bloccata_e_con_falliti(tmp_path: Path) -> None:
     preso = queue.reserve(db, ["default"], now=adesso)
     assert preso is not None
     queue.fail(db, preso, "giù", now=adesso)  # Ada fallisce
-    queue.reserve(db, ["default"], now=adesso + 3600)  # Alan, preso e mai finito
+    preso = queue.reserve(db, ["default"], now=alan)  # Alan, preso e mai finito
+    assert preso is not None
     db.close()
-    risultato = QueueCheck(queue, 300, clock=lambda: adesso + 3600 + 91).check()
+    risultato = QueueCheck(queue, 300, clock=lambda: alan + 91).check()
     assert risultato.status == WARN
     assert risultato.detail.split("; ") == [
         "1 job preso da un worker e non finito da più di 90 s: un worker si è fermato a metà?",
