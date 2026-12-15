@@ -167,8 +167,18 @@ neanche se lì c'è un `.env` con un `DATABASE_URL`.
 Se `remige` non è nel `PATH` (es. un virtualenv non attivato), `python -m remige ...` è la
 stessa cosa.
 
-Se un comando solleva un errore di Remige (es. configurazione mancante), `remige` stampa
-`Errore: ...` ed esce con codice `1`, senza traceback.
+Se un comando fallisce, `remige` lo scrive nel log ed esce con codice `1`:
+
+```text
+$ remige migrate
+2026-12-15 10:12:40,551 ERROR    remige: Comando migrate fallito: La migrazione '2026_03_01_000000_add_phone_to_users_table' (up) è fallita: ...
+```
+
+Un errore di Remige ha un messaggio che dice cosa fare, senza traceback; ogni altro errore ha
+anche il traceback. Con `LOG_FILE` il terminale dice dove guardare
+(`Comando fallito: i dettagli sono nel log (storage/logs/app.log).`). Gli errori che arrivano
+prima che l'applicazione esista, come quello qui sopra, restano `Errore: ...` sullo standard
+error. Tutti i casi sono in [Log](../digging-deeper/logging.md#errori-che-nessuno-gestisce).
 
 **Alla fine di ogni comando**, anche dopo un errore o un Ctrl+C, `remige` chiude i servizi
 dell'applicazione con `app.shutdown()`: il pool di connessioni del database, la connessione SMTP

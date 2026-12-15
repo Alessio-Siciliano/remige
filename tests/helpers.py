@@ -81,3 +81,16 @@ def righe_del_log(nome: str) -> Iterator[list[str]]:
     finally:
         logger.removeHandler(gestore)
         logger.setLevel(livello)
+
+
+@contextmanager
+def senza_configurazione() -> Iterator[None]:
+    """Il logging di Python come in un progetto nuovo o con uvicorn: nessuno ha configurato il
+    logger radice. Pytest invece lo configura all'inizio di ogni test, per catturare le righe:
+    per questo è un ``with`` nel test, non una fixture."""
+    radice = logging.getLogger()
+    gestori, radice.handlers = radice.handlers, []
+    try:
+        yield
+    finally:
+        radice.handlers = gestori

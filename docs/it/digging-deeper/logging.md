@@ -138,8 +138,80 @@ try:
     self.pagamenti.addebita(cliente, importo)
 except PagamentoRifiutato:
     self.log.exception("Pagamento rifiutato per %s", cliente)
-    raise
+    return False
 ```
+
+Scrivi l'errore dove lo **gestisci**. Se invece lo rilanci con `raise`, non scriverlo: lo
+scrive chi lo riceve (il worker, il server web, `remige`), e lo vedresti due volte.
+
+## Errori che nessuno gestisce
+
+Un'eccezione risale da una funzione a chi l'ha chiamata, finché qualcuno non la ferma con un
+`except`. Se arriva in cima senza che nessuno l'abbia fermata, Remige la scrive nel log, nel
+logger `remige`, con il traceback. Così nessun errore resta fuori dal log, e nessuno ci finisce
+due volte:
+
+| Dove | Chi scrive l'errore |
+|---|---|
+| un job in coda | il worker: `Job X: fallito ...` ([Code](queues.md)) |
+| un'attività pianificata | lo scheduler: `Attività X: fallita ...` ([Pianificazione](scheduling.md#9-log-ed-errori)) |
+| una richiesta web | il server web (uvicorn), con la risposta 500 |
+| il tuo `except` | tu, se ti serve, con `log.exception(...)` |
+| un comando `remige` | `remige`: `ERROR` |
+| un tuo script, un tuo programma | Remige: `CRITICAL`, il programma si ferma |
+| un thread | Remige: `ERROR`, il resto del programma continua |
+
+### Un comando `remige` che fallisce
+
+```text
+$ remige newsletter:send
+2026-12-15 08:00:03,412 ERROR    remige: Comando newsletter:send fallito: smtp (smtp.example.com:587): timeout
+```
+
+Un errore di Remige (`MailError`, `ConfigError`, ...) ha un messaggio che dice già cosa fare: una
+riga sola. Ogni altro errore (un bug, il database) ha anche il traceback, per trovare il punto.
+`remige` esce con codice `1` e chiude i servizi, come sempre.
+
+Con `LOG_FILE` la riga va nel file. Chi ha lanciato il comando vede sul terminale dove guardare:
+
+```text
+$ remige newsletter:send
+Comando fallito: i dettagli sono nel log (storage/logs/app.log).
+```
+
+Con il tuo `logging` la riga va lì, e il terminale dice solo `Comando fallito: i dettagli sono
+nel log.`: Remige non sa dove scrivi.
+
+Gli errori che arrivano **prima** che l'applicazione esista restano un messaggio sullo standard
+error, `Errore: ...`: `remige` lanciato fuori da un progetto, o un `.env` che non va (es.
+`LOG_LEVEL` sbagliato). Lì il log non è ancora acceso.
+
+### Uno script, un thread
+
+In un tuo programma (`python manda.py`), un errore che nessuno gestisce ferma il programma.
+Python stamperebbe il traceback nudo sullo standard error; con un'`Application` creata, finisce
+nel log:
+
+```text
+$ python manda.py
+2026-12-15 12:40:02,118 CRITICAL remige: Errore non gestito, il programma si ferma: smtp (smtp.example.com:587): timeout
+Traceback (most recent call last):
+  File "manda.py", line 12, in <module>
+    mailer.send(email)
+  ...
+remige.modules.mail.errors.MailError: smtp (smtp.example.com:587): timeout
+```
+
+`CRITICAL` perché il programma si ferma. Un thread che muore per un errore è `ERROR`
+(`Errore non gestito nel thread "nome": ...`): il resto del programma continua.
+
+Funziona con i ganci di Python per gli errori non gestiti, `sys.excepthook` e
+`threading.excepthook`, che Remige imposta quando nasce l'`Application`:
+
+- li imposta solo se sono ancora quelli di Python: un gancio tuo, o di uno strumento come
+  Sentry, resta com'è;
+- Ctrl+C (`KeyboardInterrupt`) non è un errore: resta come prima;
+- il traceback compare una volta sola, nel log.
 
 ## Nei test
 

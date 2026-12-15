@@ -862,8 +862,9 @@ Message-ID: <4f0c9e2b8a1d4c7e9f3a6b5d2c1e0f9a@negozio.it>
 
 Invia **subito**, senza coda, un'email con il nome dell'applicazione, l'ambiente e il trasporto
 usato. `--subject` cambia l'oggetto. Con `MAIL_DRIVER=log` o `file` lo dice ("non è partita
-davvero"), e con `MAIL_TO_OVERRIDE` dice dove è andata. Se l'invio non riesce stampa il
-`MailError` (`Errore: smtp (...): utente e password rifiutati...`) ed esce con codice `1`.
+davvero"), e con `MAIL_TO_OVERRIDE` dice dove è andata. Se l'invio non riesce scrive il
+`MailError` nel log (`Comando mail:test fallito: smtp (...): utente e password rifiutati...`)
+ed esce con codice `1`.
 
 Per un controllo continuo, il server SMTP può entrare nei controlli di
 [Salute](health.md#mail) con `HEALTH_MAIL=true`.

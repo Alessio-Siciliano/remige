@@ -149,7 +149,9 @@ Per attivarlo aggiungi ScheduleProvider ai provider dell'applicazione, in bootst
 | `health_app()`, `--health-port` | `HealthProvider` | when you use them |
 | `ZipArchiver` | `StorageProvider` | when it is built |
 
-Configuration errors are `ConfigError`s: `remige` shows them as messages, without a traceback.
+Configuration errors are `ConfigError`s, with a message that says what to do, without a
+traceback: `Errore: ...` if they come at startup, an `ERROR` line in the log if they come
+during a command.
 
 Some modules instead **adapt** to the ones that are on, without errors: `remige health` checks
 only the modules that are on; the scheduler without a database works but remembers nothing

@@ -18,6 +18,9 @@ Remige (``remige`` e i suoi figli: ``remige.mail``, ``remige.queue``, ...). Cos�
 Se il logging di Python è già configurato (``logging.basicConfig()``, un ``dictConfig`` sul logger
 radice, pytest), l'uscita di Remige tace e le righe vanno a quella configurazione, una volta sola.
 
+Un errore che nessuno gestisce finisce nel log anche lui: ``CRITICAL`` se ferma il programma,
+``ERROR`` se ferma solo un thread (:func:`install_error_hooks`).
+
 Impostazioni:
 
     ``LOG_NAME``    nome del logger dell'applicazione (default: ``APP_NAME``, oppure ``app``)
@@ -31,6 +34,8 @@ from __future__ import annotations
 
 import logging
 import sys
+import threading
+from types import TracebackType
 from typing import TextIO
 
 from ..config import Config
@@ -65,7 +70,60 @@ def configure_logging(config: Config) -> logging.Logger:
         logger.setLevel(level)
         # le righe proseguono verso il logger radice: se qualcuno l'ha configurato, vanno lì
         logger.propagate = True
+    install_error_hooks()
     return app_logger
+
+
+def install_error_hooks() -> None:
+    """Fa finire nel log gli errori che nessuno gestisce, al posto del traceback nudo di Python.
+
+    Python chiama ``sys.excepthook`` quando un'eccezione risale fino in cima senza che nessuno
+    la fermi, e ``threading.excepthook`` quando succede in un thread: se il worker, il server
+    web o un tuo ``except`` l'hanno gestita, non scattano. Quelli di Remige scrivono la riga nel
+    logger ``remige``, con il traceback, una volta sola.
+
+    Un gancio messo da altri (es. Sentry) resta com'è: Remige sostituisce solo quello di Python.
+    """
+    if sys.excepthook in (sys.__excepthook__, _unhandled):
+        sys.excepthook = _unhandled
+    if threading.excepthook in (threading.__excepthook__, _unhandled_in_thread):
+        threading.excepthook = _unhandled_in_thread
+
+
+def _unhandled(kind: type[BaseException], error: BaseException, traceback: TracebackType | None) -> None:
+    """Il gancio di ``sys.excepthook``: il programma si ferma, quindi ``CRITICAL``."""
+    if issubclass(kind, KeyboardInterrupt):  # Ctrl+C non è un errore: come prima
+        sys.__excepthook__(kind, error, traceback)
+        return
+    logging.getLogger(REMIGE_LOGGER).critical(
+        "Errore non gestito, il programma si ferma: %s",
+        describe_error(error),
+        exc_info=(kind, error, traceback),
+    )
+
+
+def _unhandled_in_thread(args: threading.ExceptHookArgs) -> None:
+    """Il gancio di ``threading.excepthook``: si ferma solo il thread, quindi ``ERROR``."""
+    if issubclass(args.exc_type, SystemExit):  # un thread che esce con sys.exit(): come Python, niente
+        return
+    name = args.thread.name if args.thread is not None else "?"
+    error = args.exc_value if args.exc_value is not None else args.exc_type()
+    logging.getLogger(REMIGE_LOGGER).error(
+        'Errore non gestito nel thread "%s": %s',
+        name,
+        describe_error(error),
+        exc_info=(args.exc_type, error, args.exc_traceback),
+    )
+
+
+def describe_error(error: BaseException) -> str:
+    """``Tipo: messaggio``; per gli errori di Remige solo il messaggio, che spiega già cosa fare."""
+    from ..exceptions import RemigeError
+
+    if isinstance(error, RemigeError):
+        return str(error)
+    message = str(error)
+    return f"{type(error).__name__}: {message}" if message else type(error).__name__
 
 
 def _unless_configured(record: logging.LogRecord) -> bool:
