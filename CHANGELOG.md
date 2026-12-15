@@ -18,10 +18,15 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   all'uscita di Remige. Nei test `caplog` le vede senza sostituire il logger.
 - Un `LOG_LEVEL` sbagliato ferma l'avvio anche senza `LogProvider`.
 - `remige queue:work` scrive le sue righe nel log (logger `remige.queue`) invece che con
-  `print`: hanno data e livello, e seguono `LOG_LEVEL`. Un job in corso e fatto è `DEBUG`, quindi
-  in produzione (`INFO`) non compare più: restano l'avvio, l'arresto e i problemi
-  (`LOG_LEVEL=DEBUG` per vedere tutto). `Worker(output=...)` non esiste più: le righe si leggono
+  `print`: hanno data e livello, e seguono `LOG_LEVEL`. Un job in corso è `DEBUG`, quindi in
+  produzione (`INFO`) non compare più; un job fatto è `INFO`: restano l'avvio, i job fatti,
+  l'arresto e i problemi (`LOG_LEVEL=DEBUG` per vedere tutto). `Worker(output=...)` non esiste più: le righe si leggono
   dal log, nei test con `caplog`.
+- Allo stesso modo `remige schedule:run` e `remige schedule:work` scrivono nel log (logger
+  `remige.schedule`), una riga `Attività <nome>: <stato>`: in corso e saltata a `DEBUG`, fatta a
+  `INFO`, fallita a `ERROR` con il traceback. "Nessuna attività da eseguire alle 08:01" è `DEBUG`:
+  con cron in produzione non riempie più il log a ogni minuto. `Scheduler(output=...)` non esiste
+  più.
 
 ### Cambiato
 - Il worker scrive una riga sola per ogni evento, con il livello giusto: `WARNING` per un job
@@ -29,6 +34,8 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   riprovo tra 60 s: ...`), `ERROR` con il traceback per uno fallito all'ultimo tentativo o illeggibile.
   Prima un job fallito dava due righe, una stampata e una nel log. Anche l'avviso dei controlli
   di salute (`--health-port`) e quello dell'arresto con `Ctrl+C` sono righe di log.
+- Anche lo scheduler scrive una riga sola per un'attività fallita, invece di una stampata
+  (`FALLITA`) e una nel log.
 - Il log è sempre acceso: `logging.Logger` si può chiedere nel costruttore senza attivare
   niente, e `LogProvider` non serve più. I progetti che lo elencano continuano a funzionare.
 

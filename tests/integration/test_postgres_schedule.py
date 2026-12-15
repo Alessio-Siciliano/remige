@@ -48,7 +48,7 @@ def test_dieci_server_insieme_la_fa_uno_solo(app: Application) -> None:
         schedule = Schedule()
         schedule.call(lambda: eseguite.append(numero)).every_minute().without_overlapping().name("backup")
         store = ScheduleStore(app.resolve(Database), tabella)
-        scheduler = Scheduler(app, schedule, store, output=lambda riga: None, clock=lambda: MINUTO)
+        scheduler = Scheduler(app, schedule, store, clock=lambda: MINUTO)
         pronti.wait()  # partono tutti nello stesso istante
         scheduler.run(MINUTO)
 
@@ -76,7 +76,7 @@ def test_without_overlapping_tra_due_processi(app: Application) -> None:
         schedule = Schedule()
         schedule.call(attivita).every_minute().without_overlapping().name("sincronizza")
         store = ScheduleStore(app.resolve(Database), tabella)
-        scheduler = Scheduler(app, schedule, store, output=lambda riga: None, clock=lambda: MINUTO)
+        scheduler = Scheduler(app, schedule, store, clock=lambda: MINUTO)
         stati.extend(r.status for r in scheduler.run(MINUTO))
 
     primo = threading.Thread(target=server, args=(lenta,))

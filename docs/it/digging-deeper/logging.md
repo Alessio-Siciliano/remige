@@ -121,8 +121,11 @@ Ogni `APP_ENV` diverso da `production` conta come sviluppo.
 - `LogTransport` (con `MAIL_DRIVER=log`) scrive le email nel log dell'applicazione;
   `remige.mail` riceve i destinatari rifiutati dal server, le email salvate da
   `MAIL_DRIVER=file` e quelle fermate da un listener.
-- `remige.queue` riceve i job che falliscono, `remige.schedule` le attività pianificate che
-  falliscono.
+- `remige.queue` riceve il racconto del worker: avvio, ogni job, arresto
+  ([Code](queues.md)); `remige.schedule` quello dello scheduler: avvio, ogni attività, arresto
+  ([Pianificazione](scheduling.md#9-log-ed-errori)). In corso a `DEBUG`, fatti a `INFO`, problemi a `WARNING` o
+  `ERROR`.
+- `remige.health` riceve la porta dei controlli di salute di `--health-port`.
 - Gli errori di chiusura delle risorse a fine scope vanno nel logger `remige`.
 
 ## Errori con il traceback

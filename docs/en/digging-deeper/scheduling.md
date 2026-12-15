@@ -405,12 +405,12 @@ it starts, checks the time, runs the tasks of this minute, and **exits**.
 
 ```text
 $ remige schedule:run          # run at 08:00
-2026-12-14 08:00:00  CleanExpiredSessions                     in corso
-2026-12-14 08:00:00  CleanExpiredSessions                     fatta (12 ms)
-2026-12-14 08:00:00  send_weekly_report                       in corso
-2026-12-14 08:00:00  send_weekly_report                       fatta (340 ms)
+2026-12-14 08:00:00,004 DEBUG    remige.schedule: Attività CleanExpiredSessions: in corso
+2026-12-14 08:00:00,016 INFO     remige.schedule: Attività CleanExpiredSessions: fatta in 12 ms
+2026-12-14 08:00:00,016 DEBUG    remige.schedule: Attività send_weekly_report: in corso
+2026-12-14 08:00:00,356 INFO     remige.schedule: Attività send_weekly_report: fatta in 340 ms
 $ remige schedule:run          # run again at 08:01
-Nessuna attività da eseguire alle 08:01.
+2026-12-14 08:01:00,003 DEBUG    remige.schedule: Nessuna attività da eseguire alle 08:01.
 ```
 
 So someone has to **run `schedule:run` every minute**. Who does it depends on where the
@@ -484,12 +484,12 @@ application lives:
 
     ```text
     $ remige schedule:work
-    Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.
-    2026-12-14 10:15:00  CleanExpiredSessions                     in corso
-    2026-12-14 10:15:00  CleanExpiredSessions                     fatta (9 ms)
+    2026-12-14 10:14:12,530 INFO     remige.schedule: Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.
+    2026-12-14 10:15:00,002 DEBUG    remige.schedule: Attività CleanExpiredSessions: in corso
+    2026-12-14 10:15:00,011 INFO     remige.schedule: Attività CleanExpiredSessions: fatta in 9 ms
     ^C
-    Arresto richiesto: aspetto le attività in corso.
-    Scheduler fermato.
+    2026-12-14 10:15:21,804 INFO     remige.schedule: Arresto richiesto: aspetto le attività in corso.
+    2026-12-14 10:15:21,805 INFO     remige.schedule: Scheduler fermato.
     ```
 
 What `schedule:work` does, minute by minute:
@@ -639,16 +639,26 @@ Cancellate: 2.
     `scheduled_tasks`): with the old table's name the scheduler doesn't find the new columns
     and says so, with the instructions.
 
-## 9. Output, errors and logs
+## 9. Logs and errors
 
-For every task `schedule:run` writes one line when it starts and one when it ends:
+`schedule:run` and `schedule:work` write to the [log](logging.md), in the `remige.schedule`
+logger, one line `Attività <name>: <status>` for every step:
 
-| Status | Means |
-|---|---|
-| `in corso` | it has started |
-| `fatta (12 ms)` | it has finished, in that time |
-| `FALLITA (40 ms): message` | it raised an exception (also written to the log, logger `remige.schedule`, with the traceback) |
-| `saltata (già in corso, o già fatta in questo minuto)` | `without_overlapping`: the task is running here or on another server, or another server has just done it |
+| Line | Level | Means |
+|---|---|---|
+| `Attività X: in corso` | `DEBUG` | it has started |
+| `Attività X: fatta in 12 ms` | `INFO` | it has finished, in that time |
+| `Attività X: fallita (40 ms): message` | `ERROR` | it raised an exception; the traceback follows |
+| `Attività X: saltata: già in corso, o già fatta in questo minuto` | `DEBUG` | `without_overlapping`: the task is running here or on another server, or another server has just done it |
+| `Nessuna attività da eseguire alle 08:01.` | `DEBUG` | `schedule:run` had nothing to do in this minute |
+| `Scheduler avviato…`, `Arresto richiesto…`, `Scheduler fermato.` | `INFO` | `schedule:work` starts, receives Ctrl+C or `SIGTERM`, exits |
+
+("Attività" means "task"; "in corso", "fatta", "fallita", "saltata" mean "running", "done",
+"failed", "skipped".) In production the level is `INFO` ([Logging](logging.md#settings)): you
+see the start, the tasks done, the problems and the stop. The `DEBUG` lines (one "no task" a
+minute with cron) appear in development, or with `LOG_LEVEL=DEBUG`.
+
+A missing table explains itself: in that case the `ERROR` line has no traceback.
 
 A failed task doesn't stop the others. `schedule:run` exits with code 1 if at least one task
 failed, 0 otherwise. A task that was skipped because the server was down (nobody ran

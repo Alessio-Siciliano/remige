@@ -237,7 +237,7 @@ remige schedule:work
 ```
 
 ```text
-Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.
+2026-12-18 17:40:02,118 INFO     remige.schedule: Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.
 ```
 
 ("Scheduler avviato: controllo le attività all'inizio di ogni minuto" means "Scheduler
@@ -245,8 +245,8 @@ started: I check the tasks at the start of every minute".) It stays on, and on M
 writes:
 
 ```text
-2026-12-21 08:00:00  SendWeeklySummary                        in corso
-2026-12-21 08:00:00  SendWeeklySummary                        fatta (20 ms)
+2026-12-21 08:00:00,003 DEBUG    remige.schedule: Attività SendWeeklySummary: in corso
+2026-12-21 08:00:00,023 INFO     remige.schedule: Attività SendWeeklySummary: fatta in 20 ms
 ```
 
 The email is in the queue: the worker sends it, and with `MAIL_DRIVER=log` it appears in the

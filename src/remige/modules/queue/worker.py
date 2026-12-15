@@ -47,8 +47,8 @@ class Worker:
 
     Un errore in un job non ferma il worker: viene scritto nel log e si passa al prossimo.
 
-    Ogni evento è una riga del logger ``remige.queue``: ``DEBUG`` per un job in corso e fatto,
-    ``WARNING`` per un job fallito che verrà riprovato, ``ERROR`` per uno fallito all'ultimo
+    Ogni evento è una riga del logger ``remige.queue``: ``DEBUG`` per un job in corso, ``INFO``
+    per uno fatto, ``WARNING`` per un job fallito che verrà riprovato, ``ERROR`` per uno fallito all'ultimo
     tentativo o illeggibile.
     """
 
@@ -131,7 +131,7 @@ class Worker:
                 self._failed(job, exc)
             return False
         self.queue.delete(db, reserved.id)
-        logger.debug("Job %s: fatto in %s", name, self._elapsed(start))
+        logger.info("Job %s: fatto in %s", name, self._elapsed(start))
         return True
 
     def _execute(self, job: Job) -> None:

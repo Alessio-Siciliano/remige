@@ -15,6 +15,7 @@ from remige import Application, Config, DatabaseProvider, ScheduleProvider, Serv
 from remige.modules.schedule import Schedule, Scheduler
 from remige.modules.schedule import commands as schedule_commands
 
+from ...helpers import righe_del_log
 from ..queue.sample import LOG
 
 LUNEDI_8 = datetime(2026, 12, 14, 8, 0)
@@ -77,9 +78,11 @@ def test_il_provider_raccoglie_le_attivita_con_ambiente_e_fuso() -> None:
 
 def test_schedule_run(capsys: pytest.CaptureFixture[str]) -> None:
     app = app_con(Attivita)
-    assert app.console.run(["schedule:run"]) == 0
+    with righe_del_log("remige.schedule") as righe:
+        assert app.console.run(["schedule:run"]) == 0
     assert LOG == ["ciao"]
-    assert "saluta" in capsys.readouterr().out
+    assert righe[0] == "DEBUG Attività saluta: in corso"
+    assert capsys.readouterr().out == ""  # tutto nel log
 
 
 def test_schedule_run_con_un_errore_esce_con_1() -> None:
@@ -87,11 +90,12 @@ def test_schedule_run_con_un_errore_esce_con_1() -> None:
     assert LOG == ["ciao"]
 
 
-def test_schedule_run_senza_niente_da_fare(capsys: pytest.CaptureFixture[str]) -> None:
+def test_schedule_run_senza_niente_da_fare() -> None:
     app = app_con(Attivita)
     app.resolve(Scheduler).clock = lambda: LUNEDI_8.replace(hour=10, minute=7)
-    assert app.console.run(["schedule:run"]) == 0
-    assert capsys.readouterr().out == "Nessuna attività da eseguire alle 10:07.\n"
+    with righe_del_log("remige.schedule") as righe:
+        assert app.console.run(["schedule:run"]) == 0
+    assert righe == ["DEBUG Nessuna attività da eseguire alle 10:07."]
 
 
 def test_schedule_run_e_work_senza_database_per_i_lucchetti(capsys: pytest.CaptureFixture[str]) -> None:
@@ -105,9 +109,7 @@ def test_schedule_run_e_work_senza_database_per_i_lucchetti(capsys: pytest.Captu
     )
 
 
-def test_schedule_work(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], _segnali: list[Any]
-) -> None:
+def test_schedule_work(monkeypatch: pytest.MonkeyPatch, _segnali: list[Any]) -> None:
     avviati: list[Any] = []
 
     class FintoWorker:
@@ -127,13 +129,14 @@ def test_schedule_work(
 
     monkeypatch.setattr(schedule_commands, "ScheduleWorker", FintoWorker)
     app = app_con(Attivita)
-    assert app.console.run(["schedule:work"]) == 0
+    with righe_del_log("remige.schedule") as righe:
+        assert app.console.run(["schedule:work"]) == 0
     assert avviati == [app.resolve(Scheduler), "stop"]
     assert [numero for numero, _ in _segnali] == [signal.SIGTERM, signal.SIGINT]
-    assert capsys.readouterr().out.splitlines() == [
-        "Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.",
-        "Arresto richiesto: aspetto le attività in corso.",
-        "Scheduler fermato.",
+    assert righe == [
+        "INFO Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.",
+        "INFO Arresto richiesto: aspetto le attività in corso.",
+        "INFO Scheduler fermato.",
     ]
 
 

@@ -105,7 +105,7 @@ del **worker**, non più in quello dell'API:
   A:          ada@example.com
   Oggetto:    Conferma l'iscrizione
   ...
-2026-12-14 13:26:48,301 DEBUG    remige.queue: Job SendMail "Conferma l'iscrizione": fatto in 8 ms
+2026-12-14 13:26:48,301 INFO     remige.queue: Job SendMail "Conferma l'iscrizione": fatto in 8 ms
 ```
 
 Le righe `DEBUG`, una quando il job parte e una quando è fatto, compaiono sul tuo computer; in

@@ -246,6 +246,7 @@ worker-1  |   Oggetto:    Conferma l'iscrizione
 ...
 worker-1  | http://localhost:8000/subscribers/confirm?token=eyJpZCI6MX0.1797861565.JnRkX1hK94DsEge58gw2UDV5Iup-c40m_nJ5pEdh_l8
 ...
+worker-1  | 2026-12-14 13:59:27,349 INFO     remige.queue: Job SendMail "Conferma l'iscrizione": fatto in 9 ms
 ```
 
 L'API ha risposto, il worker ha spedito l'email: due container, un database. Apri il link e
@@ -289,8 +290,8 @@ $ docker compose stop
 $ docker compose logs worker scheduler --tail 2
 worker-1     | 2026-12-14 14:05:02,410 INFO     remige.queue: Arresto richiesto: finisco il job in corso.
 worker-1     | 2026-12-14 14:05:02,415 INFO     remige.queue: Worker fermato: 1 job eseguito.
-scheduler-1  | Arresto richiesto: aspetto le attività in corso.
-scheduler-1  | Scheduler fermato.
+scheduler-1  | 2026-12-14 14:05:02,412 INFO     remige.schedule: Arresto richiesto: aspetto le attività in corso.
+scheduler-1  | 2026-12-14 14:05:02,413 INFO     remige.schedule: Scheduler fermato.
 ```
 
 Al `SIGTERM` il worker finisce l'email che sta spedendo, lo scheduler l'attività in corso:

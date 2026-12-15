@@ -105,7 +105,7 @@ Subscribe with the `curl` of chapter 4. The API answers at once, and the email a
   A:          ada@example.com
   Oggetto:    Confirm your subscription
   ...
-2026-12-14 13:26:48,301 DEBUG    remige.queue: Job SendMail "Confirm your subscription": fatto in 8 ms
+2026-12-14 13:26:48,301 INFO     remige.queue: Job SendMail "Confirm your subscription": fatto in 8 ms
 ```
 
 ("Worker avviato" means "Worker started", "in corso" "running", "fatto" "done".) The

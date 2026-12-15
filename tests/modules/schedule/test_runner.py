@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 from collections.abc import Iterator
 from datetime import datetime, timedelta
@@ -15,6 +16,7 @@ from remige.exceptions import ConfigError
 from remige.modules.database import Database
 from remige.modules.schedule import Schedule, Scheduler, ScheduleStore, ScheduleTableError, ScheduleWorker
 
+from ...helpers import righe_del_log
 from ..queue.sample import LOG
 
 LUNEDI_8 = datetime(2026, 12, 14, 8, 0)
@@ -27,6 +29,13 @@ def _log_vuoto() -> Iterator[None]:
     LOG.clear()
 
 
+@pytest.fixture
+def log() -> Iterator[list[str]]:
+    """Le righe che lo scheduler scrive nel log ``remige.schedule``."""
+    with righe_del_log("remige.schedule") as righe:
+        yield righe
+
+
 def scrivi(testo: str) -> None:
     LOG.append(testo)
 
@@ -35,40 +44,47 @@ def rompi() -> None:
     raise RuntimeError("servizio giù")
 
 
-def scheduler(schedule: Schedule, store: ScheduleStore | None = None) -> tuple[Scheduler, list[str]]:
-    righe: list[str] = []
-    return Scheduler(Application(), schedule, store, output=righe.append, clock=lambda: LUNEDI_8), righe
+def scheduler(schedule: Schedule, store: ScheduleStore | None = None) -> Scheduler:
+    return Scheduler(Application(), schedule, store, clock=lambda: LUNEDI_8)
 
 
-def test_esegue_le_attivita_del_minuto_e_un_errore_non_ferma_le_altre() -> None:
+def test_esegue_le_attivita_del_minuto_e_un_errore_non_ferma_le_altre(log: list[str]) -> None:
     schedule = Schedule()
     schedule.call(lambda: scrivi("prima")).daily_at("08:00")
     schedule.call(rompi).every_minute().name("si rompe")
     schedule.call(lambda: scrivi("non è l'ora")).daily_at("09:00")
     schedule.call(lambda: scrivi("ultima")).every_minute()
-    runner, righe = scheduler(schedule)
+    runner = scheduler(schedule)
 
     risultati = runner.run()
 
     assert LOG == ["prima", "ultima"]
     assert [r.status for r in risultati] == ["fatto", "fallito", "fatto"]
     assert risultati[1].detail == "servizio giù"
-    assert righe[0] == f"2026-12-14 08:00:00  {'<lambda>':<40} in corso"
-    assert righe[3].startswith(f"2026-12-14 08:00:00  {'si rompe':<40} FALLITA (")
-    assert righe[3].endswith("): servizio giù")
+    assert log[:3] == ["DEBUG Attività <lambda>: in corso", log[1], "DEBUG Attività si rompe: in corso"]
+    assert re.fullmatch(r"INFO Attività <lambda>: fatta in \d+ ms", log[1])
+    assert re.fullmatch(r"ERROR Attività si rompe: fallita \(\d+ ms\): servizio giù", log[3])
+
+
+def test_un_attivita_fallita_ha_il_traceback(caplog: pytest.LogCaptureFixture) -> None:
+    schedule = Schedule()
+    schedule.call(rompi).every_minute().name("si rompe")
+    scheduler(schedule).run()
+    (record,) = [record for record in caplog.records if record.levelname == "ERROR"]
+    assert record.exc_info and str(record.exc_info[1]) == "servizio giù"
 
 
 def test_il_minuto_e_quello_indicato_senza_secondi() -> None:
     schedule = Schedule()
     schedule.call(lambda: scrivi("alle 9")).daily_at("09:00")
-    runner, _ = scheduler(schedule)
+    runner = scheduler(schedule)
     assert runner.run(LUNEDI_8.replace(hour=9, second=59)) and LOG == ["alle 9"]
 
 
 def test_senza_database_without_overlapping_si_ferma() -> None:
     schedule = Schedule()
     schedule.call(lambda: None).name("backup").without_overlapping()
-    runner, _ = scheduler(schedule)
+    runner = scheduler(schedule)
     with pytest.raises(ConfigError, match="(?s)'backup' usa without_overlapping\\(\\).*schedule:table"):
         runner.run()
 
@@ -111,7 +127,7 @@ def test_ricorda_lo_stato_di_ogni_attivita(app: Application) -> None:
     schedule.call(lambda: scrivi("ok")).every_minute().name("va")
     schedule.call(rompi).every_minute().name("rotta")
     schedule.call(lambda: scrivi("mai")).daily_at("03:00").name("di notte")
-    runner, _ = server(app, schedule, Ora())
+    runner = server(app, schedule, Ora())
     assert [r.status for r in runner.run(LUNEDI_8)] == ["fatto", "fallito"]
 
     minuto = int(LUNEDI_8.timestamp())
@@ -134,13 +150,13 @@ def test_ricorda_lo_stato_di_ogni_attivita(app: Application) -> None:
 def test_toccava_ma_le_condizioni_no(app: Application) -> None:
     schedule = Schedule()
     schedule.call(lambda: scrivi("mai")).every_minute().when(lambda: False)
-    runner, _ = server(app, schedule, Ora())
+    runner = server(app, schedule, Ora())
     assert runner.run(LUNEDI_8) == []
     (stato,) = store(app).states().values()  # è passato di qui: lo scheduler gira
     assert stato.last_due_at == int(LUNEDI_8.timestamp()) and stato.last_run_at is None
 
 
-def test_la_tabella_mancante(tmp_path: Path) -> None:
+def test_la_tabella_mancante(tmp_path: Path, log: list[str], caplog: pytest.LogCaptureFixture) -> None:
     database = Database(f"sqlite:///{tmp_path / 'vuoto.sqlite3'}")
     spiegazione = "La tabella delle attività 'scheduled_tasks' non risponde .*remige schedule:table"
     with pytest.raises(ScheduleTableError, match=spiegazione):
@@ -150,9 +166,10 @@ def test_la_tabella_mancante(tmp_path: Path) -> None:
     schedule = Schedule()
     schedule.call(lambda: scrivi("parte")).every_minute()
     schedule.call(lambda: scrivi("mai")).every_minute().without_overlapping()
-    runner, righe = scheduler(schedule, ScheduleStore(database))
+    runner = scheduler(schedule, ScheduleStore(database))
     assert [r.status for r in runner.run()] == ["fatto", "fallito"] and LOG == ["parte"]
-    assert "remige schedule:table" in righe[-1]
+    assert log[-1].startswith("ERROR Attività <lambda>: fallita (") and "remige schedule:table" in log[-1]
+    assert not caplog.records[-1].exc_info  # una tabella mancante si spiega da sola: niente traceback
 
 
 def test_un_interruzione_passa_cosi_com_e(tmp_path: Path) -> None:
@@ -181,17 +198,16 @@ class Ora:
         return self.adesso
 
 
-def server(app: Application, schedule: Schedule, ora: Ora) -> tuple[Scheduler, list[str]]:
+def server(app: Application, schedule: Schedule, ora: Ora) -> Scheduler:
     """Una copia dell'applicazione: il suo scheduler, con i suoi lucchetti, sullo stesso database."""
-    righe: list[str] = []
-    return Scheduler(app, schedule, store(app), output=righe.append, clock=ora), righe
+    return Scheduler(app, schedule, store(app), clock=ora)
 
 
-def test_without_overlapping_un_giro_alla_volta(app: Application) -> None:
+def test_without_overlapping_un_giro_alla_volta(app: Application, log: list[str]) -> None:
     ora = Ora()
     schedule = Schedule()
     task = schedule.call(lambda: scrivi("sincronizza")).every_minute().without_overlapping(10)
-    runner, righe = server(app, schedule, ora)
+    runner = server(app, schedule, ora)
     assert [r.status for r in runner.run(LUNEDI_8)] == ["fatto"]
 
     ora.adesso = LUNEDI_8.replace(second=30)  # rilanciata nello stesso minuto: già fatta
@@ -199,7 +215,7 @@ def test_without_overlapping_un_giro_alla_volta(app: Application) -> None:
     assert [(r.status, r.detail) for r in risultati] == [
         ("saltato", "già in corso, o già fatta in questo minuto")
     ]
-    assert righe[-1].endswith("saltata (già in corso, o già fatta in questo minuto)")
+    assert log[-1] == "DEBUG Attività <lambda>: saltata: già in corso, o già fatta in questo minuto"
 
     ora.adesso = LUNEDI_8 + timedelta(minutes=1)  # il minuto dopo riparte
     assert [r.status for r in runner.run(ora.adesso)] == ["fatto"]
@@ -215,7 +231,7 @@ def test_without_overlapping_anche_se_fallisce(app: Application) -> None:
     ora = Ora()
     schedule = Schedule()
     schedule.call(rompi).every_minute().without_overlapping()
-    runner, _ = server(app, schedule, ora)
+    runner = server(app, schedule, ora)
     assert [r.status for r in runner.run(LUNEDI_8)] == ["fallito"]
     ora.adesso = LUNEDI_8 + timedelta(minutes=1)
     assert [r.status for r in runner.run(ora.adesso)] == ["fallito"]  # non "saltato": il lucchetto è libero
@@ -229,7 +245,7 @@ def test_without_overlapping_con_tre_server(app: Application) -> None:
         for _ in range(3):  # tre copie dell'applicazione, ognuna con i suoi lucchetti
             schedule = Schedule()
             schedule.call(lambda: scrivi("backup")).every_minute().without_overlapping()
-            runner, _ = server(app, schedule, ora)
+            runner = server(app, schedule, ora)
             stati += [r.status for r in runner.run(ora.adesso)]
             ora.adesso += timedelta(seconds=5)  # gli altri arrivano dopo che la prima ha finito
         return stati
@@ -255,7 +271,7 @@ def sincronizzazione_lunga() -> None:
         ("server 1, minuto dopo", 2),
     ):
         ORA.adesso = LUNEDI_8 + timedelta(minutes=minuti, seconds=30)
-        runner, _ = server(APP[0], sincronizza(), ORA)
+        runner = server(APP[0], sincronizza(), ORA)
         DURANTE.extend((nome, r.status) for r in runner.run(ORA.adesso.replace(second=0)))
 
 
@@ -276,7 +292,7 @@ def test_without_overlapping_mai_e_ovunque(app: Application) -> None:
     ORA.adesso = LUNEDI_8
     assert sincronizza().tasks[0].key == sincronizza().tasks[0].key  # uguale su ogni server
 
-    runner, _ = server(app, sincronizza(), ORA)
+    runner = server(app, sincronizza(), ORA)
     assert [r.status for r in runner.run(LUNEDI_8)] == ["fatto"]
 
     # mentre durava (fino alle 08:02:30), nessuno l'ha rifatta: né altri server né lo stesso
@@ -290,7 +306,7 @@ def test_without_overlapping_mai_e_ovunque(app: Application) -> None:
     # finita dopo la fine del suo minuto: il lucchetto è libero, al minuto dopo riparte
     DURANTE.clear()
     ORA.adesso = LUNEDI_8 + timedelta(minutes=3)
-    runner, _ = server(app, sincronizza(), ORA)
+    runner = server(app, sincronizza(), ORA)
     DURANTE.append(("server 2", ""))  # così dentro non prova a rilanciarla
     assert [r.status for r in runner.run(ORA.adesso)] == ["fatto"]
 
@@ -356,7 +372,7 @@ class Orologio:
 def test_schedule_work_lancia_ogni_minuto_in_un_thread() -> None:
     minuti: list[tuple[datetime, str]] = []
     schedule = Schedule()
-    runner, _ = scheduler(schedule)
+    runner = scheduler(schedule)
 
     def segna(now: datetime | None = None) -> list[Any]:
         assert now is not None
@@ -378,7 +394,7 @@ def test_schedule_work_lancia_ogni_minuto_in_un_thread() -> None:
 def test_schedule_work_si_ferma_e_aspetta_le_attivita() -> None:
     schedule = Schedule()
     fermo = threading.Event()
-    runner, _ = scheduler(schedule)
+    runner = scheduler(schedule)
     worker = ScheduleWorker(runner, clock=lambda: LUNEDI_8)
 
     def attivita_lenta(now: datetime | None = None) -> list[object]:

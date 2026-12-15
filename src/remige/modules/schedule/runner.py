@@ -41,9 +41,11 @@ class TaskResult:
 class Scheduler:
     """Esegue le attività dello :class:`Schedule` che toccano nel minuto indicato.
 
-    Una dopo l'altra, ognuna in uno scope suo; un'attività fallita finisce nel log e non
-    ferma le altre. Con ``store`` (il database) ricorda lo stato di ogni attività e gestisce
-    i lucchetti di ``without_overlapping``.
+    Una dopo l'altra, ognuna in uno scope suo; un'attività fallita non ferma le altre.
+    Ogni passaggio finisce nel log ``remige.schedule``, una riga ``Attività <nome>: <stato>``:
+    in corso e saltata a ``DEBUG``, fatta a ``INFO``, fallita a ``ERROR`` (con il traceback).
+    Con ``store`` (il database) ricorda lo stato di ogni attività e gestisce i lucchetti di
+    ``without_overlapping``.
     """
 
     def __init__(
@@ -51,13 +53,11 @@ class Scheduler:
         app: Application,
         schedule: Schedule,
         store: ScheduleStore | None = None,
-        output: Callable[[str], None] = print,
         clock: Callable[[], datetime] = lambda: datetime.now().astimezone(),
     ) -> None:
         self.app = app
         self.schedule = schedule
         self.store = store
-        self.output = output
         self.clock = clock
 
     def check(self) -> None:
@@ -107,10 +107,10 @@ class Scheduler:
         except Exception as exc:  # noqa: BLE001 - es. la tabella manca
             return self._failed(task, exc, time.monotonic())
         if skipped:
-            self._line(task, f"saltata ({skipped})")
+            logger.debug("Attività %s: saltata: %s", task.title, skipped)
             return TaskResult(task, "saltato", skipped)
         start = time.monotonic()
-        self._line(task, "in corso")
+        logger.debug("Attività %s: in corso", task.title)
         store = self.store
         if store is not None:
             self._remember(lambda: store.started(task.key, _unix(self.clock())))
@@ -120,7 +120,7 @@ class Scheduler:
         except Exception as exc:  # noqa: BLE001 - un'attività fallita non ferma le altre
             result = self._failed(task, exc, start)
         else:
-            self._line(task, f"fatta ({_elapsed(start)})")
+            logger.info("Attività %s: fatta in %s", task.title, _elapsed(start))
             result = TaskResult(task, "fatto")
         if store is not None:
             status, error = (FAILED, result.detail) if result.status == "fallito" else (DONE, None)
@@ -148,15 +148,10 @@ class Scheduler:
             logger.debug("Stato dell'attività non salvato: %s", exc)
 
     def _failed(self, task: Task, exc: Exception, start: float) -> TaskResult:
-        self._line(task, f"FALLITA ({_elapsed(start)}): {exc}")
         # una tabella mancante si spiega da sola: niente traceback
         trace = not isinstance(exc, ScheduleTableError) and exc
-        logger.error("Attività %s fallita", task.title, exc_info=trace)
+        logger.error("Attività %s: fallita (%s): %s", task.title, _elapsed(start), exc, exc_info=trace)
         return TaskResult(task, "fallito", str(exc))
-
-    def _line(self, task: Task, status: str) -> None:
-        stamp = self.clock().strftime("%Y-%m-%d %H:%M:%S")
-        self.output(f"{stamp}  {task.title:<40} {status}")
 
 
 class ScheduleWorker:

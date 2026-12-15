@@ -245,11 +245,11 @@ def test_worker_esegue_i_job_in_ordine_e_per_coda(app: Application) -> None:
     assert LOG == ["utenti: 2", "ciao Bob", "ciao Ada"]  # prima la coda "report"
     assert [riga.split(" in 0 ms")[0] for riga in righe] == [
         "DEBUG Job ContaUtenti: in corso",
-        "DEBUG Job ContaUtenti: fatto",
+        "INFO Job ContaUtenti: fatto",
         "DEBUG Job Saluta: in corso",
-        "DEBUG Job Saluta: fatto",
+        "INFO Job Saluta: fatto",
         "DEBUG Job Saluta: in corso",
-        "DEBUG Job Saluta: fatto",
+        "INFO Job Saluta: fatto",
     ]
     with app.scope():
         assert coda(app).size(app.resolve(Connection)) == 0

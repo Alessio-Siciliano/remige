@@ -196,9 +196,7 @@ class Attivita(ServiceProvider):
         schedule.call(va).daily_at("08:00")
 
 
-def test_schedule_work_con_health_port(
-    capsys: pytest.CaptureFixture[str], segnali: list[Any], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_schedule_work_con_health_port(segnali: list[Any], monkeypatch: pytest.MonkeyPatch) -> None:
     app = Application(providers=[ScheduleProvider, HealthProvider, Attivita], config=Config({}))
     visto: list[int] = []
 
@@ -210,10 +208,10 @@ def test_schedule_work_con_health_port(
         return 0
 
     monkeypatch.setattr(ScheduleWorker, "run", gira)
-    with righe_del_log("remige.health") as righe:
+    with righe_del_log("remige.health") as righe, righe_del_log("remige.schedule") as scheduler:
         assert app.console.run(["schedule:work", "--health-port", "0"]) == 0
     assert visto == [200, 503]
-    assert capsys.readouterr().out.endswith("Scheduler fermato.\n")
+    assert scheduler[-1] == "INFO Scheduler fermato."
 
 
 def test_senza_health_provider_lo_dice(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

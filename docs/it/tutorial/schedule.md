@@ -237,14 +237,14 @@ remige schedule:work
 ```
 
 ```text
-Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.
+2026-12-18 17:40:02,118 INFO     remige.schedule: Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.
 ```
 
 Resta acceso, e lunedì alle 8 scrive:
 
 ```text
-2026-12-21 08:00:00  SendWeeklySummary                        in corso
-2026-12-21 08:00:00  SendWeeklySummary                        fatta (20 ms)
+2026-12-21 08:00:00,003 DEBUG    remige.schedule: Attività SendWeeklySummary: in corso
+2026-12-21 08:00:00,023 INFO     remige.schedule: Attività SendWeeklySummary: fatta in 20 ms
 ```
 
 L'email è in coda: la spedisce il worker, e con `MAIL_DRIVER=log` compare nel terminale del

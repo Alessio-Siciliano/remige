@@ -163,17 +163,17 @@ un altro container), esegue i job e li scrive nel log, nel logger `remige.queue`
 
 ```text
 2026-12-11 17:29:11,018 DEBUG    remige.queue: Job MandaFattura: in corso
-2026-12-11 17:29:11,034 DEBUG    remige.queue: Job MandaFattura: fatto in 16 ms
+2026-12-11 17:29:11,034 INFO     remige.queue: Job MandaFattura: fatto in 16 ms
 2026-12-11 17:29:11,035 DEBUG    remige.queue: Job MandaFattura: in corso
 2026-12-11 17:29:11,035 WARNING  remige.queue: Job MandaFattura: fallito (tentativo 1 di 3, 0 ms), riprovo tra 30 s: SMTP timeout
 2026-12-11 17:29:11,036 DEBUG    remige.queue: Job MandaMailDiBenvenuto (UtenteRegistrato): in corso
-2026-12-11 17:29:11,045 DEBUG    remige.queue: Job MandaMailDiBenvenuto (UtenteRegistrato): fatto in 9 ms
+2026-12-11 17:29:11,045 INFO     remige.queue: Job MandaMailDiBenvenuto (UtenteRegistrato): fatto in 9 ms
 ```
 
-Ogni job è una riga `DEBUG` quando parte e quando è fatto, un `WARNING` se fallisce e verrà
-riprovato, un `ERROR` se fallisce all'ultimo tentativo, con il traceback. In produzione il
-livello è `INFO` ([Log](logging.md#impostazioni)): vedi l'avvio, l'arresto e i problemi, non
-ogni job fatto.
+Ogni job è una riga `DEBUG` quando parte, una `INFO` quando è fatto, un `WARNING` se fallisce
+e verrà riprovato, un `ERROR` se fallisce all'ultimo tentativo, con il traceback. In produzione
+il livello è `INFO` ([Log](logging.md#impostazioni)): vedi l'avvio, i job fatti, i problemi e
+l'arresto, senza le righe "in corso".
 
 Il tuo codice non cambia tra `sync` e `database`: cambia solo l'impostazione.
 
