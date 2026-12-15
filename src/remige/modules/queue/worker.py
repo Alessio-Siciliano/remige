@@ -124,7 +124,6 @@ class Worker:
             return False
 
         name = job.description()
-        start = self.clock()
         # i campi della riga, per chi legge il log in JSON (nel testo non si vedono)
         fields = {
             "remige.job.name": name,
@@ -133,6 +132,7 @@ class Worker:
             "remige.job.attempt": reserved.attempts,
         }
         logger.debug("Job %s: in corso", name, extra={"event.name": "remige.job.started", **fields})
+        start = self.clock()  # dopo la riga "in corso": la durata è quella del job, non anche del log
         try:
             self._execute(job)
         except Exception as exc:  # noqa: BLE001 - un job fallito non ferma il worker
