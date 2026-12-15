@@ -243,13 +243,13 @@ def test_worker_esegue_i_job_in_ordine_e_per_coda(app: Application) -> None:
         )
     assert eseguiti == 3
     assert LOG == ["utenti: 2", "ciao Bob", "ciao Ada"]  # prima la coda "report"
-    assert [riga.split(" (")[0] for riga in righe] == [
-        "DEBUG ContaUtenti in corso",
-        "DEBUG ContaUtenti fatto",
-        "DEBUG Saluta in corso",
-        "DEBUG Saluta fatto",
-        "DEBUG Saluta in corso",
-        "DEBUG Saluta fatto",
+    assert [riga.split(" in 0 ms")[0] for riga in righe] == [
+        "DEBUG Job ContaUtenti: in corso",
+        "DEBUG Job ContaUtenti: fatto",
+        "DEBUG Job Saluta: in corso",
+        "DEBUG Job Saluta: fatto",
+        "DEBUG Job Saluta: in corso",
+        "DEBUG Job Saluta: fatto",
     ]
     with app.scope():
         assert coda(app).size(app.resolve(Connection)) == 0
@@ -295,9 +295,9 @@ def test_tentativi_backoff_e_job_falliti(app: Application) -> None:
         assert w.run(WorkerOptions(stop_when_empty=True)) == 1  # tentativo 3: fallito
     problemi = [riga for riga in righe if not riga.startswith("DEBUG")]
     assert problemi == [
-        "WARNING Fallisce fallito (tentativo 1 di 3, 0 ms), riprovo tra 5 s: rotto",
-        "WARNING Fallisce fallito (tentativo 2 di 3, 0 ms), riprovo tra 30 s: rotto",
-        "ERROR Fallisce fallito definitivamente (tentativo 3 di 3, 0 ms): rotto",
+        "WARNING Job Fallisce: fallito (tentativo 1 di 3, 0 ms), riprovo tra 5 s: rotto",
+        "WARNING Job Fallisce: fallito (tentativo 2 di 3, 0 ms), riprovo tra 30 s: rotto",
+        "ERROR Job Fallisce: fallito definitivamente (tentativo 3 di 3, 0 ms): rotto",
     ]
     assert LOG == ["fallito: rotto"]
 
@@ -317,7 +317,7 @@ def test_should_retry_false_fallisce_subito(app: Application) -> None:
         assert worker(app, Orologio()).run(WorkerOptions(stop_when_empty=True)) == 1
     # al primo di 3 tentativi, senza riprovare
     assert righe[-1] == (
-        "ERROR DatoSbagliato fallito definitivamente (tentativo 1 di 3, 0 ms): valore non valido: x"
+        "ERROR Job DatoSbagliato: fallito definitivamente (tentativo 1 di 3, 0 ms): valore non valido: x"
     )
     assert LOG == ["fallito subito: valore non valido: x"]
     with app.scope():
@@ -329,7 +329,7 @@ def test_failed_async_e_failed_che_fallisce(app: Application, caplog: pytest.Log
     app.resolve(Queue).push(FailedRotto())
     assert worker(app, Orologio()).run(WorkerOptions(stop_when_empty=True)) == 2
     assert LOG == ["fallito async: async rotto"]
-    assert "Errore in FailedRotto.failed()" in caplog.text
+    assert "Job FailedRotto: errore in failed()" in caplog.text
 
 
 def test_job_illeggibile_va_tra_i_falliti(app: Application) -> None:
@@ -346,7 +346,10 @@ def test_job_illeggibile_va_tra_i_falliti(app: Application) -> None:
         db.commit()
     with righe_del_log("remige.queue") as righe:
         assert worker(app, Orologio()).run(WorkerOptions(stop_when_empty=True)) == 2
-    assert [riga.split(":")[0] for riga in righe] == ["ERROR Job #1 illeggibile", "ERROR Job #2 illeggibile"]
+    assert [riga.split(": ")[:2] for riga in righe] == [
+        ["ERROR Job #1", "illeggibile"],
+        ["ERROR Job #2", "illeggibile"],
+    ]
     with app.scope():
         falliti = coda(app).failed(app.resolve(Connection))
     assert [job.name for job in falliti] == ["?", "Indirizzo"]

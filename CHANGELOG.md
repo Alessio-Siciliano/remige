@@ -25,8 +25,8 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ### Cambiato
 - Il worker scrive una riga sola per ogni evento, con il livello giusto: `WARNING` per un job
-  fallito che verrà riprovato (`SendMail "Fattura" fallito (tentativo 1 di 3, 12 ms), riprovo
-  tra 60 s: ...`), `ERROR` con il traceback per uno fallito all'ultimo tentativo o illeggibile.
+  fallito che verrà riprovato (`Job SendMail "Fattura": fallito (tentativo 1 di 3, 12 ms),
+  riprovo tra 60 s: ...`), `ERROR` con il traceback per uno fallito all'ultimo tentativo o illeggibile.
   Prima un job fallito dava due righe, una stampata e una nel log. Anche l'avviso dei controlli
   di salute (`--health-port`) e quello dell'arresto con `Ctrl+C` sono righe di log.
 - Il log è sempre acceso: `logging.Logger` si può chiedere nel costruttore senza attivare

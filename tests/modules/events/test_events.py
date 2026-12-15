@@ -216,7 +216,7 @@ def test_listener_in_coda_nel_worker(tmp_path: Path) -> None:
     with righe_del_log("remige.queue") as righe:
         assert worker.run(WorkerOptions(queues=["mail", "default"], stop_when_empty=True)) == 3
     assert LOG == ["in coda ada@example.com", "in coda async fallito: listener async rotto"]
-    assert any(riga.startswith("ERROR InCodaSemplice (UtenteRegistrato) fallito") for riga in righe)
+    assert any(riga.startswith("ERROR Job InCodaSemplice (UtenteRegistrato): fallito") for riga in righe)
 
 
 def test_errori_di_collegamento(tmp_path: Path) -> None:

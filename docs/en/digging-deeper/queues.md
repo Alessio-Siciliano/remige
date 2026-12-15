@@ -163,12 +163,12 @@ From now on `push` writes a row in `jobs` and returns. The worker, in another te
 another container), runs the jobs and writes them in the log, in the `remige.queue` logger:
 
 ```text
-2026-12-11 17:29:11,018 DEBUG    remige.queue: SendInvoice in corso
-2026-12-11 17:29:11,034 DEBUG    remige.queue: SendInvoice fatto (16 ms)
-2026-12-11 17:29:11,035 DEBUG    remige.queue: SendInvoice in corso
-2026-12-11 17:29:11,035 WARNING  remige.queue: SendInvoice fallito (tentativo 1 di 3, 0 ms), riprovo tra 30 s: SMTP timeout
-2026-12-11 17:29:11,036 DEBUG    remige.queue: SendWelcomeEmail (UserRegistered) in corso
-2026-12-11 17:29:11,045 DEBUG    remige.queue: SendWelcomeEmail (UserRegistered) fatto (9 ms)
+2026-12-11 17:29:11,018 DEBUG    remige.queue: Job SendInvoice: in corso
+2026-12-11 17:29:11,034 DEBUG    remige.queue: Job SendInvoice: fatto in 16 ms
+2026-12-11 17:29:11,035 DEBUG    remige.queue: Job SendInvoice: in corso
+2026-12-11 17:29:11,035 WARNING  remige.queue: Job SendInvoice: fallito (tentativo 1 di 3, 0 ms), riprovo tra 30 s: SMTP timeout
+2026-12-11 17:29:11,036 DEBUG    remige.queue: Job SendWelcomeEmail (UserRegistered): in corso
+2026-12-11 17:29:11,045 DEBUG    remige.queue: Job SendWelcomeEmail (UserRegistered): fatto in 9 ms
 ```
 
 Each job is a `DEBUG` line when it starts and when it's done, a `WARNING` if it fails and will

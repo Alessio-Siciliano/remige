@@ -110,28 +110,28 @@ class Worker:
             if not isinstance(job, Job):
                 raise PayloadError("il testo in coda non è un Job.")
         except Exception as exc:  # noqa: BLE001 - illeggibile: inutile riprovarlo
-            logger.error("Job #%s illeggibile: %s", reserved.id, exc)
+            logger.error("Job #%s: illeggibile: %s", reserved.id, exc)
             self.queue.fail(db, reserved, _describe(exc), int(self.clock()))
             return False
 
         name = job.description()
         start = self.clock()
-        logger.debug("%s in corso", name)
+        logger.debug("Job %s: in corso", name)
         try:
             self._execute(job)
         except Exception as exc:  # noqa: BLE001 - un job fallito non ferma il worker
             attempt = f"tentativo {reserved.attempts} di {job.max_tries()}, {self._elapsed(start)}"
             if reserved.attempts < job.max_tries() and job.should_retry(exc):
                 delay = job.retry_delay(reserved.attempts)
-                logger.warning("%s fallito (%s), riprovo tra %s s: %s", name, attempt, delay, exc)
+                logger.warning("Job %s: fallito (%s), riprovo tra %s s: %s", name, attempt, delay, exc)
                 self.queue.release(db, reserved.id, delay, int(self.clock()))
             else:
-                logger.error("%s fallito definitivamente (%s): %s", name, attempt, exc, exc_info=exc)
+                logger.error("Job %s: fallito definitivamente (%s): %s", name, attempt, exc, exc_info=exc)
                 self.queue.fail(db, reserved, _describe(exc), int(self.clock()))
                 self._failed(job, exc)
             return False
         self.queue.delete(db, reserved.id)
-        logger.debug("%s fatto (%s)", name, self._elapsed(start))
+        logger.debug("Job %s: fatto in %s", name, self._elapsed(start))
         return True
 
     def _execute(self, job: Job) -> None:
@@ -148,7 +148,7 @@ class Worker:
             else:
                 self.app.run_in_context(job.failed, error)
         except Exception:  # noqa: BLE001
-            logger.exception("Errore in %s.failed()", job.description())
+            logger.exception("Job %s: errore in failed()", job.description())
 
     def _elapsed(self, start: float) -> str:
         return f"{(self.clock() - start) * 1000:.0f} ms"

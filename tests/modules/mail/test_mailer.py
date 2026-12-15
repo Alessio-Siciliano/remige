@@ -445,11 +445,11 @@ def test_queue_nel_database_riprova_gli_errori_temporanei(app_coda: Application)
     app_coda.resolve(Mailer).queue(email(subject="Fattura"), delay=0)
     adesso = [time.time()]
     righe = lavora(app_coda, adesso)
-    assert righe[-1].startswith('WARNING SendMail "Fattura" fallito (tentativo 1 di 3')
+    assert righe[-1].startswith('WARNING Job SendMail "Fattura": fallito (tentativo 1 di 3')
     assert righe[-1].endswith("riprovo tra 60 s: server giù")
     adesso[0] += 60
     righe = lavora(app_coda, adesso)
-    assert righe[-1].startswith('DEBUG SendMail "Fattura" fatto')
+    assert righe[-1].startswith('DEBUG Job SendMail "Fattura": fatto in ')
     assert [m.subject for m in trasporto.inviate] == ["Fattura"]
 
 
@@ -464,7 +464,7 @@ def test_queue_nel_database_non_riprova_gli_errori_definitivi(
     app_coda.instance(Mailer, Mailer(trasporto, sender="noreply@negozio.it", queue="mail", app=app_coda))
     app_coda.resolve(Mailer).queue(email(subject="Fattura"))
     righe = lavora(app_coda, [time.time()])
-    assert righe[-1].startswith('ERROR SendMail "Fattura" fallito definitivamente (tentativo 1 di 3')
+    assert righe[-1].startswith('ERROR Job SendMail "Fattura": fallito definitivamente (tentativo 1 di 3')
     assert trasporto.inviate == []
 
 

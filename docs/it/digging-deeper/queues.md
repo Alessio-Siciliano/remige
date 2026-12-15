@@ -162,12 +162,12 @@ Da qui in poi `push` scrive una riga in `jobs` e torna. Il worker, in un altro t
 un altro container), esegue i job e li scrive nel log, nel logger `remige.queue`:
 
 ```text
-2026-12-11 17:29:11,018 DEBUG    remige.queue: MandaFattura in corso
-2026-12-11 17:29:11,034 DEBUG    remige.queue: MandaFattura fatto (16 ms)
-2026-12-11 17:29:11,035 DEBUG    remige.queue: MandaFattura in corso
-2026-12-11 17:29:11,035 WARNING  remige.queue: MandaFattura fallito (tentativo 1 di 3, 0 ms), riprovo tra 30 s: SMTP timeout
-2026-12-11 17:29:11,036 DEBUG    remige.queue: MandaMailDiBenvenuto (UtenteRegistrato) in corso
-2026-12-11 17:29:11,045 DEBUG    remige.queue: MandaMailDiBenvenuto (UtenteRegistrato) fatto (9 ms)
+2026-12-11 17:29:11,018 DEBUG    remige.queue: Job MandaFattura: in corso
+2026-12-11 17:29:11,034 DEBUG    remige.queue: Job MandaFattura: fatto in 16 ms
+2026-12-11 17:29:11,035 DEBUG    remige.queue: Job MandaFattura: in corso
+2026-12-11 17:29:11,035 WARNING  remige.queue: Job MandaFattura: fallito (tentativo 1 di 3, 0 ms), riprovo tra 30 s: SMTP timeout
+2026-12-11 17:29:11,036 DEBUG    remige.queue: Job MandaMailDiBenvenuto (UtenteRegistrato): in corso
+2026-12-11 17:29:11,045 DEBUG    remige.queue: Job MandaMailDiBenvenuto (UtenteRegistrato): fatto in 9 ms
 ```
 
 Ogni job è una riga `DEBUG` quando parte e quando è fatto, un `WARNING` se fallisce e verrà

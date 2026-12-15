@@ -99,13 +99,13 @@ Subscribe with the `curl` of chapter 4. The API answers at once, and the email a
 
 ```text
 2026-12-14 13:26:40,012 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.
-2026-12-14 13:26:48,293 DEBUG    remige.queue: SendMail "Confirm your subscription" in corso
+2026-12-14 13:26:48,293 DEBUG    remige.queue: Job SendMail "Confirm your subscription": in corso
 2026-12-14 13:26:48,301 INFO     Newsletter: Email (non inviata, MAIL_DRIVER=log)
   Da:         Newsletter <newsletter@example.com>
   A:          ada@example.com
   Oggetto:    Confirm your subscription
   ...
-2026-12-14 13:26:48,301 DEBUG    remige.queue: SendMail "Confirm your subscription" fatto (8 ms)
+2026-12-14 13:26:48,301 DEBUG    remige.queue: Job SendMail "Confirm your subscription": fatto in 8 ms
 ```
 
 ("Worker avviato" means "Worker started", "in corso" "running", "fatto" "done".) The
