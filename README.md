@@ -147,7 +147,7 @@ container builds them on its own by resolving their constructors.
 ## Architecture
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/assets/images/architettura.svg" alt="Remige architecture" width="760">
+  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/assets/images/architecture.svg" alt="Remige architecture" width="760">
 </p>
 
 - **`Application`** owns the **`Container`**, loads the **`ServiceProvider`s** and runs the

@@ -1,37 +1,37 @@
-# Aggiorna ogni settimana le GitHub Actions e le dipendenze Python fissate in uv.lock.
+# Updates the GitHub Actions and the Python dependencies pinned in uv.lock every week.
 #
-# Nei workflow ogni Action è fissata al commit esatto (uses: owner/action@<sha> # vX.Y.Z): un'etichetta
-# come @v7 può essere spostata da chi controlla quel repository, un commit no. Dependabot aggiorna
-# sia il commit sia il commento con la versione.
+# In the workflows every Action is pinned to an exact commit (uses: owner/action@<sha> # vX.Y.Z): a tag
+# like @v7 can be moved by whoever controls that repository, a commit cannot. Dependabot updates
+# both the commit and the version comment.
 #
-# uv.lock fissa con hash tutto quello che installa la CI (strumenti di sviluppo, MkDocs, gli
-# extra, hatchling e twine del rilascio). Per chi installa remige non cambia nulla: le sue
-# dipendenze in pyproject.toml restano intervalli, e Dependabot non li tocca (lockfile-only).
+# uv.lock pins with hashes everything the CI installs (dev tools, MkDocs, the extras,
+# hatchling and twine for the release). Nothing changes for people who install remige: its
+# dependencies in pyproject.toml stay ranges, and Dependabot leaves them alone (lockfile-only).
 #
-# Gli avvisi e le correzioni per le dipendenze vulnerabili non hanno bisogno di configurazione
-# qui: sono "Dependabot alerts" e "Dependabot security updates" nelle impostazioni del repository.
+# Alerts and fixes for vulnerable dependencies need no configuration here: they are
+# "Dependabot alerts" and "Dependabot security updates" in the repository settings.
 version: 2
 updates:
   - package-ecosystem: github-actions
-    # i workflow e l'azione locale che prepara Python e uv
+    # the workflows and the local action that sets up Python and uv
     directories: ["/", "/.github/actions/setup"]
     schedule:
       interval: weekly
     groups:
-      # Le versioni minori e le correzioni (v7.0.1 → v7.1.0) di tutte le Action insieme, in una
-      # PR a settimana: cambiano poco e la CI le prova tutte. Le versioni maggiori (v7 → v8)
-      # possono rompere qualcosa: restano fuori dal gruppo, una PR per Action, da provare e
-      # unire una alla volta.
-      minori-e-correzioni:
+      # Minor and patch versions (v7.0.1 → v7.1.0) of all Actions together, in one PR a
+      # week: they change little and the CI tests them all. Major versions (v7 → v8) may
+      # break something: they stay out of the group, one PR per Action, to test and merge
+      # one at a time.
+      minor-and-patch:
         update-types: ["minor", "patch"]
 
   - package-ecosystem: uv
     directory: /
     schedule:
       interval: weekly
-    # solo uv.lock: gli intervalli di versione in pyproject.toml li decide chi scrive Remige
+    # only uv.lock: the version ranges in pyproject.toml are chosen by Remige's authors
     versioning-strategy: lockfile-only
     groups:
-      # stesse regole delle Action: minori e correzioni insieme, le maggiori una per pacchetto
-      minori-e-correzioni:
+      # same rules as the Actions: minor and patch together, majors one per package
+      minor-and-patch:
         update-types: ["minor", "patch"]

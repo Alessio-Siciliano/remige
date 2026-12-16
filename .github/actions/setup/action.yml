@@ -1,19 +1,19 @@
-# Python, uv e le dipendenze di uv.lock: versioni esatte e hash verificati, uguali in tutti i job.
+# Python, uv and the dependencies of uv.lock: exact versions and verified hashes, the same in every job.
 #
 #   - uses: ./.github/actions/setup
 #     with:
 #       python-version: "3.12"
 #       sync: --group dev
 #
-# Dopo questo passo i comandi installati (pytest, ruff, mkdocs, ...) sono nel PATH.
-name: Ambiente Python
-description: Python, uv e le dipendenze fissate in uv.lock
+# After this step the installed commands (pytest, ruff, mkdocs, ...) are on the PATH.
+name: Python environment
+description: Python, uv and the dependencies pinned in uv.lock
 inputs:
   python-version:
-    description: La versione di Python
+    description: The Python version
     required: true
   sync:
-    description: Le opzioni di `uv sync`, ad esempio `--group dev --extra postgres` o `--only-group docs`
+    description: The options of `uv sync`, e.g. `--group dev --extra postgres` or `--only-group docs`
     required: true
 runs:
   using: composite
@@ -26,18 +26,18 @@ runs:
     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         version: "0.13.12"
-        # uv si installa solo se il suo checksum è tra quelli noti a setup-uv
+        # uv is installed only if its checksum is one setup-uv knows
         require-checksums: "true"
-        # ci.yml gira anche dentro il rilascio: niente cache che possa finire nel pacchetto
+        # ci.yml also runs inside the release: no cache that could end up in the package
         enable-cache: "false"
 
-    - name: Installa le dipendenze di uv.lock
+    - name: Install the dependencies of uv.lock
       shell: bash
       env:
         UV_PYTHON: ${{ steps.python.outputs.python-path }}
         UV_PYTHON_DOWNLOADS: never
         SYNC: ${{ inputs.sync }}
       run: |
-        # --locked: si ferma se uv.lock non corrisponde a pyproject.toml, invece di aggiornarlo
+        # --locked: stops if uv.lock doesn't match pyproject.toml, instead of updating it
         uv sync --locked $SYNC
         echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"

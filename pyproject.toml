@@ -45,7 +45,7 @@ classifiers = [
 dependencies = []
 
 [project.scripts]
-# il comando da terminale: `remige migrate`, `remige make:migration ...`, i comandi dell'app
+# the terminal command: `remige migrate`, `remige make:migration ...`, the app's commands
 remige = "remige.console:main"
 
 [project.urls]
@@ -56,17 +56,17 @@ Issues = "https://github.com/Alessio-Siciliano/remige/issues"
 Changelog = "https://github.com/Alessio-Siciliano/remige/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-# driver PostgreSQL per remige.modules.database: pip install "remige[postgres]"
+# PostgreSQL driver for remige.modules.database: pip install "remige[postgres]"
 postgres = ["psycopg[binary,pool]>=3.1"]
-# cifratura (Encrypter di remige.modules.security): pip install "remige[crypto]"
+# encryption (Encrypter of remige.modules.security): pip install "remige[crypto]"
 crypto = ["cryptography>=42"]
 
-# Quello che serve solo a chi sviluppa Remige: gruppi (PEP 735), non extra, quindi non finiscono
-# nei metadati su PyPI. `uv sync` installa da solo il gruppo dev; con pip 25.1 o successivo:
+# What only Remige's developers need: groups (PEP 735), not extras, so they don't end up in the
+# metadata on PyPI. `uv sync` installs the dev group by itself; with pip 25.1 or later:
 # pip install --group dev
 [dependency-groups]
-# test, lint e tipi; FastAPI e il client dei suoi test (httpx2 per Starlette recente, httpx per
-# le versioni precedenti) per i test dei progetti di `remige new --fastapi` e del tutorial
+# tests, lint and types; FastAPI and its test client (httpx2 for recent Starlette, httpx for
+# older versions) for the tests of `remige new --fastapi` projects and of the tutorial
 dev = [
     "cryptography>=42",
     "pytest>=8",
@@ -78,14 +78,14 @@ dev = [
     "httpx>=0.27",
     "httpx2",
 ]
-# il sito della documentazione (mkdocs serve / mkdocs build --strict)
+# the documentation site (mkdocs serve / mkdocs build --strict)
 docs = ["mkdocs-material>=9.6,<10", "mkdocs-static-i18n>=1.3,<2"]
-# gli strumenti del rilascio (release.yml): il backend di build e il controllo dei pacchetti,
-# fissati con hash in uv.lock come tutto quello che installa la CI
+# the release tools (release.yml): the build backend and the package check, pinned with hashes
+# in uv.lock like everything the CI installs
 release = ["hatchling", "twine"]
 
 [tool.hatch.version]
-# unica fonte della versione: __version__ in src/remige/__init__.py
+# single source of the version: __version__ in src/remige/__init__.py
 path = "src/remige/__init__.py"
 
 [tool.hatch.build.targets.wheel]
@@ -97,7 +97,7 @@ include = ["src/remige", "README.md", "LICENSE", "CHANGELOG.md"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
-# i test rispecchiano i pacchetti: `pytest tests/modules/database`, `pytest tests/container`, ...
+# the tests mirror the packages: `pytest tests/modules/database`, `pytest tests/container`, ...
 addopts = ["--import-mode=importlib", "--strict-markers", "-rfE", "-m", "not integration"]
 markers = [
     "integration: contro servizi veri (PostgreSQL in REMIGE_TEST_POSTGRES_URL, Mailpit in REMIGE_TEST_MAILPIT_SMTP e REMIGE_TEST_MAILPIT_API); esclusi di default, `pytest -m integration tests/integration`",
@@ -109,11 +109,11 @@ filterwarnings = ["error"]
 [tool.coverage.run]
 branch = true
 source = ["remige"]
-# `python -m remige`: due righe, provate da un test in un processo separato
+# `python -m remige`: two lines, tested by a test in a separate process
 omit = ["*/remige/__main__.py"]
 
 [tool.coverage.report]
-# la CI fallisce se la copertura dei test scende sotto questa soglia
+# the CI fails if test coverage drops below this threshold
 fail_under = 95
 show_missing = true
 skip_covered = true

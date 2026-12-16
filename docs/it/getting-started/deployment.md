@@ -10,16 +10,16 @@ container, o del servizio di hosting), non da un file `.env` nel repository.
 
 ```ini
 APP_ENV=production
-DATABASE_URL=postgresql://app:password-segreta@db.interno:5432/negozio
+DATABASE_URL=postgresql://app:secret-password@db.internal:5432/shop
 DB_POOL=true
 MAIL_DRIVER=smtp
 MAIL_HOST=smtp.example.com
 MAIL_USERNAME=noreply@example.com
 MAIL_PASSWORD=...
-MAIL_FROM=Negozio <noreply@example.com>
+MAIL_FROM=Shop <noreply@example.com>
 LOG_CHANNELS=console,daily:WARNING
-LOG_FILE=/var/log/negozio/app.log
-STORAGE_ROOT=/srv/negozio/storage
+LOG_FILE=/var/log/shop/app.log
+STORAGE_ROOT=/srv/shop/storage
 ```
 
 Controlla che:
@@ -158,7 +158,7 @@ container con `remige schedule:work`. Uno **solo** di questi, altrimenti ogni at
 volte (oppure usa `without_overlapping()`).
 
 ```text
-* * * * *  cd /srv/mio-progetto && .venv/bin/remige schedule:run
+* * * * *  cd /srv/my-project && .venv/bin/remige schedule:run
 ```
 
 L'orologio dei container di solito è in UTC: imposta `TZ` o `SCHEDULE_TIMEZONE` se gli orari

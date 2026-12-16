@@ -63,6 +63,7 @@ doesn't stop whoever writes. It matters as soon as two connections use the same 
 and the [worker](../digging-deeper/queues.md), or a service that reads and then puts a job in
 the queue, which saves it with a connection of its own.
 
+<!-- test: translated -->
 ```text
 database.sqlite3       the data
 database.sqlite3-wal   the latest changes, moved into the data file from time to time

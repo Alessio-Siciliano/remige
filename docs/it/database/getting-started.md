@@ -63,6 +63,7 @@ blocca chi scrive. Conta appena due connessioni usano lo stesso file: l'API e il
 [worker](../digging-deeper/queues.md), o un servizio che legge e poi mette un job in coda, che
 lo salva con una connessione sua.
 
+<!-- test: translated -->
 ```text
 database.sqlite3       i dati
 database.sqlite3-wal   le ultime modifiche, spostate nel file dei dati ogni tanto

@@ -22,6 +22,7 @@ connessione (`DATABASE_URL`).
 I file SQL hanno due cartelle, accanto a quelle delle migrazioni e dei seeder, così quelli che
 carichi e quelli che generi non si mischiano:
 
+<!-- test: translated -->
 ```
 my_project/
 └── database/
@@ -256,6 +257,7 @@ $ remige db:export pg --per-table --dialect postgresql                       # p
 $ remige db:export statuses --per-table --data-only                          # solo le righe
 ```
 
+<!-- test: translated -->
 ```
 database/exports/export_2026_12_11_160000/
 ├── 001_migrations.sql
@@ -548,6 +550,7 @@ Con una cartella i file si eseguono **in ordine di nome**: numerali (`001_catego
 `002_prodotti.sql`, ...) per decidere l'ordine, come fa `db:export --per-table`. Le sottocartelle
 non si leggono.
 
+<!-- test: translated -->
 ```
 database/imports/catalog/
 ├── 001_categories.sql

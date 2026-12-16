@@ -28,6 +28,7 @@ il passo 2); serve per leggere **da** MyDB.
 **In Remige** (per includere il database nel framework), una cartella per database, con gli
 stessi nomi delle altre:
 
+<!-- test: translated -->
 ```
 src/remige/modules/database/schema/dialects/mydb/
 ├── __init__.py          esporta MyDbDialect

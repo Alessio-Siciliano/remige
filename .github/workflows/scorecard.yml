@@ -1,41 +1,41 @@
-# OpenSSF Scorecard: un voto pubblico alle pratiche di sicurezza del progetto (Actions fissate,
-# permessi minimi, protezione dei rami, revisione delle dipendenze...), da https://scorecard.dev.
+# OpenSSF Scorecard: a public score for the project's security practices (pinned Actions,
+# minimal permissions, branch protection, dependency review...), from https://scorecard.dev.
 #
-# I risultati vanno in Security → Code scanning, come quelli di CodeQL, e alimentano il badge del
-# README. Con publish_results il job deve restare semplice (niente passi `run`, solo Action
-# approvate): lo controlla l'API di Scorecard prima di accettare i risultati.
+# Results go to Security → Code scanning, like CodeQL's, and feed the README badge.
+# With publish_results the job must stay simple (no `run` steps, only approved Actions):
+# the Scorecard API checks this before accepting the results.
 name: Scorecard
 
 on:
   push:
     branches: [main]
   schedule:
-    - cron: "17 6 * * 1" # ogni lunedì: il voto cambia anche senza push (es. una Action vecchia)
+    - cron: "17 6 * * 1" # every Monday: the score changes even without pushes (e.g. an old Action)
 
 permissions: {}
 
 jobs:
   analysis:
-    name: Analisi
+    name: Analysis
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
-      security-events: write # per caricare i risultati in Code scanning
-      id-token: write # per pubblicare i risultati su scorecard.dev (e avere il badge)
+      security-events: write # to upload the results to Code scanning
+      id-token: write # to publish the results on scorecard.dev (and get the badge)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Analisi Scorecard
+      - name: Scorecard analysis
         uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
         with:
           results_file: results.sarif
           results_format: sarif
           publish_results: true
 
-      - name: Risultati in Code scanning
+      - name: Upload results to Code scanning
         if: always()
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:

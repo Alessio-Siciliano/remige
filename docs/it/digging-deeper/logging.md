@@ -188,6 +188,7 @@ LOG_RETENTION_DAYS=30
 
 `LOG_FILE` dà il nome, `daily` ci aggiunge la data:
 
+<!-- test: translated -->
 ```text
 storage/logs/
 ├── app-2026-11-16.log

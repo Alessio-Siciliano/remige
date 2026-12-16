@@ -594,6 +594,7 @@ once" means neither waits for the other: for a few seconds the load balancer and
 nodes haven't heard anything yet and **keep sending requests** to a pod that, having received
 `SIGTERM`, has already stopped accepting them. Those requests fail.
 
+<!-- test: translated -->
 ```text
 without preStop:
 0 s    SIGTERM: uvicorn stops accepting requests

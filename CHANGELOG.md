@@ -88,6 +88,10 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   (`remige new [--sqlite | --postgres] [--fastapi] name`). Nel progetto nuovo la home
   dell'API risponde con la chiave `status` invece di `stato`. I progetti già creati non
   cambiano.
+- La guida mostra lo stesso codice e lo stesso output, in inglese, nelle pagine italiane e in
+  quelle inglesi; nelle pagine italiane si traducono solo i commenti. I diagrammi
+  dell'architettura e del ciclo di vita di uno scope hanno una versione per lingua
+  ([#91](https://github.com/Alessio-Siciliano/remige/issues/91)).
 
 ## [0.1.0a11] - 2026-12-16
 

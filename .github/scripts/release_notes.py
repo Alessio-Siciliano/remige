@@ -1,10 +1,10 @@
-"""Le note di una release su GitHub, prese dalla sezione del CHANGELOG di quella versione.
+"""The notes of a GitHub release, taken from that version's section of the CHANGELOG.
 
-    python .github/scripts/release_notes.py v0.1.0a6 > note.md
+    python .github/scripts/release_notes.py v0.1.0a6 > notes.md
 
-Il tag (con o senza la "v") deve avere la sua sezione ``## [0.1.0a6] - data`` nel
-CHANGELOG.md, e la sezione non può essere vuota: altrimenti lo script esce con un errore e il
-rilascio si ferma prima di pubblicare su PyPI.
+The tag (with or without the "v") must have its own ``## [0.1.0a6] - date`` section in
+CHANGELOG.md, and the section can't be empty: otherwise the script exits with an error and
+the release stops before publishing to PyPI.
 """
 
 from __future__ import annotations
@@ -19,38 +19,42 @@ HEADING = re.compile(r"^## \[(?P<version>[^\]]+)\]")
 
 
 class ReleaseNotesError(Exception):
-    """Il CHANGELOG non ha una sezione (non vuota) per la versione chiesta."""
+    """The CHANGELOG has no (non-empty) section for the requested version."""
 
 
 def release_notes(changelog: str, tag: str) -> str:
-    """Il testo della sezione di ``tag`` nel CHANGELOG, senza il titolo, più il link al file."""
+    """The text of ``tag``'s section in the CHANGELOG, without its heading, plus a link to the file."""
     version = tag.removeprefix("v")
     lines: list[str] | None = None
     for line in changelog.splitlines():
         heading = HEADING.match(line)
         if heading:
-            if lines is not None:  # inizia la sezione successiva: quella cercata è finita
+            if lines is not None:  # the next section starts: the one we want is over
                 break
             if heading["version"] == version:
                 lines = []
         elif lines is not None:
             lines.append(line)
     if lines is None:
-        raise ReleaseNotesError(f"nel CHANGELOG manca la sezione ## [{version}]")
+        raise ReleaseNotesError(
+            f"the CHANGELOG has no ## [{version}] section: add one before tagging the release"
+        )
     body = "\n".join(lines).strip()
     if not body:
-        raise ReleaseNotesError(f"nel CHANGELOG la sezione ## [{version}] è vuota")
-    return f"{body}\n\n**CHANGELOG completo**: {REPOSITORY}/blob/v{version}/CHANGELOG.md\n"
+        raise ReleaseNotesError(
+            f"the ## [{version}] section of the CHANGELOG is empty: write what changed in it"
+        )
+    return f"{body}\n\n**Full CHANGELOG**: {REPOSITORY}/blob/v{version}/CHANGELOG.md\n"
 
 
 def main(argv: list[str]) -> int:
     if len(argv) != 1:
-        print("uso: release_notes.py <tag>", file=sys.stderr)
+        print("usage: release_notes.py <tag>", file=sys.stderr)
         return 2
     try:
         print(release_notes(CHANGELOG.read_text(encoding="utf-8"), argv[0]), end="")
     except ReleaseNotesError as exc:
-        print(f"errore: {exc}", file=sys.stderr)
+        print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0
 

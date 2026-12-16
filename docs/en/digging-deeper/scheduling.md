@@ -226,6 +226,7 @@ schedule.call(Invoices).mondays().at("07:00")                    # also tuesdays
 
 When the methods aren't enough, `cron()` takes the classic five fields:
 
+<!-- test: translated -->
 ```text
 ┌──────── minute        (0-59)
 │ ┌────── hour          (0-23)
@@ -314,6 +315,7 @@ two situations:
 An example with both. "Sync orders" runs every 5 minutes, on 3 servers, and sometimes takes 7
 minutes:
 
+<!-- test: translated -->
 ```text
 10:00  servers 1, 2 and 3 all want to start it
        → server 1 takes it first; 2 and 3 find it taken and skip it
@@ -337,6 +339,7 @@ doesn't run again a task that another server has just finished.
     **very fast** task there would be a gap. Servers never start at exactly the same instant:
     one is a few hundred milliseconds behind, because it is busier or its clock is slightly off.
 
+    <!-- test: translated -->
     ```text
     without the rule (lock released at the end of the task):
     10:00:00.000  server 1 takes the lock and runs the task
@@ -494,6 +497,7 @@ application lives:
 
 What `schedule:work` does, minute by minute:
 
+<!-- test: translated -->
 ```text
 10:14:37  starts, waits for the next minute
 10:15:00  runs the tasks of 10:15 (in the background)  → back to waiting

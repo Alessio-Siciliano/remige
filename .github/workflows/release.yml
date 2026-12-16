@@ -1,17 +1,17 @@
-# Pubblica Remige su PyPI quando si crea un tag di versione, es. `v0.1.0` o `v0.2.0rc1`.
+# Publishes Remige to PyPI when a version tag is pushed, e.g. `v0.1.0` or `v0.2.0rc1`.
 #
-#   1. aggiorna __version__ in src/remige/__init__.py e il CHANGELOG, poi committa;
+#   1. update __version__ in src/remige/__init__.py and the CHANGELOG, then commit;
 #   2. git tag v0.1.0 && git push origin v0.1.0
 #
-# Il tag deve coincidere con __version__ (senza la "v") e il CHANGELOG deve avere la sezione
-# ## [versione]: altrimenti il rilascio si ferma, prima di pubblicare. Quella sezione diventa
-# il testo della release su GitHub.
+# The tag must match __version__ (without the "v") and the CHANGELOG must have a
+# ## [version] section: otherwise the release stops, before publishing. That section becomes
+# the text of the GitHub release.
 #
-# Usa il "Trusted Publishing" di PyPI: nessuna password o token salvato su GitHub.
-# Wheel e sdist hanno un'attestazione di provenienza firmata con Sigstore, sia su PyPI sia
-# sulla release di GitHub: si verifica con `gh attestation verify <file> --repo Alessio-Siciliano/remige`.
-# Configurazione una tantum, su https://pypi.org/manage/account/publishing/ :
-#   progetto "remige", owner "Alessio-Siciliano", repository "remige",
+# Uses PyPI "Trusted Publishing": no password or token stored on GitHub.
+# Wheel and sdist carry a provenance attestation signed with Sigstore, both on PyPI and
+# on the GitHub release: verify it with `gh attestation verify <file> --repo Alessio-Siciliano/remige`.
+# One-time setup, at https://pypi.org/manage/account/publishing/ :
+#   project "remige", owner "Alessio-Siciliano", repository "remige",
 #   workflow "release.yml", environment "pypi".
 
 name: Release
@@ -28,8 +28,8 @@ jobs:
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
-      # chiesti dal job "deploy" di ci.yml, che però su un tag non parte: il sito si
-      # pubblica solo da main
+      # required by the "deploy" job in ci.yml, which does not run on a tag: the site
+      # is published only from main
       pages: write
       id-token: write
 
@@ -39,44 +39,44 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # la firma Sigstore dell'attestazione, senza chiavi da custodire
-      attestations: write # salva l'attestazione su GitHub
+      id-token: write # Sigstore signing of the attestation, with no keys to look after
+      attestations: write # stores the attestation on GitHub
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false # nessun job fa push: il token non resta in .git/config
+          persist-credentials: false # no job pushes: the token is not left in .git/config
 
-      - name: Python e gli strumenti del rilascio (hatchling, twine)
+      - name: Python and the release tools (hatchling, twine)
         uses: ./.github/actions/setup
         with:
           python-version: "3.12"
           sync: --only-group release
 
-      - name: Controlla che il tag coincida con la versione
+      - name: Check that the tag matches the version
         run: |
-          versione=$(python -c "import re, pathlib; print(re.search(r'__version__ = \"(.+)\"', pathlib.Path('src/remige/__init__.py').read_text())[1])")
-          if [ "v$versione" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Il tag $GITHUB_REF_NAME non coincide con __version__ = $versione"
+          version=$(python -c "import re, pathlib; print(re.search(r'__version__ = \"(.+)\"', pathlib.Path('src/remige/__init__.py').read_text())[1])")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME doesn't match __version__ = $version: update one of them"
             exit 1
           fi
 
-      - name: Prendi le note della release dal CHANGELOG
+      - name: Take the release notes from the CHANGELOG
         run: python .github/scripts/release_notes.py "$GITHUB_REF_NAME" > release-notes.md
 
-      - name: Costruisci wheel e sdist
-        # --no-build-isolation con il Python di .venv: il backend di build è l'hatchling di uv.lock,
-        # non uno scaricato al momento
+      - name: Build wheel and sdist
+        # --no-build-isolation with the .venv Python: the build backend is the hatchling from uv.lock,
+        # not one downloaded on the fly
         run: |
           uv build --no-build-isolation --python .venv/bin/python
           twine check --strict dist/*
 
-      - name: Attestazione di provenienza (SLSA, firmata con Sigstore)
+      - name: Provenance attestation (SLSA, signed with Sigstore)
         id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*
 
-      - name: L'attestazione come file, da allegare alla release
+      - name: The attestation as a file, to attach to the release
         env:
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: cp "$BUNDLE" "remige-${GITHUB_REF_NAME#v}.sigstore.json"
@@ -86,7 +86,7 @@ jobs:
           name: dist
           path: dist/
 
-      # a parte: pypi-publish carica tutto quello che trova in dist/
+      # kept apart: pypi-publish uploads everything it finds in dist/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-release
@@ -95,14 +95,14 @@ jobs:
             remige-*.sigstore.json
 
   publish:
-    name: Pubblica su PyPI
+    name: Publish to PyPI
     needs: build
     runs-on: ubuntu-latest
     environment:
       name: pypi
       url: https://pypi.org/project/remige/
     permissions:
-      id-token: write # richiesto dal Trusted Publishing
+      id-token: write # required by Trusted Publishing
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -112,7 +112,7 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
   github-release:
-    name: Release su GitHub
+    name: GitHub release
     needs: publish
     runs-on: ubuntu-latest
     permissions:
@@ -127,7 +127,7 @@ jobs:
         with:
           name: github-release
 
-      - name: Crea la release con i pacchetti e l'attestazione allegati
+      - name: Create the release with the packages and the attestation attached
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -23,6 +23,7 @@ database (`DATABASE_URL`) applies.
 SQL files have two folders, next to those for migrations and seeders, so the files you load and
 the files you generate do not get mixed up:
 
+<!-- test: translated -->
 ```
 my_project/
 └── database/
@@ -258,6 +259,7 @@ $ remige db:export pg --per-table --dialect postgresql                       # f
 $ remige db:export statuses --per-table --data-only                          # only the rows
 ```
 
+<!-- test: translated -->
 ```
 database/exports/export_2026_12_11_160000/
 ├── 001_migrations.sql
@@ -551,6 +553,7 @@ With a folder the files run **in name order**: number them (`001_categories.sql`
 `002_products.sql`, ...) to decide the order, as `db:export --per-table` does. Subfolders are
 not read.
 
+<!-- test: translated -->
 ```
 database/imports/catalog/
 ├── 001_categories.sql

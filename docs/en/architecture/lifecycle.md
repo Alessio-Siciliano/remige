@@ -3,7 +3,7 @@
 A tool is easier to use when you know how it works. This page shows Remige's three pieces and
 what happens from the moment the application starts to the end of a request.
 
-![Remige's architecture](../../assets/images/architettura.svg)
+![Remige's architecture](../../assets/images/architecture.svg)
 
 ## The three pieces
 
