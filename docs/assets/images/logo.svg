@@ -29,5 +29,5 @@
   <text x="212" y="108" font-family="-apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif"
         font-size="76" font-weight="700" fill="#1f2d3d" letter-spacing="1">remige</text>
   <text x="214" y="146" font-family="-apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif"
-        font-size="20" font-weight="500" fill="#5b6b7b">Decorator-based dependency injection for Python</text>
+        font-size="20" font-weight="500" fill="#5b6b7b">A modular, lightweight Python framework</text>
 </svg>
