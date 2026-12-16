@@ -1,17 +1,17 @@
-"""La cache in una tabella del database: :class:`DatabaseCache` (``CACHE_DRIVER=database``).
+"""The cache in a database table: :class:`DatabaseCache` (``CACHE_DRIVER=database``).
 
-Tutti i processi e tutti i pod leggono e scrivono la stessa tabella, quindi vedono gli stessi
-valori. La tabella (``CACHE_TABLE``, default ``cache``) si crea con ``remige cache:table`` e
-poi ``remige migrate``, e ha tre colonne:
+Every process and every pod reads and writes the same table, so they see the same values. The
+table (``CACHE_TABLE``, default ``cache``) is created with ``remige cache:table`` and then
+``remige migrate``, and has three columns:
 
-    ``key``         la chiave (chiave primaria: cercarla è immediato)
-    ``value``       il valore, come testo JSON
-    ``expires_at``  quando scade, in millisecondi Unix (``NULL``: mai)
+    ``key``         the key (primary key: finding it is instant)
+    ``value``       the value, as JSON text
+    ``expires_at``  when it expires, in Unix milliseconds (``NULL``: never)
 
-Le righe scadute non si leggono più, ma restano nella tabella finché ``remige cache:prune``
-non le cancella (o finché la stessa chiave non viene riscritta). Le operazioni atomiche
-(``add``, ``increment``, i lucchetti) sono una sola istruzione SQL ``INSERT ... ON CONFLICT``:
-è il database a garantire che due pod che ci provano insieme non si pestino i piedi.
+Expired rows are no longer read, but stay in the table until ``remige cache:prune`` deletes
+them (or until the same key is written again). The atomic operations (``add``, ``increment``,
+the locks) are a single SQL statement ``INSERT ... ON CONFLICT``: the database guarantees that
+two pods trying together don't step on each other's toes.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from .base import Cache, CacheError
 if TYPE_CHECKING:
     from ..database import Database
 
-#: quante chiavi per query, al massimo, in ``many`` e ``set_many``.
+#: how many keys per query, at most, in ``many`` and ``set_many``.
 CHUNK = 500
 
 Mode = Literal["rows", "count", "value", "none"]
@@ -34,13 +34,13 @@ Statement = tuple[str, list[Any]]
 
 
 class DatabaseCache(Cache):
-    """La cache nella tabella ``table`` del database, condivisa da tutti i processi.
+    """The cache in the database table ``table``, shared by every process.
 
     Args:
-        database: il database (quello di ``DATABASE_URL``).
-        table: il nome della tabella (``CACHE_TABLE``).
-        default_ttl: la durata predefinita in secondi (``None``: nessuna scadenza).
-        clock: l'ora Unix in secondi; sostituibile nei test per far passare il tempo.
+        database: the database (the one of ``DATABASE_URL``).
+        table: the name of the table (``CACHE_TABLE``).
+        default_ttl: the default duration in seconds (``None``: no expiry).
+        clock: the Unix time in seconds; replaceable in tests to make time pass.
     """
 
     def __init__(
@@ -54,7 +54,7 @@ class DatabaseCache(Cache):
         self.database = database
         self.table = table
 
-    # -- l'SQL ---------------------------------------------------------------------------------
+    # -- the SQL -------------------------------------------------------------------------------
 
     @property
     def _t(self) -> str:
@@ -64,7 +64,7 @@ class DatabaseCache(Cache):
         return sql.replace("?", self.database.placeholder)
 
     def _expired(self) -> str:
-        """La condizione "la riga che c'è già è scaduta", dentro un ``ON CONFLICT``."""
+        """The condition "the existing row has expired", inside an ``ON CONFLICT``."""
         return f'{self._t}."expires_at" IS NOT NULL AND {self._t}."expires_at" <= ?'
 
     def _read_sql(self, keys: list[str], now: float) -> list[Statement]:
@@ -95,7 +95,7 @@ class DatabaseCache(Cache):
         return statements
 
     def _add_sql(self, key: str, text: str, expires_at: float | None, now: float) -> Statement:
-        # se la chiave c'è ma è scaduta la sostituisce; se c'è e vale ancora non tocca niente
+        # if the key is there but expired it replaces it; if it's there and still valid it touches nothing
         sql = (
             f'INSERT INTO {self._t} ("key", "value", "expires_at") VALUES (?, ?, ?) '
             'ON CONFLICT ("key") DO UPDATE SET "value" = excluded."value", '
@@ -104,9 +104,9 @@ class DatabaseCache(Cache):
         return self._sql(sql), [key, text, None if expires_at is None else _ms(expires_at), _ms(now)]
 
     def _increment_sql(self, key: str, by: int, expires_at: float | None, now: float) -> Statement:
-        # manca: la crea con `by`; c'è ma è scaduta: riparte da `by`; c'è: somma, senza
-        # cambiare la scadenza. Tutto in una istruzione, quindi nessun conto va perso. Se c'è e
-        # non contiene un intero il WHERE non aggiorna niente, e RETURNING non dà righe.
+        # missing: creates it with `by`; there but expired: starts again from `by`; there: adds,
+        # without changing the expiry. All in one statement, so no count is lost. If it's there
+        # and doesn't hold an integer the WHERE updates nothing, and RETURNING gives no rows.
         t = self._t
         sql = (
             f'INSERT INTO {t} ("key", "value", "expires_at") VALUES (?, ?, ?) '
@@ -122,17 +122,17 @@ class DatabaseCache(Cache):
         return self._sql(sql), [key, str(by), at, _ms(now), by, _ms(now), _ms(now)]
 
     def _integer(self) -> str:
-        """La condizione "la riga che c'è già contiene un intero", dentro un ``ON CONFLICT``.
+        """The condition "the existing row holds an integer", inside an ``ON CONFLICT``.
 
-        Un intero si salva come il suo testo JSON (``41``, ``-3``): ``"41"``, ``1.5`` e ``true``
-        non lo sono. Su PostgreSQL convertire uno di questi in ``BIGINT`` è un errore, su SQLite
-        dà 0: per questo il controllo viene prima della somma.
+        An integer is stored as its JSON text (``41``, ``-3``): ``"41"``, ``1.5`` and ``true``
+        aren't. On PostgreSQL casting one of these to ``BIGINT`` is an error, on SQLite it gives
+        0: that's why the check comes before the sum.
         """
         value = f'{self._t}."value"'
         if self.database.scheme == "sqlite":
-            # SQLite non ha le espressioni regolari: un intero resta uguale andata e ritorno
+            # SQLite has no regular expressions: an integer stays the same there and back
             return f"CAST(CAST({value} AS INTEGER) AS TEXT) = {value}"
-        return f"{value} ~ '^-{{0,1}}[0-9]+$'"  # niente "?": _sql lo prenderebbe per un parametro
+        return f"{value} ~ '^-{{0,1}}[0-9]+$'"  # no "?": _sql would take it for a parameter
 
     def _delete_sql(self, key: str, text: str | None) -> Statement:
         if text is None:
@@ -143,7 +143,7 @@ class DatabaseCache(Cache):
         sql = f'DELETE FROM {self._t} WHERE "expires_at" IS NOT NULL AND "expires_at" <= ?'
         return self._sql(sql), [_ms(now)]
 
-    # -- le operazioni di base -----------------------------------------------------------------
+    # -- the basic operations ------------------------------------------------------------------
 
     def _read(self, keys: list[str], now: float) -> dict[str, str]:
         return _found(self._run(self._read_sql(keys, now), "rows"))
@@ -181,10 +181,10 @@ class DatabaseCache(Cache):
     async def _delete_async(self, key: str, text: str | None = None) -> bool:
         return bool(await self._run_async([self._delete_sql(key, text)], "count"))
 
-    # -- eseguire ------------------------------------------------------------------------------
+    # -- running ------------------------------------------------------------------------------
 
     def _run(self, statements: list[Statement], mode: Mode) -> Any:
-        """Esegue le istruzioni con una connessione (dal pool, se c'è) e conferma: un'operazione."""
+        """Runs the statements on one connection (from the pool, if any) and commits: one operation."""
         try:
             db = self.database.connect()
         except Exception as exc:
@@ -209,7 +209,7 @@ class DatabaseCache(Cache):
         return rows if mode == "rows" else result
 
     async def _run_async(self, statements: list[Statement], mode: Mode) -> Any:
-        """Come :meth:`_run`, con la connessione asincrona."""
+        """Like :meth:`_run`, with the async connection."""
         try:
             db = self.database.connect_async()
         except Exception as exc:
@@ -235,20 +235,20 @@ class DatabaseCache(Cache):
 
     def _error(self, exc: Exception) -> CacheError:
         return CacheError(
-            f"La cache nel database non risponde (tabella '{self.table}': {exc}). La tabella esiste? "
-            "Si crea con: remige cache:table, poi remige migrate."
+            f"The cache in the database doesn't answer (table '{self.table}': {exc}). Does the table "
+            "exist? Create it with: remige cache:table, then remige migrate."
         )
 
 
 def _ms(seconds: float) -> int:
-    """Secondi Unix -> millisecondi interi, come nella colonna ``expires_at``."""
+    """Unix seconds -> whole milliseconds, as in the ``expires_at`` column."""
     return round(seconds * 1000)
 
 
 def _counted(key: str, row: Any) -> int:
-    """Il risultato di ``increment``: nessuna riga vuol dire che la chiave non contiene un intero."""
+    """The result of ``increment``: no row means the key doesn't hold an integer."""
     if row is None:
-        raise TypeError(f"increment(): la chiave {key!r} non contiene un intero.")
+        raise TypeError(f"increment(): the key {key!r} doesn't hold an integer.")
     return int(row[0])
 
 

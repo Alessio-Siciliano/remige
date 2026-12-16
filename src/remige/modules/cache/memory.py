@@ -1,4 +1,4 @@
-"""La cache nella memoria del processo: :class:`MemoryCache` (``CACHE_DRIVER=memory``)."""
+"""The cache in the process memory: :class:`MemoryCache` (``CACHE_DRIVER=memory``)."""
 
 from __future__ import annotations
 
@@ -11,14 +11,14 @@ from .base import Cache
 
 
 class MemoryCache(Cache):
-    """La cache nella memoria del processo, sicura tra thread.
+    """The cache in the process memory, thread-safe.
 
-    Ogni processo ha la sua: due worker di uvicorn, o due pod, non si vedono. Va bene in
-    sviluppo, nei test e con un processo solo; con più processi serve ``CACHE_DRIVER=database``.
+    Each process has its own: two uvicorn workers, or two pods, don't see each other. It's fine in
+    development, in tests and with a single process; with more processes use ``CACHE_DRIVER=database``.
 
     Args:
-        default_ttl: la durata predefinita in secondi (``None``: nessuna scadenza).
-        clock: l'ora, in secondi; sostituibile nei test per far passare il tempo.
+        default_ttl: the default duration in seconds (``None``: no expiry).
+        clock: the time, in seconds; replaceable in tests to make time pass.
     """
 
     same_process = True
@@ -62,7 +62,7 @@ class MemoryCache(Cache):
                 return by
             number = json.loads(current)
             if isinstance(number, bool) or not isinstance(number, int):
-                raise TypeError(f"increment(): la chiave {key!r} non contiene un intero.")
+                raise TypeError(f"increment(): the key {key!r} doesn't hold an integer.")
             self._items[key] = (str(number + by), self._items[key][1])
             return number + by
 

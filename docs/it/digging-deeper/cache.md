@@ -7,14 +7,14 @@ per un tempo stabilito: la prima richiesta li calcola, le successive li leggono 
 from remige.modules.cache import Cache
 
 
-class Cambi:
-    def __init__(self, cache: Cache, client: ClientCambi) -> None:
+class ExchangeRates:
+    def __init__(self, cache: Cache, client: RatesClient) -> None:
         self.cache = cache
         self.client = client
 
-    def euro_dollaro(self) -> float:
+    def euro_dollar(self) -> float:
         # chiama l'API solo se il valore manca o è scaduto, poi lo tiene 10 minuti
-        return self.cache.remember("cambio:eur-usd", self.client.scarica_eur_usd, ttl=600)
+        return self.cache.remember("rate:eur-usd", self.client.fetch_eur_usd, ttl=600)
 ```
 
 | Chiedi | Scope | Provider |
@@ -53,7 +53,7 @@ comandi.
 ## Un esempio completo
 
 <!-- test: run and compare -->
-```python title="esempio.py"
+```python title="example.py"
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -61,57 +61,57 @@ from remige.modules.cache import MemoryCache
 
 
 @dataclass
-class Prodotto:
-    nome: str
-    prezzo: Decimal
+class Product:
+    name: str
+    price: Decimal
 
 
 cache = MemoryCache()  # in un'applicazione: chiedi Cache nel costruttore
 
 # salvare e leggere
-cache.set("prodotto:1", Prodotto("penna", Decimal("1.20")), ttl=600)
-print(cache.get("prodotto:1"))
-print(cache.get("prodotto:99", "nessuno"))
+cache.set("product:1", Product("pen", Decimal("1.20")), ttl=600)
+print(cache.get("product:1"))
+print(cache.get("product:99", "none"))
 
 # tante chiavi insieme
-cache.set_many({"prodotto:2": Prodotto("quaderno", Decimal("3.50")), "prodotto:3": None})
-print(cache.many(["prodotto:2", "prodotto:3", "prodotto:4"]))
+cache.set_many({"product:2": Product("notebook", Decimal("3.50")), "product:3": None})
+print(cache.many(["product:2", "product:3", "product:4"]))
 
 
 # calcolare una volta sola
-def totale_ordini() -> int:
-    print("  (query pesante...)")
+def order_total() -> int:
+    print("  (heavy query...)")
     return 1280
 
 
-print(cache.remember("ordini:totale", totale_ordini, ttl=60))
-print(cache.remember("ordini:totale", totale_ordini, ttl=60))
+print(cache.remember("orders:total", order_total, ttl=60))
+print(cache.remember("orders:total", order_total, ttl=60))
 
 # solo il primo add riesce
-print(cache.add("email:benvenuto:42", "inviata", ttl=86400))
-print(cache.add("email:benvenuto:42", "inviata", ttl=86400))
+print(cache.add("email:welcome:42", "sent", ttl=86400))
+print(cache.add("email:welcome:42", "sent", ttl=86400))
 
 # contatori
-cache.increment("visite:home")
-cache.increment("visite:home")
-print(cache.increment("visite:home", 10))
+cache.increment("visits:home")
+cache.increment("visits:home")
+print(cache.increment("visits:home", 10))
 
 # un lucchetto
-with cache.lock("report:mensile", seconds=60):
-    print("genero il report: nessun altro lo sta facendo")
+with cache.lock("report:monthly", seconds=60):
+    print("building the report: nobody else is doing it")
 ```
 
 ```text
-Prodotto(nome='penna', prezzo=Decimal('1.20'))
-nessuno
-{'prodotto:2': Prodotto(nome='quaderno', prezzo=Decimal('3.50')), 'prodotto:3': None, 'prodotto:4': None}
-  (query pesante...)
+Product(name='pen', price=Decimal('1.20'))
+none
+{'product:2': Product(name='notebook', price=Decimal('3.50')), 'product:3': None, 'product:4': None}
+  (heavy query...)
 1280
 1280
 True
 False
 12
-genero il report: nessun altro lo sta facendo
+building the report: nobody else is doing it
 ```
 
 Nota la seconda chiamata a `remember`: la "query pesante" non riparte, il valore arriva dalla
@@ -137,18 +137,18 @@ Su Kubernetes (GKE, ma vale ovunque) l'applicazione gira in più pod, e ogni pod
 processi (`uvicorn --workers 4`). Con `memory` **ogni processo ha la sua cache**:
 
 ```text
-richiesta 1 ──► pod A ──► cache di A: "cambio" = 1.08
+richiesta 1 ──► pod A ──► cache di A: "rate" = 1.08
 richiesta 2 ──► pod B ──► cache di B: vuota, ricalcola  → magari 1.09
 richiesta 3 ──► pod A ──► cache di A: 1.08
 ```
 
 Due richieste uguali possono avere risposte diverse, e cancellare una chiave
-(`cache.delete("cambio")`) la cancella solo nel processo che esegue quella riga. Con `database`
+(`cache.delete("rate")`) la cancella solo nel processo che esegue quella riga. Con `database`
 tutti leggono e scrivono la stessa tabella:
 
 ```text
 richiesta 1 ──► pod A ──┐
-richiesta 2 ──► pod B ──┼──► tabella "cache" nel database: "cambio" = 1.08
+richiesta 2 ──► pod B ──┼──► tabella "cache" nel database: "rate" = 1.08
 richiesta 3 ──► pod A ──┘
 ```
 
@@ -159,26 +159,26 @@ Questo esempio avvia due "pod" (due `Application` sullo stesso database SQLite) 
 vedono:
 
 <!-- test: run -->
-```python title="due_pod.py"
+```python title="two_pods.py"
 from remige import Application, CacheProvider, Config, DatabaseProvider
 from remige.modules.cache import Cache
 
-impostazioni = {"DATABASE_URL": "sqlite:///app.sqlite3", "CACHE_DRIVER": "database"}
+settings = {"DATABASE_URL": "sqlite:///app.sqlite3", "CACHE_DRIVER": "database"}
 
 
-def avvia_pod() -> Application:
-    return Application(providers=[DatabaseProvider, CacheProvider], config=Config(impostazioni))
+def start_pod() -> Application:
+    return Application(providers=[DatabaseProvider, CacheProvider], config=Config(settings))
 
 
-pod_a, pod_b = avvia_pod(), avvia_pod()  # due processi, lo stesso database
+pod_a, pod_b = start_pod(), start_pod()  # due processi, lo stesso database
 pod_a.console.run(["cache:table"])  # come: remige cache:table
 pod_a.console.run(["migrate"])  # come: remige migrate
 
 cache_a, cache_b = pod_a.resolve(Cache), pod_b.resolve(Cache)
 
 # quello che scrive un pod, l'altro lo legge
-cache_a.set("cambio:eur-usd", 1.08, ttl=600)
-assert cache_b.get("cambio:eur-usd") == 1.08
+cache_a.set("rate:eur-usd", 1.08, ttl=600)
+assert cache_b.get("rate:eur-usd") == 1.08
 
 # add: ci riesce un pod solo
 assert cache_a.add("job:7", "pod-a", ttl=60) is True
@@ -186,14 +186,14 @@ assert cache_b.add("job:7", "pod-b", ttl=60) is False
 assert cache_b.get("job:7") == "pod-a"
 
 # increment: i conti di tutti i pod si sommano
-cache_a.increment("visite")
-cache_b.increment("visite")
-assert cache_a.get("visite") == 2
+cache_a.increment("visits")
+cache_b.increment("visits")
+assert cache_a.get("visits") == 2
 
 # un lucchetto preso da un pod è chiuso anche per l'altro
-with cache_a.lock("report:mensile"):
-    assert cache_b.lock("report:mensile").acquire(wait=0) is False
-assert cache_b.lock("report:mensile").acquire(wait=0) is True
+with cache_a.lock("report:monthly"):
+    assert cache_b.lock("report:monthly").acquire(wait=0) is False
+assert cache_b.lock("report:monthly").acquire(wait=0) is True
 ```
 
 !!! tip "Quale scegliere"
@@ -229,8 +229,8 @@ nella lista, oltre a `CacheProvider`: senza, `Application(...)` si ferma subito 
 
     ```console
     $ remige cache:table
-    Creato: database/migrations/2026_12_12_090000_create_cache_table.py
-    Ora: remige migrate
+    Created: database/migrations/2026_12_12_090000_create_cache_table.py
+    Next: remige migrate
     $ remige migrate
     Migrated: 2026_12_12_090000_create_cache_table
     ```
@@ -263,7 +263,7 @@ e tieni lo stesso valore nel `.env` dell'applicazione (`CACHE_TABLE=app_cache`).
 !!! warning "Cambiarlo dopo"
 
     Se la tabella esiste già e cambi `CACHE_TABLE`, l'applicazione cerca la tabella nuova, che non
-    c'è: ogni operazione dà `CacheError` ("la tabella esiste? Si crea con: remige cache:table").
+    c'è: ogni operazione dà `CacheError` ("Does the table exist? Create it with: remige cache:table").
     Lancia di nuovo `remige cache:table` e `remige migrate` per crearla; la vecchia puoi toglierla
     con una tua migrazione. I valori non si spostano, ma è una cache: si ricalcolano.
 
@@ -274,26 +274,26 @@ cartella di `STUBS_PATH`) e modificalo, es. per aggiungere un indice.
 
 | Metodo | Cosa fa |
 |---|---|
-| `get(chiave, default=None)` | il valore, o `default` se manca o è scaduto |
-| `many(chiavi, default=None)` | i valori di più chiavi insieme: `{chiave: valore}` |
-| `has(chiave)` | `True` se c'è un valore non scaduto |
-| `set(chiave, valore, ttl=None)` | salva il valore (se c'era già, lo sostituisce) |
-| `set_many({chiave: valore}, ttl=None)` | salva più valori insieme, con la stessa durata |
-| `delete(chiave)` | cancella il valore; `True` se c'era |
+| `get(key, default=None)` | il valore, o `default` se manca o è scaduto |
+| `many(keys, default=None)` | i valori di più chiavi insieme: `{key: value}` |
+| `has(key)` | `True` se c'è un valore non scaduto |
+| `set(key, value, ttl=None)` | salva il valore (se c'era già, lo sostituisce) |
+| `set_many({key: value}, ttl=None)` | salva più valori insieme, con la stessa durata |
+| `delete(key)` | cancella il valore; `True` se c'era |
 | `clear()` | svuota tutta la cache |
-| `remember(chiave, funzione, ttl=None, lock=False)` | il valore; se manca lo calcola con `funzione()` e lo salva |
-| `add(chiave, valore, ttl=None)` | salva solo se la chiave non c'è; `True` se ha salvato |
-| `increment(chiave, by=1, ttl=None)` | somma `by` al numero e restituisce il risultato |
-| `decrement(chiave, by=1, ttl=None)` | come `increment`, all'indietro |
-| `lock(nome, seconds=10, wait=10)` | un lucchetto condiviso: un processo alla volta |
+| `remember(key, function, ttl=None, lock=False)` | il valore; se manca lo calcola con `function()` e lo salva |
+| `add(key, value, ttl=None)` | salva solo se la chiave non c'è; `True` se ha salvato |
+| `increment(key, by=1, ttl=None)` | somma `by` al numero e restituisce il risultato |
+| `decrement(key, by=1, ttl=None)` | come `increment`, all'indietro |
+| `lock(name, seconds=10, wait=10)` | un lucchetto condiviso: un processo alla volta |
 | `prune()` | cancella le chiavi scadute e dice quante (`remige cache:prune`) |
 
 ```python
-cache.set("utenti:attivi", 42, ttl=60)
-cache.get("utenti:attivi")              # 42, per 60 secondi
-cache.has("utenti:attivi")              # True
-cache.delete("utenti:attivi")           # True
-cache.get("utenti:attivi", default=0)   # 0
+cache.set("users:active", 42, ttl=60)
+cache.get("users:active")              # 42, per 60 secondi
+cache.has("users:active")              # True
+cache.delete("users:active")           # True
+cache.get("users:active", default=0)   # 0
 ```
 
 `get`, `many` e `has` **non scrivono mai**: una chiave scaduta si comporta come una chiave che non
@@ -322,8 +322,8 @@ Una chiave è un testo non vuoto di **al massimo 255 caratteri**. Conviene costr
 percorso, dal generale al particolare, separato da `:`:
 
 ```python
-cache.set(f"utente:{utente_id}:profilo", profilo)
-cache.set(f"prodotti:categoria:{categoria}:pagina:{pagina}", prodotti)
+cache.set(f"user:{user_id}:profile", profile)
+cache.set(f"products:category:{category}:page:{page}", products)
 ```
 
 Così si leggono bene nella tabella e non si scontrano tra parti diverse dell'applicazione. Le
@@ -334,10 +334,10 @@ chiavi che iniziano con `remige:lock:` sono dei [lucchetti](#lucchetti).
 Il valore si calcola una volta sola, e le chiamate successive lo leggono dalla cache:
 
 ```python
-def prodotti_in_evidenza(self) -> list[dict[str, Any]]:
+def featured_products(self) -> list[dict[str, Any]]:
     return self.cache.remember(
-        "prodotti:evidenza",
-        lambda: self.db.fetch_all("SELECT * FROM prodotti WHERE evidenza ORDER BY nome"),
+        "products:featured",
+        lambda: self.db.fetch_all("SELECT * FROM products WHERE featured ORDER BY name"),
         ttl=300,
     )
 ```
@@ -346,9 +346,9 @@ Quando i dati cambiano, cancella la chiave: il prossimo `remember` li ricalcola.
 
 ```python
 @transactional(Connection)
-def metti_in_evidenza(self, prodotto_id: int) -> None:
-    self.db.update("prodotti", {"evidenza": True}, {"id": prodotto_id})
-    self.cache.delete("prodotti:evidenza")
+def feature(self, product_id: int) -> None:
+    self.db.update("products", {"featured": True}, {"id": product_id})
+    self.cache.delete("products:featured")
 ```
 
 `remember` restituisce sempre il valore **come lo leggerà `get`** (una copia passata per JSON, vedi
@@ -361,10 +361,10 @@ accorgimenti tutte e 50 trovano la chiave vuota e lanciano la query pesante insi
 riceve 50 query uguali proprio quando è sotto carico. Con `lock=True`:
 
 ```python
-report = self.cache.remember("report:vendite", self.calcola_report, ttl=600, lock=True)
+report = self.cache.remember("report:sales", self.build_report, ttl=600, lock=True)
 ```
 
-1. chi trova la chiave vuota prova a prendere un lucchetto (`remember:report:vendite`);
+1. chi trova la chiave vuota prova a prendere un lucchetto (`remember:report:sales`);
 2. **uno solo** ci riesce e calcola il valore; gli altri aspettano;
 3. quando ha finito salva il valore e libera il lucchetto; gli altri lo trovano già pronto.
 
@@ -378,27 +378,27 @@ Pensa a una pagina con 30 prodotti, ognuno con il suo prezzo aggiornato in cache
 ingenuo:
 
 ```python
-prezzi = {id: cache.get(f"prezzo:{id}") for id in ids}   # 30 get: 30 query al database
+prices = {id: cache.get(f"price:{id}") for id in ids}   # 30 get: 30 query al database
 ```
 
 Con `CACHE_DRIVER=database` ogni `get` è un viaggio al database e ritorno (un *round trip*): circa
 1 ms ciascuno, quindi 30 ms solo di attesa. `many` chiede tutte le chiavi **in una volta**:
 
 ```python
-chiavi = [f"prezzo:{id}" for id in ids]
-prezzi = cache.many(chiavi)     # 1 query
+keys = [f"price:{id}" for id in ids]
+prices = cache.many(keys)     # 1 query
 ```
 
 e restituisce un dizionario con **tutte** le chiavi chieste, nello stesso ordine:
 
 ```python
-cache.set_many({"prezzo:1": 9.90, "prezzo:2": 4.50})
+cache.set_many({"price:1": 9.90, "price:2": 4.50})
 
-cache.many(["prezzo:2", "prezzo:7", "prezzo:1"])
-# {"prezzo:2": 4.50, "prezzo:7": None, "prezzo:1": 9.90}
+cache.many(["price:2", "price:7", "price:1"])
+# {"price:2": 4.50, "price:7": None, "price:1": 9.90}
 
-cache.many(["prezzo:7"], default=0)
-# {"prezzo:7": 0}
+cache.many(["price:7"], default=0)
+# {"price:7": 0}
 ```
 
 - le chiavi che mancano (o sono scadute) ci sono lo stesso, con valore `default` (`None` se non lo
@@ -412,25 +412,25 @@ cache.many(["prezzo:7"], default=0)
     da "non c'è". Passa un default che non salvi mai:
 
     ```python
-    MANCA = object()
-    trovati = cache.many(chiavi, default=MANCA)
-    da_calcolare = [chiave for chiave, valore in trovati.items() if valore is MANCA]
+    MISSING = object()
+    found = cache.many(keys, default=MISSING)
+    to_compute = [key for key, value in found.items() if value is MISSING]
     ```
 
 ### Il pattern completo: leggi tutto, calcola solo quello che manca
 
 ```python
-def prezzi(self, ids: list[int]) -> dict[int, float]:
-    chiavi = {id: f"prezzo:{id}" for id in ids}
-    trovati = self.cache.many(chiavi.values())                  # 1 query per leggere
+def prices(self, ids: list[int]) -> dict[int, float]:
+    keys = {id: f"price:{id}" for id in ids}
+    found = self.cache.many(keys.values())                       # 1 query per leggere
 
-    mancanti = [id for id, chiave in chiavi.items() if trovati[chiave] is None]
-    if mancanti:
-        nuovi = self.listino.prezzi(mancanti)                    # 1 query al listino
-        self.cache.set_many({chiavi[id]: nuovi[id] for id in mancanti}, ttl=300)  # 1 per scrivere
-        trovati.update({chiavi[id]: nuovi[id] for id in mancanti})
+    missing = [id for id, key in keys.items() if found[key] is None]
+    if missing:
+        fresh = self.price_list.prices(missing)                  # 1 query al listino
+        self.cache.set_many({keys[id]: fresh[id] for id in missing}, ttl=300)  # 1 per scrivere
+        found.update({keys[id]: fresh[id] for id in missing})
 
-    return {id: trovati[chiave] for id, chiave in chiavi.items()}
+    return {id: found[key] for id, key in keys.items()}
 ```
 
 Con 30 prodotti: al massimo 3 query, invece di 30 letture più 30 scritture.
@@ -441,7 +441,7 @@ Con 30 prodotti: al massimo 3 query, invece di 30 letture più 30 scritture.
 
 ```sql
 SELECT "key", "value" FROM "cache"
-WHERE "key" IN ('prezzo:2', 'prezzo:7', 'prezzo:1')
+WHERE "key" IN ('price:2', 'price:7', 'price:1')
   AND ("expires_at" IS NULL OR "expires_at" > 1797066000000)   -- solo quelle non scadute
 ```
 
@@ -462,24 +462,24 @@ produzione. Si possono salvare:
 | Tipo | Esempio |
 |---|---|
 | testi, numeri, `True`/`False`, `None` | `"ciao"`, `42`, `9.90` |
-| liste e dizionari (con chiavi testo) | `[1, 2]`, `{"nome": "Anna"}` |
+| liste e dizionari (con chiavi testo) | `[1, 2]`, `{"name": "Anna"}` |
 | tuple | `(1, "a")` |
 | date e ore | `date`, `datetime`, `time`, `timedelta` |
 | `Decimal`, `UUID`, `bytes` | `Decimal("9.99")` |
-| enum | `Stato.ATTIVO` |
-| dataclass (di un modulo, es. `app/`) | `Prodotto("penna", Decimal("1.20"))` |
+| enum | `Status.ACTIVE` |
+| dataclass (di un modulo, es. `app/`) | `Product("pen", Decimal("1.20"))` |
 
 e tutto quello che contengono, annidato quanto vuoi. È la stessa codifica dei
 [job in coda](queues.md#3-cosa-si-puo-mettere-in-un-job): niente `pickle`, quindi leggere la
 cache non può mai eseguire codice.
 
 **Non** si possono salvare: oggetti qualsiasi (una connessione, un client HTTP, un file aperto),
-`set`, dizionari con chiavi non testo (`{1: "uno"}`). L'errore arriva subito, nel `set`, con il
+`set`, dizionari con chiavi non testo (`{1: "one"}`). L'errore arriva subito, nel `set`, con il
 punto preciso:
 
 ```text
-CacheValueError: La cache non può salvare cache['client']: un valore di tipo Client. Salva dati
-(testi, numeri, date, liste, dizionari, dataclass), non connessioni, client o file.
+CacheValueError: The cache can't store cache['client']: a value of type Client. Store data
+(texts, numbers, dates, lists, dicts, dataclasses), not connections, clients or files.
 ```
 
 Con `CACHE_DRIVER=database` una dataclass o un enum devono stare in un modulo importabile
@@ -491,11 +491,11 @@ ricostruire. La cache in memoria, che resta nel processo, li accetta.
 Ogni `get` ricostruisce il valore dal JSON: ottieni **una copia**. Cambiarla non cambia la cache:
 
 ```python
-cache.set("carrello", ["penna"])
-carrello = cache.get("carrello")
-carrello.append("quaderno")             # cambia solo la tua copia
-cache.get("carrello")                   # ["penna"]
-cache.set("carrello", carrello)         # per salvarla, si salva di nuovo
+cache.set("cart", ["pen"])
+cart = cache.get("cart")
+cart.append("notebook")             # cambia solo la tua copia
+cache.get("cart")                   # ["pen"]
+cache.set("cart", cart)             # per salvarla, si salva di nuovo
 ```
 
 !!! note "Era diverso prima della 0.1.0a6"
@@ -509,8 +509,8 @@ cache.set("carrello", carrello)         # per salvarla, si salva di nuovo
 Con più processi, "leggi e poi scrivi" non è sicuro. Due pod che contano le visite così:
 
 ```python
-visite = cache.get("visite", 0)
-cache.set("visite", visite + 1)          # sbagliato con più processi
+visits = cache.get("visits", 0)
+cache.set("visits", visits + 1)          # sbagliato con più processi
 ```
 
 possono leggere entrambi `41` nello stesso istante e scrivere entrambi `42`: una visita persa.
@@ -524,11 +524,11 @@ istruzione SQL; in memoria è protetta da un lucchetto tra thread.
 pod chiamano `add` sulla stessa chiave nello stesso istante, **uno solo** riceve `True`.
 
 ```python
-def manda_benvenuto(self, utente: Utente) -> None:
+def send_welcome(self, user: User) -> None:
     # anche se l'evento arriva due volte, o a due pod, la mail parte una volta
-    if not self.cache.add(f"email:benvenuto:{utente.id}", "inviata", ttl=86400):
+    if not self.cache.add(f"email:welcome:{user.id}", "sent", ttl=86400):
         return
-    self.mailer.send(utente.email, "Benvenuto!")
+    self.mailer.send(user.email, "Welcome!")
 ```
 
 Altri usi: non accettare due volte lo stesso modulo (`add(f"form:{token}", True, ttl=600)`), far
@@ -540,22 +540,22 @@ partire un'attività una volta per giorno.
 scaduta), parte da 0:
 
 ```python
-cache.increment("visite")          # 1
-cache.increment("visite")          # 2
-cache.increment("visite", 10)      # 12
-cache.decrement("visite", 2)       # 10
-cache.decrement("posti:liberi")    # -1: anche decrement parte da 0
+cache.increment("visits")          # 1
+cache.increment("visits")          # 2
+cache.increment("visits", 10)      # 12
+cache.decrement("visits", 2)       # 10
+cache.decrement("seats:free")      # -1: anche decrement parte da 0
 ```
 
 Il `ttl` vale **solo quando la chiave viene creata**: gli incrementi successivi non spostano la
 scadenza. È quello che serve per limitare i tentativi in una finestra di tempo:
 
 ```python
-def controlla_login(self, ip: str) -> None:
+def check_login(self, ip: str) -> None:
     # al massimo 5 tentativi ogni 15 minuti per indirizzo
-    tentativi = self.cache.increment(f"login:tentativi:{ip}", ttl=900)
-    if tentativi > 5:
-        raise TroppiTentativi("Riprova tra qualche minuto.")
+    attempts = self.cache.increment(f"login:attempts:{ip}", ttl=900)
+    if attempts > 5:
+        raise TooManyAttempts("Try again in a few minutes.")
 ```
 
 Il primo tentativo crea la chiave con 15 minuti di vita; dal secondo in poi il contatore sale ma
@@ -566,9 +566,9 @@ tutto il resto (un testo, anche `"41"`, un numero decimale, `True`) ogni driver 
 `TypeError`, e il valore resta com'è:
 
 ```python
-cache.set("nome", "Anna")
-cache.increment("nome")  # TypeError: increment(): la chiave 'nome' non contiene un intero.
-cache.get("nome")        # "Anna"
+cache.set("name", "Anna")
+cache.increment("name")  # TypeError: increment(): the key 'name' doesn't hold an integer.
+cache.get("name")        # "Anna"
 ```
 
 Con `CACHE_DRIVER=database` il controllo sta nella stessa istruzione SQL della somma:
@@ -587,14 +587,14 @@ class Report:
     def __init__(self, cache: Cache) -> None:
         self.cache = cache
 
-    def genera_mensile(self) -> None:
-        with self.cache.lock("report:mensile", seconds=120):
+    def build_monthly(self) -> None:
+        with self.cache.lock("report:monthly", seconds=120):
             ...  # qui dentro c'è un processo alla volta
 ```
 
 | Parametro | Default | Cosa vuol dire |
 |---|---|---|
-| `nome` | | il nome del lucchetto: lo stesso nome è lo stesso lucchetto, ovunque |
+| `name` | | il nome del lucchetto: lo stesso nome è lo stesso lucchetto, ovunque |
 | `seconds` | `10` | dopo quanti secondi si apre **da solo**, se chi lo tiene non lo libera |
 | `wait` | `10` | quanti secondi aspettare che si liberi; poi `LockTimeout` |
 
@@ -604,10 +604,10 @@ se il codice solleva un'eccezione.
 
 ```python
 try:
-    with self.cache.lock("import:clienti", seconds=300, wait=0):
-        self.importa()
+    with self.cache.lock("import:customers", seconds=300, wait=0):
+        self.run_import()
 except LockTimeout:
-    print("Un import è già in corso.")   # wait=0: non aspetta, prova una volta
+    print("An import is already running.")   # wait=0: non aspetta, prova una volta
 ```
 
 ### `seconds`: perché il lucchetto scade
@@ -620,14 +620,14 @@ il lucchetto si apre mentre è ancora in corso e un secondo processo può entrar
 ### Senza `with`: `acquire` e `release`
 
 ```python
-lucchetto = self.cache.lock("sincronizza", seconds=60)
-if lucchetto.acquire(wait=0):       # True se l'ha preso
+lock = self.cache.lock("sync", seconds=60)
+if lock.acquire(wait=0):       # True se l'ha preso
     try:
-        self.sincronizza()
+        self.sync()
     finally:
-        lucchetto.release()
+        lock.release()
 else:
-    print("Sincronizzazione già in corso.")
+    print("Sync already running.")
 ```
 
 - `acquire(wait=None)` aspetta fino a `wait` secondi (`None`: quelli del lucchetto) e dice se
@@ -637,7 +637,7 @@ else:
 
 ### Come funziona
 
-Un lucchetto è una chiave della cache, `remige:lock:<nome>`, che contiene un codice casuale di chi
+Un lucchetto è una chiave della cache, `remige:lock:<name>`, che contiene un codice casuale di chi
 l'ha preso. Prenderlo è un `add` con `ttl=seconds` (quindi ci riesce uno solo); liberarlo cancella
 la chiave solo se contiene ancora quel codice. Per questo funziona tra i pod con
 `CACHE_DRIVER=database`, mentre con `memory` vale solo dentro il processo.
@@ -671,29 +671,29 @@ from remige import resolve
 from remige.modules.cache import Cache
 
 
-class Prodotti:
-    def __init__(self, cache: Cache, catalogo: Catalogo) -> None:
+class Products:
+    def __init__(self, cache: Cache, catalog: Catalog) -> None:
         self.cache = cache
-        self.catalogo = catalogo
+        self.catalog = catalog
 
-    async def trova(self, id: int) -> dict[str, Any]:
-        async def carica() -> dict[str, Any]:
-            return await self.catalogo.trova(id)  # la query, solo se manca in cache
+    async def find(self, id: int) -> dict[str, Any]:
+        async def load() -> dict[str, Any]:
+            return await self.catalog.find(id)  # la query, solo se manca in cache
 
-        return await self.cache.remember_async(f"prodotto:{id}", carica, ttl=300)
+        return await self.cache.remember_async(f"product:{id}", load, ttl=300)
 
-    async def rigenera_listino(self) -> None:
-        async with self.cache.lock_async("listino", seconds=60):
+    async def rebuild_price_list(self) -> None:
+        async with self.cache.lock_async("price-list", seconds=60):
             ...  # un processo alla volta, senza bloccare gli altri endpoint mentre aspetta
 
 
 api = FastAPI()
-ProdottiDep = Annotated[Prodotti, Depends(lambda: resolve(Prodotti))]
+ProductsDep = Annotated[Products, Depends(lambda: resolve(Products))]
 
 
-@api.get("/prodotti/{id}")
-async def prodotto(id: int, prodotti: ProdottiDep) -> dict[str, Any]:
-    return await prodotti.trova(id)
+@api.get("/products/{id}")
+async def product(id: int, products: ProductsDep) -> dict[str, Any]:
+    return await products.find(id)
 ```
 
 Con `memory` le versioni async esistono lo stesso (il codice non cambia tra i driver) e non
@@ -714,9 +714,9 @@ Dopo qualche `set`:
 ```text
  key                 | value                                   | expires_at
 ---------------------+-----------------------------------------+---------------
- cambio:eur-usd      | 1.08                                    | 1797066600000
- utente:42:profilo   | {"nome":"Anna","citta":"Torino"}        | 1797069600000
- visite              | 12                                      | NULL
+ rate:eur-usd        | 1.08                                    | 1797066600000
+ user:42:profile     | {"name":"Anna","city":"Turin"}          | 1797069600000
+ visits              | 12                                      | NULL
  remige:lock:report  | "9f1c2e7a4b..."                         | 1797066060000
 ```
 
@@ -728,7 +728,7 @@ conferma:
 ```sql
 -- get / many / has: solo le righe non scadute
 SELECT "key", "value" FROM "cache"
-WHERE "key" IN (?) AND ("expires_at" IS NULL OR "expires_at" > :adesso);
+WHERE "key" IN (?) AND ("expires_at" IS NULL OR "expires_at" > :now);
 
 -- set / set_many: inserisce, o sostituisce la riga che c'è
 INSERT INTO "cache" ("key", "value", "expires_at") VALUES (?, ?, ?)
@@ -737,18 +737,18 @@ ON CONFLICT ("key") DO UPDATE SET "value" = excluded."value", "expires_at" = exc
 -- add: come set, ma sostituisce solo una riga scaduta
 INSERT INTO "cache" ("key", "value", "expires_at") VALUES (?, ?, ?)
 ON CONFLICT ("key") DO UPDATE SET "value" = excluded."value", "expires_at" = excluded."expires_at"
-WHERE "cache"."expires_at" IS NOT NULL AND "cache"."expires_at" <= :adesso;
+WHERE "cache"."expires_at" IS NOT NULL AND "cache"."expires_at" <= :now;
 
 -- increment: crea con "by", o somma; restituisce il nuovo valore
 INSERT INTO "cache" ("key", "value", "expires_at") VALUES (?, ?, ?)
-ON CONFLICT ("key") DO UPDATE SET "value" = CASE WHEN <scaduta> THEN excluded."value"
+ON CONFLICT ("key") DO UPDATE SET "value" = CASE WHEN <expired> THEN excluded."value"
     ELSE CAST(CAST("cache"."value" AS BIGINT) + ? AS TEXT) END, ...
 RETURNING "value";
 
--- delete, release di un lucchetto, prune, clear
+-- delete, liberare un lucchetto, prune, clear
 DELETE FROM "cache" WHERE "key" = ?;
 DELETE FROM "cache" WHERE "key" = ? AND "value" = ?;
-DELETE FROM "cache" WHERE "expires_at" IS NOT NULL AND "expires_at" <= :adesso;
+DELETE FROM "cache" WHERE "expires_at" IS NOT NULL AND "expires_at" <= :now;
 DELETE FROM "cache";
 ```
 
@@ -764,7 +764,7 @@ sa cosa vuol dire `expires_at`. La cache le ignora in lettura, ma restano nella 
 - la stessa chiave viene riscritta (`set`, `add`, `increment` la sostituiscono), oppure
 - `remige cache:prune` le cancella.
 
-Le chiavi che non si riscrivono mai (es. `utente:42:profilo` di un utente che non torna) si
+Le chiavi che non si riscrivono mai (es. `user:42:profile` di un utente che non torna) si
 accumulano: pianifica la pulizia, così la tabella resta piccola.
 
 ```python
@@ -803,16 +803,16 @@ backup come il resto. È una cache: se la svuoti non perdi niente, si ricalcola.
 
 | Comando | Cosa fa |
 |---|---|
-| `remige cache:table [--path CARTELLA]` | crea la migrazione della tabella (nome da `CACHE_TABLE`) |
+| `remige cache:table [--path FOLDER]` | crea la migrazione della tabella (nome da `CACHE_TABLE`) |
 | `remige cache:clear [--force]` | svuota la cache: tutte le chiavi, anche non scadute, e i lucchetti |
 | `remige cache:prune` | cancella le chiavi scadute |
 
 ```console
 $ remige cache:prune
-Chiavi scadute cancellate: 318.
+Deleted 318 expired keys.
 
 $ remige cache:clear
-Cache svuotata.
+Cache emptied.
 ```
 
 In produzione (`APP_ENV=production`) `cache:clear` chiede conferma; in un deploy automatico, dove
@@ -840,8 +840,8 @@ async) è già scritto in `Cache` e funziona da solo:
 
 | Metodo da scrivere | Cosa deve fare |
 |---|---|
-| `_read(keys, now)` | `{chiave: testo}` delle chiavi non scadute |
-| `_write(items, expires_at)` | salva `{chiave: testo}` con la scadenza (`None`: mai) |
+| `_read(keys, now)` | `{key: text}` delle chiavi non scadute |
+| `_write(items, expires_at)` | salva `{key: text}` con la scadenza (`None`: mai) |
 | `_add(key, text, expires_at, now)` | salva solo se manca o è scaduta, **atomico**; `True` se ha salvato |
 | `_increment(key, by, expires_at, now)` | somma `by`, **atomico**; se manca parte da 0 con `expires_at` |
 | `_delete(key, text=None)` | cancella (con `text`: solo se il valore è quello); `True` se c'era |
@@ -860,12 +860,12 @@ inclusa, come in [Moduli inclusi](modules.md#aggiungere-unimplementazione).
 ```python
 from remige.modules.cache import MemoryCache
 
-adesso = [0.0]
-cache = MemoryCache(clock=lambda: adesso[0])
+now = [0.0]
+cache = MemoryCache(clock=lambda: now[0])
 
-cache.set("chiave", "valore", ttl=60)
-adesso[0] = 61.0
-assert cache.get("chiave") is None   # scaduta
+cache.set("key", "value", ttl=60)
+now[0] = 61.0
+assert cache.get("key") is None   # scaduta
 ```
 
 Per provare il codice che usa la cache del database (es. `add` tra più processi), usa
@@ -878,7 +878,7 @@ from remige import Application, CacheProvider, Config, DatabaseProvider
 from remige.modules.cache import Cache
 
 
-def test_la_mail_parte_una_volta(tmp_path: Path) -> None:
+def test_the_email_goes_out_once(tmp_path: Path) -> None:
     config = Config(
         {
             "DATABASE_URL": f"sqlite:///{tmp_path / 'test.sqlite3'}",
@@ -891,8 +891,8 @@ def test_la_mail_parte_una_volta(tmp_path: Path) -> None:
     app.console.run(["migrate"])
     cache = app.resolve(Cache)
 
-    assert cache.add("email:benvenuto:42", "inviata") is True
-    assert cache.add("email:benvenuto:42", "inviata") is False
+    assert cache.add("email:welcome:42", "sent") is True
+    assert cache.add("email:welcome:42", "sent") is False
 ```
 
 `DatabaseCache` accetta anche lui `clock=` (in secondi Unix) per far scadere le chiavi nei test.

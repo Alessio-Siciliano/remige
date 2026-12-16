@@ -62,6 +62,18 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
       WHEN 'fallita' THEN 'failed'
       ELSE last_status END;
   ```
+- Cache, log, eventi, health e security parlano inglese
+  ([#90](https://github.com/Alessio-Siciliano/remige/issues/90)): errori delle impostazioni
+  `CACHE_*` e `LOG_*`, comandi `cache:*`, `event:list`, `make:event`, `make:listener`, `health`,
+  `key:generate`, gli errori di `Signer` ed `Encrypter`, le asserzioni di `FakeEvents`. Esempi:
+  `Invalid LOG_LEVEL 'X'. Allowed: ...` invece di `LOG_LEVEL 'X' non valido. Ammessi: ...`;
+  `Token expired.` invece di `Token scaduto.`; `remige health` scrive `Status: all ok` invece di
+  `Stato: tutto ok`. Nelle risposte JSON di `/healthz`, `/readyz` e `remige health --json` i
+  nomi dei controlli e gli stati (`ok`, `warn`, `fail`) non cambiano, ma il testo di `detail`
+  è in inglese (`/readyz` durante l'arresto dice `shutting down` invece di `in chiusura`). Gli
+  errori dei comandi `cache:*`, `schedule:*`, `key:generate` e `health --only` iniziano con
+  `Error:`. `cache:prune` scrive `Deleted 318 expired keys.` invece di
+  `Chiavi scadute cancellate: 318.`.
 
 ### Cambiato
 - `remige new` e i comandi `make:*` scrivono file in inglese: commenti, docstring, nomi dei test

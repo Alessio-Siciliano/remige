@@ -60,7 +60,7 @@ app = Application(providers=ENABLED_PROVIDERS)
 
 ```text
 $ remige make:event SubscriptionConfirmed
-Creato: app/events/subscription_confirmed.py
+Created: app/events/subscription_confirmed.py
 ```
 
 An event is a small class with the data of what happened. Fill in its field:
@@ -90,15 +90,14 @@ The name is in the past tense, because the event tells something that has alread
 
 ```text
 $ remige make:listener SendWelcomeEmail --event SubscriptionConfirmed
-Creato: app/listeners/send_welcome_email.py
-Collegalo nel `listen` di un provider: SubscriptionConfirmed: [SendWelcomeEmail]
+Created: app/listeners/send_welcome_email.py
+Next: add it to the `listen` dictionary of a provider: SubscriptionConfirmed: [SendWelcomeEmail]
 $ remige make:listener LogNewSubscriber --event SubscriptionConfirmed
-Creato: app/listeners/log_new_subscriber.py
-Collegalo nel `listen` di un provider: SubscriptionConfirmed: [LogNewSubscriber]
+Created: app/listeners/log_new_subscriber.py
+Next: add it to the `listen` dictionary of a provider: SubscriptionConfirmed: [LogNewSubscriber]
 ```
 
-("Collegalo nel `listen` di un provider" means "link it in a provider's `listen`": it's the
-next step.) A listener is a class like a service: its dependencies in the constructor, and a
+Linking them is the next step. A listener is a class like a service: its dependencies in the constructor, and a
 `handle` method that receives the event.
 
 <!-- test: file app/listeners/send_welcome_email.py -->

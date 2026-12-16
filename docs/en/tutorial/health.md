@@ -158,19 +158,16 @@ Nothing else to write: Remige checks by itself the modules that are on.
 
 ```text
 $ remige health
-database   ok            16 ms  risponde (sqlite)
-storage    ok            16 ms  scrive e cancella
-cache      ok            34 ms  salva e rilegge
-queue      ok            33 ms  0 in attesa, nessuno fallito
-scheduler  ok            32 ms  2 attività in orario
+database   ok            16 ms  answers (sqlite)
+storage    ok            16 ms  writes and deletes
+cache      ok            34 ms  stores and reads back
+queue      ok            33 ms  0 waiting, none failed
+scheduler  ok            32 ms  2 tasks on time
 
-Stato: tutto ok
+Status: all ok
 ```
 
-The messages are Remige's, in Italian: the database "answers", the storage "writes and
-deletes", the cache "saves and reads back", the queue has "0 waiting, none failed", the
-scheduler has "2 tasks on time" (the summary and `cache:prune`), and "Stato: tutto ok" means
-"Status: all ok".
+The scheduler's two tasks are the summary and `cache:prune`.
 
 | Check | What it looks at |
 |---|---|
@@ -180,9 +177,9 @@ scheduler has "2 tasks on time" (the summary and `cache:prune`), and "Stato: tut
 | `queue` | emails waiting too long, stuck halfway, or failed |
 | `scheduler` | every task started when it should have, and the last run went well |
 
-A check can say `ok`, `attenzione` (warning: it works, but look at it) or `FALLITO` (failed).
-If you forget `remige migrate` after an update, `database` warns: "risponde, ma 1 migrazione da
-eseguire: remige migrate". If the worker is stopped, `queue` warns about the emails waiting.
+A check can say `ok`, `warning` (it works, but look at it) or `FAILED`. If you forget
+`remige migrate` after an update, `database` warns: "answers, but 1 migration to run: remige
+migrate". If the worker is stopped, `queue` warns about the emails waiting.
 
 `remige health` exits with code 1 only when the application **can't work**: the database or
 the storage failed. So a deployment script can use it as a yes or no.
@@ -289,7 +286,7 @@ With the API running:
 $ curl http://127.0.0.1:8000/health/livez
 {"status": "ok"}
 $ curl http://127.0.0.1:8000/health/readyz
-{"status": "ok", "checks": {"database": {"status": "ok", "detail": "risponde (sqlite)", "duration_ms": 6, "critical": true}, "storage": {"status": "ok", "detail": "scrive e cancella", "duration_ms": 5, "critical": true}}}
+{"status": "ok", "checks": {"database": {"status": "ok", "detail": "answers (sqlite)", "duration_ms": 6, "critical": true}, "storage": {"status": "ok", "detail": "writes and deletes", "duration_ms": 5, "critical": true}}}
 ```
 
 In production (`APP_ENV=production`) the answers show only `{"status": "ok"}` or `fail`: the

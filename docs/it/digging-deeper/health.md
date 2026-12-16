@@ -15,13 +15,13 @@ forme:
 
 ```text
 $ remige health
-database   ok             3 ms  risponde (postgresql)
-storage    ok             1 ms  scrive e cancella
-cache      ok             0 ms  salva e rilegge
-queue      attenzione     4 ms  2 job falliti: remige queue:failed
-scheduler  ok             2 ms  4 attività in orario
+database   ok             3 ms  answers (postgresql)
+storage    ok             1 ms  writes and deletes
+cache      ok             0 ms  stores and reads back
+queue      warning        4 ms  2 jobs failed: remige queue:failed
+scheduler  ok             2 ms  4 tasks on time
 
-Stato: pronta, con avvisi: queue
+Status: ready, with warnings: queue
 ```
 
 ## Attivarlo
@@ -135,7 +135,7 @@ Poi guarda le [migrazioni](../database/migrations.md): se ce n'è qualcuna nella
 ancora eseguita, l'esito è `warn`:
 
 ```text
-database   attenzione     5 ms  risponde, ma 1 migrazione da eseguire: remige migrate
+database   warning        5 ms  answers, but 1 migration to run: remige migrate
 ```
 
 È un avviso e non un fallimento: l'app forse funziona lo stesso, ma è il segno classico di un
@@ -165,7 +165,7 @@ ognuna dà un avviso:
 | job **falliti** | ce n'è almeno uno in `failed_jobs` | qualcosa da guardare con `remige queue:failed` |
 
 ```text
-queue      attenzione     4 ms  il job più vecchio aspetta da 14 min (soglia 5 min): i worker girano?
+queue      warning        4 ms  the oldest job has been waiting for 14 min (limit 5 min): are the workers running?
 ```
 
 Un job "in attesa" è uno disponibile adesso e non preso da nessuno: quelli messi in coda con
@@ -180,10 +180,10 @@ passato di qui alle 08:00". Il controllo fa il conto al contrario, attività per
 1. **quando doveva partire l'ultima volta?** Per un'attività delle `08:00`, alle 10:30 la
    risposta è "oggi alle 08:00";
 2. **lo scheduler è passato?** Se nella tabella l'ultimo passaggio è di ieri, no: avviso;
-3. **l'ultima volta è andata bene?** Se è `fallita`, avviso con il messaggio dell'errore.
+3. **l'ultima volta è andata bene?** Se è `failed` (fallita), avviso con il messaggio dell'errore.
 
 ```text
-scheduler  attenzione     3 ms  'backup notturno' doveva partire alle 2026-12-15 02:00 e lo scheduler non è passato: schedule:run o schedule:work girano?
+scheduler  warning        3 ms  'nightly backup' was due at 2026-12-15 02:00 and the scheduler didn't come by: is schedule:run or schedule:work running?
 ```
 
 Qualche dettaglio che evita falsi allarmi:
@@ -208,7 +208,7 @@ e manda `NOOP` (il "ci sei?" del protocollo), senza inviare niente e senza fare 
 Con `MAIL_DRIVER=failover` controlla tutti i server SMTP di `MAIL_FAILOVER`: se rispondono tutti
 è `ok`, se ne risponde almeno uno è `warn` (le email partono, ma dalla riserva), se non risponde
 nessuno è `fail`. Il messaggio dice quale non risponde:
-`riserva.example.com:587 non risponde (...); smtp.example.com:587 risponde`. Per provare un invio vero, con login, c'è
+`backup.example.com:587 doesn't answer (...); smtp.example.com:587 answers`. Per provare un invio vero, con login, c'è
 [`remige mail:test`](mail.md#controllare-linvio-remige-mailtest).
 
 È spento di default perché molti server SMTP esterni limitano le connessioni: una sonda ogni
@@ -227,24 +227,24 @@ parte che può fermarsi:
 
 ```text
 $ remige health
-database   ok             3 ms  risponde (postgresql)
-storage    ok             1 ms  scrive e cancella
-cache      ok             0 ms  salva e rilegge
-queue      attenzione     4 ms  2 job falliti: remige queue:failed
-scheduler  ok             2 ms  4 attività in orario
+database   ok             3 ms  answers (postgresql)
+storage    ok             1 ms  writes and deletes
+cache      ok             0 ms  stores and reads back
+queue      warning        4 ms  2 jobs failed: remige queue:failed
+scheduler  ok             2 ms  4 tasks on time
 
-Stato: pronta, con avvisi: queue
+Status: ready, with warnings: queue
 ```
 
-Ogni riga: il nome, l'esito (`ok`, `attenzione`, `FALLITO`), quanto ci ha messo, e una frase
-che spiega. L'ultima riga riassume:
+Ogni riga: il nome, l'esito (`ok`, `warning` per un avviso, `FAILED` per un fallimento),
+quanto ci ha messo, e una frase che spiega. L'ultima riga riassume:
 
 | Ultima riga | Vuol dire | Codice di uscita |
 |---|---|---|
-| `Stato: tutto ok` | ogni controllo è `ok` | 0 |
-| `Stato: pronta, con avvisi: queue` | qualcosa da guardare, ma l'app lavora | 0 |
-| `Stato: pronta, ma non funziona: cache` | un controllo **non critico** è fallito | 0 |
-| `Stato: NON PRONTA, non funziona: database` | un controllo **critico** è fallito | 1 |
+| `Status: all ok` | ogni controllo è `ok` | 0 |
+| `Status: ready, with warnings: queue` | qualcosa da guardare, ma l'app lavora | 0 |
+| `Status: ready, but not working: cache` | un controllo **non critico** è fallito | 0 |
+| `Status: NOT READY, not working: database` | un controllo **critico** è fallito | 1 |
 
 Il codice di uscita segue la stessa regola di `/readyz`: 1 solo se l'app non può lavorare.
 Così `remige health` si può usare dove serve un sì o un no (uno script di deploy,
@@ -263,7 +263,7 @@ $ remige health --only queue --json
   "checks": {
     "queue": {
       "status": "warn",
-      "detail": "2 job falliti: remige queue:failed",
+      "detail": "2 jobs failed: remige queue:failed",
       "duration_ms": 4,
       "critical": false
     }
@@ -301,7 +301,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 cache-control: no-store
 
-{"status": "ok", "checks": {"database": {"status": "ok", "detail": "risponde (postgresql)", "duration_ms": 3, "critical": true}, "storage": {"status": "ok", "detail": "scrive e cancella", "duration_ms": 1, "critical": true}}}
+{"status": "ok", "checks": {"database": {"status": "ok", "detail": "answers (postgresql)", "duration_ms": 3, "critical": true}, "storage": {"status": "ok", "detail": "writes and deletes", "duration_ms": 1, "critical": true}}}
 ```
 
 Come si comporta:
@@ -337,7 +337,7 @@ Il codice HTTP (200 o 503) è sempre quello giusto: a Kubernetes basta quello. I
 serve a te e al monitoraggio, che possono mandare il token:
 
 ```text
-$ curl -H "Authorization: Bearer $HEALTH_TOKEN" https://negozio.example.com/health/healthz
+$ curl -H "Authorization: Bearer $HEALTH_TOKEN" https://shop.example.com/health/healthz
 ```
 
 Un token si genera con `python -c "import secrets; print(secrets.token_urlsafe(32))"` e va
@@ -359,35 +359,35 @@ from remige.modules.health import Health, Result
 
 
 class Gateway:
-    """Il client del servizio di pagamenti (qui finto: risponde sempre)."""
+    """The payment service client (fake here: it always answers)."""
 
     def ping(self) -> bool:
         return True
 
 
-class Pagamenti:
-    """Una classe con check(): le dipendenze arrivano nel costruttore."""
+class Payments:
+    """A class with check(): dependencies come in the constructor."""
 
     def __init__(self, gateway: Gateway) -> None:
         self.gateway = gateway
 
     def check(self) -> Result:
         if not self.gateway.ping():
-            return Result.fail("il gateway non risponde")
-        return Result.ok("il gateway risponde")
+            return Result.fail("the gateway doesn't answer")
+        return Result.ok("the gateway answers")
 
 
-def certificato() -> Result:
-    """Una funzione: avvisa quando il certificato sta per scadere."""
-    giorni = (date(2027, 1, 10) - date(2026, 12, 29)).days
-    if giorni < 30:
-        return Result.warn(f"il certificato scade tra {giorni} giorni")
-    return Result.ok(f"scade tra {giorni} giorni")
+def certificate() -> Result:
+    """A function: warns when the certificate is about to expire."""
+    days = (date(2027, 1, 10) - date(2026, 12, 29)).days
+    if days < 30:
+        return Result.warn(f"the certificate expires in {days} days")
+    return Result.ok(f"expires in {days} days")
 
 
-def magazzino() -> Result:
-    """Un'eccezione conta come fallito."""
-    raise ConnectionError("connessione rifiutata")
+def warehouse() -> Result:
+    """An exception counts as failed."""
+    raise ConnectionError("connection refused")
 
 
 class AppProvider(ServiceProvider):
@@ -395,26 +395,26 @@ class AppProvider(ServiceProvider):
         self.app.singleton(Gateway)
 
     def health(self, health: Health) -> None:
-        health.check("pagamenti", Pagamenti, critical=True, timeout=3)
-        health.check("certificato", certificato)
-        health.check("magazzino", magazzino)
+        health.check("payments", Payments, critical=True, timeout=3)
+        health.check("certificate", certificate)
+        health.check("warehouse", warehouse)
 
 
 app = Application(providers=[HealthProvider, AppProvider])
 report = app.resolve(Health).run()
 for check in report.checks:
     print(f"{check.name:<12} {check.status:<5} {check.detail}")
-print("stato:", report.status, "| pronta:", report.ready)
+print("status:", report.status, "| ready:", report.ready)
 ```
 
 ```text
-pagamenti    ok    il gateway risponde
-certificato  warn  il certificato scade tra 12 giorni
-magazzino    fail  ConnectionError: connessione rifiutata
-stato: fail | pronta: True
+payments     ok    the gateway answers
+certificate  warn  the certificate expires in 12 days
+warehouse    fail  ConnectionError: connection refused
+status: fail | ready: True
 ```
 
-`magazzino` è fallito, ma l'app è pronta: `magazzino` non è critico. `/healthz` risponderebbe
+`warehouse` è fallito, ma l'app è pronta: `warehouse` non è critico. `/healthz` risponderebbe
 503, `/readyz` 200.
 
 ### `health.check()`, parametro per parametro
@@ -442,11 +442,11 @@ connessione, per esempio) è suo e viene chiuso alla fine.
 | restituisce `Result.fail("frase")` | `fail` |
 | restituisce `None` (nessun `return`) | `ok` |
 | solleva un'eccezione | `fail`, con il tipo e la prima riga del messaggio |
-| non risponde entro `timeout` | `fail`: `nessuna risposta in 3 s` |
+| non risponde entro `timeout` | `fail`: `no answer in 3 s` (nessuna risposta in 3 secondi) |
 | restituisce altro (`True`, una stringa...) | `fail`: deve restituire un `Result` |
 
 La frase (`detail`) la legge una persona, magari alle 3 di notte: scrivi cosa non va e, se
-puoi, cosa fare. "2 job falliti: remige queue:failed" è meglio di "failed_count=2".
+puoi, cosa fare. "2 jobs failed: remige queue:failed" è meglio di "failed_count=2".
 
 ### Critico o no?
 
@@ -521,24 +521,24 @@ web.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: negozio-web
+  name: shop-web
 spec:
   replicas: 3
   selector:
-    matchLabels: {app: negozio-web}
+    matchLabels: {app: shop-web}
   template:
     metadata:
-      labels: {app: negozio-web}
+      labels: {app: shop-web}
     spec:
       terminationGracePeriodSeconds: 40
       containers:
         - name: web
-          image: europe-docker.pkg.dev/mio-progetto/app/negozio:1.4.0
+          image: europe-docker.pkg.dev/my-project/app/shop:1.4.0
           command: ["uvicorn", "main:api", "--host", "0.0.0.0", "--port", "8000"]
           ports:
             - containerPort: 8000
           envFrom:
-            - secretRef: {name: negozio-env}
+            - secretRef: {name: shop-env}
           startupProbe:                  # (1)!
             httpGet: {path: /health/livez, port: 8000}
             periodSeconds: 2
@@ -620,22 +620,22 @@ nell'immagine.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: negozio-worker
+  name: shop-worker
 spec:
   replicas: 2
   selector:
-    matchLabels: {app: negozio-worker}
+    matchLabels: {app: shop-worker}
   template:
     metadata:
-      labels: {app: negozio-worker}
+      labels: {app: shop-worker}
     spec:
       terminationGracePeriodSeconds: 120   # più del job più lungo: finisce quello in corso
       containers:
         - name: worker
-          image: europe-docker.pkg.dev/mio-progetto/app/negozio:1.4.0
+          image: europe-docker.pkg.dev/my-project/app/shop:1.4.0
           command: ["remige", "queue:work", "--health-port", "8081"]
           envFrom:
-            - secretRef: {name: negozio-env}
+            - secretRef: {name: shop-env}
           livenessProbe:
             httpGet: {path: /livez, port: 8081}
             periodSeconds: 30
@@ -698,7 +698,7 @@ test di fumo: l'app parte e i suoi servizi rispondono.
 from remige.modules.health import Health
 
 
-def test_l_applicazione_e_pronta(app: Application) -> None:
+def test_the_application_is_ready(app: Application) -> None:
     report = app.resolve(Health).run()
     assert report.ready, report.to_dict()
 ```
@@ -710,12 +710,12 @@ altra classe:
 from remige.modules.health import Result
 
 
-def test_pagamenti_avvisa_se_il_gateway_non_risponde() -> None:
-    class GatewayGiu:
+def test_payments_warns_if_the_gateway_doesnt_answer() -> None:
+    class GatewayDown:
         def ping(self) -> bool:
             return False
 
-    assert Pagamenti(GatewayGiu()).check() == Result.fail("il gateway non risponde")
+    assert Payments(GatewayDown()).check() == Result.fail("the gateway doesn't answer")
 ```
 
 ## Riferimento
@@ -775,7 +775,7 @@ chiaro, come le impostazioni degli altri moduli, anche se il controllo che lo us
 
 | Comando | Cosa fa |
 |---|---|
-| `remige health [--ready] [--only NOMI] [--json]` | esegue i controlli; esce con 1 se un controllo critico fallisce |
+| `remige health [--ready] [--only NAMES] [--json]` | esegue i controlli; esce con 1 se un controllo critico fallisce |
 | `remige queue:work --health-port PORT` | il worker, con `/livez`, `/readyz` e `/healthz` su quella porta |
 | `remige schedule:work --health-port PORT` | lo scheduler, con gli stessi indirizzi |
 

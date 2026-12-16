@@ -15,9 +15,6 @@ If you're in a hurry, this is the gist:
 
 `Signer` and `Encrypter` need a secret key, `APP_KEY` ([§3](#3-the-secret-key-app_key)).
 
-Remige's messages are in Italian; the examples show them as they are, with the meaning next to
-them.
-
 ## Enabling it
 
 The module is **off** until you add `SecurityProvider` to the application's providers. In a project
@@ -313,22 +310,21 @@ database password: never in git, a different one for every environment.
 
 It must be at least 32 characters long: a shorter key stops the startup with a `ConfigError`.
 Without `APP_KEY` the application still starts (not everyone signs or encrypts), and only asking
-for `Signer` or `Encrypter` gives the error ("APP_KEY is missing: create it with remige
-key:generate"):
+for `Signer` or `Encrypter` gives the error:
 
 ```text
-Manca APP_KEY, la chiave per firmare e cifrare: creala con remige key:generate (o impostala nelle variabili d'ambiente).
+APP_KEY is missing, the key for signing and encrypting: create it with remige key:generate (or set it in the environment variables).
 ```
 
 ### `remige key:generate`
 
 It creates a random key (32 bytes, written as 43 characters) and writes it to `.env`. A project
 created with [`remige new`](../getting-started/installation.md#creating-a-project-remige-new)
-already has one. The message means "Key created and saved in .env".
+already has one.
 
 ```text
 $ remige key:generate
-Chiave creata e salvata in .env (APP_KEY).
+Key created and saved in .env (APP_KEY).
 ```
 
 | Option | What it does | When |
@@ -345,14 +341,10 @@ written wouldn't be used.
 
 ```text
 $ remige key:generate
-APP_KEY c'è già in .env: cambiarla invalida i link firmati e rende illeggibili i dati cifrati. Usa --rotate per tenere valida la vecchia in lettura, o --force per sostituirla.
+Error: APP_KEY is already in .env: changing it invalidates the signed links and makes the encrypted data unreadable. Use --rotate to keep the old one valid for reading, or --force to replace it.
 $ remige key:generate --show
 APP_KEY=hJ3kQ9zV1m0yT8rX2pL5wN7cB4dF6gA0sE2uI9oK1jM
 ```
-
-(The first message: "APP_KEY is already in .env: changing it invalidates signed links and makes
-encrypted data unreadable. Use --rotate to keep the old one valid for reading, or --force to
-replace it.")
 
 !!! warning "One key per environment, never in git"
 
@@ -469,13 +461,12 @@ for fake, purpose in [
 
 ```text
 {'user': 7}
-rejected: Firma non valida.
-rejected: Firma non valida.
+rejected: Invalid signature.
+rejected: Invalid signature.
 ```
 
 `dumps` signs the data, `loads` reads it back and checks the signature. A token changed by even
-one letter, or used for a different purpose, is rejected ("Firma non valida" means "invalid
-signature").
+one letter, or used for a different purpose, is rejected.
 
 ### What a signed token looks like
 
@@ -549,8 +540,8 @@ The parameters:
 
 | Exception | When |
 |---|---|
-| `SignatureExpired` | the signature is right, but the expiry has passed (`Token scaduto.`, "token expired") |
-| `BadSignature` | the token was changed, is fake, is malformed, was signed with a key that's gone, or the purpose is another one (`Firma non valida.` or `Token non valido.`) |
+| `SignatureExpired` | the signature is right, but the expiry has passed (`Token expired.`) |
+| `BadSignature` | the token was changed, is fake, is malformed, was signed with a key that's gone, or the purpose is another one (`Invalid signature.` or `Invalid token.`) |
 
 `SignatureExpired` is a special case of `BadSignature`: a single `except BadSignature` catches
 both. You only need two if you want to answer differently:
@@ -665,7 +656,7 @@ pip install "remige[crypto]"
 ```
 
 Without it, asking for `Encrypter` gives the error
-`Encrypter usa cryptography: pip install "remige[crypto]".`
+`Encrypter needs cryptography: pip install "remige[crypto]".`
 
 ### The first example
 
@@ -693,10 +684,8 @@ except DecryptionError as error:
 False
 sk_live_51H8xyz
 {'iban': 'GB33BUKB20201555555555'}
-rejected: Impossibile decifrare: dato modificato, o cifrato con un'altra chiave.
+rejected: Can't decrypt: the data was changed, or encrypted with another key.
 ```
-
-("Can't decrypt: the data was changed, or encrypted with another key".)
 
 ### What encrypted data looks like
 
@@ -707,10 +696,10 @@ import base64
 from remige.modules.security import Encrypter, Keys
 
 encrypter = Encrypter(Keys("a-test-key-at-least-32-characters-long"))
-encrypted = encrypter.encrypt("ciao")
+encrypted = encrypter.encrypt("test")
 data = base64.urlsafe_b64decode(encrypted + "=" * (-len(encrypted) % 4))
 print(len(data), "bytes: 12 of nonce + 4 of text + 16 of check")
-print(encrypter.encrypt("ciao") == encrypted)
+print(encrypter.encrypt("test") == encrypted)
 ```
 
 ```text
@@ -748,11 +737,10 @@ If `cryptography` isn't installed, construction raises `ConfigError`.
 `decrypt` and `decrypt_json` raise **`DecryptionError`** (which also derives from `ValueError`)
 if the data:
 
-- isn't valid base64, or is too short to be encrypted data (`Testo cifrato non valido.`,
-  "invalid encrypted text");
+- isn't valid base64, or is too short to be encrypted data (`Invalid encrypted text.`);
 - was changed, even by one character;
 - was encrypted with a key that's neither `APP_KEY` nor in `APP_PREVIOUS_KEYS`
-  (`Impossibile decifrare: dato modificato, o cifrato con un'altra chiave.`).
+  (`Can't decrypt: the data was changed, or encrypted with another key.`).
 
 ### A complete example
 
@@ -788,12 +776,9 @@ out of habit, from time to time. There are two ways.
 
 ```text
 $ remige key:generate --rotate
-Chiave nuova in APP_KEY; la vecchia è in APP_PREVIOUS_KEYS.
-Toglila da lì quando i link firmati con la vecchia sono scaduti.
+New key in APP_KEY; the old one is in APP_PREVIOUS_KEYS.
+Remove it from there when the links signed with the old one have expired.
 ```
-
-("New key in APP_KEY; the old one is in APP_PREVIOUS_KEYS. Remove it from there once the links
-signed with it have expired.")
 
 ```ini title=".env"
 APP_KEY=the-new-key...
@@ -881,7 +866,7 @@ except SignatureExpired as error:
 
 ```text
 ada@example.com
-Token scaduto.
+Token expired.
 ```
 
 ## 9. Frequently asked questions

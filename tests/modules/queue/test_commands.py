@@ -16,7 +16,7 @@ from remige.modules.queue import Queue
 from remige.modules.queue.commands import _on_stop_signals, _said
 
 from ...helpers import log_fields, log_lines
-from .sample import LOG, BrokenFailed, Greet, InCoda, MandaMail, ScriviStatistica, UtenteRegistrato
+from .sample import LOG, BrokenFailed, Greet, Queued, RecordStat, SendEmail, UserRegistered
 
 
 @pytest.fixture(autouse=True)
@@ -41,7 +41,7 @@ def _no_signals(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
 
 
 class EventProvider(ServiceProvider):
-    listen = {UtenteRegistrato: [ScriviStatistica, MandaMail, InCoda]}
+    listen = {UserRegistered: [RecordStat, SendEmail, Queued]}
 
 
 def make_app(tmp_path: Path, driver: str = "database", *providers: type[ServiceProvider]) -> Application:
@@ -66,13 +66,13 @@ def run(app: Application, capsys: pytest.CaptureFixture[str], *argv: str) -> tup
 def test_event_list(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     code, out = run(make_app(tmp_path, "sync"), capsys, "event:list")
     assert code == 0
-    assert out.strip() == "Nessun evento collegato: aggiungi il dizionario `listen` a un provider."
+    assert out.strip() == "No events bound: add a `listen` dictionary to a provider."
     code, out = run(make_app(tmp_path, "sync", EventProvider), capsys, "event:list")
     assert out.splitlines() == [
-        "UtenteRegistrato",
-        "  → ScriviStatistica",
-        "  → MandaMail   (after_commit)",
-        "  → InCoda   (queued)",
+        "UserRegistered",
+        "  → RecordStat",
+        "  → SendEmail   (after_commit)",
+        "  → Queued   (queued)",
     ]
 
 
@@ -80,14 +80,14 @@ def test_make_event_and_make_listener(tmp_path: Path, capsys: pytest.CaptureFixt
     app = make_app(tmp_path, "sync")
     code, out = run(app, capsys, "make:event", "OrderPaid")
     event = Path("app/events/order_paid.py")
-    assert (code, out.strip()) == (0, f"Creato: {event}")
+    assert (code, out.strip()) == (0, f"Created: {event}")
     assert "class OrderPaid:" in event.read_text()
     assert Path("app/events/__init__.py").exists()
 
     code, out = run(app, capsys, "make:listener", "IssueInvoice", "--event", "OrderPaid")
     listener = Path("app/listeners/issue_invoice.py")
     assert code == 0
-    assert "Collegalo nel `listen` di un provider: OrderPaid: [IssueInvoice]" in out
+    assert "Next: add it to the `listen` dictionary of a provider: OrderPaid: [IssueInvoice]" in out
     text = listener.read_text()
     assert "from app.events.order_paid import OrderPaid" in text
     assert "def handle(self, event: OrderPaid) -> None:" in text

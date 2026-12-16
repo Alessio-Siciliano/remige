@@ -1,15 +1,15 @@
 # Eventi
 
 Un utente si registra. Poi bisogna mandargli la mail di benvenuto, aggiornare le statistiche,
-e il commerciale vuole una notifica. Senza eventi `registra()` fa tutto da solo, e ogni nuovo
+e il commerciale vuole una notifica. Senza eventi `register()` fa tutto da solo, e ogni nuovo
 "e poi anche..." vuol dire modificarlo di nuovo.
 
-Con gli eventi `registra()` dice solo **cosa è successo** ("si è registrato un utente") e va
-avanti. Chi è interessato reagisce, ognuno nella sua classe. `registra()` non li conosce, e
+Con gli eventi `register()` dice solo **cosa è successo** ("si è registrato un utente") e va
+avanti. Chi è interessato reagisce, ognuno nella sua classe. `register()` non li conosce, e
 aggiungere una reazione non lo tocca.
 
 ```python
-self.events.dispatch(UtenteRegistrato(utente_id=utente_id, email=email))
+self.events.dispatch(UserRegistered(user_id=user_id, email=email))
 ```
 
 ## Attivarlo
@@ -42,10 +42,10 @@ pagina:
 
 | Parola | Cos'è | Esempio |
 |---|---|---|
-| **evento** | una piccola classe con i dati di **una cosa che è successa**. Il nome è al passato | `UtenteRegistrato(utente_id=7, email="ada@example.com")` |
-| **listener** ("ascoltatore") | una classe con un metodo `handle(evento)` che **reagisce** a un evento | `MandaMailDiBenvenuto`, `AggiornaStatistiche` |
-| **dispatch** ("spedire") | lanciare un evento: Remige lo consegna a tutti i listener collegati, uno dopo l'altro | `events.dispatch(UtenteRegistrato(...))` |
-| **listen** ("ascolta") | il dizionario che **collega** ogni evento ai suoi listener | `listen = {UtenteRegistrato: [MandaMailDiBenvenuto]}` |
+| **evento** | una piccola classe con i dati di **una cosa che è successa**. Il nome è al passato | `UserRegistered(user_id=7, email="ada@example.com")` |
+| **listener** ("ascoltatore") | una classe con un metodo `handle(event)` che **reagisce** a un evento | `SendWelcomeEmail`, `UpdateStatistics` |
+| **dispatch** ("spedire") | lanciare un evento: Remige lo consegna a tutti i listener collegati, uno dopo l'altro | `events.dispatch(UserRegistered(...))` |
+| **listen** ("ascolta") | il dizionario che **collega** ogni evento ai suoi listener | `listen = {UserRegistered: [SendWelcomeEmail]}` |
 | **`Events`** | il servizio che fa tutto questo: si chiede nel costruttore, come ogni altro | `def __init__(self, events: Events)` |
 
 Un paragone di tutti i giorni: un giornale stampa la notizia (l'**evento**) senza sapere chi
@@ -54,7 +54,7 @@ giornale è il **dispatch**; l'elenco degli abbonati è **`listen`**.
 
 ## Un esempio completo
 
-Un negozio online. Creare un ordine lancia `OrdineCreato`; un listener riserva la merce in
+Un negozio online. Creare un ordine lancia `OrderCreated`; un listener riserva la merce in
 magazzino (nella stessa transazione dell'ordine), un altro manda la mail di conferma, ma
 **solo quando l'ordine è salvato davvero**. Il secondo ordine fallisce al pagamento: la sua
 transazione va in rollback, e nessuna mail parte.
@@ -72,103 +72,103 @@ from remige.modules.events import Events
 
 
 @dataclass(frozen=True)
-class OrdineCreato:  # (1)!
-    ordine_id: int
-    cliente: str
-    totale: float
+class OrderCreated:  # (1)!
+    order_id: int
+    customer: str
+    total: float
 
 
-class RiservaLaMerce:  # (2)!
+class ReserveStock:  # (2)!
     def __init__(self, db: Connection) -> None:
         self.db = db
 
-    def handle(self, evento: OrdineCreato) -> None:
-        self.db.table("movimenti").insert({"ordine_id": evento.ordine_id, "nota": "merce riservata"})
-        print(f"  magazzino: merce riservata per l'ordine {evento.ordine_id}")
+    def handle(self, event: OrderCreated) -> None:
+        self.db.table("stock_moves").insert({"order_id": event.order_id, "note": "stock reserved"})
+        print(f"  warehouse: stock reserved for order {event.order_id}")
 
 
-class MandaLaConferma:
+class SendConfirmation:
     after_commit = True  # (3)!
 
-    def handle(self, evento: OrdineCreato) -> None:
-        print(f"  mail a {evento.cliente}: ordine da {evento.totale:.2f} EUR ricevuto")
+    def handle(self, event: OrderCreated) -> None:
+        print(f"  email to {event.customer}: order of {event.total:.2f} EUR received")
 
 
-class NegozioProvider(ServiceProvider):
-    listen = {OrdineCreato: [RiservaLaMerce, MandaLaConferma]}  # (4)!
+class ShopProvider(ServiceProvider):
+    listen = {OrderCreated: [ReserveStock, SendConfirmation]}  # (4)!
 
 
-class Ordini:
+class Orders:
     def __init__(self, db: Connection, events: Events) -> None:
         self.db = db
         self.events = events
 
     @transactional(Connection)
-    def crea(self, cliente: str, totale: float, pagamento_ok: bool = True) -> int:
-        ordine_id = self.db.table("ordini").insert_get_id({"cliente": cliente, "totale": totale})
-        self.events.dispatch(OrdineCreato(ordine_id, cliente, totale))  # (5)!
-        print("  evento lanciato")
-        if not pagamento_ok:
-            raise ValueError("pagamento rifiutato")
-        return ordine_id
+    def create(self, customer: str, total: float, payment_ok: bool = True) -> int:
+        order_id = self.db.table("orders").insert_get_id({"customer": customer, "total": total})
+        self.events.dispatch(OrderCreated(order_id, customer, total))  # (5)!
+        print("  event dispatched")
+        if not payment_ok:
+            raise ValueError("payment refused")
+        return order_id
 
 
 app = Application(
-    providers=[DatabaseProvider, EventsProvider, NegozioProvider],
-    config=Config({"DATABASE_URL": "sqlite:///negozio.sqlite3"}),
+    providers=[DatabaseProvider, EventsProvider, ShopProvider],
+    config=Config({"DATABASE_URL": "sqlite:///shop.sqlite3"}),
 )
 with app.scope():
     db = app.resolve(Connection)
-    db.execute("CREATE TABLE ordini (id INTEGER PRIMARY KEY, cliente TEXT, totale REAL)")
-    db.execute("CREATE TABLE movimenti (id INTEGER PRIMARY KEY, ordine_id INTEGER, nota TEXT)")
+    db.execute("CREATE TABLE orders (id INTEGER PRIMARY KEY, customer TEXT, total REAL)")
+    db.execute("CREATE TABLE stock_moves (id INTEGER PRIMARY KEY, order_id INTEGER, note TEXT)")
     db.commit()
 
-print("Ordine di Ada:")
+print("Ada's order:")
 with app.scope():
-    app.resolve(Ordini).crea("Ada", 42.5)
+    app.resolve(Orders).create("Ada", 42.5)
 
-print("Ordine di Bruno, pagamento rifiutato:")
+print("Bob's order, payment refused:")
 with app.scope():
     try:
-        app.resolve(Ordini).crea("Bruno", 10.0, pagamento_ok=False)
-    except ValueError as errore:
-        print(f"  errore: {errore}")
+        app.resolve(Orders).create("Bob", 10.0, payment_ok=False)
+    except ValueError as error:
+        print(f"  error: {error}")
 
 with app.scope():
     db = app.resolve(Connection)
-    print("ordini:", db.table("ordini").pluck("cliente"))
-    print("movimenti di magazzino:", db.table("movimenti").count())
+    print("orders:", db.table("orders").pluck("customer"))
+    print("stock moves:", db.table("stock_moves").count())
 ```
 
 1.  L'**evento**: solo dati, in una dataclass congelata (descrive una cosa già successa,
     nessuno deve cambiarla).
 2.  Un **listener**: le sue dipendenze arrivano nel costruttore, come in ogni servizio. Riceve
-    la **stessa connessione** di `Ordini`, quindi il suo insert fa parte della transazione
+    la **stessa connessione** di `Orders`, quindi il suo insert fa parte della transazione
     dell'ordine.
 3.  `after_commit = True`: dentro un metodo `@transactional` questo listener aspetta il
     commit, e con il rollback non parte proprio.
-4.  I collegamenti: `OrdineCreato` ha due listener, chiamati in quest'ordine.
-5.  Il **dispatch**. `Ordini` non sa niente di magazzini né di mail.
+4.  I collegamenti: `OrderCreated` ha due listener, chiamati in quest'ordine.
+5.  Il **dispatch**. `Orders` non sa niente di magazzini né di mail.
 
 ```text
-Ordine di Ada:
-  magazzino: merce riservata per l'ordine 1
-  evento lanciato
-  mail a Ada: ordine da 42.50 EUR ricevuto
-Ordine di Bruno, pagamento rifiutato:
-  magazzino: merce riservata per l'ordine 2
-  evento lanciato
-  errore: pagamento rifiutato
-ordini: ['Ada']
-movimenti di magazzino: 1
+Ada's order:
+  warehouse: stock reserved for order 1
+  event dispatched
+  email to Ada: order of 42.50 EUR received
+Bob's order, payment refused:
+  warehouse: stock reserved for order 2
+  event dispatched
+  error: payment refused
+orders: ['Ada']
+stock moves: 1
 ```
 
 Come leggere l'output:
 
 - per Ada il magazzino reagisce **subito** (dentro la transazione), la mail **alla fine**, dopo
   il commit;
-- per Bruno anche il magazzino reagisce, ma il rollback annulla sia l'ordine sia il movimento.
-  La mail, che aspettava il commit, **non parte mai**: Bruno non riceve la conferma di un
+- per Bob anche il magazzino reagisce, ma il rollback annulla sia l'ordine sia il movimento.
+  La mail, che aspettava il commit, **non parte mai**: Bob non riceve la conferma di un
   ordine che non esiste.
 
 ## Quando usarli
@@ -187,24 +187,24 @@ semplice e più chiara. Gli eventi non sono un obiettivo in sé.
 ## 1. Scrivere un evento
 
 Un evento è una classe con dei dati: una dataclass, meglio se `frozen=True` (nessuno la cambia
-dopo averla lanciata). Il nome dice cosa è successo, **al passato**: `UtenteRegistrato`,
-`OrdineSpedito`, `PasswordCambiata`.
+dopo averla lanciata). Il nome dice cosa è successo, **al passato**: `UserRegistered`,
+`OrderShipped`, `PasswordChanged`.
 
-```python title="app/events/utente_registrato.py"
+```python title="app/events/user_registered.py"
 from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)
-class UtenteRegistrato:
-    utente_id: int
+class UserRegistered:
+    user_id: int
     email: str
 ```
 
 `remige make:event` crea il file per te, in `app/events/` (impostazione `EVENTS_PATH`):
 
 ```text
-$ remige make:event UtenteRegistrato
-Creato: app/events/utente_registrato.py
+$ remige make:event UserRegistered
+Created: app/events/user_registered.py
 ```
 
 !!! tip "Id, non oggetti"
@@ -216,39 +216,39 @@ Creato: app/events/utente_registrato.py
 
 ## 2. Scrivere un listener
 
-Un listener è una classe con un metodo `handle(evento)`. Chiede le sue dipendenze nel
+Un listener è una classe con un metodo `handle(event)`. Chiede le sue dipendenze nel
 costruttore: il container lo crea **al momento dell'evento**, nello scope corrente, quindi
 riceve le stesse istanze `scoped` (la stessa connessione, per esempio) del codice che ha
 lanciato l'evento.
 
-```python title="app/listeners/manda_mail_di_benvenuto.py"
-from app.events.utente_registrato import UtenteRegistrato
+```python title="app/listeners/send_welcome_email.py"
+from app.events.user_registered import UserRegistered
 from remige.modules.mail import Mailer, Message
 
 
-class MandaMailDiBenvenuto:
+class SendWelcomeEmail:
     def __init__(self, mailer: Mailer) -> None:
         self.mailer = mailer
 
-    def handle(self, evento: UtenteRegistrato) -> None:
-        self.mailer.send(Message(to=evento.email, subject="Benvenuto!", text="Felici di averti qui."))
+    def handle(self, event: UserRegistered) -> None:
+        self.mailer.send(Message(to=event.email, subject="Welcome!", text="Glad to have you."))
 ```
 
 `remige make:listener` lo crea in `app/listeners/` (impostazione `LISTENERS_PATH`); con
 `--event` il file importa già l'evento e ha `handle` tipizzato:
 
 ```text
-$ remige make:listener MandaMailDiBenvenuto --event UtenteRegistrato
-Creato: app/listeners/manda_mail_di_benvenuto.py
-Collegalo nel `listen` di un provider: UtenteRegistrato: [MandaMailDiBenvenuto]
+$ remige make:listener SendWelcomeEmail --event UserRegistered
+Created: app/listeners/send_welcome_email.py
+Next: add it to the `listen` dictionary of a provider: UserRegistered: [SendWelcomeEmail]
 ```
 
 Per una reazione piccolissima va bene anche una semplice **funzione** (niente dipendenze,
 niente opzioni):
 
 ```python
-def scrivi_nel_log(evento: UtenteRegistrato) -> None:
-    print(f"nuovo utente: {evento.email}")
+def log_sign_up(event: UserRegistered) -> None:
+    print(f"new user: {event.email}")
 ```
 
 ## 3. Collegarli: il dizionario `listen`
@@ -257,23 +257,23 @@ I collegamenti si scrivono in un dizionario chiamato `listen`, su **uno qualsias
 provider: evento → lista di listener, chiamati in quell'ordine.
 
 ```python title="providers/app_provider.py"
-from app.events.ordine_pagato import OrdinePagato
-from app.events.utente_registrato import UtenteRegistrato
-from app.listeners.aggiorna_statistiche import AggiornaStatistiche
-from app.listeners.manda_fattura import MandaFattura
-from app.listeners.manda_mail_di_benvenuto import MandaMailDiBenvenuto
+from app.events.order_paid import OrderPaid
+from app.events.user_registered import UserRegistered
+from app.listeners.send_invoice import SendInvoice
+from app.listeners.send_welcome_email import SendWelcomeEmail
+from app.listeners.update_statistics import UpdateStatistics
 from remige import ServiceProvider
 
 
 class AppProvider(ServiceProvider):
     listen = {
-        UtenteRegistrato: [MandaMailDiBenvenuto, AggiornaStatistiche],
-        OrdinePagato: [MandaFattura, AggiornaStatistiche],  # (1)!
+        UserRegistered: [SendWelcomeEmail, UpdateStatistics],
+        OrderPaid: [SendInvoice, UpdateStatistics],  # (1)!
     }
 ```
 
 1.  Lo stesso listener può ascoltare più eventi: `handle` riceve quello che è stato lanciato
-    (tipizzalo come `UtenteRegistrato | OrdinePagato`).
+    (tipizzalo come `UserRegistered | OrderPaid`).
 
 - Più provider possono avere ognuno il suo `listen`: i collegamenti si sommano. In un
   progetto grande ogni area (utenti, ordini, fatturazione) tiene i suoi.
@@ -287,7 +287,7 @@ Si può anche collegare a mano, per esempio nel `boot()` di un provider:
 ```python
 def boot(self) -> None:
     events = self.app.resolve(Events)
-    events.listen(UtenteRegistrato, scrivi_nel_log)
+    events.listen(UserRegistered, log_sign_up)
 ```
 
 ## 4. Lanciare un evento
@@ -298,16 +298,16 @@ Chiedi `Events` nel costruttore e chiama `dispatch` con un'**istanza** dell'even
 from remige.modules.events import Events
 
 
-class Registrazione:
+class SignUp:
     def __init__(self, db: Connection, events: Events) -> None:
         self.db = db
         self.events = events
 
     @transactional(Connection)
-    def registra(self, email: str) -> int:
-        utente_id = self.db.table("users").insert_get_id({"email": email})
-        self.events.dispatch(UtenteRegistrato(utente_id=utente_id, email=email))
-        return utente_id
+    def register(self, email: str) -> int:
+        user_id = self.db.table("users").insert_get_id({"email": email})
+        self.events.dispatch(UserRegistered(user_id=user_id, email=email))
+        return user_id
 ```
 
 Cosa fa `dispatch`:
@@ -325,10 +325,10 @@ chiamata a un altro servizio, un messaggio in chat. Se la transazione finisce in
 mail annuncerebbe una cosa che non esiste.
 
 ```python
-class MandaMailDiBenvenuto:
+class SendWelcomeEmail:
     after_commit = True
 
-    def handle(self, evento: UtenteRegistrato) -> None:
+    def handle(self, event: UserRegistered) -> None:
         ...
 ```
 
@@ -354,19 +354,19 @@ deve far aspettare l'utente. Con `queued = True` il listener non gira durante il
 diventa un **job in coda**, e lo esegue un processo a parte, il worker.
 
 ```python
-class MandaMailDiBenvenuto:
+class SendWelcomeEmail:
     queued = True
     tries = 3          # fino a 3 tentativi
     backoff = [10, 60] # aspetta 10 s prima del 2°, 60 s prima del 3°
-    queue = "mail"     # una coda tutta sua (facoltativo)
+    queue = "emails"   # una coda tutta sua (facoltativo)
 
     def __init__(self, mailer: Mailer) -> None:
         self.mailer = mailer
 
-    def handle(self, evento: UtenteRegistrato) -> None:
+    def handle(self, event: UserRegistered) -> None:
         ...
 
-    def failed(self, evento: UtenteRegistrato, errore: BaseException) -> None:
+    def failed(self, event: UserRegistered, error: BaseException) -> None:
         ...  # tutti i tentativi sono falliti: avvisa qualcuno
 ```
 
@@ -388,24 +388,24 @@ per una reazione comune a tutta una famiglia:
 
 ```python
 @dataclass(frozen=True)
-class EventoUtente:
-    utente_id: int
+class UserEvent:
+    user_id: int
 
 
 @dataclass(frozen=True)
-class UtenteRegistrato(EventoUtente):
+class UserRegistered(UserEvent):
     email: str
 
 
 @dataclass(frozen=True)
-class UtenteEliminato(EventoUtente):
-    motivo: str
+class UserDeleted(UserEvent):
+    reason: str
 
 
 class AppProvider(ServiceProvider):
     listen = {
-        EventoUtente: [ScriviAudit],                # riceve UtenteRegistrato E UtenteEliminato
-        UtenteRegistrato: [MandaMailDiBenvenuto],   # solo UtenteRegistrato
+        UserEvent: [WriteAuditLog],         # riceve UserRegistered E UserDeleted
+        UserRegistered: [SendWelcomeEmail], # solo UserRegistered
     }
 ```
 
@@ -418,17 +418,17 @@ Nel codice `async` usa `await events.dispatch_async(...)`: i listener con `async
 vengono attesi, gli altri chiamati normalmente.
 
 ```python
-class AvvisaSuSlack:
+class NotifySlack:
     def __init__(self, client: SlackClient) -> None:
         self.client = client
 
-    async def handle(self, evento: OrdinePagato) -> None:
-        await self.client.post(f"ordine {evento.ordine_id} pagato")
+    async def handle(self, event: OrderPaid) -> None:
+        await self.client.post(f"order {event.order_id} paid")
 
 
-async def paga(self, ordine_id: int) -> None:
+async def pay(self, order_id: int) -> None:
     ...
-    await self.events.dispatch_async(OrdinePagato(ordine_id=ordine_id))
+    await self.events.dispatch_async(OrderPaid(order_id=order_id))
 ```
 
 Un `dispatch` normale con un listener async solleva `AsyncResourceError`, che ti dice di usare
@@ -440,12 +440,12 @@ Un `dispatch` normale con un listener async solleva `AsyncResourceError`, che ti
 
 ```text
 $ remige event:list
-OrdinePagato
-  → MandaFattura   (queued)
-  → AggiornaStatistiche
-UtenteRegistrato
-  → MandaMailDiBenvenuto   (after_commit)
-  → AggiornaStatistiche
+OrderPaid
+  → SendInvoice   (queued)
+  → UpdateStatistics
+UserRegistered
+  → SendWelcomeEmail   (after_commit)
+  → UpdateStatistics
 ```
 
 ## 10. Nei test: `FakeEvents`
@@ -457,33 +457,33 @@ Per controllare che un'azione lanci l'evento giusto, senza eseguire i listener, 
 from remige.modules.events import Events, FakeEvents
 
 
-def test_la_registrazione_lancia_l_evento(app: Application) -> None:
+def test_sign_up_launches_the_event(app: Application) -> None:
     events = FakeEvents()
     with app.override(Events, events), app.scope():
-        app.resolve(Registrazione).registra("ada@example.com")
+        app.resolve(SignUp).register("ada@example.com")
 
-    events.assert_dispatched(UtenteRegistrato)
-    events.assert_dispatched(UtenteRegistrato, lambda e: e.email == "ada@example.com")
-    events.assert_dispatched_times(UtenteRegistrato, 1)
-    events.assert_not_dispatched(UtenteEliminato)
-    assert events.events(UtenteRegistrato)[0].utente_id > 0
+    events.assert_dispatched(UserRegistered)
+    events.assert_dispatched(UserRegistered, lambda e: e.email == "ada@example.com")
+    events.assert_dispatched_times(UserRegistered, 1)
+    events.assert_not_dispatched(UserDeleted)
+    assert events.events(UserRegistered)[0].user_id > 0
 ```
 
 | Metodo | Controlla che |
 |---|---|
-| `assert_dispatched(Evento, where=None)` | sia stato lanciato almeno un `Evento` (e, con `where`, uno per cui restituisce `True`) |
-| `assert_dispatched_times(Evento, n)` | ne siano stati lanciati esattamente `n` |
-| `assert_not_dispatched(Evento)` | non ne sia stato lanciato nessuno |
+| `assert_dispatched(Event, where=None)` | sia stato lanciato almeno un `Event` (e, con `where`, uno per cui restituisce `True`) |
+| `assert_dispatched_times(Event, n)` | ne siano stati lanciati esattamente `n` |
+| `assert_not_dispatched(Event)` | non ne sia stato lanciato nessuno |
 | `assert_nothing_dispatched()` | non sia stato lanciato nessun evento |
-| `events(Evento)` | (non è un controllo) la lista degli `Evento` lanciati, per guardarli |
+| `events(Event)` | (non è un controllo) la lista degli `Event` lanciati, per guardarli |
 
 Un listener invece si testa come ogni classe: lo crei con dipendenze finte e chiami `handle`
 con un evento.
 
 ```python
-def test_mail_di_benvenuto() -> None:
+def test_welcome_email() -> None:
     mailer = FakeMailer()
-    MandaMailDiBenvenuto(mailer).handle(UtenteRegistrato(utente_id=1, email="ada@example.com"))
+    SendWelcomeEmail(mailer).handle(UserRegistered(user_id=1, email="ada@example.com"))
     assert mailer.sent_to("ada@example.com")
 ```
 
@@ -491,10 +491,10 @@ def test_mail_di_benvenuto() -> None:
 
 | Comando | Cosa fa |
 |---|---|
-| `remige make:event NOME [--path CARTELLA]` | crea l'evento in `EVENTS_PATH` (default `app/events`) |
-| `remige make:listener NOME [--event EVENTO] [--path CARTELLA]` | crea il listener in `LISTENERS_PATH` (default `app/listeners`); con `--event` importa l'evento da `EVENTS_PATH` |
+| `remige make:event NAME [--path FOLDER]` | crea l'evento in `EVENTS_PATH` (default `app/events`) |
+| `remige make:listener NAME [--event EVENT] [--path FOLDER]` | crea il listener in `LISTENERS_PATH` (default `app/listeners`); con `--event` importa l'evento da `EVENTS_PATH` |
 | `remige event:list` | mostra ogni evento con i suoi listener |
 
-I nomi sono in `CamelCase`; il file è in `snake_case` (`MandaMailDiBenvenuto` →
-`manda_mail_di_benvenuto.py`). Un file esistente non viene mai sovrascritto. I file generati
+I nomi sono in `CamelCase`; il file è in `snake_case` (`SendWelcomeEmail` →
+`send_welcome_email.py`). Un file esistente non viene mai sovrascritto. I file generati
 vengono da modelli che puoi sostituire con i tuoi in `stubs/` (`event.stub`, `listener.stub`).

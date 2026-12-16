@@ -1,6 +1,6 @@
-"""Dati cifrati, da rileggere: :class:`Encrypter`, con AES-GCM di ``cryptography``.
+"""Encrypted data, to read back: :class:`Encrypter`, with AES-GCM from ``cryptography``.
 
-La libreria standard non ha un cifrario: serve l'extra ``pip install "remige[crypto]"``.
+The standard library has no cipher: it needs the extra ``pip install "remige[crypto]"``.
 """
 
 from __future__ import annotations
@@ -11,58 +11,58 @@ import secrets
 from typing import Any
 
 from ...exceptions import ConfigError, RemigeError
-from .keys import Keys, b64, unb64
+from .keys import ENCRYPTION_PURPOSE, Keys, b64, unb64
 
 
 class DecryptionError(RemigeError, ValueError):
-    """Il testo cifrato è stato modificato, è troppo corto, o è stato cifrato con un'altra chiave."""
+    """The encrypted text was changed, is too short, or was encrypted with another key."""
 
 
 class Encrypter:
-    """Cifra e decifra testi e dati JSON con ``APP_KEY`` (AES-256-GCM).
+    """Encrypts and decrypts texts and JSON data with ``APP_KEY`` (AES-256-GCM).
 
-    Il risultato è un testo (base64), da salvare dove vuoi: una colonna, un file, un cookie.
-    Chi non ha la chiave non lo legge e non lo modifica senza che ce ne accorgiamo.
+    The result is a text (base64), to store wherever you like: a column, a file, a cookie.
+    Who doesn't have the key can't read it, nor change it without us noticing.
     """
 
     def __init__(self, keys: Keys) -> None:
         try:
             from cryptography.hazmat.primitives.ciphers.aead import AESGCM
         except ImportError:
-            raise ConfigError('Encrypter usa cryptography: pip install "remige[crypto]".') from None
-        self._ciphers = [AESGCM(key) for key in keys.derive("remige:cifratura")]
+            raise ConfigError('Encrypter needs cryptography: pip install "remige[crypto]".') from None
+        self._ciphers = [AESGCM(key) for key in keys.derive(ENCRYPTION_PURPOSE)]
 
     def encrypt(self, value: str) -> str:
-        """Il testo cifrato di ``value``: ogni volta diverso, per il nonce casuale."""
+        """The encrypted text of ``value``: different every time, because of the random nonce."""
         nonce = secrets.token_bytes(12)
         return b64(nonce + self._ciphers[0].encrypt(nonce, value.encode(), None))
 
     def decrypt(self, token: str) -> str:
-        """Il testo in chiaro di ``token``.
+        """The plain text of ``token``.
 
         Raises:
-            DecryptionError: se è stato modificato o cifrato con una chiave che non c'è più.
+            DecryptionError: if it was changed or encrypted with a key that's no longer there.
         """
         from cryptography.exceptions import InvalidTag
 
         try:
             data = unb64(token)
         except (binascii.Error, ValueError):
-            raise DecryptionError("Testo cifrato non valido.") from None
+            raise DecryptionError("Invalid encrypted text.") from None
         nonce, ciphertext = data[:12], data[12:]
         if len(nonce) < 12 or len(ciphertext) < 16:
-            raise DecryptionError("Testo cifrato non valido.")
+            raise DecryptionError("Invalid encrypted text.")
         for cipher in self._ciphers:
             try:
                 return cipher.decrypt(nonce, ciphertext, None).decode()
             except InvalidTag:
                 continue
-        raise DecryptionError("Impossibile decifrare: dato modificato, o cifrato con un'altra chiave.")
+        raise DecryptionError("Can't decrypt: the data was changed, or encrypted with another key.")
 
     def encrypt_json(self, data: Any) -> str:
-        """Come :meth:`encrypt`, per dati JSON."""
+        """Like :meth:`encrypt`, for JSON data."""
         return self.encrypt(json.dumps(data, separators=(",", ":")))
 
     def decrypt_json(self, token: str) -> Any:
-        """Come :meth:`decrypt`, per i testi di :meth:`encrypt_json`."""
+        """Like :meth:`decrypt`, for the texts of :meth:`encrypt_json`."""
         return json.loads(self.decrypt(token))

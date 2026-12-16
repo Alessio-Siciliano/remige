@@ -290,13 +290,13 @@ settings:
 
 ```text
 $ docker compose exec web remige health
-database   ok           147 ms  risponde (postgresql)
-storage    ok           146 ms  scrive e cancella
-cache      ok           157 ms  salva e rilegge
-queue      ok           155 ms  0 in attesa, nessuno fallito
-scheduler  ok           154 ms  2 attività in orario
+database   ok           147 ms  answers (postgresql)
+storage    ok           146 ms  writes and deletes
+cache      ok           157 ms  stores and reads back
+queue      ok           155 ms  0 waiting, none failed
+scheduler  ok           154 ms  2 tasks on time
 
-Stato: tutto ok
+Status: all ok
 ```
 
 The database "answers (postgresql)" now. The import of chapter 10 reads the file from the

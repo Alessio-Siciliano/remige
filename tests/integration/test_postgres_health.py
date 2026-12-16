@@ -1,4 +1,4 @@
-"""I controlli di salute su un PostgreSQL vero: database, coda e scheduler, con il loro SQL."""
+"""The health checks on a real PostgreSQL: database, queue and scheduler, with their SQL."""
 
 from __future__ import annotations
 
@@ -25,56 +25,56 @@ from remige.modules.schedule import Schedule, Scheduler
 from ..modules.queue.sample import Greet
 
 
-def niente() -> None:
+def nothing() -> None:
     pass
 
 
-class Attivita(ServiceProvider):
+class Tasks(ServiceProvider):
     def schedule(self, schedule: Schedule) -> None:
-        schedule.call(niente).every_minute().name("ogni minuto")
+        schedule.call(nothing).every_minute().name("every minute")
 
 
 @pytest.fixture
 def app(postgres_url: str, tmp_path: Path) -> Iterator[Application]:
-    suffisso = uuid.uuid4().hex[:8]
+    suffix = uuid.uuid4().hex[:8]
     config = Config(
         {
             "DATABASE_URL": postgres_url,
             "QUEUE_DRIVER": "database",
-            "QUEUE_TABLE": f"jobs_{suffisso}",
-            "QUEUE_FAILED_TABLE": f"failed_jobs_{suffisso}",
-            "SCHEDULE_TABLE": f"scheduled_tasks_{suffisso}",
+            "QUEUE_TABLE": f"jobs_{suffix}",
+            "QUEUE_FAILED_TABLE": f"failed_jobs_{suffix}",
+            "SCHEDULE_TABLE": f"scheduled_tasks_{suffix}",
             "MIGRATIONS_PATH": str(tmp_path / "migrations"),
-            "MIGRATIONS_TABLE": f"migrations_{suffisso}",
+            "MIGRATIONS_TABLE": f"migrations_{suffix}",
         }
     )
-    providers = [DatabaseProvider, QueueProvider, ScheduleProvider, HealthProvider, Attivita]
+    providers = [DatabaseProvider, QueueProvider, ScheduleProvider, HealthProvider, Tasks]
     app = Application(providers=providers, config=config)
-    for comando in (["queue:table"], ["schedule:table"], ["migrate"]):
-        assert app.console.run(comando) == 0
+    for command in (["queue:table"], ["schedule:table"], ["migrate"]):
+        assert app.console.run(command) == 0
     yield app
     assert app.console.run(["migrate:reset", "--force"]) == 0
     with app.scope():
         db = app.resolve(Connection)
-        db.execute(f'DROP TABLE IF EXISTS "migrations_{suffisso}"')
+        db.execute(f'DROP TABLE IF EXISTS "migrations_{suffix}"')
         db.commit()
 
 
-def test_database_coda_e_scheduler(app: Application) -> None:
+def test_database_queue_and_scheduler(app: Application) -> None:
     app.resolve(Scheduler).run()
-    esiti = {c.name: (c.status, c.detail) for c in app.resolve(Health).run().checks}
-    assert esiti == {
-        "database": ("ok", "risponde (postgresql)"),
-        "queue": ("ok", "0 in attesa, nessuno fallito"),
-        "scheduler": ("ok", "1 attività in orario"),
+    results = {c.name: (c.status, c.detail) for c in app.resolve(Health).run().checks}
+    assert results == {
+        "database": ("ok", "answers (postgresql)"),
+        "queue": ("ok", "0 waiting, none failed"),
+        "scheduler": ("ok", "1 task on time"),
     }
 
     queue = app.resolve(Queue)
     assert isinstance(queue, DatabaseQueue)
     queue.push(Greet("Ada"))
     db = queue.database.connect()
-    adesso = int(db.fetch_value(f'SELECT MAX(available_at) FROM "{queue.table}"'))
+    now = int(db.fetch_value(f'SELECT MAX(available_at) FROM "{queue.table}"'))
     db.close()
-    assert QueueCheck(queue, 300, clock=lambda: adesso).check().detail == "1 in attesa, nessuno fallito"
-    ritardo = QueueCheck(queue, 300, clock=lambda: adesso + 600).check()
-    assert ritardo.status == "warn" and "aspetta da 10 min" in ritardo.detail
+    assert QueueCheck(queue, 300, clock=lambda: now).check().detail == "1 waiting, none failed"
+    late = QueueCheck(queue, 300, clock=lambda: now + 600).check()
+    assert late.status == "warn" and "waiting for 10 min" in late.detail

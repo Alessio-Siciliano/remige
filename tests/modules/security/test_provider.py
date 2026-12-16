@@ -1,3 +1,5 @@
+"""SecurityProvider: the services as singletons, and the settings checked at startup."""
+
 from __future__ import annotations
 
 import pytest
@@ -7,11 +9,11 @@ from remige.exceptions import ConfigError
 from remige.modules.security import Encrypter, Hasher, SecurityProvider, Signer
 
 
-def app(**valori: str) -> Application:
-    return Application(providers=[SecurityProvider], config=Config(valori))
+def app(**values: str) -> Application:
+    return Application(providers=[SecurityProvider], config=Config(values))
 
 
-def test_servizi_singleton() -> None:
+def test_singleton_services() -> None:
     a = app(APP_KEY="k" * 40, HASH_SCRYPT_N="1024")
     assert a.resolve(Hasher) is a.resolve(Hasher)
     assert a.resolve(Hasher).n == 1024
@@ -23,33 +25,33 @@ def test_servizi_singleton() -> None:
     assert "key:generate" in a.console.commands
 
 
-def test_senza_chiave_si_avvia_ma_signer_la_chiede() -> None:
+def test_without_key_it_starts_but_signer_asks_for_it() -> None:
     a = app()
     assert a.resolve(Hasher).n == 16384
-    with pytest.raises(ConfigError, match="Manca APP_KEY"):
+    with pytest.raises(ConfigError, match="APP_KEY is missing"):
         a.resolve(Signer)
 
 
-def test_una_chiave_corta_ferma_l_avvio() -> None:
-    with pytest.raises(ConfigError, match="APP_KEY è troppo corta"):
-        app(APP_KEY="corta")
+def test_a_short_key_stops_the_startup() -> None:
+    with pytest.raises(ConfigError, match="APP_KEY is too short"):
+        app(APP_KEY="short")
 
 
-def test_un_costo_sbagliato_ferma_l_avvio() -> None:
+def test_a_wrong_cost_stops_the_startup() -> None:
     with pytest.raises(ConfigError, match="HASH_SCRYPT_N"):
         app(HASH_SCRYPT_N="1000")
 
 
-def test_chiavi_vecchie_senza_quella_attuale_fermano_l_avvio() -> None:
-    with pytest.raises(ConfigError) as errore:
+def test_old_keys_without_the_current_one_stop_the_startup() -> None:
+    with pytest.raises(ConfigError) as exc_info:
         app(APP_PREVIOUS_KEYS="v" * 40)
-    assert str(errore.value) == (
-        "C'è APP_PREVIOUS_KEYS ma manca APP_KEY: le chiavi vecchie servono solo a leggere, per "
-        "firmare e cifrare serve quella attuale. Rimettila in APP_KEY, o creane una con "
+    assert str(exc_info.value) == (
+        "APP_PREVIOUS_KEYS is set but APP_KEY is missing: the old keys are only for reading, "
+        "signing and encrypting need the current one. Put it back in APP_KEY, or create one with "
         "remige key:generate."
     )
 
 
-def test_una_chiave_vecchia_corta_ferma_l_avvio() -> None:
-    with pytest.raises(ConfigError, match="APP_PREVIOUS_KEYS è troppo corta"):
-        app(APP_KEY="k" * 40, APP_PREVIOUS_KEYS="corta")
+def test_a_short_old_key_stops_the_startup() -> None:
+    with pytest.raises(ConfigError, match="APP_PREVIOUS_KEYS is too short"):
+        app(APP_KEY="k" * 40, APP_PREVIOUS_KEYS="short")

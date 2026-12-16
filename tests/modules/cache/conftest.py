@@ -1,4 +1,4 @@
-"""Le cache dei test: la stessa batteria di test gira sulla cache in memoria e su quella nel database."""
+"""The test caches: the same test suite runs on the cache in memory and on the one in the database."""
 
 from __future__ import annotations
 
@@ -11,27 +11,27 @@ from remige.modules.cache import Cache, DatabaseCache, MemoryCache
 from remige.modules.database import Database
 
 
-class OrologioFinto:
-    """L'ora dei test, in secondi Unix: si sposta a mano per far scadere le chiavi."""
+class FakeClock:
+    """The time of the tests, in Unix seconds: moved by hand to make keys expire."""
 
     def __init__(self) -> None:
-        self.adesso = 1_800_000_000.0
+        self.now = 1_800_000_000.0
 
     def __call__(self) -> float:
-        return self.adesso
+        return self.now
 
-    def avanti(self, secondi: float) -> None:
-        self.adesso += secondi
+    def forward(self, seconds: float) -> None:
+        self.now += seconds
 
 
 @pytest.fixture
-def orologio() -> OrologioFinto:
-    return OrologioFinto()
+def clock() -> FakeClock:
+    return FakeClock()
 
 
 @pytest.fixture
 def app(tmp_path: Path) -> Application:
-    """Un'applicazione con SQLite e la tabella della cache creata da cache:table + migrate."""
+    """An application with SQLite and the cache table created by cache:table + migrate."""
     config = Config(
         {
             "DATABASE_URL": f"sqlite:///{tmp_path / 'app.sqlite3'}",
@@ -47,8 +47,8 @@ def app(tmp_path: Path) -> Application:
 
 
 @pytest.fixture(params=["memory", "database"])
-def cache(request: pytest.FixtureRequest, orologio: OrologioFinto) -> Cache:
+def cache(request: pytest.FixtureRequest, clock: FakeClock) -> Cache:
     if request.param == "memory":
-        return MemoryCache(clock=orologio)
+        return MemoryCache(clock=clock)
     app: Application = request.getfixturevalue("app")
-    return DatabaseCache(app.resolve(Database), "cache_app", clock=orologio)
+    return DatabaseCache(app.resolve(Database), "cache_app", clock=clock)

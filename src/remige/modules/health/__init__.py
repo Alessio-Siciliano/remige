@@ -1,25 +1,25 @@
-"""I controlli di salute: ``remige health``, e ``/livez``, ``/readyz``, ``/healthz`` per Kubernetes.
+"""Health checks: ``remige health``, and ``/livez``, ``/readyz``, ``/healthz`` for Kubernetes.
 
-Attivalo con :class:`HealthProvider` (nella lista dei provider dell'applicazione). Remige controlla da
-solo i suoi moduli; i tuoi controlli si aggiungono nel metodo ``health()`` di un provider::
+Turn it on with :class:`HealthProvider` (in the application's list of providers). Remige checks its
+own modules by itself; your checks go in the ``health()`` method of a provider::
 
     class AppProvider(ServiceProvider):
         def health(self, health: Health) -> None:
-            health.check("pagamenti", Pagamenti, critical=True)
+            health.check("payments", Payments, critical=True)
 
-Impostazioni (variabili d'ambiente o ``.env``):
+Settings (environment variables or ``.env``):
 
-    ``HEALTH_TIMEOUT``             secondi al massimo per un controllo (default 5)
-    ``HEALTH_TOKEN``               in produzione, chi lo manda vede i dettagli di ``/healthz``
-    ``HEALTH_QUEUE_MAX_WAIT``      secondi oltre i quali un job in attesa è in ritardo (300)
-    ``HEALTH_SCHEDULE_MAX_DELAY``  secondi di tolleranza per un'attività dello scheduler (180)
-    ``HEALTH_MAIL``                ``true`` per controllare anche il server SMTP (default no)
+    ``HEALTH_TIMEOUT``             the most seconds a check can take (default 5)
+    ``HEALTH_TOKEN``               in production, who sends it sees the details of ``/healthz``
+    ``HEALTH_QUEUE_MAX_WAIT``      seconds after which a waiting job is late (300)
+    ``HEALTH_SCHEDULE_MAX_DELAY``  seconds of tolerance for a scheduler task (180)
+    ``HEALTH_MAIL``                ``true`` to check the SMTP server too (default no)
 
-Il pacchetto:
+The package:
 
-- ``health.py``: :class:`Health`, :class:`Result` e il :class:`Report`;
-- ``checks.py``: i controlli dei moduli di Remige;
-- ``http.py``: :class:`HealthEndpoints` (le tre risposte) e :class:`HealthServer`;
+- ``health.py``: :class:`Health`, :class:`Result` and the :class:`Report`;
+- ``checks.py``: the checks of Remige's modules;
+- ``http.py``: :class:`HealthEndpoints` (the three responses) and :class:`HealthServer`;
 - ``commands.py``: ``remige health``.
 """
 
@@ -39,10 +39,10 @@ from .http import HealthEndpoints, HealthServer
 
 
 class HealthProvider(ServiceProvider):
-    """Registra :class:`Health` (singleton) e il comando ``remige health``.
+    """Registers :class:`Health` (singleton) and the ``remige health`` command.
 
-    :class:`Health` si riempie la prima volta che serve: con i controlli dei moduli presenti e
-    con il metodo ``health()`` dei provider.
+    :class:`Health` fills up the first time it's needed: with the checks of the modules that are
+    there and with the ``health()`` method of the providers.
     """
 
     def register(self) -> None:
@@ -50,14 +50,14 @@ class HealthProvider(ServiceProvider):
 
     def boot(self) -> None:
         self.app.console.add(*HEALTH_COMMANDS)
-        # un'impostazione HEALTH_ sbagliata ferma l'avvio, come quelle degli altri moduli,
-        # invece di saltare fuori al primo controllo di salute
+        # a wrong HEALTH_ setting stops the startup, like those of the other modules,
+        # instead of showing up at the first health check
         _Settings.from_config(self.app.resolve(Config))
 
 
 @dataclass(frozen=True)
 class _Settings:
-    """Le impostazioni ``HEALTH_``, lette e controllate tutte insieme."""
+    """The ``HEALTH_`` settings, read and checked all together."""
 
     timeout: float
     queue_max_wait: int
@@ -76,7 +76,7 @@ class _Settings:
 
 
 def health_from_app(app: Application, config: Config) -> Health:
-    """:class:`Health` con i controlli dei moduli che ci sono, poi quelli dei provider."""
+    """:class:`Health` with the checks of the modules that are there, then those of the providers."""
     settings = _Settings.from_config(config)
     health = Health(app, timeout=settings.timeout)
     _builtin_checks(app, config, settings, health)
@@ -109,7 +109,7 @@ def _builtin_checks(app: Application, config: Config, settings: _Settings, healt
             health.check("queue", QueueCheck(queue, settings.queue_max_wait).check)
     if registered(Scheduler):
         scheduler = app.resolve(Scheduler)
-        # senza database lo scheduler non ricorda niente: non c'è nulla da guardare
+        # without a database the scheduler remembers nothing: there's nothing to look at
         if scheduler.store is not None and scheduler.schedule.tasks:
             check = SchedulerCheck(
                 scheduler.schedule, scheduler.store, settings.schedule_max_delay, scheduler.clock
@@ -122,22 +122,20 @@ def _builtin_checks(app: Application, config: Config, settings: _Settings, healt
 
 
 def health_of(app: Application) -> Health:
-    """Lo :class:`Health` dell'applicazione.
+    """The application's :class:`Health`.
 
     Raises:
-        ConfigError: se manca :class:`HealthProvider`.
+        ConfigError: if :class:`HealthProvider` is missing.
     """
     if not app.container.is_registered(Health):
         from .._activation import inactive
 
-        raise ConfigError(
-            inactive(app, "health", "Servono i controlli di salute (health_app, --health-port)")
-        )
+        raise ConfigError(inactive(app, "health", "Health checks are needed (health_app, --health-port)"))
     return app.resolve(Health)
 
 
 def start_health_server(app: Application, port: int, alive: Callable[[], bool]) -> HealthServer:
-    """Accende :class:`HealthServer` sulla porta ``port`` (per ``--health-port`` dei worker)."""
+    """Starts :class:`HealthServer` on port ``port`` (for the workers' ``--health-port``)."""
     endpoints = HealthEndpoints(health_of(app), app.config, alive)
     return HealthServer(endpoints, port).start()
 

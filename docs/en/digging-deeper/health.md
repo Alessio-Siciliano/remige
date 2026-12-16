@@ -16,17 +16,14 @@ in three forms:
 
 ```text
 $ remige health
-database   ok             3 ms  risponde (postgresql)
-storage    ok             1 ms  scrive e cancella
-cache      ok             0 ms  salva e rilegge
-queue      attenzione     4 ms  2 job falliti: remige queue:failed
-scheduler  ok             2 ms  4 attività in orario
+database   ok             3 ms  answers (postgresql)
+storage    ok             1 ms  writes and deletes
+cache      ok             0 ms  stores and reads back
+queue      warning        4 ms  2 jobs failed: remige queue:failed
+scheduler  ok             2 ms  4 tasks on time
 
-Stato: pronta, con avvisi: queue
+Status: ready, with warnings: queue
 ```
-
-The command's messages are in Italian, like every Remige message: `attenzione` means
-"warning", `FALLITO` "failed", and the last line "ready, with warnings: queue".
 
 ## Enabling it
 
@@ -141,7 +138,7 @@ Then it looks at the [migrations](../database/migrations.md): if there's one in 
 run yet, the outcome is `warn`:
 
 ```text
-database   attenzione     5 ms  risponde, ma 1 migrazione da eseguire: remige migrate
+database   warning        5 ms  answers, but 1 migration to run: remige migrate
 ```
 
 It's a warning and not a failure: the app may work anyway, but it's the classic sign of a
@@ -172,7 +169,7 @@ things, and gives a warning for each:
 | **failed** jobs | there's at least one in `failed_jobs` | something to look at with `remige queue:failed` |
 
 ```text
-queue      attenzione     4 ms  il job più vecchio aspetta da 14 min (soglia 5 min): i worker girano?
+queue      warning        4 ms  the oldest job has been waiting for 14 min (limit 5 min): are the workers running?
 ```
 
 A "waiting" job is one available now and not taken by anybody: the ones queued with a delay
@@ -188,10 +185,10 @@ at 08:00". The check does the sum backwards, task by task:
    "today at 08:00";
 2. **did the scheduler come by?** If the last visit in the table is from yesterday, no:
    warning;
-3. **did the last run go well?** If it's `fallita` (failed), warning with the error message.
+3. **did the last run go well?** If it `failed`, warning with the error message.
 
 ```text
-scheduler  attenzione     3 ms  'backup notturno' doveva partire alle 2026-12-15 02:00 e lo scheduler non è passato: schedule:run o schedule:work girano?
+scheduler  warning        3 ms  'nightly backup' was due at 2026-12-15 02:00 and the scheduler didn't come by: is schedule:run or schedule:work running?
 ```
 
 A few details that avoid false alarms:
@@ -217,7 +214,7 @@ and without logging in.
 With `MAIL_DRIVER=failover` it checks every SMTP server in `MAIL_FAILOVER`: if they all answer
 it's `ok`, if at least one answers it's `warn` (emails go out, but from the backup), if none
 answers it's `fail`. The message says which one doesn't answer:
-`backup.example.com:587 non risponde (...); smtp.example.com:587 risponde`. To try a real send, with login, there's
+`backup.example.com:587 doesn't answer (...); smtp.example.com:587 answers`. To try a real send, with login, there's
 [`remige mail:test`](mail.md#checking-delivery-remige-mailtest).
 
 It's off by default because many external SMTP servers limit connections: a probe every 10
@@ -236,24 +233,24 @@ can stop:
 
 ```text
 $ remige health
-database   ok             3 ms  risponde (postgresql)
-storage    ok             1 ms  scrive e cancella
-cache      ok             0 ms  salva e rilegge
-queue      attenzione     4 ms  2 job falliti: remige queue:failed
-scheduler  ok             2 ms  4 attività in orario
+database   ok             3 ms  answers (postgresql)
+storage    ok             1 ms  writes and deletes
+cache      ok             0 ms  stores and reads back
+queue      warning        4 ms  2 jobs failed: remige queue:failed
+scheduler  ok             2 ms  4 tasks on time
 
-Stato: pronta, con avvisi: queue
+Status: ready, with warnings: queue
 ```
 
-Each line: the name, the outcome (`ok`, `attenzione` for warning, `FALLITO` for failed), how
-long it took, and a sentence that explains. The last line sums it up:
+Each line: the name, the outcome (`ok`, `warning`, `FAILED`), how long it took, and a
+sentence that explains. The last line sums it up:
 
 | Last line | It means | Exit code |
 |---|---|---|
-| `Stato: tutto ok` | every check is `ok` | 0 |
-| `Stato: pronta, con avvisi: queue` | something to look at, but the app works | 0 |
-| `Stato: pronta, ma non funziona: cache` | a **non-critical** check failed | 0 |
-| `Stato: NON PRONTA, non funziona: database` | a **critical** check failed | 1 |
+| `Status: all ok` | every check is `ok` | 0 |
+| `Status: ready, with warnings: queue` | something to look at, but the app works | 0 |
+| `Status: ready, but not working: cache` | a **non-critical** check failed | 0 |
+| `Status: NOT READY, not working: database` | a **critical** check failed | 1 |
 
 The exit code follows the same rule as `/readyz`: 1 only if the app can't work. So
 `remige health` can be used wherever a yes or no is needed (a deployment script, Docker's
@@ -272,7 +269,7 @@ $ remige health --only queue --json
   "checks": {
     "queue": {
       "status": "warn",
-      "detail": "2 job falliti: remige queue:failed",
+      "detail": "2 jobs failed: remige queue:failed",
       "duration_ms": 4,
       "critical": false
     }
@@ -310,7 +307,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 cache-control: no-store
 
-{"status": "ok", "checks": {"database": {"status": "ok", "detail": "risponde (postgresql)", "duration_ms": 3, "critical": true}, "storage": {"status": "ok", "detail": "scrive e cancella", "duration_ms": 1, "critical": true}}}
+{"status": "ok", "checks": {"database": {"status": "ok", "detail": "answers (postgresql)", "duration_ms": 3, "critical": true}, "storage": {"status": "ok", "detail": "writes and deletes", "duration_ms": 1, "critical": true}}}
 ```
 
 How it behaves:
@@ -450,11 +447,11 @@ connection, for instance) is its own and is closed at the end.
 | returns `Result.fail("sentence")` | `fail` |
 | returns `None` (no `return`) | `ok` |
 | raises an exception | `fail`, with the type and the first line of the message |
-| doesn't answer within `timeout` | `fail`: `nessuna risposta in 3 s` (no answer in 3 s) |
+| doesn't answer within `timeout` | `fail`: `no answer in 3 s` |
 | returns something else (`True`, a string...) | `fail`: it must return a `Result` |
 
 The sentence (`detail`) is read by a person, maybe at 3 in the morning: write what's wrong
-and, if you can, what to do. "2 failed jobs: remige queue:failed" is better than
+and, if you can, what to do. "2 jobs failed: remige queue:failed" is better than
 "failed_count=2".
 
 ### Critical or not?
@@ -784,7 +781,7 @@ like the settings of the other modules, even if the check that uses it isn't the
 
 | Command | What it does |
 |---|---|
-| `remige health [--ready] [--only NOMI] [--json]` | runs the checks; exits with 1 if a critical check fails |
+| `remige health [--ready] [--only NAMES] [--json]` | runs the checks; exits with 1 if a critical check fails |
 | `remige queue:work --health-port PORT` | the worker, with `/livez`, `/readyz` and `/healthz` on that port |
 | `remige schedule:work --health-port PORT` | the scheduler, with the same paths |
 

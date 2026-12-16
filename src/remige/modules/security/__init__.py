@@ -1,29 +1,29 @@
-"""Password, firme e cifratura.
+"""Passwords, signatures and encryption.
 
-Attivalo con :class:`SecurityProvider` (nella lista dei provider) e chiedi i servizi
-nel costruttore::
+Turn it on with :class:`SecurityProvider` (in the list of providers) and ask for the services
+in the constructor::
 
     class Login:
         def __init__(self, hasher: Hasher, signer: Signer) -> None:
             self.hasher = hasher
             self.signer = signer
 
-        def controlla(self, password: str, salvata: str | None) -> bool:
-            return self.hasher.verify(password, salvata)
+        def check(self, password: str, stored: str | None) -> bool:
+            return self.hasher.verify(password, stored)
 
-        def link_reset(self, utente_id: int) -> str:
-            return self.signer.dumps({"id": utente_id}, purpose="reset-password", expires_in=3600)
+        def reset_link(self, user_id: int) -> str:
+            return self.signer.dumps({"id": user_id}, purpose="reset-password", expires_in=3600)
 
 =================  ==========================================  =====================
-Servizio           Per cosa                                    Richiede
+Service            What for                                    Needs
 =================  ==========================================  =====================
-:class:`Hasher`    salvare e controllare le password (scrypt)  niente
-:class:`Signer`    token firmati e a tempo (HMAC-SHA256)       ``APP_KEY``
-:class:`Encrypter` dati cifrati da rileggere (AES-GCM)         ``APP_KEY``, ``remige[crypto]``
+:class:`Hasher`    storing and checking passwords (scrypt)     nothing
+:class:`Signer`    signed and timed tokens (HMAC-SHA256)       ``APP_KEY``
+:class:`Encrypter` encrypted data to read back (AES-GCM)       ``APP_KEY``, ``remige[crypto]``
 =================  ==========================================  =====================
 
-Impostazioni: ``APP_KEY`` (``remige key:generate``), ``APP_PREVIOUS_KEYS`` (chiavi vecchie,
-valide solo in lettura, separate da virgole), ``HASH_SCRYPT_N`` (il costo di scrypt).
+Settings: ``APP_KEY`` (``remige key:generate``), ``APP_PREVIOUS_KEYS`` (old keys, valid only
+for reading, separated by commas), ``HASH_SCRYPT_N`` (the cost of scrypt).
 """
 
 from __future__ import annotations
@@ -38,10 +38,10 @@ from .signing import BadSignature, SignatureExpired, Signer
 
 
 class SecurityProvider(ServiceProvider):
-    """Registra :class:`Hasher`, :class:`Signer`, :class:`Encrypter` (singleton) e ``key:generate``.
+    """Registers :class:`Hasher`, :class:`Signer`, :class:`Encrypter` (singletons) and ``key:generate``.
 
-    ``APP_KEY`` serve solo a chi usa :class:`Signer` o :class:`Encrypter`; se c'è, però, viene
-    controllata subito: una chiave troppo corta ferma l'avvio.
+    ``APP_KEY`` is needed only by who uses :class:`Signer` or :class:`Encrypter`; if it's there,
+    though, it's checked right away: a key that's too short stops the startup.
     """
 
     def register(self) -> None:
@@ -52,10 +52,10 @@ class SecurityProvider(ServiceProvider):
 
     def boot(self) -> None:
         self.app.console.add(*SECURITY_COMMANDS)
-        self.app.resolve(Hasher)  # un HASH_SCRYPT_N sbagliato ferma l'avvio
+        self.app.resolve(Hasher)  # a wrong HASH_SCRYPT_N stops the startup
         config = self.app.resolve(Config)
-        # le chiavi si controllano subito se ce n'è almeno una: senza nessuna, l'errore arriva
-        # solo a chi firma o cifra (un'app può non farlo mai)
+        # the keys are checked right away if there's at least one: with none, the error reaches
+        # only who signs or encrypts (an app may never do it)
         if config.get("APP_KEY") or config.get("APP_PREVIOUS_KEYS"):
             self.app.resolve(Keys)
 

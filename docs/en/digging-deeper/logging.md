@@ -90,7 +90,7 @@ app.instance(logging.Logger, logging.getLogger("shop.orders"))
 | `LOG_FORMAT` | `text` | `text`, `json`, or a format of your own ([the format](#the-format-text-or-json)) |
 
 They apply to the application logger and to Remige's. A wrong `LOG_LEVEL` stops startup:
-`LOG_LEVEL 'VERBOSE' non valido. Ammessi: DEBUG, INFO, WARNING, ERROR, CRITICAL.`
+`Invalid LOG_LEVEL 'VERBOSE'. Allowed: DEBUG, INFO, WARNING, ERROR, CRITICAL.`
 
 Without `LOG_LEVEL` the level follows `APP_ENV`; if you set `LOG_LEVEL`, it always wins:
 
@@ -304,16 +304,14 @@ A wrong channel stops startup, before any file is opened, like a wrong `LOG_LEVE
 
 | In `.env` | Error |
 |---|---|
-| `LOG_CHANNELS=cosole` | `LOG_CHANNELS: canale 'cosole' non valido. Ammessi: console, file, daily, null.` |
-| `LOG_CHANNELS=console,daily:AVVISO` | `LOG_CHANNELS: livello 'AVVISO' non valido per daily. Ammessi: DEBUG, INFO, WARNING, ERROR, CRITICAL.` |
-| `LOG_CHANNELS=daily`, without `LOG_FILE` | `LOG_CHANNELS contiene daily: serve LOG_FILE, il file in cui scrivere (es. LOG_FILE=storage/logs/app.log).` |
-| `LOG_CHANNELS=console,console:ERROR` | `LOG_CHANNELS: il canale console compare due volte.` |
-| `LOG_CHANNELS=null,console` | `LOG_CHANNELS: null spegne il log, non va insieme ad altri canali.` |
-| `LOG_RETENTION_DAYS=0` | `LOG_RETENTION_DAYS deve essere almeno 1 (il file di oggi).` |
+| `LOG_CHANNELS=cosole` | `LOG_CHANNELS: invalid channel 'cosole'. Allowed: console, file, daily, null.` |
+| `LOG_CHANNELS=console,daily:NOTICE` | `LOG_CHANNELS: invalid level 'NOTICE' for daily. Allowed: DEBUG, INFO, WARNING, ERROR, CRITICAL.` |
+| `LOG_CHANNELS=daily`, without `LOG_FILE` | `LOG_CHANNELS contains daily: set LOG_FILE, the file to write to (e.g. LOG_FILE=storage/logs/app.log).` |
+| `LOG_CHANNELS=console,console:ERROR` | `LOG_CHANNELS: the channel console appears twice.` |
+| `LOG_CHANNELS=null,console` | `LOG_CHANNELS: null turns the log off, it can't go with other channels.` |
+| `LOG_RETENTION_DAYS=0` | `LOG_RETENTION_DAYS must be at least 1 (today's file).` |
 
-(The messages say: invalid channel, invalid level for `daily`, `daily` needs `LOG_FILE`, the
-channel appears twice, `null` turns the log off and doesn't go with other channels, at least 1
-day.) Case and spaces don't matter: `Console, daily:warning` is fine. An empty `LOG_` setting
+Case and spaces don't matter: `Console, daily:warning` is fine. An empty `LOG_` setting
 (`LOG_LEVEL=`, `LOG_FILE=`) counts as not written: it uses its default. Python's short names
 `WARN` and `FATAL` are fine too, and mean `WARNING` and `CRITICAL`.
 
@@ -678,10 +676,10 @@ A format that isn't `text`, `json` or a `logging` format with at least one `%(..
 stops startup. So a typo doesn't fill the log with lines that are all the same:
 
 ```text
-LOG_FORMAT 'jsn' non valido. Ammessi: text, json, oppure un formato di logging (es. %(levelname)s %(message)s).
+Invalid LOG_FORMAT 'jsn'. Allowed: text, json, or a logging format (e.g. %(levelname)s %(message)s).
 ```
 
-("Invalid; allowed: text, json, or a logging format".) `text` and `json` can also be written in
+`text` and `json` can also be written in
 capitals.
 
 ## Who else writes to the log
@@ -772,7 +770,7 @@ in the log:
 
 ```text
 $ python send.py
-2026-12-15 12:40:02,118 CRITICAL remige: Errore non gestito, il programma si ferma: smtp (smtp.example.com:587): timeout
+2026-12-15 12:40:02,118 CRITICAL remige: Unhandled error, the program stops: smtp (smtp.example.com:587): timeout
 Traceback (most recent call last):
   File "send.py", line 12, in <module>
     mailer.send(email)
@@ -780,9 +778,8 @@ Traceback (most recent call last):
 remige.modules.mail.errors.MailError: smtp (smtp.example.com:587): timeout
 ```
 
-("Unhandled error, the program stops".) `CRITICAL` because the program stops. A thread that
-dies because of an error is `ERROR` (`Errore non gestito nel thread "name": ...`, "unhandled
-error in the thread"): the rest of the program goes on.
+`CRITICAL` because the program stops. A thread that dies because of an error is `ERROR`
+(`Unhandled error in thread "name": ...`): the rest of the program goes on.
 
 It works with Python's hooks for unhandled errors, `sys.excepthook` and `threading.excepthook`,
 which Remige sets when the `Application` is created:

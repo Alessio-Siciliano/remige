@@ -60,7 +60,7 @@ app = Application(providers=ENABLED_PROVIDERS)
 
 ```text
 $ remige make:event SubscriptionConfirmed
-Creato: app/events/subscription_confirmed.py
+Created: app/events/subscription_confirmed.py
 ```
 
 Un evento è una piccola classe con i dati di quello che è successo. Riempi il suo campo:
@@ -90,11 +90,11 @@ Il nome è al passato, perché l'evento racconta una cosa già successa.
 
 ```text
 $ remige make:listener SendWelcomeEmail --event SubscriptionConfirmed
-Creato: app/listeners/send_welcome_email.py
-Collegalo nel `listen` di un provider: SubscriptionConfirmed: [SendWelcomeEmail]
+Created: app/listeners/send_welcome_email.py
+Next: add it to the `listen` dictionary of a provider: SubscriptionConfirmed: [SendWelcomeEmail]
 $ remige make:listener LogNewSubscriber --event SubscriptionConfirmed
-Creato: app/listeners/log_new_subscriber.py
-Collegalo nel `listen` di un provider: SubscriptionConfirmed: [LogNewSubscriber]
+Created: app/listeners/log_new_subscriber.py
+Next: add it to the `listen` dictionary of a provider: SubscriptionConfirmed: [LogNewSubscriber]
 ```
 
 Collegarli è il passo successivo. Un listener è una classe come un servizio: le dipendenze nel

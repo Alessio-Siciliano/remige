@@ -1,4 +1,4 @@
-"""La chiave dell'applicazione (``APP_KEY``) e le chiavi derivate per firmare e cifrare."""
+"""The application key (``APP_KEY``) and the keys derived from it for signing and encrypting."""
 
 from __future__ import annotations
 
@@ -10,13 +10,21 @@ from dataclasses import dataclass
 from ...config import Config
 from ...exceptions import ConfigError
 
-#: la lunghezza minima di ``APP_KEY``; ``remige key:generate`` ne crea una di 43 caratteri.
+#: the minimum length of ``APP_KEY``; ``remige key:generate`` creates one of 43 characters.
 MIN_KEY_LENGTH = 32
+
+# The HKDF labels of the keys derived for signing and for encrypting. They stay as they are
+# (they were Italian words): changing them would change the derived keys, so every signed token
+# and every encrypted value would stop being valid.
+#: the derivation label of :class:`~remige.modules.security.Signer`.
+SIGNING_PURPOSE = "remige:firma"
+#: the derivation label of :class:`~remige.modules.security.Encrypter`.
+ENCRYPTION_PURPOSE = "remige:cifratura"
 
 
 @dataclass(frozen=True)
 class Keys:
-    """La chiave attuale e quelle precedenti, ancora accettate in lettura (rotazione)."""
+    """The current key and the previous ones, still accepted for reading (rotation)."""
 
     current: str
     previous: tuple[str, ...] = ()
@@ -25,40 +33,40 @@ class Keys:
         for name, key in (("APP_KEY", self.current), *(("APP_PREVIOUS_KEYS", key) for key in self.previous)):
             if len(key) < MIN_KEY_LENGTH:
                 raise ConfigError(
-                    f"{name} è troppo corta: servono almeno {MIN_KEY_LENGTH} caratteri. "
-                    "Creane una con remige key:generate."
+                    f"{name} is too short: it needs at least {MIN_KEY_LENGTH} characters. "
+                    "Create one with remige key:generate."
                 )
 
     @property
     def all(self) -> tuple[str, ...]:
-        """Tutte le chiavi, la attuale per prima."""
+        """All the keys, the current one first."""
         return (self.current, *self.previous)
 
     def derive(self, purpose: str) -> list[bytes]:
-        """Una chiave di 32 byte per ogni chiave, distinta per ogni uso (``"firma"``, ``"cifratura"``)."""
+        """A 32-byte key for each key, different for each use (:data:`SIGNING_PURPOSE`, ...)."""
         return [hkdf(key.encode(), purpose.encode()) for key in self.all]
 
 
 def keys_from_config(config: Config) -> Keys:
-    """Le chiavi da ``APP_KEY`` e ``APP_PREVIOUS_KEYS`` (separate da virgole)."""
+    """The keys from ``APP_KEY`` and ``APP_PREVIOUS_KEYS`` (separated by commas)."""
     current = (config.get("APP_KEY") or "").strip()
     if not current and (config.get("APP_PREVIOUS_KEYS") or "").strip():
         raise ConfigError(
-            "C'è APP_PREVIOUS_KEYS ma manca APP_KEY: le chiavi vecchie servono solo a leggere, per "
-            "firmare e cifrare serve quella attuale. Rimettila in APP_KEY, o creane una con "
+            "APP_PREVIOUS_KEYS is set but APP_KEY is missing: the old keys are only for reading, "
+            "signing and encrypting need the current one. Put it back in APP_KEY, or create one with "
             "remige key:generate."
         )
     if not current:
         raise ConfigError(
-            "Manca APP_KEY, la chiave per firmare e cifrare: creala con remige key:generate "
-            "(o impostala nelle variabili d'ambiente)."
+            "APP_KEY is missing, the key for signing and encrypting: create it with remige key:generate "
+            "(or set it in the environment variables)."
         )
     previous = tuple(key.strip() for key in (config.get("APP_PREVIOUS_KEYS") or "").split(",") if key.strip())
     return Keys(current, previous)
 
 
 def hkdf(key: bytes, info: bytes, length: int = 32) -> bytes:
-    """HKDF con SHA-256 (RFC 5869): da una chiave, chiavi indipendenti per usi diversi."""
+    """HKDF with SHA-256 (RFC 5869): from one key, independent keys for different uses."""
     prk = hmac.new(b"\x00" * 32, key, hashlib.sha256).digest()
     output, block, counter = b"", b"", 1
     while len(output) < length:
@@ -69,10 +77,10 @@ def hkdf(key: bytes, info: bytes, length: int = 32) -> bytes:
 
 
 def b64(data: bytes) -> str:
-    """Base64 per URL, senza ``=`` finali: sicuro in un link, in un cookie, in una colonna."""
+    """URL-safe base64, without trailing ``=``: safe in a link, in a cookie, in a column."""
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 
 
 def unb64(text: str) -> bytes:
-    """L'inverso di :func:`b64`. Solleva ``ValueError`` (o ``binascii.Error``) se non è valido."""
+    """The inverse of :func:`b64`. Raises ``ValueError`` (or ``binascii.Error``) if it's not valid."""
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))

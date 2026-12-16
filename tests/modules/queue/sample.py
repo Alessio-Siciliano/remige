@@ -121,80 +121,80 @@ class WithDefault(Job):
         LOG.append(f"times {times}")
 
 
-# -- eventi e listener -----------------------------------------------------------------------
+# -- events and listeners -------------------------------------------------------------------
 
 
-class EventoUtente:
-    """La base degli eventi degli utenti: un listener su questa li riceve tutti."""
+class UserEvent:
+    """The base of the user events: a listener on it receives them all."""
 
 
 @dataclass(frozen=True)
-class UtenteRegistrato(EventoUtente):
-    utente_id: int
+class UserRegistered(UserEvent):
+    user_id: int
     email: str
 
 
 @dataclass(frozen=True)
-class UtenteEliminato(EventoUtente):
-    utente_id: int
+class UserDeleted(UserEvent):
+    user_id: int
 
 
-class ScriviStatistica:
+class RecordStat:
     def __init__(self, db: Connection) -> None:
         self.db = db
 
-    def handle(self, evento: UtenteRegistrato) -> None:
-        self.db.execute("INSERT INTO stats (nome) VALUES (?)", (f"registrato {evento.utente_id}",))
-        LOG.append(f"statistica {evento.utente_id}")
+    def handle(self, event: UserRegistered) -> None:
+        self.db.execute("INSERT INTO stats (name) VALUES (?)", (f"registered {event.user_id}",))
+        LOG.append(f"stat {event.user_id}")
 
 
-class MandaMail:
+class SendEmail:
     after_commit = True
 
-    def handle(self, evento: UtenteRegistrato) -> None:
-        LOG.append(f"mail a {evento.email}")
+    def handle(self, event: UserRegistered) -> None:
+        LOG.append(f"mail to {event.email}")
 
 
-class MandaMailAsync:
+class SendEmailAsync:
     after_commit = True
 
-    async def handle(self, evento: UtenteRegistrato) -> None:
-        LOG.append(f"mail async a {evento.email}")
+    async def handle(self, event: UserRegistered) -> None:
+        LOG.append(f"mail async to {event.email}")
 
 
 class Audit:
-    def handle(self, evento: EventoUtente) -> None:
-        LOG.append(f"audit {type(evento).__name__}")
+    def handle(self, event: UserEvent) -> None:
+        LOG.append(f"audit {type(event).__name__}")
 
 
-class InCoda:
+class Queued:
     queued = True
     tries = 2
     backoff = 7
     queue = "mail"
 
-    def handle(self, evento: UtenteRegistrato) -> None:
-        LOG.append(f"in coda {evento.email}")
+    def handle(self, event: UserRegistered) -> None:
+        LOG.append(f"queued {event.email}")
 
-    def failed(self, evento: UtenteRegistrato, error: BaseException) -> None:
-        LOG.append(f"in coda fallito {evento.email}: {error}")
+    def failed(self, event: UserRegistered, error: BaseException) -> None:
+        LOG.append(f"queued failed {event.email}: {error}")
 
 
-class InCodaAsync:
+class QueuedAsync:
     queued = True
 
-    async def handle(self, evento: UtenteRegistrato) -> None:
-        raise RuntimeError("listener async rotto")
+    async def handle(self, event: UserRegistered) -> None:
+        raise RuntimeError("async listener broken")
 
-    async def failed(self, evento: UtenteRegistrato, error: BaseException) -> None:
-        LOG.append(f"in coda async fallito: {error}")
+    async def failed(self, event: UserRegistered, error: BaseException) -> None:
+        LOG.append(f"queued async failed: {error}")
 
 
-class InCodaSemplice:
+class QueuedPlain:
     queued = True
 
-    def handle(self, evento: UtenteRegistrato) -> None:
-        raise RuntimeError("senza failed")
+    def handle(self, event: UserRegistered) -> None:
+        raise RuntimeError("no failed method")
 
 
 @dataclass

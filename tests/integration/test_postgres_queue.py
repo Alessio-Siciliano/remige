@@ -14,7 +14,7 @@ from remige.modules.database import Connection
 from remige.modules.events import Events
 from remige.modules.queue import DatabaseQueue, Queue, Worker, WorkerOptions
 
-from ..modules.queue.sample import LOG, BrokenFailed, Greet, InCoda, UtenteRegistrato
+from ..modules.queue.sample import LOG, BrokenFailed, Greet, Queued, UserRegistered
 
 
 @pytest.fixture
@@ -49,12 +49,12 @@ def test_worker_and_failed_jobs(app: Application) -> None:
     queue.push(Greet("Ada"))
     queue.push(BrokenFailed())
     events = app.resolve(Events)
-    events.listen(UtenteRegistrato, InCoda)
-    events.dispatch(UtenteRegistrato(1, "ada@example.com"))
+    events.listen(UserRegistered, Queued)
+    events.dispatch(UserRegistered(1, "ada@example.com"))
 
     worker = Worker(app, queue)
     assert worker.run(WorkerOptions(queues=["mail", "default"], stop_when_empty=True)) == 3
-    assert LOG == ["in coda ada@example.com", "hello Ada"]
+    assert LOG == ["queued ada@example.com", "hello Ada"]
     with app.scope():
         db = app.resolve(Connection)
         failed = queue.failed(db)
