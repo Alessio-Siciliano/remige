@@ -372,7 +372,7 @@ def test_outside_a_project_the_help_shows_only_new(
 ) -> None:
     assert main(arguments) == 0
     output = capsys.readouterr().out
-    assert "new    Crea un progetto nuovo" in output
+    assert "new    Create a new project" in output
     assert "migrate" not in output
 
 

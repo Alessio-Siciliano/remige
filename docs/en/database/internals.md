@@ -414,7 +414,7 @@ code: it takes a template, `migration.create.stub`, and replaces its placeholder
 The template (`migrations/stubs/migration.create.stub`):
 
 ```jinja
-"""Migrazione: {{ name }}."""
+"""Migration: {{ name }}."""
 
 from remige.modules.database import Connection, Migration
 
@@ -433,7 +433,7 @@ class {{ class }}(Migration):
 The created file, `database/migrations/2026_12_10_153000_create_flights_table.py`:
 
 ```python
-"""Migrazione: create_flights_table."""
+"""Migration: create_flights_table."""
 
 from remige.modules.database import Connection, Migration
 
@@ -490,7 +490,7 @@ my_project/
 ```
 
 ```jinja
-"""Migrazione: {{ name }}."""
+"""Migration: {{ name }}."""
 
 from remige.modules.database import Connection, Migration
 

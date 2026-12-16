@@ -88,7 +88,7 @@ The API receives the address and calls the service. Add the highlighted lines to
 
 <!-- test: file main.py -->
 ```python title="main.py" hl_lines="6 8 16 21-25 33-39"
-"""L'avvio web, con FastAPI: uvicorn main:api --reload"""
+"""The web entry point, with FastAPI: uvicorn main:api --reload"""
 
 from typing import Annotated
 
@@ -100,12 +100,12 @@ from bootstrap.app import app
 from remige import Application, Config, resolve
 from remige.asgi import RemigeMiddleware
 
-# Il ponte tra FastAPI e Remige: "per questo parametro, chiedi Config al container".
-# Allo stesso modo si chiedono i servizi dell'applicazione.
-Impostazioni = Annotated[Config, Depends(lambda: resolve(Config))]
+# The bridge between FastAPI and Remige: "for this parameter, ask the container for Config".
+# You ask for the application's services the same way.
+Settings = Annotated[Config, Depends(lambda: resolve(Config))]
 SubscriptionsService = Annotated[Subscriptions, Depends(lambda: resolve(Subscriptions))]
 
-router = APIRouter()  # gli endpoint dell'API
+router = APIRouter()  # the API endpoints
 
 
 class SubscribeRequest(BaseModel):
@@ -116,8 +116,8 @@ class SubscribeRequest(BaseModel):
 
 
 @router.get("/")
-def index(config: Impostazioni) -> dict[str, str]:
-    return {"app": config.get_str("APP_NAME", "Newsletter"), "stato": "ok"}
+def index(config: Settings) -> dict[str, str]:
+    return {"app": config.get_str("APP_NAME", "Newsletter"), "status": "ok"}
 
 
 @router.post("/subscribers", status_code=202)
@@ -130,7 +130,7 @@ def subscribe(request: SubscribeRequest, subscriptions: SubscriptionsService) ->
 
 
 def create_api(application: Application) -> FastAPI:
-    """L'API, con uno scope Remige per richiesta: i test la creano con la loro applicazione."""
+    """The API, with a Remige scope per request: the tests create it with their own application."""
     api = FastAPI(title="Newsletter")
     api.add_middleware(RemigeMiddleware, application=application)
     api.include_router(router)
@@ -140,7 +140,7 @@ def create_api(application: Application) -> FastAPI:
 api = create_api(app)
 ```
 
-- `SubscriptionsService` is the bridge, like `Impostazioni` above it: "for this parameter, ask
+- `SubscriptionsService` is the bridge, like `Settings` above it: "for this parameter, ask
   Remige for `Subscriptions`". It's built in the request's scope, with the request's
   connection.
 - `SubscribeRequest` describes the body of the request: FastAPI reads it from the JSON and

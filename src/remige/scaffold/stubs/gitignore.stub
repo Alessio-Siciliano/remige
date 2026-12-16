@@ -1,4 +1,4 @@
-# le impostazioni di questa macchina, password comprese
+# the settings of this machine, passwords included
 .env
 
 # Python
@@ -11,7 +11,7 @@ __pycache__/
 .ruff_cache/
 .coverage
 
-# i dati dell'applicazione
+# the application data
 *.sqlite3
 *.sqlite3-wal
 *.sqlite3-shm

@@ -263,18 +263,18 @@ migrate-1  | 2026-12-14 13:59:12,804 ERROR    remige: Command migrate failed: La
 ```text
 $ curl -X POST http://localhost:8000/subscribers \
     -H 'content-type: application/json' -d '{"email": "ada@example.com"}'
-{"message":"Controlla la tua casella per confermare l'iscrizione."}
+{"message":"Check your inbox to confirm the subscription."}
 $ docker compose logs worker
 worker-1  | 2026-12-14 13:59:20,114 INFO     remige.health: Controlli di salute su :8081 (/livez, /readyz, /healthz).
 worker-1  | 2026-12-14 13:59:20,115 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.
 worker-1  | 2026-12-14 13:59:27,340 INFO     Newsletter: Email (non inviata, MAIL_DRIVER=log)
 worker-1  |   Da:         Newsletter <newsletter@example.com>
 worker-1  |   A:          ada@example.com
-worker-1  |   Oggetto:    Conferma l'iscrizione
+worker-1  |   Oggetto:    Confirm your subscription
 ...
 worker-1  | http://localhost:8000/subscribers/confirm?token=eyJpZCI6MX0.1797861565.JnRkX1hK94DsEge58gw2UDV5Iup-c40m_nJ5pEdh_l8
 ...
-worker-1  | 2026-12-14 13:59:27,349 INFO     remige.queue: Job SendMail "Conferma l'iscrizione": fatto in 9 ms
+worker-1  | 2026-12-14 13:59:27,349 INFO     remige.queue: Job SendMail "Confirm your subscription": fatto in 9 ms
 ```
 
 L'API ha risposto, il worker ha spedito l'email: due container, un database. Apri il link e
@@ -303,9 +303,9 @@ con Ada, Bob e una riga senza indirizzo:
 ```text
 $ docker compose cp old-newsletter.csv web:/app/storage/old-newsletter.csv
 $ docker compose exec web remige subscribers:import old-newsletter.csv
-Importati: 1
-Già iscritti: 1
-Riga 4, non è un'email: 'not-an-email'
+Imported: 1
+Already subscribed: 1
+Line 4, not an email: 'not-an-email'
 ```
 
 Ada si era già iscritta dall'API: nuovo c'è solo Bob. La cartella `storage` sta su un volume

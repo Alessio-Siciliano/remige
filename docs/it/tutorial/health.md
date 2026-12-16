@@ -21,7 +21,7 @@ log lascia una traccia per chi viene dopo:
 
 <!-- test: file app/services/subscriber_import.py -->
 ```python title="app/services/subscriber_import.py" hl_lines="5 25 29 48-52"
-"""Iscritti da un file CSV: la lista di una newsletter che esisteva già."""
+"""Subscribers from a CSV file: the list of a newsletter that already existed."""
 
 import csv
 import io
@@ -52,11 +52,11 @@ class SubscriberImport:
         self.log = log
 
     def run(self, path: str) -> ImportResult:
-        """Importa il file `path`, nello storage, e dice com'è andata."""
+        """Imports the file at `path`, in the storage, and says how it went."""
         result = ImportResult()
         rows = csv.DictReader(io.StringIO(self.storage.get_text(path)))
         if "email" not in (rows.fieldnames or []):
-            raise ValueError("il file deve avere una colonna 'email'")
+            raise ValueError("the file needs an 'email' column")
         subscribers: dict[str, str | None] = {}  # email → nome, una volta per indirizzo
         for line, row in enumerate(rows, start=2):  # la riga 1 è l'intestazione
             email = normalize(row["email"] or "")
@@ -69,15 +69,15 @@ class SubscriberImport:
         if result.imported:
             self.count.forget()
         self.log.info(  # (1)!
-            "Import di %s: %d nuovi, %d già iscritti", path, result.imported, result.already_subscribed
+            "Import of %s: %d new, %d already subscribed", path, result.imported, result.already_subscribed
         )
         if result.invalid:
-            self.log.warning("Import di %s: righe senza un indirizzo valido: %d", path, len(result.invalid))
+            self.log.warning("Import of %s: lines without a valid address: %d", path, len(result.invalid))
         return result
 
     @transactional(Connection)
     def save(self, subscribers: dict[str, str | None]) -> int:
-        """Salva gli indirizzi che non ci sono ancora, già confermati; restituisce quanti."""
+        """Saves the addresses that aren't there yet, already confirmed; returns how many."""
         existing = set(self.db.table("subscribers").where_in("email", list(subscribers)).pluck("email"))
         now = datetime.now(UTC)
         new = [
@@ -96,11 +96,11 @@ class SubscriberImport:
 
 ```text
 $ remige subscribers:import imports/old-newsletter.csv
-2026-12-14 14:47:57,938 INFO     Newsletter: Import di imports/old-newsletter.csv: 2 nuovi, 0 già iscritti
-2026-12-14 14:47:57,938 WARNING  Newsletter: Import di imports/old-newsletter.csv: righe senza un indirizzo valido: 1
-Importati: 2
-Già iscritti: 0
-Riga 4, non è un'email: 'not-an-email'
+2026-12-14 14:47:57,938 INFO     Newsletter: Import of imports/old-newsletter.csv: 2 new, 0 already subscribed
+2026-12-14 14:47:57,938 WARNING  Newsletter: Import of imports/old-newsletter.csv: lines without a valid address: 1
+Imported: 2
+Already subscribed: 0
+Line 4, not an email: 'not-an-email'
 ```
 
 Quanto finisce nel log lo decide `LOG_LEVEL`, in `.env`. Senza, il livello segue `APP_ENV`:
@@ -116,7 +116,7 @@ Un modulo in più in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
 ```python title="bootstrap/app.py" hl_lines="9 31"
-"""Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
+"""The application is created here: the remige command, the web server and the workers use this `app`."""
 
 from providers.app_provider import AppProvider
 from remige import (
@@ -207,7 +207,7 @@ database. Perché la coda e lo scheduler non tolgono mai l'API dal traffico è s
 
 <!-- test: file main.py -->
 ```python title="main.py" hl_lines="13 64"
-"""L'avvio web, con FastAPI: uvicorn main:api --reload"""
+"""The web entry point, with FastAPI: uvicorn main:api --reload"""
 
 from typing import Annotated
 
@@ -223,7 +223,7 @@ from remige.asgi import RemigeMiddleware, health_app
 
 # Il ponte tra FastAPI e Remige: "per questo parametro, chiedi Config al container".
 # Allo stesso modo si chiedono i servizi dell'applicazione.
-Impostazioni = Annotated[Config, Depends(lambda: resolve(Config))]
+Settings = Annotated[Config, Depends(lambda: resolve(Config))]
 SubscriptionsService = Annotated[Subscriptions, Depends(lambda: resolve(Subscriptions))]
 ConfirmationsService = Annotated[Confirmations, Depends(lambda: resolve(Confirmations))]
 SubscriberCountService = Annotated[SubscriberCount, Depends(lambda: resolve(SubscriberCount))]
@@ -232,15 +232,15 @@ router = APIRouter()  # gli endpoint dell'API
 
 
 class SubscribeRequest(BaseModel):
-    """Quello che l'API riceve per iscrivere."""
+    """What the API receives to subscribe."""
 
     email: str
     name: str | None = None
 
 
 @router.get("/")
-def index(config: Impostazioni) -> dict[str, str]:
-    return {"app": config.get_str("APP_NAME", "Newsletter"), "stato": "ok"}
+def index(config: Settings) -> dict[str, str]:
+    return {"app": config.get_str("APP_NAME", "Newsletter"), "status": "ok"}
 
 
 @router.post("/subscribers", status_code=202)
@@ -249,7 +249,7 @@ def subscribe(request: SubscribeRequest, subscriptions: SubscriptionsService) ->
         subscriptions.subscribe(request.email, request.name)
     except AlreadySubscribed:
         pass  # la stessa risposta: chi è nella lista resta privato
-    return {"message": "Controlla la tua casella per confermare l'iscrizione."}
+    return {"message": "Check your inbox to confirm the subscription."}
 
 
 @router.get("/subscribers/confirm")
@@ -257,8 +257,8 @@ def confirm(token: str, confirmations: ConfirmationsService) -> dict[str, str]:
     try:
         confirmations.confirm(token)
     except InvalidLink:
-        raise HTTPException(400, "Il link non è valido, o è scaduto.") from None
-    return {"message": "Iscrizione confermata: benvenuto!"}
+        raise HTTPException(400, "The link isn't valid, or it has expired.") from None
+    return {"message": "Subscription confirmed: welcome!"}
 
 
 @router.get("/subscribers/count")
@@ -267,7 +267,7 @@ def count(subscriber_count: SubscriberCountService) -> dict[str, int]:
 
 
 def create_api(application: Application) -> FastAPI:
-    """L'API, con uno scope Remige per richiesta: i test la creano con la loro applicazione."""
+    """The API, with a Remige scope per request: the tests create it with their own application."""
     api = FastAPI(title="Newsletter")
     api.add_middleware(RemigeMiddleware, application=application)
     api.mount("/health", health_app(application))  # (1)!
@@ -365,9 +365,9 @@ def test_the_valid_addresses_are_imported(
     assert app.console.run(["subscribers:import", "imports/old.csv"]) == 0  # (2)!
 
     assert capsys.readouterr().out.splitlines() == [
-        "Importati: 2",
-        "Già iscritti: 0",
-        "Riga 4, non è un'email: 'not-an-email'",
+        "Imported: 2",
+        "Already subscribed: 0",
+        "Line 4, not an email: 'not-an-email'",
     ]
     assert subscribers(client) == 2  # già confermati
 
@@ -381,13 +381,13 @@ def test_whoever_is_already_there_stays_as_they_are(
 
     app.console.run(["subscribers:import", "imports/old.csv"])
 
-    assert capsys.readouterr().out.splitlines() == ["Importati: 1", "Già iscritti: 1"]
+    assert capsys.readouterr().out.splitlines() == ["Imported: 1", "Already subscribed: 1"]
     assert subscribers(client) == 1  # Bob; Ada deve ancora confermare
 
 
 def test_a_missing_file_imports_nothing(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
     assert app.console.run(["subscribers:import", "imports/old.csv"]) == 1
-    assert capsys.readouterr().out == "Niente importato: 'imports/old.csv' non è nello storage.\n"
+    assert capsys.readouterr().out == "Nothing imported: 'imports/old.csv' isn't in the storage.\n"
 
 
 def test_the_import_leaves_a_line_in_the_log(
@@ -399,8 +399,8 @@ def test_the_import_leaves_a_line_in_the_log(
         app.console.run(["subscribers:import", "imports/old.csv"])
 
     assert caplog.messages == [
-        "Import di imports/old.csv: 1 nuovi, 0 già iscritti",
-        "Import di imports/old.csv: righe senza un indirizzo valido: 1",
+        "Import of imports/old.csv: 1 new, 0 already subscribed",
+        "Import of imports/old.csv: lines without a valid address: 1",
     ]
 ```
 

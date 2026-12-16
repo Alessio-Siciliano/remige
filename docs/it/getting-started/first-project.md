@@ -18,55 +18,55 @@ import sqlite3
 from remige import Application, ServiceProvider, transactional
 
 
-class Impostazioni:
-    """La configurazione: nessuna dipendenza, il container la crea con Impostazioni()."""
+class Settings:
+    """The configuration: no dependencies, the container creates it with Settings()."""
 
     def __init__(self) -> None:
-        self.nome_app = "Esempio Remige"
+        self.app_name = "Remige Example"
 
 
-class UtenteRepository:
-    """Parla con il database: solo SQL, nessuna logica."""
+class UserRepository:
+    """Talks to the database: just SQL, no logic."""
 
     def __init__(self, db: sqlite3.Connection) -> None:  # (1)!
         self.db = db
 
-    def crea_tabella(self) -> None:
+    def create_table(self) -> None:
         self.db.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT)")
 
-    def inserisci(self, nome: str) -> None:
-        self.db.execute("INSERT INTO users (name) VALUES (?)", (nome,))
+    def insert(self, name: str) -> None:
+        self.db.execute("INSERT INTO users (name) VALUES (?)", (name,))
 
-    def conta(self) -> int:
+    def count(self) -> int:
         return int(self.db.execute("SELECT count(*) FROM users").fetchone()[0])
 
 
-class UtenteService:
-    """La logica: usa il repository e la configurazione."""
+class UserService:
+    """The logic: uses the repository and the configuration."""
 
-    def __init__(self, utenti: UtenteRepository, impostazioni: Impostazioni) -> None:
-        self.utenti = utenti
-        self.impostazioni = impostazioni
+    def __init__(self, users: UserRepository, settings: Settings) -> None:
+        self.users = users
+        self.settings = settings
 
     @transactional(sqlite3.Connection)  # (2)!
-    def registra(self, nome: str) -> None:
-        self.utenti.crea_tabella()
-        self.utenti.inserisci(nome)
-        totale = self.utenti.conta()
-        print(f"[{self.impostazioni.nome_app}] '{nome}' registrato (utenti: {totale})")
+    def register(self, name: str) -> None:
+        self.users.create_table()
+        self.users.insert(name)
+        total = self.users.count()
+        print(f"[{self.settings.app_name}] '{name}' registered (users: {total})")
 
 
 class AppProvider(ServiceProvider):
     def register(self) -> None:
         self.app.scoped(sqlite3.Connection, lambda: sqlite3.connect(":memory:"))  # (3)!
-        self.app.singleton(Impostazioni)  # (4)!
+        self.app.singleton(Settings)  # (4)!
 
 
 app = Application(providers=[AppProvider])
 
-for nome in ("Alice", "Bob"):
+for name in ("Alice", "Bob"):
     with app.scope():  # (5)!
-        app.resolve(UtenteService).registra(nome)  # (6)!
+        app.resolve(UserService).register(name)  # (6)!
 
 app.shutdown()
 ```
@@ -79,12 +79,12 @@ app.shutdown()
     *factory* (la `lambda`) perché una connessione non si crea con `sqlite3.Connection()`.
 4.  **`singleton`**: una sola istanza per tutta l'applicazione.
 5.  Ogni `with app.scope()` è una "richiesta": dentro, tutti ricevono la stessa connessione.
-6.  `UtenteService` e `UtenteRepository` **non sono registrati**: sono classi concrete, e il
+6.  `UserService` e `UserRepository` **non sono registrati**: sono classi concrete, e il
     container le costruisce da solo.
 
 ```text
-[Esempio Remige] 'Alice' registrato (utenti: 1)
-[Esempio Remige] 'Bob' registrato (utenti: 1)
+[Remige Example] 'Alice' registered (users: 1)
+[Remige Example] 'Bob' registered (users: 1)
 ```
 
 Il conteggio è `1` entrambe le volte: ogni scope ha la **sua** connessione, a un database in
@@ -100,13 +100,13 @@ connessione. In Remige **nessun modulo è acceso da solo**: il database lo attiv
 ### 1. Il progetto, con `remige new`
 
 ```text
-$ remige new negozio
-Creato il progetto in negozio/: 13 file.
+$ remige new shop
+Created the project in shop/: 13 files.
 
-Ora:
-  cd negozio
+Next:
+  cd shop
   python -m venv .venv
-  source .venv/bin/activate        # su Windows: .venv\Scripts\activate
+  source .venv/bin/activate        # on Windows: .venv\Scripts\activate
   pip install -e ".[dev]"
   pytest
 ```
@@ -115,7 +115,7 @@ Esegui i passi che stampa: alla fine `pytest` passa già, con un primo test. Que
 cartella, con i due file che aggiungi in questa pagina:
 
 ```text
-negozio/
+shop/
 ├── app/
 │   ├── __init__.py
 │   ├── commands.py          # (lo aggiungi tu) i comandi remige del progetto
@@ -144,7 +144,7 @@ Il progetto appena creato non ha moduli attivi: la lista `ENABLED_PROVIDERS` in
 aggiungi `DatabaseProvider` alla lista, **prima** di `AppProvider`:
 
 ```python title="bootstrap/app.py"
-"""Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
+"""The application is created here: the remige command, the web server and the workers use this `app`."""
 
 from providers.app_provider import AppProvider
 from remige import Application, DatabaseProvider
@@ -161,7 +161,7 @@ e nel file `.env`, che `remige new` ha già scritto, indica quale database usare
 SQLite nella cartella del progetto.
 
 ```ini title=".env"
-APP_NAME=Negozio
+APP_NAME=Shop
 APP_ENV=local
 APP_KEY=...
 DATABASE_URL=sqlite:///database.sqlite3
@@ -172,7 +172,7 @@ e i servizi possono chiedere `Connection`. Se avessi dimenticato `DatabaseProvid
 servizio che chiede la connessione si fermerebbe con un messaggio che dice cosa fare:
 
 ```text
-'Connection' is required by 'Catalogo', but the database module is not active.
+'Connection' is required by 'Catalog', but the database module is not active.
 To turn it on, add DatabaseProvider to the application's providers, in bootstrap/app.py:
 
     from remige import DatabaseProvider
@@ -185,7 +185,7 @@ To turn it on, add DatabaseProvider to the application's providers, in bootstrap
 Guide: https://alessio-siciliano.github.io/remige/database/getting-started/
 ```
 
-Con `remige new negozio --sqlite` (o `--postgres`) il database è già attivo, con SQLite (o
+Con `remige new shop --sqlite` (o `--postgres`) il database è già attivo, con SQLite (o
 PostgreSQL). Come si attivano
 gli altri moduli (mail, cache, coda...) è in [Moduli inclusi](../digging-deeper/modules.md#attivare-i-moduli);
 tutte le impostazioni sono in [Configurazione](configuration.md).
@@ -193,32 +193,32 @@ tutte le impostazioni sono in [Configurazione](configuration.md).
 ### 3. La tabella, con una migrazione
 
 ```text
-$ remige make:migration create_prodotti_table
-Creata: database/migrations/2026_12_11_090000_create_prodotti_table.py
+$ remige make:migration create_products_table
+Creata: database/migrations/2026_12_11_090000_create_products_table.py
 ```
 
 Il file è già pronto per creare la tabella: aggiungi le colonne.
 
-```python title="database/migrations/2026_12_11_090000_create_prodotti_table.py"
+```python title="database/migrations/2026_12_11_090000_create_products_table.py"
 from remige.modules.database import Connection, Migration
 
 
-class CreateProdottiTable(Migration):
+class CreateProductsTable(Migration):
     def up(self, db: Connection) -> None:
-        with self.schema.create("prodotti") as table:
+        with self.schema.create("products") as table:
             table.id()
-            table.string("nome")
-            table.integer("prezzo")  # in centesimi
+            table.string("name")
+            table.integer("price")  # in centesimi
             table.timestamps()
 
     def down(self, db: Connection) -> None:
-        with self.schema.table("prodotti") as table:
+        with self.schema.table("products") as table:
             table.drop_if_exists()
 ```
 
 ```text
 $ remige migrate
-Eseguita: 2026_12_11_090000_create_prodotti_table
+Eseguita: 2026_12_11_090000_create_products_table
 ```
 
 Le migrazioni sono spiegate in [Migrazioni](../database/migrations.md), le colonne in
@@ -233,16 +233,16 @@ from remige import transactional
 from remige.modules.database import Connection
 
 
-class Catalogo:
+class Catalog:
     def __init__(self, db: Connection) -> None:
         self.db = db
 
     @transactional(Connection)
-    def aggiungi(self, nome: str, prezzo: int) -> None:
-        self.db.insert("prodotti", {"nome": nome, "prezzo": prezzo})
+    def add(self, name: str, price: int) -> None:
+        self.db.insert("products", {"name": name, "price": price})
 
-    def tutti(self) -> list[dict[str, Any]]:
-        return self.db.fetch_all("SELECT nome, prezzo FROM prodotti ORDER BY nome")
+    def all(self) -> list[dict[str, Any]]:
+        return self.db.fetch_all("SELECT name, price FROM products ORDER BY name")
 ```
 
 `Connection` viene dal modulo database incluso: è la connessione della richiesta, aperta da
@@ -254,26 +254,26 @@ class Catalogo:
 ```python title="app/commands.py"
 import argparse
 
-from app.services import Catalogo
+from app.services import Catalog
 from remige import Command
 
 
-class AggiungiProdottoCommand(Command):
-    name = "catalogo:aggiungi"
-    help = "Aggiunge un prodotto al catalogo"
+class AddProductCommand(Command):
+    name = "catalog:add"
+    help = "Adds a product to the catalog"
 
-    def __init__(self, catalogo: Catalogo) -> None:
-        self.catalogo = catalogo
+    def __init__(self, catalog: Catalog) -> None:
+        self.catalog = catalog
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("nome")
-        parser.add_argument("--prezzo", type=int, required=True, help="in centesimi")
+        parser.add_argument("name")
+        parser.add_argument("--price", type=int, required=True, help="in cents")
 
     def handle(self, args: argparse.Namespace) -> int:
-        self.catalogo.aggiungi(args.nome, args.prezzo)
-        for prodotto in self.catalogo.tutti():
-            print(f"{prodotto['nome']}: {prodotto['prezzo'] / 100:.2f} €")
+        self.catalog.add(args.name, args.price)
+        for product in self.catalog.all():
+            print(f"{product['name']}: {product['price'] / 100:.2f} €")
         return 0
 ```
 
@@ -282,31 +282,31 @@ class AggiungiProdottoCommand(Command):
 Nel provider creato da `remige new` aggiungi il comando, in `boot()` (`register()` resta com'è):
 
 ```python title="providers/app_provider.py"
-from app.commands import AggiungiProdottoCommand
+from app.commands import AddProductCommand
 from remige import ServiceProvider
 
 
 class AppProvider(ServiceProvider):
     def boot(self) -> None:
-        self.app.console.add(AggiungiProdottoCommand)
+        self.app.console.add(AddProductCommand)
 ```
 
 `bootstrap/app.py` non va toccato di nuovo: `AppProvider` è già nella lista, dopo
-`DatabaseProvider` (passo 2). `Catalogo` non va registrato: è una classe concreta, e il
+`DatabaseProvider` (passo 2). `Catalog` non va registrato: è una classe concreta, e il
 container la costruisce da solo passandole la `Connection` del modulo database.
 
 ### 7. Provalo
 
 ```text
-$ remige catalogo:aggiungi Matita --prezzo 120
-Matita: 1.20 €
-$ remige catalogo:aggiungi Gomma --prezzo 80
-Gomma: 0.80 €
-Matita: 1.20 €
+$ remige catalog:add Pencil --price 120
+Pencil: 1.20 €
+$ remige catalog:add Eraser --price 80
+Eraser: 0.80 €
+Pencil: 1.20 €
 $ remige --help
 ...
- catalogo
-  catalogo:aggiungi    Aggiunge un prodotto al catalogo
+ catalog
+  catalog:add          Adds a product to the catalog
 ...
 ```
 
@@ -315,6 +315,6 @@ connessione) e lo chiude alla fine. Tutto sulla console in [Console](../basics/c
 
 ## E adesso?
 
-- Un'API web con lo stesso `Catalogo`: [Integrazione web](../basics/web.md).
+- Un'API web con lo stesso `Catalog`: [Integrazione web](../basics/web.md).
 - Dati di prova con un seeder: [Seeder](../database/seeding.md).
-- I test del `Catalogo` senza database vero: [Testare un'applicazione](../testing/index.md).
+- I test del `Catalog` senza database vero: [Testare un'applicazione](../testing/index.md).

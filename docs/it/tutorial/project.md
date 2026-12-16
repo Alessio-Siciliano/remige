@@ -76,7 +76,7 @@ Ora avvia l'API:
 uvicorn main:api --reload
 ```
 
-e apri <http://127.0.0.1:8000/>: risponde con il nome dell'applicazione e `"stato": "ok"`.
+e apri <http://127.0.0.1:8000/>: risponde con il nome dell'applicazione e `"status": "ok"`.
 Su <http://127.0.0.1:8000/docs> FastAPI mostra l'API, che per ora ha solo quella pagina.
 
 ## Cosa hai

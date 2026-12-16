@@ -99,7 +99,7 @@ impostazioni, le dipendenze e un primo test che passa.
     ```
 
     Da quel momento `remige new` funziona in qualsiasi cartella. Con uv puoi anche non
-    installare niente e lanciarlo al volo: `uvx remige new negozio`.
+    installare niente e lanciarlo al volo: `uvx remige new shop`.
 
     **Perché non basta `pip install remige`?** Sui sistemi Linux recenti (Ubuntu, Debian,
     Fedora, ...) `pip install` fuori da un ambiente virtuale si ferma con l'errore
@@ -111,13 +111,13 @@ impostazioni, le dipendenze e un primo test che passa.
     migrate` e gli altri comandi usano quella copia, con la versione scritta in
     `pyproject.toml`. Così ogni progetto ha la sua versione di Remige.
 ```text
-$ remige new negozio
-Creato il progetto in negozio/: 13 file.
+$ remige new shop
+Created the project in shop/: 13 files.
 
-Ora:
-  cd negozio
+Next:
+  cd shop
   python -m venv .venv
-  source .venv/bin/activate        # su Windows: .venv\Scripts\activate
+  source .venv/bin/activate        # on Windows: .venv\Scripts\activate
   pip install -e ".[dev]"
   pytest
 ```
@@ -140,21 +140,21 @@ passo 2 del [Primo progetto](first-project.md#2-attivare-il-database), o diretta
 
 | Comando | Cosa crea |
 |---|---|
-| `remige new negozio` | la cartella `negozio/`, senza moduli attivi |
+| `remige new shop` | la cartella `shop/`, senza moduli attivi |
 | `remige new .` | il progetto nella cartella in cui sei, se è vuota (una cartella con solo `.git` va bene) |
-| `remige new progetti/negozio` | la cartella `negozio/` dentro `progetti/` |
-| `remige new negozio --sqlite` | in più il modulo database attivo (`DatabaseProvider` in `ENABLED_PROVIDERS`), con SQLite: `.env` punta a `database.sqlite3`, un file nella cartella del progetto (fuori da git), quindi non c'è un server da installare; un test che lancia le migrazioni, e `remige migrate` tra i passi stampati |
-| `remige new negozio --postgres` | in più il modulo database attivo (`DatabaseProvider` in `ENABLED_PROVIDERS`), `.env` già con PostgreSQL, la dipendenza `remige[postgres]` e un test che lancia le migrazioni; tra i passi stampati c'è anche `remige migrate` |
-| `remige new negozio --fastapi` | in più `main.py`, un'API web con FastAPI e `RemigeMiddleware`, e il suo test |
+| `remige new projects/shop` | la cartella `shop/` dentro `projects/` |
+| `remige new shop --sqlite` | in più il modulo database attivo (`DatabaseProvider` in `ENABLED_PROVIDERS`), con SQLite: `.env` punta a `database.sqlite3`, un file nella cartella del progetto (fuori da git), quindi non c'è un server da installare; un test che lancia le migrazioni, e `remige migrate` tra i passi stampati |
+| `remige new shop --postgres` | in più il modulo database attivo (`DatabaseProvider` in `ENABLED_PROVIDERS`), `.env` già con PostgreSQL, la dipendenza `remige[postgres]` e un test che lancia le migrazioni; tra i passi stampati c'è anche `remige migrate` |
+| `remige new shop --fastapi` | in più `main.py`, un'API web con FastAPI e `RemigeMiddleware`, e il suo test |
 
-Le opzioni si combinano: `remige new negozio --sqlite --fastapi`. `--sqlite` e `--postgres` si
+Le opzioni si combinano: `remige new shop --sqlite --fastapi`. `--sqlite` e `--postgres` si
 escludono: il database è uno. Cambiarlo dopo chiede solo un altro `DATABASE_URL` in `.env` (e
 `remige[postgres]` per PostgreSQL): le migrazioni sono le stesse.
 
 ### I file creati
 
 ```text
-negozio/
+shop/
 ├── app/                     # il tuo codice: servizi, comandi, eventi, job
 ├── bootstrap/
 │   └── app.py               # dove nasce l'applicazione, con ENABLED_PROVIDERS: remige la trova da solo
@@ -179,8 +179,8 @@ Ogni cartella Python ha anche il suo `__init__.py`. Le altre cartelle (`database
 Remige non è legato a un framework web, quindi l'API si aggiunge solo se la chiedi:
 
 ```text
-$ remige new negozio --fastapi
-Creato il progetto in negozio/: 15 file.
+$ remige new shop --fastapi
+Created the project in shop/: 15 files.
 ...
   pytest
   uvicorn main:api --reload
@@ -188,7 +188,7 @@ Creato il progetto in negozio/: 15 file.
 
 `main.py` collega FastAPI a Remige con `RemigeMiddleware` (uno scope per ogni richiesta) e ha
 un endpoint d'esempio: apri `http://127.0.0.1:8000/` e risponde
-`{"app": "Negozio", "stato": "ok"}`. Come aggiungere i tuoi servizi agli endpoint è spiegato in
+`{"app": "Shop", "status": "ok"}`. Come aggiungere i tuoi servizi agli endpoint è spiegato in
 [Integrazione web](../basics/web.md).
 
 L'API la costruisce una funzione, `create_api(application)`, così i test possono costruirla con
@@ -206,12 +206,12 @@ I controlli di salute per Kubernetes e il monitoraggio (`/health/livez`, `/healt
   lo dice, senza toccare nulla:
 
     ```text
-    $ remige new negozio
-    Errore: La cartella 'negozio' non è vuota (appunti.txt): non sovrascrivo niente. Scegli un altro nome, o svuotala.
+    $ remige new shop
+    Error: The folder 'shop' is not empty (notes.txt): nothing was overwritten. Choose another name, or empty it.
     ```
 
 - **Il nome** diventa il nome della cartella, il nome del pacchetto in `pyproject.toml` e
-  `APP_NAME` (`mio-negozio` diventa `Mio negozio`). Sono ammessi lettere, numeri, `-` e `_`, a
+  `APP_NAME` (`my-shop` diventa `My shop`). Sono ammessi lettere, numeri, `-` e `_`, a
   partire da una lettera.
 - **Funziona ovunque**, anche fuori da un progetto: è l'unico comando che non cerca
   `bootstrap/app.py`. Per averlo ovunque, installalo con pipx o uv (vedi il riquadro sopra).

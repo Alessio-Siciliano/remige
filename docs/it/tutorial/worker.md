@@ -30,7 +30,7 @@ Il file è pronto, non c'è niente da aggiungere:
 
 <!-- test: file database/migrations/2026_12_14_100000_create_jobs_table.py -->
 ```python title="database/migrations/2026_12_14_100000_create_jobs_table.py"
-"""Migrazione: le tabelle della coda (remige queue:table)."""
+"""Migration: the queue tables (remige queue:table)."""
 
 from remige.modules.database import Connection, Migration
 
@@ -99,13 +99,13 @@ del **worker**, non più in quello dell'API:
 
 ```text
 2026-12-14 13:26:40,012 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.
-2026-12-14 13:26:48,293 DEBUG    remige.queue: Job SendMail "Conferma l'iscrizione": in corso
+2026-12-14 13:26:48,293 DEBUG    remige.queue: Job SendMail "Confirm your subscription": in corso
 2026-12-14 13:26:48,301 INFO     Newsletter: Email (non inviata, MAIL_DRIVER=log)
   Da:         Newsletter <newsletter@example.com>
   A:          ada@example.com
-  Oggetto:    Conferma l'iscrizione
+  Oggetto:    Confirm your subscription
   ...
-2026-12-14 13:26:48,301 INFO     remige.queue: Job SendMail "Conferma l'iscrizione": fatto in 8 ms
+2026-12-14 13:26:48,301 INFO     remige.queue: Job SendMail "Confirm your subscription": fatto in 8 ms
 ```
 
 Le righe `DEBUG`, una quando il job parte e una quando è fatto, compaiono sul tuo computer; in

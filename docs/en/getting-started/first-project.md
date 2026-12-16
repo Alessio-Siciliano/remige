@@ -101,17 +101,17 @@ step 2.
 
 ```text
 $ remige new shop
-Creato il progetto in shop/: 13 file.
+Created the project in shop/: 13 files.
 
-Ora:
+Next:
   cd shop
   python -m venv .venv
-  source .venv/bin/activate        # su Windows: .venv\Scripts\activate
+  source .venv/bin/activate        # on Windows: .venv\Scripts\activate
   pip install -e ".[dev]"
   pytest
 ```
 
-Run the steps it prints ("Ora" means "Now"): at the end `pytest` already passes, with a first
+Run the steps it prints: at the end `pytest` already passes, with a first
 test. This is the folder, with the two files you add on this page:
 
 ```text
@@ -144,13 +144,13 @@ The project you just created has no modules on: the `ENABLED_PROVIDERS` list in
 `DatabaseProvider` to the list, **before** `AppProvider`:
 
 ```python title="bootstrap/app.py"
-"""Where the application is born: the remige command, the web server and the workers use this `app`."""
+"""The application is created here: the remige command, the web server and the workers use this `app`."""
 
 from providers.app_provider import AppProvider
 from remige import Application, DatabaseProvider
 
 ENABLED_PROVIDERS = [
-    DatabaseProvider,  # the DATABASE_URL database
+    DatabaseProvider,  # the database of DATABASE_URL
     AppProvider,  # yours: the project's services and commands
 ]
 

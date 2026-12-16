@@ -81,8 +81,7 @@ use (FastAPI, Starlette, Litestar, ...). See [Web integration](../basics/web.md)
 ## Creating a project: `remige new`
 
 With Remige installed, `remige new` creates a new project that is ready to go: the folders,
-the settings, the dependencies and a first test that passes. The messages are in Italian:
-"Creato il progetto in" means "Created the project in", and "Ora" means "Now".
+the settings, the dependencies and a first test that passes.
 
 !!! info "Before `remige new`: the `remige` command on your computer"
 
@@ -113,12 +112,12 @@ the settings, the dependencies and a first test that passes. The messages are in
     `pyproject.toml`. That way every project has its own version of Remige.
 ```text
 $ remige new shop
-Creato il progetto in shop/: 13 file.
+Created the project in shop/: 13 files.
 
-Ora:
+Next:
   cd shop
   python -m venv .venv
-  source .venv/bin/activate        # su Windows: .venv\Scripts\activate
+  source .venv/bin/activate        # on Windows: .venv\Scripts\activate
   pip install -e ".[dev]"
   pytest
 ```
@@ -174,8 +173,7 @@ shop/
 
 Every Python folder also has its `__init__.py`. The other folders (`database/migrations/`,
 `app/events/`, `storage/`, ...) are created on their own when needed:
-[Project structure](structure.md) explains them one by one. The comments inside the generated
-files are in Italian, like the rest of Remige's messages.
+[Project structure](structure.md) explains them one by one.
 
 ### With FastAPI
 
@@ -183,7 +181,7 @@ Remige isn't tied to a web framework, so the API is only added if you ask for it
 
 ```text
 $ remige new shop --fastapi
-Creato il progetto in shop/: 15 file.
+Created the project in shop/: 15 files.
 ...
   pytest
   uvicorn main:api --reload
@@ -191,7 +189,7 @@ Creato il progetto in shop/: 15 file.
 
 `main.py` connects FastAPI to Remige with `RemigeMiddleware` (one scope per request) and has
 an example endpoint: open `http://127.0.0.1:8000/` and it answers
-`{"app": "Shop", "stato": "ok"}`. How to use your own services in the endpoints is explained in
+`{"app": "Shop", "status": "ok"}`. How to use your own services in the endpoints is explained in
 [Web integration](../basics/web.md).
 
 The API is built by a function, `create_api(application)`, so the tests can build it with their
@@ -206,11 +204,11 @@ The health checks for Kubernetes and monitoring (`/health/livez`, `/health/ready
 ### The rules
 
 - **It never overwrites anything.** If the folder exists and already contains something, it
-  stops and says so ("non è vuota" means "is not empty"), without touching anything:
+  stops and says so, without touching anything:
 
     ```text
     $ remige new shop
-    Errore: La cartella 'shop' non è vuota (notes.txt): non sovrascrivo niente. Scegli un altro nome, o svuotala.
+    Error: The folder 'shop' is not empty (notes.txt): nothing was overwritten. Choose another name, or empty it.
     ```
 
 - **The name** becomes the folder name, the package name in `pyproject.toml` and `APP_NAME`

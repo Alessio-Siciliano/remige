@@ -23,6 +23,15 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   l'avvio con `'HEALTH_MAIL' must be true or false (true/false, 1/0), not 'sì'.`. Allo stesso
   modo la conferma dei comandi in produzione chiede `[y/N]` e accetta solo `y` o `yes`.
 
+### Cambiato
+- `remige new` e i comandi `make:*` scrivono file in inglese: commenti, docstring, nomi dei test
+  e link alla guida inglese ([#86](https://github.com/Alessio-Siciliano/remige/issues/86)).
+  `remige new` stampa `Created the project in shop/: 13 files.` invece di
+  `Creato il progetto in shop/: 13 file.`, e l'argomento si chiama `name` invece di `nome`
+  (`remige new [--sqlite | --postgres] [--fastapi] name`). Nel progetto nuovo la home
+  dell'API risponde con la chiave `status` invece di `stato`. I progetti già creati non
+  cambiano.
+
 ## [0.1.0a11] - 2026-12-16
 
 Un rilascio piccolo, di pulizia dopo il log. Le impostazioni `HEALTH_*` e `APP_PREVIOUS_KEYS`

@@ -24,7 +24,7 @@ One more module in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
 ```python title="bootstrap/app.py" hl_lines="7 21"
-"""Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
+"""The application is created here: the remige command, the web server and the workers use this `app`."""
 
 from providers.app_provider import AppProvider
 from remige import (
@@ -36,18 +36,18 @@ from remige import (
     SecurityProvider,
 )
 
-# I moduli attivi. Nessun modulo di Remige è acceso da solo: per usarne uno (database, mail,
-# cache, coda, scheduler...) aggiungi qui il suo provider, come spiega la guida del modulo:
-# https://alessio-siciliano.github.io/remige/it/digging-deeper/modules/
-# I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
-# l'ultimo, così AppProvider può sostituirne uno con il tuo.
+# The modules turned on. No Remige module is on by default: to use one (database, mail,
+# cache, queue, scheduler...) add its provider here, as the modules guide explains:
+# https://alessio-siciliano.github.io/remige/digging-deeper/modules/
+# Module providers go before AppProvider: if two register the same service the last one wins,
+# so AppProvider can replace one with your own.
 ENABLED_PROVIDERS = [
-    DatabaseProvider,  # il database di DATABASE_URL (SQLite)
+    DatabaseProvider,  # the database of DATABASE_URL (SQLite)
     SecurityProvider,  # the signed links
     EventsProvider,  # the events, and who reacts to them
     MailProvider,  # the emails
     QueueProvider,  # the queue the emails leave from
-    AppProvider,  # il tuo: i servizi e i comandi del progetto
+    AppProvider,  # yours: the project's services and commands
 ]
 
 app = Application(providers=ENABLED_PROVIDERS)
@@ -67,7 +67,7 @@ An event is a small class with the data of what happened. Fill in its field:
 
 <!-- test: file app/events/subscription_confirmed.py -->
 ```python title="app/events/subscription_confirmed.py"
-"""Evento: SubscriptionConfirmed."""
+"""Event: SubscriptionConfirmed."""
 
 from dataclasses import dataclass
 
@@ -158,7 +158,7 @@ The links between events and listeners are written in the provider, in a diction
 
 <!-- test: file providers/app_provider.py -->
 ```python title="providers/app_provider.py" hl_lines="3-5 10-13"
-"""Il provider dell'applicazione: i servizi e i comandi del progetto."""
+"""The application provider: the project's services and commands."""
 
 from app.events.subscription_confirmed import SubscriptionConfirmed
 from app.listeners.log_new_subscriber import LogNewSubscriber
@@ -173,19 +173,19 @@ class AppProvider(ServiceProvider):
     }
 
     def register(self) -> None:
-        """Registra i servizi nel container.
+        """Registers the services in the container.
 
-        Le classi concrete non vanno registrate: Remige le costruisce da solo, con le
-        dipendenze del costruttore. Qui servono le interfacce e i servizi condivisi.
+        Concrete classes don't need registering: Remige builds them on its own, with the
+        dependencies of their constructor. Register interfaces and shared services here.
         """
-        # self.app.singleton(Pagamenti, PagamentiConCarta)
+        # self.app.singleton(Payments, CardPayments)
 
     def boot(self) -> None:
-        """Chiamato quando tutti i provider hanno registrato i loro servizi."""
+        """Called once every provider has registered its services."""
         # self.app.console.add(ReportCommand)
 
-    # Con i moduli eventi e scheduler attivi, qui vanno anche gli eventi (listen = {...}) e le
-    # attività pianificate (def schedule(self, schedule): ...): lo spiegano le loro guide.
+    # With the events and scheduler modules turned on, the events (listen = {...}) and the
+    # scheduled tasks (def schedule(self, schedule): ...) go here too: their guides explain how.
 ```
 
 The listeners are called in the order of the list. To see all the links:

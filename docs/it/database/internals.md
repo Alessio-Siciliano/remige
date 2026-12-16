@@ -414,7 +414,7 @@ Python: prende un modello, `migration.create.stub`, e ne sostituisce i segnapost
 Il modello (`migrations/stubs/migration.create.stub`):
 
 ```jinja
-"""Migrazione: {{ name }}."""
+"""Migration: {{ name }}."""
 
 from remige.modules.database import Connection, Migration
 
@@ -433,7 +433,7 @@ class {{ class }}(Migration):
 Il file creato, `database/migrations/2026_12_10_153000_create_flights_table.py`:
 
 ```python
-"""Migrazione: create_flights_table."""
+"""Migration: create_flights_table."""
 
 from remige.modules.database import Connection, Migration
 
@@ -490,7 +490,7 @@ mio_progetto/
 ```
 
 ```jinja
-"""Migrazione: {{ name }}."""
+"""Migration: {{ name }}."""
 
 from remige.modules.database import Connection, Migration
 

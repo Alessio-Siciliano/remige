@@ -1,11 +1,11 @@
-"""Il seeder principale: `remige db:seed` esegue questo."""
+"""The main seeder: `remige db:seed` runs this one."""
 
 from remige.modules.database import Seeder
 
-# from .utenti_seeder import UtentiSeeder
+# from .users_seeder import UsersSeeder
 
 
 class DatabaseSeeder(Seeder):
     def run(self) -> None:
-        # self.call(UtentiSeeder)
+        # self.call(UsersSeeder)
         pass

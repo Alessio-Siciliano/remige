@@ -1,7 +1,7 @@
 [project]
 name = "{{ name }}"
 version = "0.1.0"
-description = "{{ title }}, con Remige"
+description = "{{ title }}, built with Remige"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# gli strumenti di sviluppo: pip install -e ".[dev]"
+# the development tools: pip install -e ".[dev]"
 dev = [
 {{ dev_dependencies }}
 ]
@@ -19,10 +19,10 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-# le cartelle del progetto con il codice Python
+# the project folders with Python code
 packages = ["app", "bootstrap", "providers"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# i test importano app, bootstrap e providers dalla cartella del progetto
+# the tests import app, bootstrap and providers from the project folder
 pythonpath = ["."]

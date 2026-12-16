@@ -1,18 +1,18 @@
-"""``remige new``: crea un progetto nuovo, pronto da installare, migrare e testare.
+"""``remige new``: creates a new project, ready to install, migrate and test.
 
 ::
 
-    remige new negozio              # la cartella negozio/
-    remige new .                    # la cartella corrente, se è vuota
-    remige new negozio --sqlite     # il modulo database attivo, con un file SQLite
-    remige new negozio --postgres   # il modulo database attivo, con PostgreSQL (remige[postgres])
-    remige new negozio --fastapi    # anche main.py, un'API FastAPI con RemigeMiddleware
+    remige new shop                 # the shop/ folder
+    remige new .                    # the current folder, if it is empty
+    remige new shop --sqlite        # the database module turned on, with an SQLite file
+    remige new shop --postgres      # the database module turned on, with PostgreSQL (remige[postgres])
+    remige new shop --fastapi       # also main.py, a FastAPI API with RemigeMiddleware
 
-Nessun modulo è attivo nel progetto creato (solo ``--sqlite`` o ``--postgres`` attivano il
-database): si aggiungono in ``ENABLED_PROVIDERS``, in ``bootstrap/app.py``.
+No module is turned on in the new project (only ``--sqlite`` or ``--postgres`` turn on the
+database): you add them to ``ENABLED_PROVIDERS``, in ``bootstrap/app.py``.
 
-Il comando non sovrascrive mai niente e funziona fuori da un progetto: ``remige`` non cerca
-l'applicazione prima di eseguirlo (vedi :func:`remige.console.main`).
+The command never overwrites anything and works outside a project: ``remige`` doesn't look
+for the application before running it (see :func:`remige.console.main`).
 """
 
 from __future__ import annotations
@@ -26,10 +26,10 @@ from ..console import Command, _Parser
 
 STUBS = Path(__file__).parent / "stubs"
 
-#: un nome di progetto: inizia con una lettera, poi lettere, numeri, ``-`` e ``_``.
+#: a project name: starts with a letter, then letters, digits, ``-`` and ``_``.
 PROJECT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 
-#: i file di ogni progetto: dove vanno → il modello in ``stubs/``.
+#: the files of every project: where they go → their template in ``stubs/``.
 FILES: dict[str, str] = {
     "app/__init__.py": "app/__init__.py.stub",
     "bootstrap/__init__.py": "",
@@ -46,41 +46,41 @@ FILES: dict[str, str] = {
     "README.md": "README.md.stub",
 }
 
-#: in più, con ``--fastapi``.
+#: the extra files, with ``--fastapi``.
 FASTAPI_FILES: dict[str, str] = {
     "main.py": "main.py.stub",
     "tests/test_web.py": "tests/test_web.py.stub",
 }
 
-#: le cartelle che possono già esserci in una cartella "vuota" (es. dopo ``git init``).
+#: the entries an "empty" folder may already have (e.g. after ``git init``).
 ALLOWED: frozenset[str] = frozenset({".git"})
 
 
 def create_project(
     folder: Path, name: str, *, sqlite: bool = False, postgres: bool = False, fastapi: bool = False
 ) -> list[str]:
-    """Crea il progetto ``name`` in ``folder`` e restituisce i file creati (percorsi relativi).
+    """Creates the project ``name`` in ``folder`` and returns the files created (relative paths).
 
     Raises:
-        ValueError: se il nome non è valido, se ``folder`` esiste e non è vuota, o se si
-            chiedono insieme ``sqlite`` e ``postgres``.
+        ValueError: if the name is not valid, if ``folder`` exists and is not empty, or if
+            ``sqlite`` and ``postgres`` are both asked for.
     """
     if sqlite and postgres:
-        raise ValueError("Scegli un database solo: --sqlite o --postgres.")
+        raise ValueError("Choose only one database: --sqlite or --postgres.")
     if not PROJECT_NAME.match(name):
         raise ValueError(
-            f"Nome '{name}' non valido: usa lettere, numeri, '-' e '_', iniziando con una lettera "
-            "(es. negozio, mio-negozio)."
+            f"Invalid name '{name}': use letters, digits, '-' and '_', starting with a letter "
+            "(e.g. shop, my-shop)."
         )
     if folder.exists() and not folder.is_dir():
-        raise ValueError(f"'{folder}' esiste già e non è una cartella.")
+        raise ValueError(f"'{folder}' already exists and is not a folder.")
     if folder.is_dir():
         extra = sorted(entry.name for entry in folder.iterdir() if entry.name not in ALLOWED)
         if extra:
             shown = ", ".join(extra[:5]) + (", ..." if len(extra) > 5 else "")
             raise ValueError(
-                f"La cartella '{folder}' non è vuota ({shown}): non sovrascrivo niente. "
-                "Scegli un altro nome, o svuotala."
+                f"The folder '{folder}' is not empty ({shown}): nothing was overwritten. "
+                "Choose another name, or empty it."
             )
 
     values = _values(name, sqlite=sqlite, postgres=postgres, fastapi=fastapi)
@@ -94,7 +94,7 @@ def create_project(
 
 
 def title_of(name: str) -> str:
-    """Il nome leggibile, per ``APP_NAME``: ``mio-negozio`` → ``Mio negozio``."""
+    """The readable name, for ``APP_NAME``: ``my-shop`` → ``My shop``."""
     words = re.sub(r"[-_]+", " ", name).strip()
     return words[:1].upper() + words[1:]
 
@@ -109,44 +109,44 @@ def _values(name: str, *, sqlite: bool, postgres: bool, fastapi: bool) -> dict[s
     readme_steps = ""
     readme_commands = ""
     test_app = (
-        "\n\ndef test_l_applicazione_parte(app: Application) -> None:\n"
+        "\n\ndef test_the_application_starts(app: Application) -> None:\n"
         '    assert app.config.get("APP_ENV") == "testing"\n'
     )
     with_database = sqlite or postgres
     if with_database:
         if postgres:
-            dsn = "# PostgreSQL: crea prima il database (es. createdb {db})\nDATABASE_URL=postgresql://{auth}@localhost:5432/{db}"
+            dsn = "# PostgreSQL: create the database first (e.g. createdb {db})\nDATABASE_URL=postgresql://{auth}@localhost:5432/{db}"
             database_lines = "\n" + dsn.format(auth="postgres:postgres", db=database) + "\n"
-            example_lines = "\n" + dsn.format(auth="utente:password", db=database) + "\n"
+            example_lines = "\n" + dsn.format(auth="user:password", db=database) + "\n"
             kind = "PostgreSQL"
         else:
             database_lines = example_lines = (
-                "\n# SQLite: un file nella cartella del progetto, fuori da git (vedi .gitignore)\n"
+                "\n# SQLite: a file in the project folder, kept out of git (see .gitignore)\n"
                 "DATABASE_URL=sqlite:///database.sqlite3\n"
             )
             kind = "SQLite"
         provider_imports = ", DatabaseProvider"
-        providers = f"    DatabaseProvider,  # il database di DATABASE_URL ({kind})\n"
+        providers = f"    DatabaseProvider,  # the database of DATABASE_URL ({kind})\n"
         readme_steps = "remige migrate\n"
         readme_commands = (
-            "| `remige make:migration create_prodotti_table` "
-            "| una nuova migrazione, in `database/migrations/` |\n"
-            "| `remige migrate` | crea o aggiorna le tabelle |\n"
+            "| `remige make:migration create_products_table` "
+            "| a new migration, in `database/migrations/` |\n"
+            "| `remige migrate` | creates or updates the tables |\n"
         )
         test_app = (
             "from remige.modules.database import Connection, Migrator\n\n\n"
-            "def test_l_applicazione_parte_con_il_database(app: Application) -> None:\n"
+            "def test_the_application_starts_with_the_database(app: Application) -> None:\n"
             "    with app.scope():\n"
-            "        app.resolve(Migrator).migrate()  # le tabelle del progetto, dalle migrazioni\n"
+            "        app.resolve(Migrator).migrate()  # the project's tables, from the migrations\n"
             '        assert app.resolve(Connection).fetch_value("SELECT 1") == 1\n'
         )
     else:
         database_lines = ""
         example_lines = (
-            "\n# Con il database attivo (DatabaseProvider in bootstrap/app.py): un file SQLite,\n"
+            "\n# With the database turned on (DatabaseProvider in bootstrap/app.py): an SQLite file,\n"
             "# DATABASE_URL=sqlite:///database.sqlite3\n"
-            f'# o PostgreSQL (pip install "remige[postgres]")\n'
-            f"# DATABASE_URL=postgresql://utente:password@localhost:5432/{database}\n"
+            f'# or PostgreSQL (pip install "remige[postgres]")\n'
+            f"# DATABASE_URL=postgresql://user:password@localhost:5432/{database}\n"
         )
 
     dependencies = [f"remige[postgres]>={__version__}" if postgres else f"remige>={__version__}"]
@@ -161,22 +161,22 @@ def _values(name: str, *, sqlite: bool, postgres: bool, fastapi: bool) -> dict[s
             conftest_remige_imports = "from remige.modules.database import Migrator\n"
             migrate = (
                 "    with app.scope():\n"
-                "        app.resolve(Migrator).migrate()  # le tabelle del progetto, dalle migrazioni\n"
+                "        app.resolve(Migrator).migrate()  # the project's tables, from the migrations\n"
             )
         client_fixture = (
             "\n\n\n@pytest.fixture\n"
             "def client(app: Application) -> Iterator[TestClient]:\n"
-            '    """L\'API, con l\'applicazione e il database di questo test."""\n'
+            '    """The API, with the application and the database of this test."""\n'
             f"{migrate}"
             "    with TestClient(create_api(app)) as client:\n"
             "        yield client"
         )
         dependencies += ["fastapi>=0.110", "uvicorn>=0.30"]
-        # il TestClient di FastAPI: Starlette recente usa httpx2, le versioni precedenti httpx
+        # FastAPI's TestClient: recent Starlette uses httpx2, older versions httpx
         dev_dependencies += ["httpx>=0.27", "httpx2"]
         readme_extra = (
-            "\nL'API web è in `main.py`:\n\n```bash\nuvicorn main:api --reload\n```\n\n"
-            "Poi apri <http://127.0.0.1:8000/> (e <http://127.0.0.1:8000/docs>).\n"
+            "\nThe web API is in `main.py`:\n\n```bash\nuvicorn main:api --reload\n```\n\n"
+            "Then open <http://127.0.0.1:8000/> (and <http://127.0.0.1:8000/docs>).\n"
         )
     return {
         "name": name,
@@ -209,50 +209,52 @@ def _render(template: str, values: dict[str, str]) -> str:
 
 class NewCommand(Command):
     name = "new"
-    help = "Crea un progetto nuovo, pronto da installare e testare"
+    help = "Create a new project, ready to install and test"
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
-            "nome", help="il nome del progetto e della sua cartella; '.' per la cartella corrente"
+            "name", help="the name of the project and of its folder; '.' for the current folder"
         )
         database = parser.add_mutually_exclusive_group()
         database.add_argument(
-            "--sqlite", action="store_true", help="attiva il database, con un file SQLite: niente server"
+            "--sqlite",
+            action="store_true",
+            help="turn on the database, with an SQLite file: no server needed",
         )
         database.add_argument(
-            "--postgres", action="store_true", help="attiva il database, con PostgreSQL (remige[postgres])"
+            "--postgres", action="store_true", help="turn on the database, with PostgreSQL (remige[postgres])"
         )
         parser.add_argument(
             "--fastapi",
             action="store_true",
-            help="aggiunge main.py, un'API web con FastAPI e RemigeMiddleware",
+            help="add main.py, a web API with FastAPI and RemigeMiddleware",
         )
 
     def handle(self, args: argparse.Namespace) -> int:
-        here = args.nome in (".", "./")
-        folder = Path.cwd() if here else Path(args.nome)
-        name = folder.resolve().name  # anche da un percorso: progetti/negozio → negozio
+        here = args.name in (".", "./")
+        folder = Path.cwd() if here else Path(args.name)
+        name = folder.resolve().name  # also from a path: projects/shop → shop
         try:
             files = create_project(
                 folder, name, sqlite=args.sqlite, postgres=args.postgres, fastapi=args.fastapi
             )
         except ValueError as exc:
-            print(f"Errore: {exc}", file=sys.stderr)
+            print(f"Error: {exc}", file=sys.stderr)
             return 1
 
-        where = "nella cartella corrente" if here else f"in {args.nome.rstrip('/')}/"
-        print(f"Creato il progetto {where}: {len(files)} file.")
+        where = "in the current folder" if here else f"in {args.name.rstrip('/')}/"
+        print(f"Created the project {where}: {len(files)} files.")
         print()
-        print("Ora:")
-        steps = [] if here else [f"cd {args.nome}"]
+        print("Next:")
+        steps = [] if here else [f"cd {args.name}"]
         steps += [
             "python -m venv .venv",
-            "source .venv/bin/activate        # su Windows: .venv\\Scripts\\activate",
+            "source .venv/bin/activate        # on Windows: .venv\\Scripts\\activate",
             'pip install -e ".[dev]"',
         ]
         if args.postgres:
-            steps.append("# crea il database in PostgreSQL e controlla DATABASE_URL in .env")
+            steps.append("# create the database in PostgreSQL and check DATABASE_URL in .env")
         steps += ["remige migrate", "pytest"] if args.sqlite or args.postgres else ["pytest"]
         if args.fastapi:
             steps.append("uvicorn main:api --reload")
@@ -262,12 +264,12 @@ class NewCommand(Command):
 
     @classmethod
     def main(cls, argv: list[str]) -> int:
-        """Esegue ``remige new`` senza un'applicazione: il progetto ancora non c'è."""
+        """Runs ``remige new`` without an application: the project doesn't exist yet."""
         parser = _Parser(prog="remige new", description=cls.help)
         cls.configure(parser)
         try:
             args = parser.parse_args(argv)
-        except SystemExit as exc:  # --help o argomenti non validi
+        except SystemExit as exc:  # --help or invalid arguments
             return exc.code if isinstance(exc.code, int) else 0
         return cls().handle(args)
 

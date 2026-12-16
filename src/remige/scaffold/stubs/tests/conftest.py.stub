@@ -1,4 +1,4 @@
-"""Un'applicazione nuova per ogni test, con gli stessi moduli di bootstrap/app.py."""
+"""A fresh application for each test, with the same modules as bootstrap/app.py."""
 
 from collections.abc import Iterator
 from pathlib import Path
@@ -11,19 +11,19 @@ from bootstrap.app import ENABLED_PROVIDERS
 
 @pytest.fixture
 def app(tmp_path: Path) -> Iterator[Application]:
-    # Le impostazioni dei test, al posto di .env: valgono per i moduli che attivi.
+    # The test settings, instead of .env: they apply to the modules you turn on.
     config = Config(
         {
             "APP_ENV": "testing",
-            "APP_KEY": "chiave-solo-per-i-test-lunga-almeno-32-caratteri",
-            "HASH_SCRYPT_N": "1024",  # password veloci da calcolare: solo nei test
-            # un database nuovo per ogni test, in un file: lo vedono tutte le connessioni del
-            # test (le richieste all'API e i comandi aprono ognuno la sua)
+            "APP_KEY": "a-key-only-for-tests-at-least-32-characters-long",
+            "HASH_SCRYPT_N": "1024",  # passwords that are quick to hash: only in tests
+            # a fresh database for each test, in a file: every connection of the test sees it
+            # (API requests and commands each open their own)
             "DATABASE_URL": f"sqlite:///{tmp_path / 'database.sqlite3'}",
-            "MAIL_DRIVER": "log",  # niente email vere
-            "STORAGE_DRIVER": "memory",  # niente file su disco
+            "MAIL_DRIVER": "log",  # no real emails
+            "STORAGE_DRIVER": "memory",  # no files on disk
             "CACHE_DRIVER": "memory",
-            "QUEUE_DRIVER": "sync",  # i job partono subito
+            "QUEUE_DRIVER": "sync",  # jobs run right away
         }
     )
     application = Application(providers=ENABLED_PROVIDERS, config=config)

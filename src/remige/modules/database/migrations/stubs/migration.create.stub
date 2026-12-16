@@ -1,4 +1,4 @@
-"""Migrazione: {{ name }}."""
+"""Migration: {{ name }}."""
 
 from remige.modules.database import Connection, Migration
 

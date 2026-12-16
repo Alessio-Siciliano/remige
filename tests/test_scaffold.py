@@ -1,4 +1,4 @@
-"""``remige new``: il progetto creato, le regole sul nome e sulla cartella, il progetto che funziona."""
+"""``remige new``: the project it creates, the rules on the name and the folder, a project that works."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from remige import Application, Command, __version__
 from remige.console import main
 from remige.scaffold import FASTAPI_FILES, FILES, create_project, title_of
 
-FILE_DI_BASE = [
+BASE_FILES = [
     ".env",
     ".env.example",
     ".gitignore",
@@ -33,68 +33,68 @@ FILE_DI_BASE = [
 
 
 @pytest.fixture
-def cartella(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """Una cartella vuota come cartella corrente; i moduli importati da lì vengono dimenticati dopo."""
+def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """An empty folder as the current folder; the modules imported from there are forgotten afterwards."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("REMIGE_APP", raising=False)
     monkeypatch.setattr(sys, "path", list(sys.path))
-    prima = set(sys.modules)
+    before = set(sys.modules)
     yield tmp_path
-    for nome in set(sys.modules) - prima:
-        if nome.split(".")[0] in ("app", "main", "bootstrap", "providers"):
-            del sys.modules[nome]
+    for name in set(sys.modules) - before:
+        if name.split(".")[0] in ("app", "main", "bootstrap", "providers"):
+            del sys.modules[name]
 
 
-def file_in(cartella: Path) -> list[str]:
-    return sorted(p.relative_to(cartella).as_posix() for p in cartella.rglob("*") if p.is_file())
+def files_in(folder: Path) -> list[str]:
+    return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
 
 
-def test_crea_il_progetto(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["new", "negozio"]) == 0
-    assert file_in(cartella / "negozio") == FILE_DI_BASE == sorted(FILES)
+def test_creates_the_project(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["new", "shop"]) == 0
+    assert files_in(folder / "shop") == BASE_FILES == sorted(FILES)
     assert capsys.readouterr().out == (
-        "Creato il progetto in negozio/: 13 file.\n"
+        "Created the project in shop/: 13 files.\n"
         "\n"
-        "Ora:\n"
-        "  cd negozio\n"
+        "Next:\n"
+        "  cd shop\n"
         "  python -m venv .venv\n"
-        "  source .venv/bin/activate        # su Windows: .venv\\Scripts\\activate\n"
+        "  source .venv/bin/activate        # on Windows: .venv\\Scripts\\activate\n"
         '  pip install -e ".[dev]"\n'
         "  pytest\n"
     )
 
 
-def test_i_file_del_progetto(cartella: Path) -> None:
-    create_project(cartella / "mio-negozio", "mio-negozio")
-    progetto = cartella / "mio-negozio"
-    env = (progetto / ".env").read_text()
-    assert "APP_NAME=Mio negozio\n" in env
-    assert "DATABASE_URL" not in env  # nessun modulo attivo: niente database
-    chiave = re.search(r"^APP_KEY=(\S+)$", env, re.MULTILINE)
-    assert chiave is not None and len(chiave[1]) == 43
-    assert "\nAPP_KEY=\n" in (progetto / ".env.example").read_text()  # nessuna chiave vera in git
+def test_the_project_files(folder: Path) -> None:
+    create_project(folder / "my-shop", "my-shop")
+    project = folder / "my-shop"
+    env = (project / ".env").read_text()
+    assert "APP_NAME=My shop\n" in env
+    assert "DATABASE_URL" not in env  # no module turned on: no database
+    key = re.search(r"^APP_KEY=(\S+)$", env, re.MULTILINE)
+    assert key is not None and len(key[1]) == 43
+    assert "\nAPP_KEY=\n" in (project / ".env.example").read_text()  # no real key in git
     assert (
-        "# DATABASE_URL=postgresql://utente:password@localhost:5432/mio_negozio"
-        in (progetto / ".env.example").read_text()
+        "# DATABASE_URL=postgresql://user:password@localhost:5432/my_shop"
+        in (project / ".env.example").read_text()
     )
-    gitignore = (progetto / ".gitignore").read_text()
+    gitignore = (project / ".gitignore").read_text()
     assert ".env\n" in gitignore
-    assert "*.sqlite3-wal\n" in gitignore and "*.sqlite3-shm\n" in gitignore  # i file del modo WAL
-    assert (progetto / "README.md").read_text().startswith("# Mio negozio\n")
-    assert "uvicorn" not in (progetto / "README.md").read_text()
-    bootstrap = (progetto / "bootstrap" / "app.py").read_text()
+    assert "*.sqlite3-wal\n" in gitignore and "*.sqlite3-shm\n" in gitignore  # the WAL mode files
+    assert (project / "README.md").read_text().startswith("# My shop\n")
+    assert "uvicorn" not in (project / "README.md").read_text()
+    bootstrap = (project / "bootstrap" / "app.py").read_text()
     assert (
-        "ENABLED_PROVIDERS = [\n    AppProvider,  # il tuo: i servizi e i comandi del progetto\n]\n"
+        "ENABLED_PROVIDERS = [\n    AppProvider,  # yours: the project's services and commands\n]\n"
         in bootstrap
     )
     assert "app = Application(providers=ENABLED_PROVIDERS)\n" in bootstrap
     assert "DatabaseProvider" not in bootstrap
-    assert "    def schedule" not in (progetto / "providers" / "app_provider.py").read_text()
-    assert "remige migrate" not in (progetto / "README.md").read_text()
-    assert (progetto / "bootstrap" / "__init__.py").read_text() == ""
+    assert "    def schedule" not in (project / "providers" / "app_provider.py").read_text()
+    assert "remige migrate" not in (project / "README.md").read_text()
+    assert (project / "bootstrap" / "__init__.py").read_text() == ""
 
-    pyproject = tomllib.loads((progetto / "pyproject.toml").read_text())
-    assert pyproject["project"]["name"] == "mio-negozio"
+    pyproject = tomllib.loads((project / "pyproject.toml").read_text())
+    assert pyproject["project"]["name"] == "my-shop"
     assert pyproject["project"]["dependencies"] == [f"remige>={__version__}"]
     assert pyproject["project"]["optional-dependencies"]["dev"] == ["pytest>=8"]
     assert pyproject["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"] == [
@@ -104,246 +104,241 @@ def test_i_file_del_progetto(cartella: Path) -> None:
     ]
 
 
-def test_ogni_progetto_ha_la_sua_chiave(cartella: Path) -> None:
-    create_project(cartella / "uno", "uno")
-    create_project(cartella / "due", "due")
-    chiavi = {
-        re.findall(r"^APP_KEY=(.*)$", (cartella / nome / ".env").read_text(), re.MULTILINE)[0]
-        for nome in ("uno", "due")
+def test_every_project_has_its_own_key(folder: Path) -> None:
+    create_project(folder / "one", "one")
+    create_project(folder / "two", "two")
+    keys = {
+        re.findall(r"^APP_KEY=(.*)$", (folder / name / ".env").read_text(), re.MULTILINE)[0]
+        for name in ("one", "two")
     }
-    assert len(chiavi) == 2
+    assert len(keys) == 2
 
 
-def test_con_postgres(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["new", "negozio", "--postgres"]) == 0
-    progetto = cartella / "negozio"
+def test_with_postgres(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["new", "shop", "--postgres"]) == 0
+    project = folder / "shop"
     assert (
-        "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/negozio\n"
-        in (progetto / ".env").read_text()
+        "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/shop\n" in (project / ".env").read_text()
     )
     assert (
-        "DATABASE_URL=postgresql://utente:password@localhost:5432/negozio\n"
-        in (progetto / ".env.example").read_text()
+        "DATABASE_URL=postgresql://user:password@localhost:5432/shop\n"
+        in (project / ".env.example").read_text()
     )
-    bootstrap = (progetto / "bootstrap" / "app.py").read_text()
+    bootstrap = (project / "bootstrap" / "app.py").read_text()
     assert "from remige import Application, DatabaseProvider\n" in bootstrap
-    assert "    DatabaseProvider,  # il database di DATABASE_URL (PostgreSQL)\n    AppProvider," in bootstrap
-    assert "remige migrate\n" in (progetto / "README.md").read_text()
-    pyproject = tomllib.loads((progetto / "pyproject.toml").read_text())
+    assert "    DatabaseProvider,  # the database of DATABASE_URL (PostgreSQL)\n    AppProvider," in bootstrap
+    assert "remige migrate\n" in (project / "README.md").read_text()
+    pyproject = tomllib.loads((project / "pyproject.toml").read_text())
     assert pyproject["project"]["dependencies"] == [f"remige[postgres]>={__version__}"]
-    uscita = capsys.readouterr().out
-    assert "# crea il database in PostgreSQL e controlla DATABASE_URL in .env\n" in uscita
-    assert uscita.endswith("  remige migrate\n  pytest\n")
+    output = capsys.readouterr().out
+    assert "# create the database in PostgreSQL and check DATABASE_URL in .env\n" in output
+    assert output.endswith("  remige migrate\n  pytest\n")
 
 
-def test_con_sqlite(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Il database senza un server: un file nella cartella del progetto."""
-    assert main(["new", "negozio", "--sqlite"]) == 0
-    progetto = cartella / "negozio"
+def test_with_sqlite(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The database without a server: a file in the project folder."""
+    assert main(["new", "shop", "--sqlite"]) == 0
+    project = folder / "shop"
     for file in (".env", ".env.example"):
-        assert "\nDATABASE_URL=sqlite:///database.sqlite3\n" in (progetto / file).read_text()
-    bootstrap = (progetto / "bootstrap" / "app.py").read_text()
+        assert "\nDATABASE_URL=sqlite:///database.sqlite3\n" in (project / file).read_text()
+    bootstrap = (project / "bootstrap" / "app.py").read_text()
     assert "from remige import Application, DatabaseProvider\n" in bootstrap
-    assert "    DatabaseProvider,  # il database di DATABASE_URL (SQLite)\n    AppProvider," in bootstrap
-    assert "remige migrate\n" in (progetto / "README.md").read_text()
-    assert "Migrator" in (progetto / "tests" / "test_app.py").read_text()
-    pyproject = tomllib.loads((progetto / "pyproject.toml").read_text())
-    assert pyproject["project"]["dependencies"] == [f"remige>={__version__}"]  # niente psycopg
-    uscita = capsys.readouterr().out
-    assert "PostgreSQL" not in uscita
-    assert uscita.endswith('  pip install -e ".[dev]"\n  remige migrate\n  pytest\n')
+    assert "    DatabaseProvider,  # the database of DATABASE_URL (SQLite)\n    AppProvider," in bootstrap
+    assert "remige migrate\n" in (project / "README.md").read_text()
+    assert "Migrator" in (project / "tests" / "test_app.py").read_text()
+    pyproject = tomllib.loads((project / "pyproject.toml").read_text())
+    assert pyproject["project"]["dependencies"] == [f"remige>={__version__}"]  # no psycopg
+    output = capsys.readouterr().out
+    assert "PostgreSQL" not in output
+    assert output.endswith('  pip install -e ".[dev]"\n  remige migrate\n  pytest\n')
 
 
-def test_un_database_solo(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["new", "negozio", "--sqlite", "--postgres"]) == 2
+def test_only_one_database(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["new", "shop", "--sqlite", "--postgres"]) == 2
     assert "argument --postgres: not allowed with argument --sqlite" in capsys.readouterr().err
-    with pytest.raises(ValueError, match="Scegli un database solo"):
-        create_project(cartella / "negozio", "negozio", sqlite=True, postgres=True)
-    assert not (cartella / "negozio").exists()
+    with pytest.raises(ValueError, match="Choose only one database"):
+        create_project(folder / "shop", "shop", sqlite=True, postgres=True)
+    assert not (folder / "shop").exists()
 
 
-def test_con_fastapi(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_with_fastapi(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["new", "api", "--fastapi"]) == 0
-    progetto = cartella / "api"
-    assert file_in(progetto) == sorted([*FILE_DI_BASE, *FASTAPI_FILES])
-    assert "RemigeMiddleware" in (progetto / "main.py").read_text()
-    assert "health" not in (progetto / "main.py").read_text()  # i controlli di salute sono facoltativi
-    assert "HealthProvider" not in (progetto / "bootstrap" / "app.py").read_text()
-    assert "uvicorn main:api --reload" in (progetto / "README.md").read_text()
-    pyproject = tomllib.loads((progetto / "pyproject.toml").read_text())
+    project = folder / "api"
+    assert files_in(project) == sorted([*BASE_FILES, *FASTAPI_FILES])
+    assert "RemigeMiddleware" in (project / "main.py").read_text()
+    assert "health" not in (project / "main.py").read_text()  # health checks are optional
+    assert "HealthProvider" not in (project / "bootstrap" / "app.py").read_text()
+    assert "uvicorn main:api --reload" in (project / "README.md").read_text()
+    pyproject = tomllib.loads((project / "pyproject.toml").read_text())
     assert pyproject["project"]["dependencies"][1:] == ["fastapi>=0.110", "uvicorn>=0.30"]
     assert pyproject["project"]["optional-dependencies"]["dev"] == ["pytest>=8", "httpx>=0.27", "httpx2"]
-    uscita = capsys.readouterr().out
-    assert uscita.startswith("Creato il progetto in api/: 15 file.\n")
-    assert uscita.endswith("  pytest\n  uvicorn main:api --reload\n")
+    output = capsys.readouterr().out
+    assert output.startswith("Created the project in api/: 15 files.\n")
+    assert output.endswith("  pytest\n  uvicorn main:api --reload\n")
 
 
-def test_nella_cartella_corrente(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    (cartella / ".git").mkdir()  # dopo un git init la cartella conta come vuota
+def test_in_the_current_folder(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (folder / ".git").mkdir()  # after git init the folder still counts as empty
     assert main(["new", "."]) == 0
-    assert file_in(cartella) == FILE_DI_BASE
-    uscita = capsys.readouterr().out
-    assert uscita.startswith("Creato il progetto nella cartella corrente: 13 file.\n\nOra:\n  python -m venv")
-    assert f"APP_NAME={title_of(cartella.name)}\n" in (cartella / ".env").read_text()
-
-
-def test_da_un_percorso_il_nome_e_l_ultima_cartella(
-    cartella: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    (cartella / "progetti").mkdir()
-    assert main(["new", "progetti/negozio/"]) == 0
-    assert "APP_NAME=Negozio\n" in (cartella / "progetti" / "negozio" / ".env").read_text()
-    uscita = capsys.readouterr().out
-    assert uscita.startswith("Creato il progetto in progetti/negozio/: 13 file.\n")
-    assert "  cd progetti/negozio/\n" in uscita
-
-
-def test_non_sovrascrive_mai(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    progetto = cartella / "negozio"
-    progetto.mkdir()
-    (progetto / "appunti.txt").write_text("miei")
-    assert main(["new", "negozio"]) == 1
-    errore = capsys.readouterr().err
-    assert errore == (
-        "Errore: La cartella 'negozio' non è vuota (appunti.txt): non sovrascrivo niente. "
-        "Scegli un altro nome, o svuotala.\n"
+    assert files_in(folder) == BASE_FILES
+    output = capsys.readouterr().out
+    assert output.startswith(
+        "Created the project in the current folder: 13 files.\n\nNext:\n  python -m venv"
     )
-    assert file_in(progetto) == ["appunti.txt"]
+    assert f"APP_NAME={title_of(folder.name)}\n" in (folder / ".env").read_text()
 
 
-def test_elenca_al_massimo_cinque_file(cartella: Path) -> None:
+def test_from_a_path_the_name_is_the_last_folder(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (folder / "projects").mkdir()
+    assert main(["new", "projects/shop/"]) == 0
+    assert "APP_NAME=Shop\n" in (folder / "projects" / "shop" / ".env").read_text()
+    output = capsys.readouterr().out
+    assert output.startswith("Created the project in projects/shop/: 13 files.\n")
+    assert "  cd projects/shop/\n" in output
+
+
+def test_never_overwrites(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    project = folder / "shop"
+    project.mkdir()
+    (project / "notes.txt").write_text("mine")
+    assert main(["new", "shop"]) == 1
+    error = capsys.readouterr().err
+    assert error == (
+        "Error: The folder 'shop' is not empty (notes.txt): nothing was overwritten. "
+        "Choose another name, or empty it.\n"
+    )
+    assert files_in(project) == ["notes.txt"]
+
+
+def test_lists_at_most_five_files(folder: Path) -> None:
     for i in range(7):
-        (cartella / f"f{i}").write_text("")
+        (folder / f"f{i}").write_text("")
     with pytest.raises(ValueError, match=r"\(f0, f1, f2, f3, f4, \.\.\.\)"):
-        create_project(cartella, "negozio")
+        create_project(folder, "shop")
 
 
-def test_un_file_con_quel_nome(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    (cartella / "negozio").write_text("")
-    assert main(["new", "negozio"]) == 1
-    assert capsys.readouterr().err == "Errore: 'negozio' esiste già e non è una cartella.\n"
+def test_a_file_with_that_name(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (folder / "shop").write_text("")
+    assert main(["new", "shop"]) == 1
+    assert capsys.readouterr().err == "Error: 'shop' already exists and is not a folder.\n"
 
 
-@pytest.mark.parametrize("nome", ["1negozio", "mio negozio", "negozio!", "_negozio"])
-def test_nomi_non_validi(cartella: Path, capsys: pytest.CaptureFixture[str], nome: str) -> None:
-    assert main(["new", nome]) == 1
-    assert capsys.readouterr().err.startswith(f"Errore: Nome '{nome}' non valido: usa lettere, numeri")
-    assert not (cartella / nome).exists()
+@pytest.mark.parametrize("name", ["1shop", "my shop", "shop!", "_shop"])
+def test_invalid_names(folder: Path, capsys: pytest.CaptureFixture[str], name: str) -> None:
+    assert main(["new", name]) == 1
+    assert capsys.readouterr().err.startswith(f"Error: Invalid name '{name}': use letters, digits")
+    assert not (folder / name).exists()
 
 
 def test_title_of() -> None:
-    assert title_of("negozio") == "Negozio"
-    assert title_of("mio-negozio") == "Mio negozio"
-    assert title_of("mio__super_negozio") == "Mio super negozio"
+    assert title_of("shop") == "Shop"
+    assert title_of("my-shop") == "My shop"
+    assert title_of("my__super_shop") == "My super shop"
     assert title_of("API") == "API"
 
 
-def test_non_carica_l_applicazione(cartella: Path) -> None:
-    """Fuori da un progetto, o in uno rotto: remige new funziona lo stesso."""
-    (cartella / "app.py").write_text("import modulo_che_non_esiste\n")
-    assert main(["new", "negozio"]) == 0
+def test_does_not_load_the_application(folder: Path) -> None:
+    """Outside a project, or in a broken one: remige new works all the same."""
+    (folder / "app.py").write_text("import module_that_does_not_exist\n")
+    assert main(["new", "shop"]) == 0
 
 
-def test_aiuto_e_argomenti_sbagliati(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_help_and_wrong_arguments(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["new", "--help"]) == 0
-    uscita = capsys.readouterr().out
-    assert uscita.startswith("usage: remige new [-h] [--sqlite | --postgres] [--fastapi] nome\n")
-    assert "Crea un progetto nuovo, pronto da installare e testare" in uscita
+    output = capsys.readouterr().out
+    assert output.startswith("usage: remige new [-h] [--sqlite | --postgres] [--fastapi] name\n")
+    assert "Create a new project, ready to install and test" in output
     assert main(["new"]) == 2
-    assert "the following arguments are required: nome" in capsys.readouterr().err
+    assert "the following arguments are required: name" in capsys.readouterr().err
 
 
-def test_compare_nell_aiuto_di_remige(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_shows_up_in_the_remige_help(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--help"]) == 0
-    assert "  new    Crea un progetto nuovo, pronto da installare e testare\n" in capsys.readouterr().out
+    assert "  new    Create a new project, ready to install and test\n" in capsys.readouterr().out
 
 
-def test_un_comando_new_del_progetto_resta_nell_aiuto(
-    cartella: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    class Nuovo(Command):
+def test_a_project_new_command_stays_in_the_help(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    class New(Command):
         name = "new"
-        help = "Il mio comando"
+        help = "My own command"
 
     app = Application(providers=[])
-    app.console.add(Nuovo)
+    app.console.add(New)
     sys.modules["main"] = type(sys)("main")
     sys.modules["main"].app = app  # type: ignore[attr-defined]
     assert main(["--help"]) == 0
-    assert "Il mio comando" in capsys.readouterr().out
+    assert "My own command" in capsys.readouterr().out
 
 
-def pytest_nel_progetto(progetto: Path) -> subprocess.CompletedProcess[str]:
+def pytest_in(project: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"],
-        cwd=progetto,
+        cwd=project,
         capture_output=True,
         text=True,
     )
 
 
-def test_i_test_del_progetto_passano(tmp_path: Path) -> None:
-    create_project(tmp_path / "negozio", "negozio")
-    risultato = pytest_nel_progetto(tmp_path / "negozio")
-    assert risultato.returncode == 0, risultato.stdout + risultato.stderr
-    assert "1 passed" in risultato.stdout
+def test_the_project_tests_pass(tmp_path: Path) -> None:
+    create_project(tmp_path / "shop", "shop")
+    result = pytest_in(tmp_path / "shop")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "1 passed" in result.stdout
 
 
-def remige_nel(progetto: Path, *argomenti: str) -> subprocess.CompletedProcess[str]:
+def remige_in(project: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-m", "remige", *argomenti], cwd=progetto, capture_output=True, text=True
+        [sys.executable, "-m", "remige", *arguments], cwd=project, capture_output=True, text=True
     )
 
 
-def test_remige_nel_progetto(tmp_path: Path) -> None:
-    """Il progetto di base non ha moduli: niente comandi del database."""
-    create_project(tmp_path / "negozio", "negozio")
-    aiuto = remige_nel(tmp_path / "negozio", "--help")
-    assert aiuto.returncode == 0, aiuto.stderr
-    assert "migrate" not in aiuto.stdout
-    assert remige_nel(tmp_path / "negozio", "migrate").returncode == 2  # comando sconosciuto
+def test_remige_in_the_project(tmp_path: Path) -> None:
+    """The base project has no modules: no database commands."""
+    create_project(tmp_path / "shop", "shop")
+    shown = remige_in(tmp_path / "shop", "--help")
+    assert shown.returncode == 0, shown.stderr
+    assert "migrate" not in shown.stdout
+    assert remige_in(tmp_path / "shop", "migrate").returncode == 2  # unknown command
 
 
-def test_remige_nel_progetto_con_il_database(tmp_path: Path) -> None:
-    create_project(tmp_path / "negozio", "negozio", postgres=True)
-    env = tmp_path / "negozio" / ".env"  # SQLite al posto di PostgreSQL, per non servire un server
+def test_remige_in_the_project_with_the_database(tmp_path: Path) -> None:
+    create_project(tmp_path / "shop", "shop", postgres=True)
+    env = tmp_path / "shop" / ".env"  # SQLite instead of PostgreSQL, so no server is needed
     env.write_text(
-        env.read_text().replace(
-            "postgresql://postgres:postgres@localhost:5432/negozio", "sqlite:///db.sqlite3"
-        )
+        env.read_text().replace("postgresql://postgres:postgres@localhost:5432/shop", "sqlite:///db.sqlite3")
     )
-    risultato = remige_nel(tmp_path / "negozio", "migrate")
-    assert risultato.returncode == 0, risultato.stderr
-    assert risultato.stdout == "Nessuna migrazione da eseguire.\n"
-    assert (tmp_path / "negozio" / "db.sqlite3").exists()
+    result = remige_in(tmp_path / "shop", "migrate")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "Nessuna migrazione da eseguire.\n"
+    assert (tmp_path / "shop" / "db.sqlite3").exists()
 
 
-def test_remige_nel_progetto_con_sqlite(tmp_path: Path) -> None:
-    """Con --sqlite il progetto funziona così com'è: niente server, niente .env da cambiare."""
-    create_project(tmp_path / "negozio", "negozio", sqlite=True)
-    risultato = remige_nel(tmp_path / "negozio", "migrate")
-    assert risultato.returncode == 0, risultato.stderr
-    assert risultato.stdout == "Nessuna migrazione da eseguire.\n"
-    assert (tmp_path / "negozio" / "database.sqlite3").exists()
-    test = pytest_nel_progetto(tmp_path / "negozio")
-    assert test.returncode == 0, test.stdout + test.stderr
+def test_remige_in_the_project_with_sqlite(tmp_path: Path) -> None:
+    """With --sqlite the project works as it is: no server, no .env to change."""
+    create_project(tmp_path / "shop", "shop", sqlite=True)
+    result = remige_in(tmp_path / "shop", "migrate")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "Nessuna migrazione da eseguire.\n"
+    assert (tmp_path / "shop" / "database.sqlite3").exists()
+    tests = pytest_in(tmp_path / "shop")
+    assert tests.returncode == 0, tests.stdout + tests.stderr
 
 
-@pytest.mark.parametrize("database", ["sqlite", "postgres", None], ids=["sqlite", "postgres", "senza"])
-def test_i_test_del_progetto_con_fastapi_passano(tmp_path: Path, database: str | None) -> None:
+@pytest.mark.parametrize("database", ["sqlite", "postgres", None], ids=["sqlite", "postgres", "none"])
+def test_the_project_tests_pass_with_fastapi(tmp_path: Path, database: str | None) -> None:
     pytest.importorskip("fastapi")
     pytest.importorskip("httpx")
     create_project(
         tmp_path / "api", "api", fastapi=True, sqlite=database == "sqlite", postgres=database == "postgres"
     )
-    risultato = pytest_nel_progetto(tmp_path / "api")
-    assert risultato.returncode == 0, risultato.stdout + risultato.stderr
-    assert "2 passed" in risultato.stdout
+    result = pytest_in(tmp_path / "api")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "2 passed" in result.stdout
 
 
-# Un endpoint che legge il database, e un test che ci scrive prima: con la fixture `client`
-# del progetto l'API usa l'applicazione del test, e le sue richieste vedono le stesse tabelle.
-TEST_API_E_DATABASE = """\
+# An endpoint that reads the database, and a test that writes to it first: with the project's
+# `client` fixture the API uses the test's application, and its requests see the same tables.
+TEST_API_AND_DATABASE = """\
 from fastapi.testclient import TestClient
 
 from main import router
@@ -351,26 +346,26 @@ from remige import Application, resolve
 from remige.modules.database import Connection
 
 
-@router.get("/note")
-def conta_le_note() -> int:
-    return int(resolve(Connection).fetch_value("SELECT count(*) FROM note"))
+@router.get("/notes")
+def count_the_notes() -> int:
+    return int(resolve(Connection).fetch_value("SELECT count(*) FROM notes"))
 
 
-def test_l_api_vede_il_database_del_test(app: Application, client: TestClient) -> None:
+def test_the_api_sees_the_test_database(app: Application, client: TestClient) -> None:
     with app.scope():
         db = app.resolve(Connection)
-        db.execute("CREATE TABLE note (testo TEXT)")
-        db.insert("note", {"testo": "ciao"})
+        db.execute("CREATE TABLE notes (text TEXT)")
+        db.insert("notes", {"text": "hello"})
         db.commit()
-    assert client.get("/note").json() == 1
+    assert client.get("/notes").json() == 1
 """
 
 
-def test_con_fastapi_l_api_dei_test_usa_il_database_dei_test(tmp_path: Path) -> None:
+def test_with_fastapi_the_test_api_uses_the_test_database(tmp_path: Path) -> None:
     pytest.importorskip("fastapi")
     pytest.importorskip("httpx")
     create_project(tmp_path / "api", "api", fastapi=True, postgres=True)
-    (tmp_path / "api" / "tests" / "test_note.py").write_text(TEST_API_E_DATABASE)
-    risultato = pytest_nel_progetto(tmp_path / "api")
-    assert risultato.returncode == 0, risultato.stdout + risultato.stderr
-    assert "3 passed" in risultato.stdout
+    (tmp_path / "api" / "tests" / "test_notes.py").write_text(TEST_API_AND_DATABASE)
+    result = pytest_in(tmp_path / "api")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "3 passed" in result.stdout

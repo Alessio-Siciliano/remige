@@ -23,7 +23,7 @@ Il capitolo usa tre moduli in più. Aggiungili a `ENABLED_PROVIDERS`, in `bootst
 
 <!-- test: file bootstrap/app.py -->
 ```python title="bootstrap/app.py" hl_lines="7-9 19-21"
-"""Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
+"""The application is created here: the remige command, the web server and the workers use this `app`."""
 
 from providers.app_provider import AppProvider
 from remige import (
@@ -80,7 +80,7 @@ Un servizio nuovo, accanto a quello del capitolo 4:
 
 <!-- test: file app/services/confirmations.py -->
 ```python title="app/services/confirmations.py"
-"""L'email di conferma, e il link che conferma."""
+"""The confirmation email, and the link that confirms."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -93,7 +93,7 @@ PURPOSE = "confirm-subscription"  # (2)!
 
 
 class InvalidLink(Exception):
-    """Il link è stato cambiato, o è scaduto."""
+    """The link was changed, or it has expired."""
 
 
 class Confirmations:
@@ -104,20 +104,20 @@ class Confirmations:
         self.app_url = config.get_str("APP_URL", "http://127.0.0.1:8000")
 
     def send(self, subscriber_id: int, email: str) -> None:
-        """Mette in coda l'email con il link, valido sette giorni."""
+        """Queues the email with the link, valid for seven days."""
         token = self.signer.dumps({"id": subscriber_id}, purpose=PURPOSE, expires_in=timedelta(days=7))
         link = f"{self.app_url}/subscribers/confirm?token={token}"
         self.mailer.queue(  # (3)!
             Message(
                 to=email,
-                subject="Conferma l'iscrizione",
-                text=f"Per confermare, apri questo link:\n\n{link}\n\nSe non ti sei iscritto, ignora questa email.",
+                subject="Confirm your subscription",
+                text=f"To confirm, open this link:\n\n{link}\n\nIf you didn't subscribe, ignore this email.",
             )
         )
 
     @transactional(Connection)
     def confirm(self, token: str) -> None:
-        """Conferma l'iscritto del link: confermare due volte non cambia niente."""
+        """Confirms the subscriber of the link; confirming twice changes nothing."""
         try:
             subscriber_id = self.signer.loads(token, purpose=PURPOSE)["id"]
         except BadSignature as error:  # (4)!
@@ -147,7 +147,7 @@ perché un vecchio link trovato in una casella non funzioni più.
 
 <!-- test: file app/services/subscriptions.py -->
 ```python title="app/services/subscriptions.py" hl_lines="8 16 18 25 32-33"
-"""L'iscrizione alla newsletter."""
+"""Subscribing to the newsletter."""
 
 from datetime import UTC, datetime
 
@@ -158,7 +158,7 @@ from .confirmations import Confirmations
 
 
 class AlreadySubscribed(Exception):
-    """L'indirizzo è già nella lista."""
+    """The address is already on the list."""
 
 
 class Subscriptions:
@@ -168,7 +168,7 @@ class Subscriptions:
 
     @transactional(Connection)
     def subscribe(self, email: str, name: str | None = None) -> int:
-        """Aggiunge un iscritto, in attesa di conferma, e ne restituisce l'id."""
+        """Adds a subscriber, waiting for confirmation, and returns their id."""
         email = email.strip().lower()
         try:
             subscriber_id = int(
@@ -190,7 +190,7 @@ dell'email: non ne riceve una seconda.
 
 <!-- test: file main.py -->
 ```python title="main.py" hl_lines="5 8 18 44-50"
-"""L'avvio web, con FastAPI: uvicorn main:api --reload"""
+"""The web entry point, with FastAPI: uvicorn main:api --reload"""
 
 from typing import Annotated
 
@@ -205,7 +205,7 @@ from remige.asgi import RemigeMiddleware
 
 # Il ponte tra FastAPI e Remige: "per questo parametro, chiedi Config al container".
 # Allo stesso modo si chiedono i servizi dell'applicazione.
-Impostazioni = Annotated[Config, Depends(lambda: resolve(Config))]
+Settings = Annotated[Config, Depends(lambda: resolve(Config))]
 SubscriptionsService = Annotated[Subscriptions, Depends(lambda: resolve(Subscriptions))]
 ConfirmationsService = Annotated[Confirmations, Depends(lambda: resolve(Confirmations))]
 
@@ -213,15 +213,15 @@ router = APIRouter()  # gli endpoint dell'API
 
 
 class SubscribeRequest(BaseModel):
-    """Quello che l'API riceve per iscrivere."""
+    """What the API receives to subscribe."""
 
     email: str
     name: str | None = None
 
 
 @router.get("/")
-def index(config: Impostazioni) -> dict[str, str]:
-    return {"app": config.get_str("APP_NAME", "Newsletter"), "stato": "ok"}
+def index(config: Settings) -> dict[str, str]:
+    return {"app": config.get_str("APP_NAME", "Newsletter"), "status": "ok"}
 
 
 @router.post("/subscribers", status_code=202)
@@ -230,7 +230,7 @@ def subscribe(request: SubscribeRequest, subscriptions: SubscriptionsService) ->
         subscriptions.subscribe(request.email, request.name)
     except AlreadySubscribed:
         pass  # la stessa risposta: chi è nella lista resta privato
-    return {"message": "Controlla la tua casella per confermare l'iscrizione."}
+    return {"message": "Check your inbox to confirm the subscription."}
 
 
 @router.get("/subscribers/confirm")
@@ -238,12 +238,12 @@ def confirm(token: str, confirmations: ConfirmationsService) -> dict[str, str]:
     try:
         confirmations.confirm(token)
     except InvalidLink:
-        raise HTTPException(400, "Il link non è valido, o è scaduto.") from None
-    return {"message": "Iscrizione confermata: benvenuto!"}
+        raise HTTPException(400, "The link isn't valid, or it has expired.") from None
+    return {"message": "Subscription confirmed: welcome!"}
 
 
 def create_api(application: Application) -> FastAPI:
-    """L'API, con uno scope Remige per richiesta: i test la creano con la loro applicazione."""
+    """The API, with a Remige scope per request: the tests create it with their own application."""
     api = FastAPI(title="Newsletter")
     api.add_middleware(RemigeMiddleware, application=application)
     api.include_router(router)
@@ -277,17 +277,17 @@ Nel terminale di `uvicorn` compare l'email:
 2026-12-14 12:52:44,293 INFO     Newsletter: Email (non inviata, MAIL_DRIVER=log)
   Da:         Newsletter <newsletter@example.com>
   A:          ada@example.com
-  Oggetto:    Conferma l'iscrizione
+  Oggetto:    Confirm your subscription
   Message-ID: <084bd3498cb641f1859257a161c336a2@example.com>
 
-Per confermare, apri questo link:
+To confirm, open this link:
 
 http://127.0.0.1:8000/subscribers/confirm?token=eyJpZCI6MX0.1797853964.2s0Hi7YF5b4v286HjSxX16NswK8cAxR8pXKcm-1_mxE
 
-Se non ti sei iscritto, ignora questa email.
+If you didn't subscribe, ignore this email.
 ```
 
-Apri il link nel browser: `{"message": "Iscrizione confermata: benvenuto!"}`. Cambia una
+Apri il link nel browser: `{"message": "Subscription confirmed: welcome!"}`. Cambia una
 lettera del token e aprilo di nuovo: `400`.
 
 ## I test
@@ -309,7 +309,7 @@ from remige.modules.mail import FakeMailer, Mailer, Message
 
 @pytest.fixture
 def mailer(app: Application) -> Iterator[FakeMailer]:
-    """Le email restano qui, invece di partire."""
+    """The emails stay here, instead of leaving."""
     with app.override(Mailer, FakeMailer(sender="newsletter@example.com")) as fake:
         yield fake
 
@@ -326,7 +326,7 @@ def confirmed_at(app: Application) -> object:
 def test_the_link_in_the_email_confirms(app: Application, client: TestClient, mailer: FakeMailer) -> None:
     client.post("/subscribers", json={"email": "ada@example.com"})
 
-    [email] = mailer.assert_queued(to="ada@example.com", subject="Conferma l'iscrizione")
+    [email] = mailer.assert_queued(to="ada@example.com", subject="Confirm your subscription")
     response = client.get(link_in(email))
 
     assert response.status_code == 200

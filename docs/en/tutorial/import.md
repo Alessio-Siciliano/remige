@@ -25,7 +25,7 @@ One more module in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
 ```python title="bootstrap/app.py" hl_lines="13 29"
-"""Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
+"""The application is created here: the remige command, the web server and the workers use this `app`."""
 
 from providers.app_provider import AppProvider
 from remige import (
@@ -40,13 +40,13 @@ from remige import (
     StorageProvider,
 )
 
-# I moduli attivi. Nessun modulo di Remige è acceso da solo: per usarne uno (database, mail,
-# cache, coda, scheduler...) aggiungi qui il suo provider, come spiega la guida del modulo:
-# https://alessio-siciliano.github.io/remige/it/digging-deeper/modules/
-# I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
-# l'ultimo, così AppProvider può sostituirne uno con il tuo.
+# The modules turned on. No Remige module is on by default: to use one (database, mail,
+# cache, queue, scheduler...) add its provider here, as the modules guide explains:
+# https://alessio-siciliano.github.io/remige/digging-deeper/modules/
+# Module providers go before AppProvider: if two register the same service the last one wins,
+# so AppProvider can replace one with your own.
 ENABLED_PROVIDERS = [
-    DatabaseProvider,  # il database di DATABASE_URL (SQLite)
+    DatabaseProvider,  # the database of DATABASE_URL (SQLite)
     CacheProvider,  # the cache: CACHE_DRIVER=database, shared by every process
     SecurityProvider,  # the signed links
     EventsProvider,  # the events, and who reacts to them
@@ -54,7 +54,7 @@ ENABLED_PROVIDERS = [
     QueueProvider,  # the queue the emails leave from
     ScheduleProvider,  # the tasks that start on time
     StorageProvider,  # the files: the CSV to import, in storage/
-    AppProvider,  # il tuo: i servizi e i comandi del progetto
+    AppProvider,  # yours: the project's services and commands
 ]
 
 app = Application(providers=ENABLED_PROVIDERS)
@@ -264,7 +264,7 @@ The commands of the project are added in the `boot` of the provider:
 
 <!-- test: file providers/app_provider.py -->
 ```python title="providers/app_provider.py" hl_lines="3 29"
-"""Il provider dell'applicazione: i servizi e i comandi del progetto."""
+"""The application provider: the project's services and commands."""
 
 from app.commands.import_subscribers import ImportSubscribersCommand
 from app.events.subscription_confirmed import SubscriptionConfirmed
@@ -283,19 +283,19 @@ class AppProvider(ServiceProvider):
     }
 
     def register(self) -> None:
-        """Registra i servizi nel container.
+        """Registers the services in the container.
 
-        Le classi concrete non vanno registrate: Remige le costruisce da solo, con le
-        dipendenze del costruttore. Qui servono le interfacce e i servizi condivisi.
+        Concrete classes don't need registering: Remige builds them on its own, with the
+        dependencies of their constructor. Register interfaces and shared services here.
         """
-        # self.app.singleton(Pagamenti, PagamentiConCarta)
+        # self.app.singleton(Payments, CardPayments)
 
     def boot(self) -> None:
-        """Chiamato quando tutti i provider hanno registrato i loro servizi."""
+        """Called once every provider has registered its services."""
         self.app.console.add(ImportSubscribersCommand)  # remige subscribers:import FILE
 
-    # Con i moduli eventi e scheduler attivi, qui vanno anche gli eventi (listen = {...}) e le
-    # attività pianificate (def schedule(self, schedule): ...): lo spiegano le loro guide.
+    # With the events and scheduler modules turned on, the events (listen = {...}) and the
+    # scheduled tasks (def schedule(self, schedule): ...) go here too: their guides explain how.
 
     def schedule(self, schedule: Schedule) -> None:
         """The tasks that start by themselves, at their time."""
