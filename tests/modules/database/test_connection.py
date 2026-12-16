@@ -193,21 +193,34 @@ class ConnessioneContata(sqlite3.Connection):
         super().rollback()
 
 
-@pytest.fixture
-def stesso_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Database:
-    """Un file SQLite con la tabella ``t``, da aprire con più connessioni; l'attesa di SQLite è
-    ridotta a 50 ms, così un test che deve fallire non aspetta i 5 secondi predefiniti."""
+def file_condiviso(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, attesa: float) -> Database:
+    """Un file SQLite con la tabella ``t``, da aprire con più connessioni, che aspettano il
+    lucchetto di scrittura al massimo ``attesa`` secondi."""
     connect = sqlite3.connect
 
-    def veloce(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+    def con_attesa(*args: Any, **kwargs: Any) -> sqlite3.Connection:
         connessione: sqlite3.Connection = connect(
-            *args, **{**kwargs, "timeout": 0.05, "factory": ConnessioneContata}
+            *args, **{**kwargs, "timeout": attesa, "factory": ConnessioneContata}
         )
         return connessione
 
-    monkeypatch.setattr(sqlite3, "connect", veloce)
+    monkeypatch.setattr(sqlite3, "connect", con_attesa)
     ConnessioneContata.rollback_fatti = 0
     return con_la_tabella(Database(f"sqlite:///{tmp_path / 'app.sqlite3'}"))
+
+
+@pytest.fixture
+def stesso_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Database:
+    """L'attesa ridotta a 50 ms: un test che deve fallire non aspetta i 5 secondi predefiniti."""
+    return file_condiviso(tmp_path, monkeypatch, attesa=0.05)
+
+
+@pytest.fixture
+def stesso_file_paziente(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Database:
+    """L'attesa normale di SQLite, 5 secondi: per un test che deve riuscire. Con 50 ms, su una
+    macchina carica (la CI) il thread che lascia il lucchetto può arrivare dopo la fine
+    dell'attesa, e il test fallirebbe senza un difetto vero."""
+    return file_condiviso(tmp_path, monkeypatch, attesa=5.0)
 
 
 def con_la_tabella(database: Database) -> Database:
@@ -233,20 +246,27 @@ def test_leggere_e_poi_scrivere_dopo_il_commit_di_un_altra_connessione(stesso_fi
     b.close()
 
 
-def test_leggere_e_poi_scrivere_mentre_un_altra_connessione_scrive(stesso_file: Database) -> None:
-    a, b = stesso_file.connect(), stesso_file.connect()
-    a.fetch_value("SELECT count(*) FROM t")
-    b.insert("t", {"x": 1})  # b tiene il lucchetto di scrittura, e lo lascia fra 20 ms
+def test_leggere_e_poi_scrivere_mentre_un_altra_connessione_scrive(stesso_file_paziente: Database) -> None:
+    a, b = stesso_file_paziente.connect(), stesso_file_paziente.connect()
     timer = threading.Timer(0.02, b.commit)
-    timer.start()
+    try:
+        a.fetch_value("SELECT count(*) FROM t")
+        b.insert("t", {"x": 1})  # b tiene il lucchetto di scrittura, e lo lascia fra 20 ms
+        timer.start()
 
-    a.insert("t", {"x": 2})  # prima: "database is locked" subito (SQLITE_BUSY), senza aspettare
-    a.commit()
+        # senza il secondo tentativo: "database is locked" subito (SQLITE_BUSY), qualunque sia
+        # l'attesa, perché SQLite non fa aspettare una transazione che ha già letto
+        a.insert("t", {"x": 2})
+        a.commit()
 
-    timer.join()
-    assert a.fetch_value("SELECT count(*) FROM t") == 2
-    a.close()
-    b.close()
+        timer.join()
+        assert a.fetch_value("SELECT count(*) FROM t") == 2
+    finally:
+        timer.cancel()
+        if timer.ident is not None:  # avviato: aspetta che abbia finito prima di chiudere
+            timer.join()
+        a.close()
+        b.close()
 
 
 def test_se_l_altra_non_lascia_il_lucchetto_l_errore_arriva_dopo_l_attesa(stesso_file: Database) -> None:
