@@ -36,7 +36,7 @@ from remige.modules.database import Connection
 from remige.modules.health import Health, Result
 from remige.modules.mail import LogTransport, Mailer
 from remige.modules.schedule import Schedule
-from remige.modules.storage import MemoryStorage, Storage
+from remige.modules.storage import Storage
 
 ALL_PROVIDERS = [
     DatabaseProvider,
@@ -52,11 +52,11 @@ ALL_PROVIDERS = [
 ]
 
 
-def test_providers_turn_on_the_modules() -> None:
+def test_providers_turn_on_the_modules(tmp_path: Path) -> None:
     config = Config(
         {
             "DATABASE_URL": "sqlite:///:memory:",
-            "STORAGE_DRIVER": "memory",
+            "STORAGE_ROOT": str(tmp_path),
             "LOG_NAME": "t",
             "APP_KEY": "k" * 40,
         }
@@ -66,7 +66,7 @@ def test_providers_turn_on_the_modules() -> None:
     with app.scope():
         assert app.resolve(Connection).fetch_value("SELECT 1") == 1
     assert isinstance(app.resolve(Mailer).transport, LogTransport)
-    assert isinstance(app.resolve(Storage), MemoryStorage)
+    assert app.resolve(Storage).root == tmp_path.resolve()
     assert isinstance(app.resolve(Cache), MemoryCache)
     assert app.resolve(logging.Logger).name == "t"
     assert "cache:clear" in app.console.commands

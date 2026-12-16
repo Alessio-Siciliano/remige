@@ -39,7 +39,7 @@ from remige.modules.mail import SmtpTransport
 from remige.modules.queue import DatabaseQueue, Queue
 from remige.modules.schedule import Schedule, Scheduler, ScheduleStore
 from remige.modules.schedule.state import FAILED
-from remige.modules.storage import MemoryStorage
+from remige.modules.storage import Storage
 
 from ..queue.sample import Greet
 
@@ -62,7 +62,7 @@ def make_app(tmp_path: Path, *providers: type[ServiceProvider], **settings: str)
     config = {
         "DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}",
         "MIGRATIONS_PATH": str(tmp_path / "migrations"),
-        "STORAGE_DRIVER": "memory",
+        "STORAGE_ROOT": str(tmp_path / "storage"),
         "QUEUE_DRIVER": "database",
         **settings,
     }
@@ -165,8 +165,8 @@ def test_database_that_does_not_answer(tmp_path: Path) -> None:
 # -- storage and cache ----------------------------------------------------------------------------
 
 
-class ScatterbrainedStorage(MemoryStorage):
-    def get(self, path: str) -> bytes:
+class ScatterbrainedStorage(Storage):
+    def get_bytes(self, path: str) -> bytes:
         return b"other"
 
 
@@ -175,11 +175,11 @@ class ForgetfulCache(MemoryCache):
         return default
 
 
-def test_storage_and_cache_that_get_it_wrong() -> None:
-    storage = ScatterbrainedStorage()
+def test_storage_and_cache_that_get_it_wrong(tmp_path: Path) -> None:
+    storage = ScatterbrainedStorage(tmp_path)
     assert StorageCheck(storage).check().status == FAIL
     assert storage.files() == []  # the test file is deleted anyway
-    assert StorageCheck(MemoryStorage()).check().status == OK
+    assert StorageCheck(Storage(tmp_path)).check().status == OK
     assert CacheCheck(ForgetfulCache()).check().detail == "doesn't return the value just stored"
 
 

@@ -84,11 +84,22 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   Chi crea o estrae zip usa `zipfile` della libreria standard, leggendo e scrivendo i file con
   lo `Storage`. Archivi in più formati, anche con password, sono in
   [#101](https://github.com/Alessio-Siciliano/remige/issues/101).
-- Lo storage parla inglese: `Path not allowed: '../x'. Use relative paths, without '..'.`
-  invece di `Percorso non consentito: '../x'. Usa percorsi relativi, senza '..'.`;
-  `Invalid STORAGE_DRIVER 'ftp'. Allowed: local, memory.` invece di
-  `STORAGE_DRIVER 'ftp' non valido. Ammessi: local, memory.`. Con questo tutto il codice di
-  Remige è in inglese ([#12](https://github.com/Alessio-Siciliano/remige/issues/12)).
+- Lo storage parla inglese: `Path not allowed: '../x' is outside the storage folder.` invece
+  di `Percorso non consentito: '../x'. Usa percorsi relativi, senza '..'.`. Con questo tutto il
+  codice di Remige è in inglese ([#12](https://github.com/Alessio-Siciliano/remige/issues/12)).
+- Lo storage è una classe sola che lavora sulla cartella `STORAGE_ROOT`
+  ([#103](https://github.com/Alessio-Siciliano/remige/issues/103), passo 1): tolti
+  `STORAGE_DRIVER`, `LocalStorage` e `MemoryStorage`. `Storage` non è più astratta: si crea
+  con `Storage(cartella)`. Nei test, al posto di `STORAGE_DRIVER=memory`, si imposta
+  `STORAGE_ROOT` su una cartella temporanea (`str(tmp_path / "storage")`), come fa ora il
+  `tests/conftest.py` di `remige new`. Un `STORAGE_DRIVER` rimasto nel `.env` viene ignorato:
+  i progetti già creati devono cambiare il loro `conftest.py`, altrimenti i test scrivono nella
+  cartella `storage/` del progetto.
+- `Storage.get` si chiama `get_bytes`, accanto a `get_text`: il nome dice cosa restituisce.
+  Tolti anche `normalize_path` e `storage_from_config`, che servivano solo dentro il modulo: il
+  modulo espone `Storage` e `StorageProvider`. Un percorso con `..` che resta dentro la
+  cartella (`reports/../summary.csv`) ora è accettato; quelli che ne escono sono rifiutati come
+  prima.
 
 ### Cambiato
 - `remige new` e i comandi `make:*` scrivono file in inglese: commenti, docstring, nomi dei test

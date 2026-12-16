@@ -230,8 +230,7 @@ example, without `MailProvider` the `MAIL_*` settings are neither read nor check
 
 | Setting | Default | What it does |
 |---|---|---|
-| `STORAGE_DRIVER` | `local` | `local` (a folder on disk) or `memory` |
-| `STORAGE_ROOT` | `storage` | the folder used by `local` |
+| `STORAGE_ROOT` | `storage` | the folder of the application's files |
 
 ### Cache
 
@@ -335,7 +334,6 @@ MAIL_FROM="Shop <noreply@example.com>"
 # MAIL_PASSWORD=
 # MAIL_TO_OVERRIDE=qa@example.com   # in staging
 
-STORAGE_DRIVER=local
 STORAGE_ROOT=storage
 
 CACHE_DRIVER=memory

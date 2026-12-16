@@ -262,7 +262,7 @@ app = Application(providers=[DatabaseProvider, MailProvider])
 |---|---|---|
 | `remige.modules.database` | `Connection` | SQL databases: SQLite, PostgreSQL with the `postgres` extra (`DATABASE_URL`) |
 | `remige.modules.mail` | `Mailer` | SMTP with failover, log, `.eml` files (`MAIL_DRIVER`): text and HTML, cc/bcc, attachments with the right MIME type, inline images, one-click unsubscribe, queued sending with retries only for temporary errors, `MailSending`/`MailSent` events, `mail:test`; `FakeMailer` for tests |
-| `remige.modules.storage` | `Storage` | disk, memory (`STORAGE_DRIVER`) |
+| `remige.modules.storage` | `Storage` | the files in a folder (`STORAGE_ROOT`), with safe paths |
 | `remige.modules.cache` | `Cache` | in memory or in a database table shared by every pod (`CACHE_DRIVER`, `CACHE_TTL`, `CACHE_TABLE`): `many`, `remember`, atomic `add`/`increment`, locks, async; `cache:table`, `cache:clear`, `cache:prune` |
 | `remige.modules.log` | `logging.Logger`, always on | standard output or file (`LOG_LEVEL`, `LOG_FILE`) |
 | `remige.modules.events` | `Events` | events and listeners, also after the commit or in the queue; `FakeEvents` for tests |

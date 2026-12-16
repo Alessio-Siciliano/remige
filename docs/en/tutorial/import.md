@@ -60,9 +60,9 @@ ENABLED_PROVIDERS = [
 app = Application(providers=ENABLED_PROVIDERS)
 ```
 
-No new setting: by default the storage is the `storage/` folder (`STORAGE_ROOT`), on disk
-(`STORAGE_DRIVER=local`). The `.gitignore` of `remige new` already leaves it out of git: the
-files of the application's data don't go in the repository.
+No new setting: by default the storage is the `storage/` folder (`STORAGE_ROOT`). The
+`.gitignore` of `remige new` already leaves it out of git: the files of the application's data
+don't go in the repository.
 
 ## The file
 
@@ -387,8 +387,8 @@ def test_a_missing_file_imports_nothing(app: Application, capsys: pytest.Capture
     assert capsys.readouterr().out == "Nothing imported: 'imports/old.csv' isn't in the storage.\n"
 ```
 
-1.  `tests/conftest.py` has `STORAGE_DRIVER=memory`: the file exists only in memory, for this
-    test. The service reads it through `Storage`, without knowing the difference.
+1.  `tests/conftest.py` sets `STORAGE_ROOT` to an empty temporary folder: the file exists only
+    for this test. The service reads it through `Storage`, as in production.
 2.  `app.console.run` runs the command as `remige` does, and returns its exit code. pytest's
     `capsys` collects what it printed.
 

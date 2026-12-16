@@ -15,11 +15,14 @@ Ogni modulo ha:
 - un **provider** che lo attiva: finché non lo aggiungi ai provider dell'applicazione, il
   modulo è spento.
 
+Lo storage fa eccezione: è una classe sola che lavora su una cartella, e nei test usa una
+cartella temporanea ([Storage](storage.md#nei-test)).
+
 | Modulo | Chiedi nel costruttore | Implementazioni | Guida |
 |---|---|---|---|
 | `remige.modules.database` | `Connection`, `AsyncConnection` | SQLite, PostgreSQL (`DATABASE_URL`) | [Connessioni e query](../database/getting-started.md) |
 | `remige.modules.mail` | `Mailer` | trasporti `SmtpTransport`, `LogTransport`, `FileTransport`, `FailoverTransport`; `FakeMailer` | [Mail](mail.md) |
-| `remige.modules.storage` | `Storage` | `LocalStorage`, `MemoryStorage` | [Storage](storage.md) |
+| `remige.modules.storage` | `Storage` | una cartella su disco (`STORAGE_ROOT`) | [Storage](storage.md) |
 | `remige.modules.cache` | `Cache` | `MemoryCache`, `DatabaseCache` | [Cache](cache.md) |
 | `remige.modules.log` | `logging.Logger` | standard output o file | [Log](logging.md) |
 | `remige.modules.events` | `Events` | `Events`, `FakeEvents` | [Eventi](events.md) |
@@ -234,12 +237,11 @@ class UsersExport:
         return total
 
 
-# in un progetto vero le impostazioni arrivano da .env; qui niente file sul disco
+# in un progetto vero le impostazioni arrivano da .env; qui il database è in memoria
 config = Config(
     {
         "APP_NAME": "example",
         "DATABASE_URL": "sqlite:///:memory:",
-        "STORAGE_DRIVER": "memory",
         "MAIL_DRIVER": "log",   # l'email finisce nel log invece di partire
         "MAIL_FROM": "Example <noreply@example.com>",
     }
@@ -270,14 +272,14 @@ Attached is the export of 3 users.
 2026-12-11 09:00:00,001 INFO     example: User count (from the cache): 3
 ```
 
-Con `MAIL_DRIVER=smtp` e `STORAGE_DRIVER=local` lo stesso codice invia l'email davvero e scrive
-i file su disco.
+Il CSV finisce in `storage/export/users.csv`. Con `MAIL_DRIVER=smtp` lo stesso codice invia
+l'email davvero.
 
 ## Aggiungere un'implementazione
 
-Ogni modulo è un'interfaccia: per usare un servizio diverso (Redis per la cache, S3 per lo
-storage, un altro database) scrivi una classe che la implementa e registrala al posto di quella
-inclusa, in un tuo provider:
+Ogni modulo è un'interfaccia: per usare un servizio diverso (Redis per la cache, un altro
+database) scrivi una classe che la implementa e registrala al posto di quella inclusa, in un tuo
+provider:
 
 ```python
 import redis
