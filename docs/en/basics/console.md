@@ -17,9 +17,9 @@ the constructor, like any other service.
 
 !!! note "Messages still in Italian"
     Remige is moving its messages to English, one module at a time. The `remige` command itself
-    is already in English; the help and the messages of some built-in commands, and the names of
-    their placeholders (`CARTELLA`, `TABELLA`, `NOME`, ...), are still in Italian. The terminal
-    output on this page is shown exactly as Remige prints it today.
+    and the database commands are already in English; the help and the messages of some other
+    built-in commands, and the names of their placeholders (`CARTELLA`, `SECONDI`, ...), are still
+    in Italian. The terminal output on this page is shown exactly as Remige prints it today.
 
 ## Writing a command
 
@@ -107,17 +107,17 @@ options:
 
 commands:
  db
-  db:export           Scrive schema e dati in SQL (un file, o uno per tabella),
-                      per questo database o per un altro
-  db:import           Esegue i file SQL della cartella degli import (o una
-                      sottocartella, o un file) in una transazione
-  db:seed             Riempie il database con i seeder (DatabaseSeeder o
+  db:export           Write schema and data as SQL (one file, or one per table),
+                      for this database or another one
+  db:import           Run the SQL files of the imports folder (or a subfolder,
+                      or one file) in one transaction
+  db:seed             Fill the database with the seeders (DatabaseSeeder or
                       --class)
  make
-  make:migration      Crea il file di una nuova migrazione
-  make:seeder         Crea il file di un nuovo seeder
+  make:migration      Create the file of a new migration
+  make:seeder         Create the file of a new seeder
  migrate
-  migrate             Esegue le migrazioni in sospeso
+  migrate             Run the pending migrations
   ...
  report
   report:users        Show how many users signed up in the last few days
@@ -177,7 +177,7 @@ If a command fails, `remige` writes it to the log and exits with code `1`:
 
 ```text
 $ remige migrate
-2026-12-15 10:12:40,551 ERROR    remige: Command migrate failed: La migrazione '2026_03_01_000000_add_phone_to_users_table' (up) è fallita: ...
+2026-12-15 10:12:40,551 ERROR    remige: Command migrate failed: The migration '2026_03_01_000000_add_phone_to_users_table' (up) failed: ...
 ```
 
 A Remige error has a message that says what to do, without a
@@ -270,9 +270,9 @@ they refuse, and you need `--force`. Outside production `--force` changes nothin
 ```text
 $ APP_ENV=production remige migrate
 This is production (APP_ENV=production). Go ahead? [y/N] n
-Comando annullato.
+Command cancelled.
 $ APP_ENV=production remige migrate --force        # in the deployment
-Eseguita: 2026_12_10_090000_create_users_table
+Migrated: 2026_12_10_090000_create_users_table
 ```
 
 The exit code is `0` if the command succeeded, `1` if it stopped (confirmation denied,
@@ -281,28 +281,28 @@ missing file, incompatible options), `2` if the arguments are invalid.
 ### `make:migration`
 
 ```text
-remige make:migration NOME [--path CARTELLA]
+remige make:migration NAME [--path FOLDER]
 ```
 
 | Argument / option | What it does |
 |---|---|
-| `NOME` | required: what the migration does, in `snake_case`. `create_<table>_table` creates a skeleton with `create()`, the others with `table()` |
-| `--path CARTELLA` | writes to another folder instead of `MIGRATIONS_PATH` |
+| `NAME` | required: what the migration does, in `snake_case`. `create_<table>_table` creates a skeleton with `create()`, the others with `table()` |
+| `--path FOLDER` | writes to another folder instead of `MIGRATIONS_PATH` |
 
 ```text
 $ remige make:migration create_posts_table
-Creata: database/migrations/2026_12_11_093000_create_posts_table.py
+Created: database/migrations/2026_12_11_093000_create_posts_table.py
 $ remige make:migration add_slug_to_posts_table
-Creata: database/migrations/2026_12_11_093512_add_slug_to_posts_table.py
+Created: database/migrations/2026_12_11_093512_add_slug_to_posts_table.py
 $ remige make:migration create_audit_table --path database/audit
-Creata: database/audit/2026_12_11_094001_create_audit_table.py
+Created: database/audit/2026_12_11_094001_create_audit_table.py
 ```
 
 ### `migrate`
 
 ```text
-remige migrate [--step] [--seed] [--force] [--path CARTELLA]
-remige migrate --pretend [--output FILE] [--dialect DATABASE] [--path CARTELLA]
+remige migrate [--step] [--seed] [--force] [--path FOLDER]
+remige migrate --pretend [--output FILE] [--dialect DATABASE] [--path FOLDER]
 ```
 
 | Option | What it does |
@@ -314,7 +314,7 @@ remige migrate --pretend [--output FILE] [--dialect DATABASE] [--path CARTELLA]
 | `--pretend` | shows the SQL of the pending migrations without running it (doesn't ask for confirmation) |
 | `--output FILE` | with `--pretend`: writes the SQL to `EXPORTS_PATH/FILE`, ready to run, with the `migrations` table |
 | `--dialect DATABASE` | with `--pretend`: the SQL for another database, **from scratch** (all migrations, not just the pending ones) |
-| `--path CARTELLA` | the migrations of another folder |
+| `--path FOLDER` | the migrations of another folder |
 
 Combinations:
 
@@ -328,48 +328,48 @@ Combinations:
 | `remige migrate --pretend --dialect postgresql` | SQL on screen, for PostgreSQL, from scratch |
 | `remige migrate --pretend --output install.sql` | SQL in `database/exports/install.sql` |
 | `remige migrate --pretend --output install.sql --dialect postgresql` | SQL for PostgreSQL in a file, from scratch |
-| `remige migrate --output x.sql` / `--dialect ...` without `--pretend` | rejected: `--output e --dialect vanno con --pretend.` |
+| `remige migrate --output x.sql` / `--dialect ...` without `--pretend` | rejected: `Error: --output and --dialect only work with --pretend.` |
 
 `--step` and `--seed` have no effect with `--pretend`: `--pretend` runs nothing.
 
 ```text
 $ remige migrate
-Eseguita: 2026_12_10_090000_create_users_table
-Eseguita: 2026_12_11_090000_add_email_to_users_table
+Migrated: 2026_12_10_090000_create_users_table
+Migrated: 2026_12_11_090000_add_email_to_users_table
 $ remige migrate
-Nessuna migrazione da eseguire.
+Nothing to migrate.
 $ remige migrate --pretend
 2026_12_11_100000_create_posts_table
   CREATE TABLE "posts" ("id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, ...)
 $ remige migrate --pretend --output install-pg.sql --dialect postgresql
-SQL scritto: database/exports/install-pg.sql
+SQL written: database/exports/install-pg.sql
 $ remige migrate --seed
-Eseguita: 2026_12_11_100000_create_posts_table
-Seeder eseguito: DatabaseSeeder
+Migrated: 2026_12_11_100000_create_posts_table
+Seeded: DatabaseSeeder
 ```
 
 ### `migrate:status`
 
 ```text
-remige migrate:status [--path CARTELLA]
+remige migrate:status [--path FOLDER]
 ```
 
-One line per migration: the batch it was run in, or `in sospeso` (pending).
+One line per migration: the batch it was run in, or `pending`.
 
 ```text
 $ remige migrate:status
 batch 1      2026_12_10_090000_create_users_table
 batch 2      2026_12_11_090000_add_email_to_users_table
-in sospeso   2026_12_11_100000_create_posts_table
+pending      2026_12_11_100000_create_posts_table
 $ remige migrate:status --path database/audit
-Nessuna migrazione in database/audit.
+No migrations in database/audit.
 ```
 
 ### `migrate:rollback`
 
 ```text
-remige migrate:rollback [--step N] [--force] [--path CARTELLA]
-remige migrate:rollback --pretend [--output FILE] [--step N] [--path CARTELLA]
+remige migrate:rollback [--step N] [--force] [--path FOLDER]
+remige migrate:rollback --pretend [--output FILE] [--step N] [--path FOLDER]
 ```
 
 | Option | What it does |
@@ -379,43 +379,43 @@ remige migrate:rollback --pretend [--output FILE] [--step N] [--path CARTELLA]
 | `--pretend` | shows the SQL of `down()` without running it |
 | `--output FILE` | with `--pretend`: writes it to `EXPORTS_PATH/FILE` |
 | `--force` | in production, doesn't ask for confirmation |
-| `--path CARTELLA` | the migrations of another folder |
+| `--path FOLDER` | the migrations of another folder |
 
-`--output` without `--pretend` is rejected (`--output va con --pretend.`). Rollback has no
+`--output` without `--pretend` is rejected (`Error: --output only works with --pretend.`). Rollback has no
 `--dialect`: the SQL of `down()` is always for the connected database.
 
 ```text
 $ remige migrate:rollback
-Annullata: 2026_12_11_100000_create_posts_table
+Rolled back: 2026_12_11_100000_create_posts_table
 $ remige migrate:rollback --step 2
-Annullata: 2026_12_11_090000_add_email_to_users_table
-Annullata: 2026_12_10_090000_create_users_table
+Rolled back: 2026_12_11_090000_add_email_to_users_table
+Rolled back: 2026_12_10_090000_create_users_table
 $ remige migrate:rollback --pretend --step 1
 2026_12_11_100000_create_posts_table
   DROP TABLE "posts"
 $ remige migrate:rollback --pretend --output rollback.sql
-SQL scritto: database/exports/rollback.sql
+SQL written: database/exports/rollback.sql
 ```
 
 ### `migrate:reset`
 
 ```text
-remige migrate:reset [--force] [--path CARTELLA]
+remige migrate:reset [--force] [--path FOLDER]
 ```
 
 Undoes **all** the migrations that were run, with `down()`, from the last to the first.
 
 ```text
 $ remige migrate:reset
-Annullata: 2026_12_11_090000_add_email_to_users_table
-Annullata: 2026_12_10_090000_create_users_table
+Rolled back: 2026_12_11_090000_add_email_to_users_table
+Rolled back: 2026_12_10_090000_create_users_table
 $ APP_ENV=production remige migrate:reset --force
 ```
 
 ### `migrate:refresh`
 
 ```text
-remige migrate:refresh [--step N] [--seed] [--force] [--path CARTELLA]
+remige migrate:refresh [--step N] [--seed] [--force] [--path FOLDER]
 ```
 
 | Option | What it does |
@@ -435,7 +435,7 @@ $ remige migrate:refresh --step 2 --seed --force
 ### `migrate:fresh`
 
 ```text
-remige migrate:fresh [--seed] [--force] [--path CARTELLA]
+remige migrate:fresh [--seed] [--force] [--path FOLDER]
 ```
 
 Drops **all tables** (without `down()`: including those created by hand) and reruns the
@@ -444,8 +444,8 @@ confirmation.
 
 ```text
 $ remige migrate:fresh
-Tabelle eliminate: 2
-Eseguita: 2026_12_10_090000_create_users_table
+Tables dropped: 2
+Migrated: 2026_12_10_090000_create_users_table
 $ remige migrate:fresh --seed
 $ remige migrate:fresh --path database/audit
 ```
@@ -453,100 +453,100 @@ $ remige migrate:fresh --path database/audit
 ### `schema:dump`
 
 ```text
-remige schema:dump [--prune] [--path CARTELLA]
+remige schema:dump [--prune] [--path FOLDER]
 ```
 
 | Option | What it does |
 |---|---|
 | (none) | saves the schema and the list of migrations run to `database/schema/<database>-schema.sql` |
 | `--prune` | then deletes the migration files now contained in the schema |
-| `--path CARTELLA` | the migrations folder to record (and to delete with `--prune`) |
+| `--path FOLDER` | the migrations folder to record (and to delete with `--prune`) |
 
 On PostgreSQL it uses `pg_dump`, which must be installed. A `migrate` on an empty database
 loads the schema first and then runs only the newer migrations.
 
 ```text
 $ remige schema:dump
-Schema salvato: database/schema/sqlite-schema.sql
+Schema saved: database/schema/sqlite-schema.sql
 $ remige schema:dump --prune
-Schema salvato: database/schema/sqlite-schema.sql
-Cancellata: 2026_12_10_090000_create_users_table
-Cancellata: 2026_12_11_090000_add_email_to_users_table
+Schema saved: database/schema/sqlite-schema.sql
+Deleted: 2026_12_10_090000_create_users_table
+Deleted: 2026_12_11_090000_add_email_to_users_table
 ```
 
 ### `schema:import`
 
 ```text
-remige schema:import [--table TABELLA ...] [--name NOME] [--path CARTELLA]
-remige schema:import --file FILE [--dialect DATABASE] [--table TABELLA ...] [--name NOME] [--path CARTELLA]
+remige schema:import [--table TABLE ...] [--name NAME] [--path FOLDER]
+remige schema:import --file FILE [--dialect DATABASE] [--table TABLE ...] [--name NAME] [--path FOLDER]
 ```
 
 | Option | What it does |
 |---|---|
 | (none) | writes a migration with **all** the tables in the database, and records it as already run (the tables already exist) |
-| `--table TABELLA` | only this table; repeatable: `--table users --table posts` |
+| `--table TABLE` | only this table; repeatable: `--table users --table posts` |
 | `--file FILE` | reads the tables from an SQL file in `IMPORTS_PATH` instead of the database; the migration is **not** recorded, `migrate` will run it |
 | `--dialect DATABASE` | with `--file`: which database the file is written for (default: its header, or the connected database) |
-| `--name NOME` | the migration name (default `import_schema`) |
-| `--path CARTELLA` | where to write it |
+| `--name NAME` | the migration name (default `import_schema`) |
+| `--path FOLDER` | where to write it |
 
-`--dialect` without `--file` is rejected (`--dialect va con --file.`); a `--file` that doesn't
-exist stops with `Il file '...' non esiste.`
+`--dialect` without `--file` is rejected (`Error: --dialect only works with --file.`); a `--file` that doesn't
+exist stops with `Error: The file '...' doesn't exist.`
 
 ```text
 $ remige schema:import
-Creata: database/migrations/2026_12_11_120000_import_schema.py (tabelle: posts, users)
-Registrata come già eseguita: le tabelle ci sono già.
+Created: database/migrations/2026_12_11_120000_import_schema.py (tables: posts, users)
+Recorded as already run: the tables are already there.
 $ remige schema:import --table users --name create_users_table
-Creata: database/migrations/2026_12_11_120100_create_users_table.py (tabelle: users)
-Registrata come già eseguita: le tabelle ci sono già.
+Created: database/migrations/2026_12_11_120100_create_users_table.py (tables: users)
+Recorded as already run: the tables are already there.
 $ remige schema:import --file legacy.sql --dialect postgresql --name import_legacy
-Creata: database/migrations/2026_12_11_120200_import_legacy.py (tabelle: customers, orders)
+Created: database/migrations/2026_12_11_120200_import_legacy.py (tables: customers, orders)
 $ remige schema:import --file legacy.sql --table customers
-Creata: database/migrations/2026_12_11_120300_import_schema.py (tabelle: customers)
+Created: database/migrations/2026_12_11_120300_import_schema.py (tables: customers)
 ```
 
 ### `make:seeder`
 
 ```text
-remige make:seeder NOME [--from-table TABELLA ...] [--path CARTELLA]
+remige make:seeder NAME [--from-table TABLE ...] [--path FOLDER]
 ```
 
 | Argument / option | What it does |
 |---|---|
-| `NOME` | required: the class name, e.g. `UsersSeeder` (the file will be `users_seeder.py`) |
-| `--from-table TABELLA` | the seeder already contains the rows of this table; repeat it for more tables, in foreign key order |
-| `--path CARTELLA` | writes to another folder instead of `SEEDERS_PATH` |
+| `NAME` | required: the class name, e.g. `UsersSeeder` (the file will be `users_seeder.py`) |
+| `--from-table TABLE` | the seeder already contains the rows of this table; repeat it for more tables, in foreign key order |
+| `--path FOLDER` | writes to another folder instead of `SEEDERS_PATH` |
 
 ```text
 $ remige make:seeder UsersSeeder
-Creato: database/seeders/users_seeder.py
+Created: database/seeders/users_seeder.py
 $ remige make:seeder CountriesSeeder --from-table countries
-Creato: database/seeders/countries_seeder.py
+Created: database/seeders/countries_seeder.py
 $ remige make:seeder CatalogSeeder --from-table categories --from-table products
-Creato: database/seeders/catalog_seeder.py
+Created: database/seeders/catalog_seeder.py
 $ remige make:seeder DemoSeeder --path tests/seeders
-Creato: tests/seeders/demo_seeder.py
+Created: tests/seeders/demo_seeder.py
 ```
 
 ### `db:seed`
 
 ```text
-remige db:seed [--class CLASSE] [--force] [--path CARTELLA]
+remige db:seed [--class CLASS] [--force] [--path FOLDER]
 ```
 
 | Option | What it does |
 |---|---|
 | (none) | runs `DatabaseSeeder`, in a transaction |
-| `--class CLASSE` | runs another seeder, e.g. `--class UsersSeeder` |
+| `--class CLASS` | runs another seeder, e.g. `--class UsersSeeder` |
 | `--force` | in production, doesn't ask for confirmation |
-| `--path CARTELLA` | looks for seeders in another folder |
+| `--path FOLDER` | looks for seeders in another folder |
 
 ```text
 $ remige db:seed
-Seeder eseguito: DatabaseSeeder
+Seeded: DatabaseSeeder
 $ remige db:seed --class CountriesSeeder
-Seeder eseguito: CountriesSeeder
+Seeded: CountriesSeeder
 $ remige db:seed --class DemoSeeder --path tests/seeders
 $ APP_ENV=production remige db:seed --class CountriesSeeder --force
 ```
@@ -554,8 +554,8 @@ $ APP_ENV=production remige db:seed --class CountriesSeeder --force
 ### `db:export`
 
 ```text
-remige db:export [FILE | -] [--dialect DATABASE] [--table TABELLA ...] [--schema-only | --data-only]
-remige db:export [CARTELLA] --per-table [--dialect DATABASE] [--table TABELLA ...] [--schema-only | --data-only]
+remige db:export [FILE | -] [--dialect DATABASE] [--table TABLE ...] [--schema-only | --data-only]
+remige db:export [FOLDER] --per-table [--dialect DATABASE] [--table TABLE ...] [--schema-only | --data-only]
 ```
 
 | Argument / option | What it does |
@@ -565,12 +565,12 @@ remige db:export [CARTELLA] --per-table [--dialect DATABASE] [--table TABELLA ..
 | `-` | prints the SQL on screen, for a pipe |
 | `--per-table` | one file per table in a folder (`FILE` is the folder; without it, `export_<date>_<time>/`): `001_teams.sql`, `002_users.sql`, ..., in foreign key order. The folder must not exist |
 | `--dialect DATABASE` | the SQL for another database (default: this one) |
-| `--table TABELLA` | only this table; repeatable |
+| `--table TABLE` | only this table; repeatable |
 | `--schema-only` | only `CREATE TABLE` and indexes, no rows |
 | `--data-only` | only the rows, for a database that is already migrated |
 
 Rejected combinations: `--schema-only` with `--data-only` (code `2`), `--per-table` with
-`-` (`--per-table scrive una cartella: non va con - (lo schermo).`).
+`-` (`Error: --per-table writes a folder, so it can't be used with - (the screen).`).
 
 | Command | Result |
 |---|---|
@@ -589,9 +589,9 @@ Rejected combinations: `--schema-only` with `--data-only` (code `2`), `--per-tab
 
 ```text
 $ remige db:export backup.sql
-Esportato: database/exports/backup.sql
+Exported: database/exports/backup.sql
 $ remige db:export backup --per-table
-Esportato: database/exports/backup (3 file)
+Exported: database/exports/backup (3 files)
 $ ls database/exports/backup
 001_teams.sql  002_users.sql  003_posts.sql
 ```
@@ -599,13 +599,13 @@ $ ls database/exports/backup
 ### `db:import`
 
 ```text
-remige db:import [FILE.sql | CARTELLA] [--dialect DATABASE] [--force]
+remige db:import [FILE.sql | FOLDER] [--dialect DATABASE] [--force]
 ```
 
 | Argument / option | What it does |
 |---|---|
 | (no argument) | runs all the `.sql` files in `database/imports`, in alphabetical order (not the subfolders) |
-| `CARTELLA` | all the `.sql` files in that folder of `IMPORTS_PATH`, in alphabetical order |
+| `FOLDER` | all the `.sql` files in that folder of `IMPORTS_PATH`, in alphabetical order |
 | `FILE.sql` | a single file; it must have the `.sql` extension |
 | `--dialect DATABASE` | which database the files are written for (default: their header; without one, they run as they are) |
 | `--force` | in production, doesn't ask for confirmation |
@@ -622,13 +622,13 @@ before touching the database.
 | `remige db:import ./database/exports/backup` | the folder written by `db:export backup --per-table` (on an empty database: the full export creates the tables) |
 | `remige db:import ./dump.sql --dialect postgresql` | `./dump.sql`, written for PostgreSQL |
 | `remige db:import legacy.sql --force` | in production, without asking |
-| `remige db:import notes.txt` | nothing: `'database/imports/notes.txt' non è un file .sql.` |
+| `remige db:import notes.txt` | nothing: `Error: 'database/imports/notes.txt' isn't a .sql file.` |
 
 ```text
 $ remige db:import
-Importato: database/imports (2 file, 14 istruzioni)
+Imported: database/imports (2 files, 14 statements)
 $ remige db:import customers.sql
-Importato: database/imports/customers.sql (6 istruzioni)
+Imported: database/imports/customers.sql (6 statements)
 ```
 
 ### Global options

@@ -1,4 +1,4 @@
-"""La SQLiteDialect (con TableRebuilder): creazione, modifiche dirette e ricostruzione delle tabelle."""
+"""The SQLiteDialect (with TableRebuilder): creating, direct changes and rebuilding tables."""
 
 from __future__ import annotations
 
@@ -12,12 +12,12 @@ import pytest
 from remige import MigrationError
 from remige.modules.database import Expression, IntegrityError, NotNullViolation, Schema, UniqueViolation
 
-from ...conftest import Registro, definizione
+from ...conftest import Recorder, definition
 
 
 @pytest.fixture
-def prodotti(schema: Schema) -> Schema:
-    with schema.create("prodotti") as table:
+def products(schema: Schema) -> Schema:
+    with schema.create("products") as table:
         table.id()
         table.integer("a")
         table.big_integer("b")
@@ -25,7 +25,7 @@ def prodotti(schema: Schema) -> Schema:
         table.boolean("d").default(True)
         table.string("e", 50).nullable()
         table.char("f", 2).default("it")
-        table.text("g").nullable().comment("ignorato")
+        table.text("g").nullable().comment("ignored")
         table.decimal("h", 10, 2).default(Decimal("1.50"))
         table.float("i").default(0.5)
         table.date("j").default(date(2026, 1, 2))
@@ -36,13 +36,13 @@ def prodotti(schema: Schema) -> Schema:
         table.uuid("o").nullable()
         table.binary("p").default(b"\x00\xff")
         table.foreign_id("q").nullable()
-        table.comment("ignorato: SQLite non ha commenti")
+        table.comment("ignored: SQLite has no comments")
     return schema
 
 
-def test_create_scrive_la_tabella(prodotti: Schema, db: Registro) -> None:
-    assert definizione(db, "prodotti") == (
-        'CREATE TABLE "prodotti" (\n'
+def test_create_writes_the_table(products: Schema, db: Recorder) -> None:
+    assert definition(db, "products") == (
+        'CREATE TABLE "products" (\n'
         '    "id" INTEGER PRIMARY KEY AUTOINCREMENT,\n'
         '    "a" INTEGER NOT NULL,\n'
         '    "b" BIGINT NOT NULL,\n'
@@ -63,9 +63,9 @@ def test_create_scrive_la_tabella(prodotti: Schema, db: Registro) -> None:
         '    "q" BIGINT\n'
         ")"
     )
-    db.execute("INSERT INTO prodotti (a, b, c) VALUES (1, 2, 3)")
-    riga = db.fetch_one("SELECT d, f, h, i, j, n, p FROM prodotti")
-    assert riga == {
+    db.execute("INSERT INTO products (a, b, c) VALUES (1, 2, 3)")
+    row = db.fetch_one("SELECT d, f, h, i, j, n, p FROM products")
+    assert row == {
         "d": 1,
         "f": "it",
         "h": 1.5,
@@ -76,300 +76,303 @@ def test_create_scrive_la_tabella(prodotti: Schema, db: Registro) -> None:
     }
 
 
-class Stato(enum.Enum):
-    BOZZA = "bozza"
+class Status(enum.Enum):
+    DRAFT = "draft"
 
 
 @pytest.mark.parametrize(
-    ("valore", "letterale"),
+    ("value", "literal"),
     [
-        ("l'altro", "'l''altro'"),
+        ("it's", "'it''s'"),
         (None, "NULL"),
         (False, "0"),
         (-3, "-3"),
-        (Stato.BOZZA, "'bozza'"),
+        (Status.DRAFT, "'draft'"),
         ([1], "'[1]'"),
         (Expression("1 + 1"), "(1 + 1)"),
     ],
 )
-def test_i_default(schema: Schema, db: Registro, valore: object, letterale: str) -> None:
+def test_defaults(schema: Schema, db: Recorder, value: object, literal: str) -> None:
     with schema.create("t") as table:
-        table.text("x").nullable().default(valore)
-    assert f'"x" TEXT DEFAULT {letterale}' in definizione(db, "t")
+        table.text("x").nullable().default(value)
+    assert f'"x" TEXT DEFAULT {literal}' in definition(db, "t")
 
 
-@pytest.mark.parametrize("valore", [float("nan"), Decimal("Infinity"), object()])
-def test_i_default_che_non_si_possono_scrivere(schema: Schema, valore: object) -> None:
-    with pytest.raises(MigrationError, match="non valido|Non so scrivere"), schema.create("t") as table:
-        table.text("x").default(valore)
+@pytest.mark.parametrize("value", [float("nan"), Decimal("Infinity"), object()])
+def test_defaults_that_cannot_be_written(schema: Schema, value: object) -> None:
+    with (
+        pytest.raises(MigrationError, match="Invalid value|Don't know how to write"),
+        schema.create("t") as table,
+    ):
+        table.text("x").default(value)
 
 
-def test_create_con_indici_e_chiavi(schema: Schema, db: Registro) -> None:
+def test_create_with_indexes_and_keys(schema: Schema, db: Recorder) -> None:
     with schema.create("teams") as table:
         table.id()
-    with schema.create("righe") as table:
-        table.integer("ordine").primary()
+    with schema.create("lines") as table:
+        table.integer("order_id").primary()
         table.foreign_id("team_id").references("teams").cascade_on_delete()
-        table.string("codice").unique()
-        table.string("nome").index("righe_per_nome")
+        table.string("code").unique()
+        table.string("name").index("lines_by_name")
         table.integer("a")
         table.integer("b")
         table.unique(["a", "b"])
         table.index("a")
-        table.foreign(["a", "b"], "chiave_doppia").references("altra", ["x", "y"]).on_update("cascade")
-    assert definizione(db, "righe") == (
-        'CREATE TABLE "righe" (\n'
-        '    "ordine" INTEGER NOT NULL,\n'
+        table.foreign(["a", "b"], "double_key").references("other", ["x", "y"]).on_update("cascade")
+    assert definition(db, "lines") == (
+        'CREATE TABLE "lines" (\n'
+        '    "order_id" INTEGER NOT NULL,\n'
         '    "team_id" BIGINT NOT NULL,\n'
-        '    "codice" VARCHAR(255) NOT NULL,\n'
-        '    "nome" VARCHAR(255) NOT NULL,\n'
+        '    "code" VARCHAR(255) NOT NULL,\n'
+        '    "name" VARCHAR(255) NOT NULL,\n'
         '    "a" INTEGER NOT NULL,\n'
         '    "b" INTEGER NOT NULL,\n'
-        '    CONSTRAINT "righe_pkey" PRIMARY KEY ("ordine"),\n'
-        '    CONSTRAINT "righe_team_id_foreign" FOREIGN KEY ("team_id") '
+        '    CONSTRAINT "lines_pkey" PRIMARY KEY ("order_id"),\n'
+        '    CONSTRAINT "lines_team_id_foreign" FOREIGN KEY ("team_id") '
         'REFERENCES "teams" ("id") ON DELETE CASCADE,\n'
-        '    CONSTRAINT "chiave_doppia" FOREIGN KEY ("a", "b") '
-        'REFERENCES "altra" ("x", "y") ON UPDATE CASCADE\n'
+        '    CONSTRAINT "double_key" FOREIGN KEY ("a", "b") '
+        'REFERENCES "other" ("x", "y") ON UPDATE CASCADE\n'
         ")"
     )
-    indici = db.fetch_all("SELECT name, sql FROM sqlite_master WHERE type = 'index' ORDER BY name")
-    assert [i["sql"] for i in indici if i["sql"]] == [
-        'CREATE UNIQUE INDEX "righe_a_b_unique" ON "righe" ("a", "b")',
-        'CREATE INDEX "righe_a_index" ON "righe" ("a")',
-        'CREATE UNIQUE INDEX "righe_codice_unique" ON "righe" ("codice")',
-        'CREATE INDEX "righe_per_nome" ON "righe" ("nome")',
+    indexes = db.fetch_all("SELECT name, sql FROM sqlite_master WHERE type = 'index' ORDER BY name")
+    assert [i["sql"] for i in indexes if i["sql"]] == [
+        'CREATE UNIQUE INDEX "lines_a_b_unique" ON "lines" ("a", "b")',
+        'CREATE INDEX "lines_a_index" ON "lines" ("a")',
+        'CREATE INDEX "lines_by_name" ON "lines" ("name")',
+        'CREATE UNIQUE INDEX "lines_code_unique" ON "lines" ("code")',
     ]
 
 
-def test_create_con_chiave_primaria_su_piu_colonne(schema: Schema, db: Registro) -> None:
-    with schema.create("righe") as table:
-        table.integer("ordine")
-        table.integer("riga")
-        table.primary(["ordine", "riga"], "pk_righe")
-    assert 'CONSTRAINT "pk_righe" PRIMARY KEY ("ordine", "riga")' in definizione(db, "righe")
+def test_create_with_a_primary_key_on_several_columns(schema: Schema, db: Recorder) -> None:
+    with schema.create("lines") as table:
+        table.integer("order_id")
+        table.integer("line")
+        table.primary(["order_id", "line"], "pk_lines")
+    assert 'CONSTRAINT "pk_lines" PRIMARY KEY ("order_id", "line")' in definition(db, "lines")
 
 
-def test_create_sbagliate(schema: Schema) -> None:
-    with pytest.raises(MigrationError, match="non ha colonne"), schema.create("t"):
+def test_wrong_creates(schema: Schema) -> None:
+    with pytest.raises(MigrationError, match="has no columns"), schema.create("t"):
         pass
     with pytest.raises(MigrationError, match="change"), schema.create("t") as table:
         table.integer("x").change()
     with pytest.raises(MigrationError, match="references"), schema.create("t") as table:
         table.integer("x")
         table.foreign("x")
-    with pytest.raises(MigrationError, match="Tipo 'geometria'"), schema.create("t") as table:
-        table.column("x", "geometria")
+    with pytest.raises(MigrationError, match="Type 'geometry'"), schema.create("t") as table:
+        table.column("x", "geometry")
 
 
-def test_un_errore_nel_blocco_non_crea_nulla(schema: Schema) -> None:
+def test_an_error_in_the_block_creates_nothing(schema: Schema) -> None:
     with pytest.raises(RuntimeError), schema.create("t") as table:
         table.integer("x")
-        raise RuntimeError("interrotto")
+        raise RuntimeError("interrupted")
     assert not schema.has_table("t")
 
 
-# --- lettura, eliminazione, rinomina ------------------------------------------------------
+# --- reading, dropping, renaming -----------------------------------------------------------
 
 
-def test_lettura_eliminazione_e_rinomina(schema: Schema, db: Registro) -> None:
+def test_reading_dropping_and_renaming(schema: Schema, db: Recorder) -> None:
     assert not schema.has_table("users") and schema.columns("users") == []
     with schema.create("users") as table:
         table.id()
         table.string("email")
-    assert schema.has_table("USERS")  # SQLite non distingue maiuscole e minuscole
+    assert schema.has_table("USERS")  # SQLite is case-insensitive
     assert schema.columns("users") == ["id", "email"]
-    assert schema.has_column("users", "EMAIL") and not schema.has_column("users", "nome")
+    assert schema.has_column("users", "EMAIL") and not schema.has_column("users", "name")
     with schema.table("users") as table:
-        table.rename("utenti")
-    assert schema.has_table("utenti") and not schema.has_table("users")
-    with schema.table("utenti") as table:
+        table.rename("people")
+    assert schema.has_table("people") and not schema.has_table("users")
+    with schema.table("people") as table:
         table.drop()
-    with schema.table("utenti") as table:
+    with schema.table("people") as table:
         table.drop_if_exists()
-    with pytest.raises(sqlite3.OperationalError), schema.table("utenti") as table:
+    with pytest.raises(sqlite3.OperationalError), schema.table("people") as table:
         table.drop()
 
 
-# --- modifiche dirette (ALTER TABLE) ------------------------------------------------------
+# --- direct changes (ALTER TABLE) ---------------------------------------------------------
 
 
 @pytest.fixture
-def utenti(schema: Schema, db: Registro) -> Schema:
+def users(schema: Schema, db: Recorder) -> Schema:
     with schema.create("teams") as table:
         table.id()
     with schema.create("users") as table:
         table.id()
         table.string("email").unique()
-        table.string("nome").nullable()
+        table.string("name").nullable()
     db.execute("INSERT INTO teams DEFAULT VALUES")
-    db.execute("INSERT INTO users (email, nome) VALUES ('ada@example.com', 'Ada')")
+    db.execute("INSERT INTO users (email, name) VALUES ('ada@example.com', 'Ada')")
     db.sql.clear()
     return schema
 
 
-def test_aggiungere_colonne_senza_ricostruire(utenti: Schema, db: Registro) -> None:
-    with utenti.table("users") as table:
-        table.integer("eta").nullable().index()
-        table.boolean("attivo").default(True)
+def test_add_columns_without_rebuilding(users: Schema, db: Recorder) -> None:
+    with users.table("users") as table:
+        table.integer("age").nullable().index()
+        table.boolean("active").default(True)
         table.foreign_id("team_id").nullable().references("teams").null_on_delete()
-        table.string("codice").nullable().unique("users_codice")
+        table.string("code").nullable().unique("users_code")
     assert [sql for sql in db.sql if not sql.startswith("SELECT")] == [
-        'ALTER TABLE "users" ADD COLUMN "eta" INTEGER',
-        'CREATE INDEX "users_eta_index" ON "users" ("eta")',
-        'ALTER TABLE "users" ADD COLUMN "attivo" BOOLEAN NOT NULL DEFAULT 1',
+        'ALTER TABLE "users" ADD COLUMN "age" INTEGER',
+        'CREATE INDEX "users_age_index" ON "users" ("age")',
+        'ALTER TABLE "users" ADD COLUMN "active" BOOLEAN NOT NULL DEFAULT 1',
         'ALTER TABLE "users" ADD COLUMN "team_id" BIGINT CONSTRAINT "users_team_id_foreign" '
         'REFERENCES "teams" ("id") ON DELETE SET NULL',
-        'ALTER TABLE "users" ADD COLUMN "codice" VARCHAR(255)',
-        'CREATE UNIQUE INDEX "users_codice" ON "users" ("codice")',
+        'ALTER TABLE "users" ADD COLUMN "code" VARCHAR(255)',
+        'CREATE UNIQUE INDEX "users_code" ON "users" ("code")',
     ]
-    assert db.fetch_one("SELECT eta, attivo FROM users") == {"eta": None, "attivo": 1}
-    [chiave] = db.fetch_all("SELECT * FROM pragma_foreign_key_list('users')")
-    assert (chiave["table"], chiave["from"], chiave["on_delete"]) == ("teams", "team_id", "SET NULL")
+    assert db.fetch_one("SELECT age, active FROM users") == {"age": None, "active": 1}
+    [key] = db.fetch_all("SELECT * FROM pragma_foreign_key_list('users')")
+    assert (key["table"], key["from"], key["on_delete"]) == ("teams", "team_id", "SET NULL")
 
 
-def test_rinominare_colonne_e_indici(utenti: Schema, db: Registro) -> None:
-    db.execute("CREATE INDEX IF NOT EXISTS main.users_per_nome ON users (nome)")
-    with utenti.table("users") as table:
+def test_rename_columns_and_indexes(users: Schema, db: Recorder) -> None:
+    db.execute("CREATE INDEX IF NOT EXISTS main.users_by_name ON users (name)")
+    with users.table("users") as table:
         table.rename_column("email", "mail")
         table.rename_index("users_email_unique", "users_mail_unique")
-        table.rename_index("users_per_nome", "per_nome")
-        table.index(["nome", "mail"])
-        table.drop_index(["nome", "mail"])
+        table.rename_index("users_by_name", "by_name")
+        table.index(["name", "mail"])
+        table.drop_index(["name", "mail"])
         table.drop_unique("users_mail_unique")
-    assert utenti.columns("users") == ["id", "mail", "nome"]
-    assert definizione(db, "per_nome") == 'CREATE INDEX "per_nome" ON users (nome)'
-    assert definizione(db, "users_mail_unique") == "None"
-    assert not any("__remige_tmp" in sql for sql in db.sql)  # niente ricostruzioni
+    assert users.columns("users") == ["id", "mail", "name"]
+    assert definition(db, "by_name") == 'CREATE INDEX "by_name" ON users (name)'
+    assert definition(db, "users_mail_unique") == "None"
+    assert not any("__remige_tmp" in sql for sql in db.sql)  # no rebuilds
 
 
-def test_rinominare_un_indice_che_non_si_puo(utenti: Schema, db: Registro) -> None:
-    with pytest.raises(MigrationError, match="non esiste"), utenti.table("users") as table:
-        table.rename_index("inesistente", "nuovo")
-    db.execute("CREATE TABLE codici (codice TEXT UNIQUE)")
-    with pytest.raises(MigrationError, match="vincolo"), utenti.table("codici") as table:
-        table.rename_index("sqlite_autoindex_codici_1", "nuovo")
+def test_renaming_an_index_that_cannot_be_renamed(users: Schema, db: Recorder) -> None:
+    with pytest.raises(MigrationError, match="doesn't exist"), users.table("users") as table:
+        table.rename_index("missing", "new")
+    db.execute("CREATE TABLE codes (code TEXT UNIQUE)")
+    with pytest.raises(MigrationError, match="constraint"), users.table("codes") as table:
+        table.rename_index("sqlite_autoindex_codes_1", "new")
 
 
-# --- ricostruzione ---------------------------------------------------------------------
+# --- rebuild -------------------------------------------------------------------------------
 
 
-def test_aggiungere_colonne_che_richiedono_la_ricostruzione(utenti: Schema, db: Registro) -> None:
-    with utenti.table("users") as table:
-        table.datetime("creato").use_current()
-        table.integer("lunghezza").stored_as("length(email)")
-        table.integer("numero").default(0)
+def test_add_columns_that_need_a_rebuild(users: Schema, db: Recorder) -> None:
+    with users.table("users") as table:
+        table.datetime("created_at").use_current()
+        table.integer("email_length").stored_as("length(email)")
+        table.integer("number").default(0)
     assert any(sql.startswith('CREATE TABLE "__remige_tmp_users"') for sql in db.sql)
-    riga = db.fetch_one("SELECT email, nome, lunghezza, numero, creato IS NOT NULL AS c FROM users")
-    assert riga == {"email": "ada@example.com", "nome": "Ada", "lunghezza": 15, "numero": 0, "c": 1}
+    row = db.fetch_one("SELECT email, name, email_length, number, created_at IS NOT NULL AS c FROM users")
+    assert row == {"email": "ada@example.com", "name": "Ada", "email_length": 15, "number": 0, "c": 1}
 
 
-def test_una_colonna_not_null_senza_default_su_una_tabella_piena_fallisce(utenti: Schema) -> None:
-    with pytest.raises(NotNullViolation) as caught, utenti.table("users") as table:
-        table.integer("obbligatoria")
-    # la tabella vera, non quella provvisoria della ricostruzione: come su PostgreSQL
-    assert str(caught.value) == "Valore obbligatorio mancante in users.obbligatoria."
-    assert (caught.value.table, caught.value.columns) == ("users", ("obbligatoria",))
-    assert isinstance(caught.value.__cause__, sqlite3.IntegrityError)  # quella del driver
+def test_a_not_null_column_without_default_on_a_full_table_fails(users: Schema) -> None:
+    with pytest.raises(NotNullViolation) as caught, users.table("users") as table:
+        table.integer("required")
+    # the real table, not the temporary one of the rebuild: as on PostgreSQL
+    assert str(caught.value) == "Missing required value in users.required."
+    assert (caught.value.table, caught.value.columns) == ("users", ("required",))
+    assert isinstance(caught.value.__cause__, sqlite3.IntegrityError)  # the driver's one
 
 
-def test_una_chiave_primaria_su_valori_ripetuti_nomina_la_tabella(utenti: Schema, db: Registro) -> None:
-    db.execute("INSERT INTO users (email, nome) VALUES ('bob@example.com', 'Ada')")
-    with pytest.raises(UniqueViolation) as caught, utenti.table("users") as table:
+def test_a_primary_key_on_repeated_values_names_the_table(users: Schema, db: Recorder) -> None:
+    db.execute("INSERT INTO users (email, name) VALUES ('bob@example.com', 'Ada')")
+    with pytest.raises(UniqueViolation) as caught, users.table("users") as table:
         table.drop_primary()
-        table.primary(["nome"])
-    assert (caught.value.table, caught.value.columns) == ("users", ("nome",))
+        table.primary(["name"])
+    assert (caught.value.table, caught.value.columns) == ("users", ("name",))
 
 
-def test_un_check_che_le_righe_non_rispettano_nomina_la_tabella(utenti: Schema) -> None:
-    # SQLite non dice la tabella di un CHECK: è quella in ricostruzione
-    with pytest.raises(IntegrityError) as caught, utenti.table("users") as table:
-        table.check("length(nome) > 3", name="nome_lungo")
+def test_a_check_the_rows_break_names_the_table(users: Schema) -> None:
+    # SQLite doesn't say the table of a CHECK: it's the one being rebuilt
+    with pytest.raises(IntegrityError) as caught, users.table("users") as table:
+        table.check("length(name) > 3", name="long_name")
     assert type(caught.value) is IntegrityError
-    assert str(caught.value) == "Vincolo di integrità violato nella tabella users (vincolo nome_lungo)."
-    assert (caught.value.table, caught.value.constraint) == ("users", "nome_lungo")
+    assert str(caught.value) == "Integrity constraint violated in table users (constraint long_name)."
+    assert (caught.value.table, caught.value.constraint) == ("users", "long_name")
 
 
-def test_aggiungere_una_chiave_che_si_incrementa(schema: Schema, db: Registro) -> None:
-    db.execute("CREATE TABLE note (testo TEXT)")
-    db.execute("INSERT INTO note VALUES ('a'), ('b')")
-    with schema.table("note") as table:
+def test_add_an_auto_incrementing_key(schema: Schema, db: Recorder) -> None:
+    db.execute("CREATE TABLE notes (body TEXT)")
+    db.execute("INSERT INTO notes VALUES ('a'), ('b')")
+    with schema.table("notes") as table:
         table.id()
-    assert db.fetch_all("SELECT id, testo FROM note ORDER BY id") == [
-        {"id": 1, "testo": "a"},
-        {"id": 2, "testo": "b"},
+    assert db.fetch_all("SELECT id, body FROM notes ORDER BY id") == [
+        {"id": 1, "body": "a"},
+        {"id": 2, "body": "b"},
     ]
 
 
-def test_change_conserva_tutto_il_resto(schema: Schema, db: Registro) -> None:
+def test_change_keeps_everything_else(schema: Schema, db: Recorder) -> None:
     db.execute("CREATE TABLE teams (id INTEGER PRIMARY KEY)")
     db.execute(
         """
         CREATE TABLE [users] (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            `email` TEXT NOT NULL /* un commento */ COLLATE NOCASE UNIQUE,
-            "prezzo" TEXT DEFAULT -1 CHECK (prezzo <> '' OR prezzo || 'x' <= 'z'),
+            `email` TEXT NOT NULL /* a comment */ COLLATE NOCASE UNIQUE,
+            "price" TEXT DEFAULT -1 CHECK (price <> '' OR price || 'x' <= 'z'),
             team_id INTEGER CONSTRAINT fk_team REFERENCES teams (id) ON DELETE CASCADE NOT DEFERRABLE,
-            doppio INTEGER GENERATED ALWAYS AS (id * 2) VIRTUAL,
-            triplo AS (id * 3),
-            nota TEXT CONSTRAINT nota_piena NOT NULL DEFAULT 'x' COLLATE BINARY,
+            double INTEGER GENERATED ALWAYS AS (id * 2) VIRTUAL,
+            triple AS (id * 3),
+            note TEXT CONSTRAINT note_filled NOT NULL DEFAULT 'x' COLLATE BINARY,
             CHECK (length(email) > 3)
         )
         """
     )
-    db.execute("CREATE INDEX users_prezzo ON users (prezzo) WHERE prezzo IS NOT NULL")
+    db.execute("CREATE INDEX users_price ON users (price) WHERE price IS NOT NULL")
     db.execute(
-        "CREATE TRIGGER pulisci AFTER DELETE ON users BEGIN DELETE FROM teams WHERE id = old.team_id; END"
+        "CREATE TRIGGER cleanup AFTER DELETE ON users BEGIN DELETE FROM teams WHERE id = old.team_id; END"
     )
     db.execute("CREATE VIEW mail AS SELECT email FROM users")
     db.execute("INSERT INTO teams VALUES (1)")
-    db.execute("INSERT INTO users (email, prezzo, team_id) VALUES ('ada@example.com', ' 12 ', 1)")
+    db.execute("INSERT INTO users (email, price, team_id) VALUES ('ada@example.com', ' 12 ', 1)")
     db.execute("DELETE FROM users")
-    db.execute("INSERT INTO users (email, prezzo, team_id) VALUES ('ada@example.com', ' 12 ', 1)")
+    db.execute("INSERT INTO users (email, price, team_id) VALUES ('ada@example.com', ' 12 ', 1)")
     with schema.table("users") as table:
-        table.integer("prezzo").nullable().change().using("trim(prezzo)")
-        table.string("nota", 20).nullable().change()
+        table.integer("price").nullable().change().using("trim(price)")
+        table.string("note", 20).nullable().change()
         table.foreign_id("team_id").change()
-    assert definizione(db, "users") == (
+    assert definition(db, "users") == (
         'CREATE TABLE "users" (\n'
         "    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
-        "    `email` TEXT NOT NULL /* un commento */ COLLATE NOCASE UNIQUE,\n"
-        "    \"prezzo\" INTEGER CHECK (prezzo <> '' OR prezzo || 'x' <= 'z'),\n"
+        "    `email` TEXT NOT NULL /* a comment */ COLLATE NOCASE UNIQUE,\n"
+        "    \"price\" INTEGER CHECK (price <> '' OR price || 'x' <= 'z'),\n"
         '    "team_id" BIGINT NOT NULL '
         "CONSTRAINT fk_team REFERENCES teams (id) ON DELETE CASCADE NOT DEFERRABLE,\n"
-        "    doppio INTEGER GENERATED ALWAYS AS (id * 2) VIRTUAL,\n"
-        "    triplo AS (id * 3),\n"
-        '    "nota" VARCHAR(20),\n'
+        "    double INTEGER GENERATED ALWAYS AS (id * 2) VIRTUAL,\n"
+        "    triple AS (id * 3),\n"
+        '    "note" VARCHAR(20),\n'
         "    CHECK (length(email) > 3)\n"
         ")"
     )
-    assert db.fetch_one("SELECT id, prezzo, doppio, triplo, nota FROM users") == {
+    assert db.fetch_one("SELECT id, price, double, triple, note FROM users") == {
         "id": 2,
-        "prezzo": 12,
-        "doppio": 4,
-        "triplo": 6,
-        "nota": "x",
+        "price": 12,
+        "double": 4,
+        "triple": 6,
+        "note": "x",
     }
-    assert definizione(db, "users_prezzo").startswith("CREATE INDEX users_prezzo")
-    assert definizione(db, "pulisci").startswith("CREATE TRIGGER pulisci")
+    assert definition(db, "users_price").startswith("CREATE INDEX users_price")
+    assert definition(db, "cleanup").startswith("CREATE TRIGGER cleanup")
     assert db.fetch_all("SELECT * FROM mail") == [{"email": "ada@example.com"}]
     assert db.fetch_value("SELECT seq FROM sqlite_sequence WHERE name = 'users'") == 2
     db.execute("INSERT INTO users (email, team_id) VALUES ('bob@example.com', 1)")
-    assert db.fetch_value("SELECT max(id) FROM users") == 3  # il contatore non riparte
+    assert db.fetch_value("SELECT max(id) FROM users") == 3  # the counter doesn't restart
 
 
-def test_change_verso_una_chiave_che_si_incrementa(schema: Schema, db: Registro) -> None:
-    db.execute("CREATE TABLE a (id BIGINT, nome TEXT, PRIMARY KEY (id ASC))")
-    db.execute("CREATE TABLE b (id BIGINT PRIMARY KEY, nome TEXT)")
-    db.execute("CREATE TABLE c (id BIGINT, nome TEXT, PRIMARY KEY (id, nome))")
-    for tabella in ("a", "b"):
-        db.execute(f"INSERT INTO {tabella} VALUES (7, 'x')")
-        with schema.table(tabella) as table:
+def test_change_to_an_auto_incrementing_key(schema: Schema, db: Recorder) -> None:
+    db.execute("CREATE TABLE a (id BIGINT, name TEXT, PRIMARY KEY (id ASC))")
+    db.execute("CREATE TABLE b (id BIGINT PRIMARY KEY, name TEXT)")
+    db.execute("CREATE TABLE c (id BIGINT, name TEXT, PRIMARY KEY (id, name))")
+    for table_name in ("a", "b"):
+        db.execute(f"INSERT INTO {table_name} VALUES (7, 'x')")
+        with schema.table(table_name) as table:
             table.id().change()
-        assert definizione(db, tabella) == (
-            f'CREATE TABLE "{tabella}" (\n    "id" INTEGER PRIMARY KEY AUTOINCREMENT,\n    nome TEXT\n)'
+        assert definition(db, table_name) == (
+            f'CREATE TABLE "{table_name}" (\n    "id" INTEGER PRIMARY KEY AUTOINCREMENT,\n    name TEXT\n)'
         )
-        db.execute(f"INSERT INTO {tabella} (nome) VALUES ('y')")
-        assert db.fetch_value(f"SELECT max(id) FROM {tabella}") == 8
+        db.execute(f"INSERT INTO {table_name} (name) VALUES ('y')")
+        assert db.fetch_value(f"SELECT max(id) FROM {table_name}") == 8
     with (
         pytest.raises(sqlite3.OperationalError, match="more than one primary key"),
         schema.table("c") as table,
@@ -377,51 +380,51 @@ def test_change_verso_una_chiave_che_si_incrementa(schema: Schema, db: Registro)
         table.id().change()
 
 
-def test_le_opzioni_della_tabella_restano(schema: Schema, db: Registro) -> None:
-    db.execute("CREATE TABLE k (chiave TEXT PRIMARY KEY, valore INTEGER) WITHOUT ROWID, STRICT")
+def test_the_table_options_stay(schema: Schema, db: Recorder) -> None:
+    db.execute("CREATE TABLE k (code TEXT PRIMARY KEY, amount INTEGER) WITHOUT ROWID, STRICT")
     with schema.table("k") as table:
-        table.text("valore").nullable().change()
-    assert definizione(db, "k").endswith(") WITHOUT ROWID, STRICT")
+        table.text("amount").nullable().change()
+    assert definition(db, "k").endswith(") WITHOUT ROWID, STRICT")
 
 
-def test_drop_column_toglie_indici_e_vincoli_che_la_usano(schema: Schema, db: Registro) -> None:
+def test_drop_column_removes_the_indexes_and_constraints_that_use_it(schema: Schema, db: Recorder) -> None:
     db.execute(
         "CREATE TABLE t (a INTEGER, b INTEGER, c INTEGER, d INTEGER, "
-        "CONSTRAINT uniche UNIQUE (a, b), CHECK (b > 0), CONSTRAINT b CHECK (c > 0))"
+        "CONSTRAINT pair_unique UNIQUE (a, b), CHECK (b > 0), CONSTRAINT b CHECK (c > 0))"
     )
     db.execute("CREATE INDEX t_b ON t (b)")
-    db.execute("CREATE INDEX t_parziale ON t (c) WHERE b > 0")
+    db.execute("CREATE INDEX t_partial ON t (c) WHERE b > 0")
     db.execute("CREATE INDEX t_c ON t (c)")
     db.execute("INSERT INTO t VALUES (1, 2, 3, 4)")
     with schema.table("t") as table:
         table.drop_column("b", "d")
     assert (
-        definizione(db, "t")
+        definition(db, "t")
         == 'CREATE TABLE "t" (\n    a INTEGER,\n    c INTEGER,\n    CONSTRAINT b CHECK (c > 0)\n)'
     )
-    indici = db.fetch_all("SELECT name FROM sqlite_master WHERE type = 'index'")
-    assert indici == [{"name": "t_c"}]
+    indexes = db.fetch_all("SELECT name FROM sqlite_master WHERE type = 'index'")
+    assert indexes == [{"name": "t_c"}]
     assert db.fetch_all("SELECT * FROM t") == [{"a": 1, "c": 3}]
-    with pytest.raises(MigrationError, match="'z' non esiste"), schema.table("t") as table:
+    with pytest.raises(MigrationError, match="'z' doesn't exist"), schema.table("t") as table:
         table.drop_column("z")
 
 
-def test_chiavi_primarie(schema: Schema, db: Registro) -> None:
-    db.execute("CREATE TABLE a (id INTEGER CONSTRAINT pk PRIMARY KEY AUTOINCREMENT, nome TEXT)")
-    db.execute("CREATE TABLE b (id INTEGER, riga INTEGER, PRIMARY KEY (id, riga))")
+def test_primary_keys(schema: Schema, db: Recorder) -> None:
+    db.execute("CREATE TABLE a (id INTEGER CONSTRAINT pk PRIMARY KEY AUTOINCREMENT, name TEXT)")
+    db.execute("CREATE TABLE b (id INTEGER, line INTEGER, PRIMARY KEY (id, line))")
     db.execute("CREATE TABLE c (id INTEGER NOT NULL)")
     with schema.table("a") as table:
         table.drop_primary()
     with schema.table("b") as table:
         table.drop_primary()
-        table.primary("riga")
-    assert definizione(db, "a") == 'CREATE TABLE "a" (\n    id INTEGER,\n    nome TEXT\n)'
-    assert definizione(db, "b").endswith('CONSTRAINT "b_pkey" PRIMARY KEY ("riga")\n)')
-    with pytest.raises(MigrationError, match="non ha una chiave primaria"), schema.table("c") as table:
+        table.primary("line")
+    assert definition(db, "a") == 'CREATE TABLE "a" (\n    id INTEGER,\n    name TEXT\n)'
+    assert definition(db, "b").endswith('CONSTRAINT "b_pkey" PRIMARY KEY ("line")\n)')
+    with pytest.raises(MigrationError, match="has no primary key"), schema.table("c") as table:
         table.drop_primary()
 
 
-def test_chiavi_esterne(schema: Schema, db: Registro) -> None:
+def test_foreign_keys(schema: Schema, db: Recorder) -> None:
     db.execute("CREATE TABLE p (id INTEGER PRIMARY KEY, x INTEGER, y INTEGER, UNIQUE (x, y))")
     db.execute(
         "CREATE TABLE f (a INTEGER CONSTRAINT fa REFERENCES p, b INTEGER REFERENCES p (id), "
@@ -429,79 +432,79 @@ def test_chiavi_esterne(schema: Schema, db: Registro) -> None:
         "CONSTRAINT fxy FOREIGN KEY (x, y) REFERENCES p (x, y), FOREIGN KEY (z) REFERENCES p (id))"
     )
     with schema.table("f") as table:
-        table.drop_foreign("fa")  # in linea, per nome
-        table.drop_foreign(["b"])  # in linea, per colonna
-        table.drop_foreign("FXY")  # di tabella, per nome
-        table.drop_foreign(["z"])  # di tabella, per colonne
+        table.drop_foreign("fa")  # inline, by name
+        table.drop_foreign(["b"])  # inline, by column
+        table.drop_foreign("FXY")  # table constraint, by name
+        table.drop_foreign(["z"])  # table constraint, by columns
         table.foreign("x").references("p").cascade_on_delete()
-    assert definizione(db, "f") == (
+    assert definition(db, "f") == (
         'CREATE TABLE "f" (\n    a INTEGER,\n    b INTEGER,\n    x INTEGER,\n    y INTEGER,\n    z INTEGER,\n'
         "    CHECK (x > 0),\n"
         '    CONSTRAINT "f_x_foreign" FOREIGN KEY ("x") REFERENCES "p" ("id") ON DELETE CASCADE\n)'
     )
-    with pytest.raises(MigrationError, match="'nessuna' non esiste"), schema.table("f") as table:
-        table.drop_foreign("nessuna")
+    with pytest.raises(MigrationError, match="'missing' doesn't exist"), schema.table("f") as table:
+        table.drop_foreign("missing")
 
 
-def test_piu_modifiche_diventano_una_sola_ricostruzione(utenti: Schema, db: Registro) -> None:
-    with utenti.table("users") as table:
-        table.text("nome").change()
+def test_several_changes_become_a_single_rebuild(users: Schema, db: Recorder) -> None:
+    with users.table("users") as table:
+        table.text("name").change()
         table.drop_column("email")
-        table.rename_column("nome", "nominativo")  # diretta: chiude la prima ricostruzione
-        table.text("nominativo").nullable().change()
+        table.rename_column("name", "full_name")  # direct: it closes the first rebuild
+        table.text("full_name").nullable().change()
     assert sum(sql.startswith('CREATE TABLE "__remige_tmp_users"') for sql in db.sql) == 2
-    assert utenti.columns("users") == ["id", "nominativo"]
+    assert users.columns("users") == ["id", "full_name"]
 
 
-def test_ricostruire_una_tabella_che_non_esiste(schema: Schema) -> None:
-    with pytest.raises(MigrationError, match="'fantasma' non esiste"), schema.table("fantasma") as table:
+def test_rebuilding_a_table_that_doesnt_exist(schema: Schema) -> None:
+    with pytest.raises(MigrationError, match="'ghost' doesn't exist"), schema.table("ghost") as table:
         table.drop_column("x")
 
 
-def test_legacy_alter_table_torna_com_era(utenti: Schema, db: Registro) -> None:
+def test_legacy_alter_table_goes_back_as_it_was(users: Schema, db: Recorder) -> None:
     db.execute("PRAGMA legacy_alter_table = ON")
-    with utenti.table("users") as table:
-        table.string("nome", 100).nullable().change()
+    with users.table("users") as table:
+        table.string("name", 100).nullable().change()
     assert db.fetch_value("PRAGMA legacy_alter_table") == 1
     db.execute("PRAGMA legacy_alter_table = OFF")
-    with utenti.table("users") as table:
+    with users.table("users") as table:
         table.text("email").change()
     assert db.fetch_value("PRAGMA legacy_alter_table") == 0
 
 
-def test_senza_autoincrement_il_contatore_non_si_tocca(schema: Schema, db: Registro) -> None:
-    db.execute("CREATE TABLE a (id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT)")
-    db.execute("CREATE TABLE b (id INTEGER PRIMARY KEY, nome TEXT)")
-    db.execute("INSERT INTO a (nome) VALUES ('x')")
+def test_without_autoincrement_the_counter_is_left_alone(schema: Schema, db: Recorder) -> None:
+    db.execute("CREATE TABLE a (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)")
+    db.execute("CREATE TABLE b (id INTEGER PRIMARY KEY, name TEXT)")
+    db.execute("INSERT INTO a (name) VALUES ('x')")
     with schema.table("b") as table:
-        table.drop_column("nome")
+        table.drop_column("name")
     with schema.table("a") as table:
-        table.integer("id").change()  # niente più AUTOINCREMENT: il contatore se ne va
+        table.integer("id").change()  # no more AUTOINCREMENT: the counter goes away
     assert db.fetch_all("SELECT * FROM sqlite_sequence") == []
     assert (
-        definizione(db, "a") == 'CREATE TABLE "a" (\n    "id" INTEGER NOT NULL PRIMARY KEY,\n    nome TEXT\n)'
+        definition(db, "a") == 'CREATE TABLE "a" (\n    "id" INTEGER NOT NULL PRIMARY KEY,\n    name TEXT\n)'
     )
 
 
-def test_collation_e_ricostruzioni_particolari(schema: Schema, db: Registro) -> None:
+def test_collation_and_special_rebuilds(schema: Schema, db: Recorder) -> None:
     db.execute("CREATE TABLE p (id INTEGER PRIMARY KEY)")
-    db.execute("CREATE TABLE solo (x INTEGER)")
-    db.execute("INSERT INTO solo VALUES (1)")
-    with schema.table("solo") as table:
-        table.drop_column("x")  # nessuna colonna in comune: niente da copiare
-        table.string("nome").collation("NOCASE").default(Expression("'anonimo'"))
+    db.execute("CREATE TABLE single (x INTEGER)")
+    db.execute("INSERT INTO single VALUES (1)")
+    with schema.table("single") as table:
+        table.drop_column("x")  # no column in common: nothing to copy
+        table.string("name").collation("NOCASE").default(Expression("'anonymous'"))
         table.foreign_id("p_id").default(Expression("1")).references("p")
-    assert definizione(db, "solo") == (
-        'CREATE TABLE "solo" (\n'
-        '    "nome" VARCHAR(255) NOT NULL DEFAULT (\'anonimo\') COLLATE "NOCASE",\n'
+    assert definition(db, "single") == (
+        'CREATE TABLE "single" (\n'
+        '    "name" VARCHAR(255) NOT NULL DEFAULT (\'anonymous\') COLLATE "NOCASE",\n'
         '    "p_id" BIGINT NOT NULL DEFAULT (1),\n'
-        '    CONSTRAINT "solo_p_id_foreign" FOREIGN KEY ("p_id") REFERENCES "p" ("id")\n'
+        '    CONSTRAINT "single_p_id_foreign" FOREIGN KEY ("p_id") REFERENCES "p" ("id")\n'
         ")"
     )
-    assert db.fetch_all("SELECT * FROM solo") == []
+    assert db.fetch_all("SELECT * FROM single") == []
 
 
-def test_togliere_chiavi_in_linea_accanto_ad_altri_vincoli(schema: Schema, db: Registro) -> None:
+def test_drop_inline_keys_next_to_other_constraints(schema: Schema, db: Recorder) -> None:
     db.execute("CREATE TABLE p (id INTEGER PRIMARY KEY)")
     db.execute(
         "CREATE TABLE f (id INTEGER NOT NULL PRIMARY KEY, a INTEGER NOT NULL REFERENCES p, CHECK (a > 0))"
@@ -509,15 +512,15 @@ def test_togliere_chiavi_in_linea_accanto_ad_altri_vincoli(schema: Schema, db: R
     with schema.table("f") as table:
         table.drop_primary()
         table.drop_foreign(["a"])
-    assert definizione(db, "f") == (
+    assert definition(db, "f") == (
         'CREATE TABLE "f" (\n    id INTEGER NOT NULL,\n    a INTEGER NOT NULL,\n    CHECK (a > 0)\n)'
     )
 
 
-# -- tipi, enum, CHECK, opzioni di tabella, indici, contatori e DROP COLUMN nativo --
+# -- types, enum, CHECK, table options, indexes, counters and native DROP COLUMN --
 
 
-def test_tipi_ed_enum(schema: Schema, db: Registro) -> None:
+def test_types_and_enum(schema: Schema, db: Recorder) -> None:
     with schema.create("t") as table:
         table.id().starting_value(1000)
         table.tiny_integer("a").default(1)
@@ -526,10 +529,10 @@ def test_tipi_ed_enum(schema: Schema, db: Registro) -> None:
         table.ip_address("d").nullable()
         table.mac_address("e").nullable()
         table.year("f").nullable()
-        table.datetime("g", precision=3).nullable()  # SQLite non ha precisione: ignorata
+        table.datetime("g", precision=3).nullable()  # SQLite has no precision: ignored
         table.custom("h", "NUMERIC").nullable()
-        table.enum("stato", ["bozza", "pubblicato"]).default("bozza")
-    assert definizione(db, "t") == (
+        table.enum("status", ["draft", "published"]).default("draft")
+    assert definition(db, "t") == (
         'CREATE TABLE "t" (\n'
         '    "id" INTEGER PRIMARY KEY AUTOINCREMENT,\n'
         '    "a" TINYINT NOT NULL DEFAULT 1,\n'
@@ -540,58 +543,58 @@ def test_tipi_ed_enum(schema: Schema, db: Registro) -> None:
         '    "f" INTEGER,\n'
         '    "g" DATETIME,\n'
         '    "h" NUMERIC,\n'
-        "    \"stato\" VARCHAR(255) NOT NULL DEFAULT 'bozza' "
-        "CONSTRAINT \"t_stato_check\" CHECK (\"stato\" IN ('bozza', 'pubblicato'))\n"
+        "    \"status\" VARCHAR(255) NOT NULL DEFAULT 'draft' "
+        "CONSTRAINT \"t_status_check\" CHECK (\"status\" IN ('draft', 'published'))\n"
         ")"
     )
-    db.execute("INSERT INTO t (stato) VALUES ('pubblicato')")
+    db.execute("INSERT INTO t (status) VALUES ('published')")
     assert db.fetch_value("SELECT id FROM t") == 1000
     with pytest.raises(IntegrityError) as caught:
-        db.execute("INSERT INTO t (stato) VALUES ('altro')")
-    assert caught.value.constraint == "t_stato_check"
+        db.execute("INSERT INTO t (status) VALUES ('other')")
+    assert caught.value.constraint == "t_status_check"
 
 
-def test_cambiare_un_enum_sostituisce_il_vincolo(schema: Schema, db: Registro) -> None:
+def test_changing_an_enum_replaces_the_constraint(schema: Schema, db: Recorder) -> None:
     with schema.create("t") as table:
         table.integer("n").nullable()
-        table.enum("stato", ["a", "b"])
+        table.enum("status", ["a", "b"])
     with schema.table("t") as table:
-        table.enum("stato", ["a", "b", "c"]).change()
-    sql = definizione(db, "t")
+        table.enum("status", ["a", "b", "c"]).change()
+    sql = definition(db, "t")
     assert sql.count("CHECK") == 1 and "'c'" in sql
     with schema.table("t") as table:
-        table.string("stato").change()  # non più enum: il vincolo se ne va
-    assert "CHECK" not in definizione(db, "t")
+        table.string("status").change()  # no longer an enum: the constraint goes away
+    assert "CHECK" not in definition(db, "t")
 
 
-def test_opzioni(schema: Schema, db: Registro) -> None:
+def test_options(schema: Schema, db: Recorder) -> None:
     with schema.create("k") as table:
         table.strict()
         table.without_rowid()
-        table.unlogged()  # solo PostgreSQL: qui ignorata
-        table.string("chiave").primary()
-        table.decimal("prezzo").nullable()
-        table.boolean("attivo").default(True)
-        table.float("peso").nullable()
-        table.binary("dati").nullable()
-        table.custom("libero", "ANY").nullable()
-    assert definizione(db, "k") == (
+        table.unlogged()  # PostgreSQL only: ignored here
+        table.string("code").primary()
+        table.decimal("price").nullable()
+        table.boolean("active").default(True)
+        table.float("weight").nullable()
+        table.binary("data").nullable()
+        table.custom("anything", "ANY").nullable()
+    assert definition(db, "k") == (
         'CREATE TABLE "k" (\n'
-        '    "chiave" TEXT NOT NULL,\n'
-        '    "prezzo" ANY,\n'
-        '    "attivo" INTEGER NOT NULL DEFAULT 1,\n'
-        '    "peso" REAL,\n'
-        '    "dati" BLOB,\n'
-        '    "libero" ANY,\n'
-        '    CONSTRAINT "k_pkey" PRIMARY KEY ("chiave")\n'
+        '    "code" TEXT NOT NULL,\n'
+        '    "price" ANY,\n'
+        '    "active" INTEGER NOT NULL DEFAULT 1,\n'
+        '    "weight" REAL,\n'
+        '    "data" BLOB,\n'
+        '    "anything" ANY,\n'
+        '    CONSTRAINT "k_pkey" PRIMARY KEY ("code")\n'
         ") STRICT, WITHOUT ROWID"
     )
-    with schema.table("k") as table:  # anche dopo, i tipi seguono la tabella STRICT
-        table.string("nota").nullable()
-    assert '"nota" TEXT' in definizione(db, "k")
+    with schema.table("k") as table:  # later too, the types follow the STRICT table
+        table.string("note").nullable()
+    assert '"note" TEXT' in definition(db, "k")
 
 
-def test_temporanea_e_if_not_exists(schema: Schema, db: Registro) -> None:
+def test_temporary_and_if_not_exists(schema: Schema, db: Recorder) -> None:
     with schema.create("t") as table:
         table.temporary()
         table.integer("a")
@@ -600,41 +603,44 @@ def test_temporanea_e_if_not_exists(schema: Schema, db: Registro) -> None:
         table.if_not_exists()
         table.integer("a").index()
     db.sql.clear()
-    with schema.create("u") as table:  # c'è già: niente CREATE e niente indici
+    with schema.create("u") as table:  # already there: no CREATE and no indexes
         table.if_not_exists()
         table.integer("a").index()
     assert [sql for sql in db.sql if not sql.startswith("SELECT")] == []
 
 
-def test_check_e_drop_check(schema: Schema, db: Registro) -> None:
+def test_check_and_drop_check(schema: Schema, db: Recorder) -> None:
     db.execute(
         "CREATE TABLE t (a INTEGER CONSTRAINT a_pos CHECK (a > 0), b INTEGER, CONSTRAINT b_pos CHECK (b > 0))"
     )
     with schema.create("v") as table:
         table.integer("x")
-        table.check("x < 10", "x_piccolo")
-    assert 'CONSTRAINT "x_piccolo" CHECK (x < 10)' in definizione(db, "v")
+        table.check("x < 10", "x_small")
+    assert 'CONSTRAINT "x_small" CHECK (x < 10)' in definition(db, "v")
     with schema.table("t") as table:
-        table.check("a < b", "a_minore")
+        table.check("a < b", "a_less_than_b")
         table.drop_check("b_pos")
         table.drop_check("a_pos")
-    assert definizione(db, "t") == (
-        'CREATE TABLE "t" (\n    a INTEGER,\n    b INTEGER,\n    CONSTRAINT "a_minore" CHECK (a < b)\n)'
+    assert definition(db, "t") == (
+        'CREATE TABLE "t" (\n    a INTEGER,\n    b INTEGER,\n    CONSTRAINT "a_less_than_b" CHECK (a < b)\n)'
     )
-    with pytest.raises(MigrationError, match="CHECK 'nessuno' non esiste"), schema.table("t") as table:
-        table.drop_check("nessuno")
+    with (
+        pytest.raises(MigrationError, match="CHECK constraint 'missing' doesn't exist"),
+        schema.table("t") as table,
+    ):
+        table.drop_check("missing")
 
 
-def test_indici(schema: Schema, db: Registro) -> None:
+def test_indexes(schema: Schema, db: Recorder) -> None:
     db.execute("CREATE TABLE u (email TEXT, deleted_at TEXT)")
     with schema.table("u") as table:
         table.unique("email", where="deleted_at IS NULL")
         table.index(Expression("lower(email)"), "u_email_lower")
-    assert definizione(db, "u_email_unique") == (
+    assert definition(db, "u_email_unique") == (
         'CREATE UNIQUE INDEX "u_email_unique" ON "u" ("email") WHERE deleted_at IS NULL'
     )
-    assert definizione(db, "u_email_lower") == 'CREATE INDEX "u_email_lower" ON "u" (lower(email))'
-    with pytest.raises(MigrationError, match="non ha metodi per gli indici"), schema.table("u") as table:
+    assert definition(db, "u_email_lower") == 'CREATE INDEX "u_email_lower" ON "u" (lower(email))'
+    with pytest.raises(MigrationError, match="has no index methods"), schema.table("u") as table:
         table.index("email", algorithm="gin")
     with pytest.raises(MigrationError, match="spatial_index"), schema.table("u") as table:
         table.spatial_index("email")
@@ -642,7 +648,7 @@ def test_indici(schema: Schema, db: Registro) -> None:
         table.fulltext("email")
 
 
-def test_drop_column_nativo(schema: Schema, db: Registro) -> None:
+def test_native_drop_column(schema: Schema, db: Recorder) -> None:
     db.execute(
         "CREATE TABLE t (id INTEGER PRIMARY KEY, a TEXT CHECK (a <> ''), b TEXT, c TEXT, CHECK (id > 0))"
     )
@@ -650,18 +656,18 @@ def test_drop_column_nativo(schema: Schema, db: Registro) -> None:
     db.execute("INSERT INTO t VALUES (1, 'x', 'y', 'z')")
     db.sql.clear()
     with schema.table("t") as table:
-        table.drop_column("a", "c")  # nessun indice o vincolo le usa: ALTER TABLE ... DROP COLUMN
-    eseguite = [sql for sql in db.sql if not sql.startswith("SELECT")]
-    assert eseguite == ['ALTER TABLE "t" DROP COLUMN "a"', 'ALTER TABLE "t" DROP COLUMN "c"']
+        table.drop_column("a", "c")  # no index or constraint uses them: ALTER TABLE ... DROP COLUMN
+    executed = [sql for sql in db.sql if not sql.startswith("SELECT")]
+    assert executed == ['ALTER TABLE "t" DROP COLUMN "a"', 'ALTER TABLE "t" DROP COLUMN "c"']
     assert db.fetch_all("SELECT * FROM t") == [{"id": 1, "b": "y"}]
     db.sql.clear()
     with schema.table("t") as table:
-        table.drop_column("b")  # ha un indice: la tabella si ricostruisce
+        table.drop_column("b")  # it has an index: the table is rebuilt
     assert any(sql.startswith('CREATE TABLE "__remige_tmp_t"') for sql in db.sql)
 
 
 @pytest.mark.parametrize(
-    "tabella",
+    "table_sql",
     [
         "CREATE TABLE t (id INTEGER, x INTEGER PRIMARY KEY)",
         "CREATE TABLE t (id INTEGER, x INTEGER UNIQUE)",
@@ -670,46 +676,46 @@ def test_drop_column_nativo(schema: Schema, db: Registro) -> None:
         "CREATE TABLE t (id INTEGER CHECK (id <> x), x INTEGER)",
     ],
 )
-def test_drop_column_che_richiede_la_ricostruzione(schema: Schema, db: Registro, tabella: str) -> None:
+def test_drop_column_that_needs_a_rebuild(schema: Schema, db: Recorder, table_sql: str) -> None:
     db.execute("CREATE TABLE p (id INTEGER PRIMARY KEY)")
-    db.execute(tabella)
+    db.execute(table_sql)
     with schema.table("t") as table:
         table.drop_column("x")
     assert any(sql.startswith('CREATE TABLE "__remige_tmp_t"') for sql in db.sql)
     assert schema.columns("t") == ["id"]
 
 
-def test_drop_column_dopo_una_ricostruzione_si_accoda(schema: Schema, db: Registro) -> None:
+def test_drop_column_after_a_rebuild_is_queued(schema: Schema, db: Recorder) -> None:
     db.execute("CREATE TABLE t (a INTEGER, b INTEGER)")
     db.sql.clear()
     with schema.table("t") as table:
         table.check("b > 0", "b_pos")
-        table.drop_column("b")  # il CHECK appena aggiunto la usa: una sola ricostruzione
+        table.drop_column("b")  # the CHECK just added uses it: a single rebuild
     assert sum(sql.startswith('CREATE TABLE "__remige_tmp_t"') for sql in db.sql) == 1
     assert schema.columns("t") == ["a"]
 
 
-def test_starting_value_su_una_colonna_aggiunta(schema: Schema, db: Registro) -> None:
-    db.execute("CREATE TABLE t (nome TEXT)")
+def test_starting_value_on_an_added_column(schema: Schema, db: Recorder) -> None:
+    db.execute("CREATE TABLE t (name TEXT)")
     with schema.table("t") as table:
         table.increments("id").starting_value(50)
-    db.execute("INSERT INTO t (nome) VALUES ('a')")
+    db.execute("INSERT INTO t (name) VALUES ('a')")
     assert db.fetch_value("SELECT id FROM t") == 50
 
 
-def test_tables_e_drop_all_tables(schema: Schema, db: Registro) -> None:
+def test_tables_and_drop_all_tables(schema: Schema, db: Recorder) -> None:
     with schema.create("b") as table:
         table.id()
     with schema.create("a") as table:
         table.integer("x")
     db.execute("CREATE VIEW v AS SELECT * FROM a")
-    assert schema.tables() == ["a", "b"]  # sqlite_sequence non conta
+    assert schema.tables() == ["a", "b"]  # sqlite_sequence doesn't count
     assert schema.drop_all_tables() == ["a", "b"]
     assert db.fetch_all("SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'") == []
 
 
-def test_versione_minima(db: Registro, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_minimum_version(db: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sqlite3, "sqlite_version_info", (3, 34, 1))
     monkeypatch.setattr(sqlite3, "sqlite_version", "3.34.1")
-    with pytest.raises(MigrationError, match=r"SQLite 3\.35 o successivo \(questo Python ha la 3\.34\.1\)"):
+    with pytest.raises(MigrationError, match=r"SQLite 3\.35 or later \(this Python has 3\.34\.1\)"):
         Schema(db, "sqlite").has_table("t")

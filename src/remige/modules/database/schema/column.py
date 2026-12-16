@@ -1,10 +1,10 @@
-"""Le colonne e le loro parti: :class:`Column`, :class:`ForeignKey` ed :class:`Expression`.
+"""Columns and their parts: :class:`Column`, :class:`ForeignKey` and :class:`Expression`.
 
-``table.string("email").nullable().unique()`` crea una :class:`Column` (dentro il
-:class:`Table`) e ne imposta le opzioni; ``table.foreign("team_id").references("teams")``
-una :class:`ForeignKey`; ``Expression("CURRENT_TIMESTAMP")`` è un pezzo di SQL scritto così
-com'è (default, indici). Qui ci sono anche i controlli sui valori che finiscono nell'SQL.
-Non contiene SQL: lo scrive il dialetto.
+``table.string("email").nullable().unique()`` creates a :class:`Column` (inside the
+:class:`Table`) and sets its options; ``table.foreign("team_id").references("teams")``
+creates a :class:`ForeignKey`; ``Expression("CURRENT_TIMESTAMP")`` is a piece of SQL written
+as it is (defaults, indexes). The checks on the values that end up in the SQL live here too.
+No SQL here: the dialect writes it.
 """
 
 from __future__ import annotations
@@ -14,36 +14,36 @@ from typing import Any
 
 from ....exceptions import MigrationError
 
-#: azioni ammesse per ``ON DELETE`` / ``ON UPDATE``: finiscono nell'SQL, quindi solo queste.
+#: the actions allowed for ``ON DELETE`` / ``ON UPDATE``: they end up in the SQL, so only these.
 FOREIGN_KEY_ACTIONS = ("cascade", "set null", "set default", "restrict", "no action")
 
 
 def as_list(columns: str | Sequence[str]) -> list[str]:
     result = [columns] if isinstance(columns, str) else list(columns)
     if not result:
-        raise MigrationError("Serve almeno una colonna.")
+        raise MigrationError("At least one column is required.")
     return result
 
 
 def foreign_key_action(action: str) -> str:
     normalized = " ".join(action.lower().replace("_", " ").split())
     if normalized not in FOREIGN_KEY_ACTIONS:
-        raise MigrationError(f"Azione '{action}' non valida: usa una tra {', '.join(FOREIGN_KEY_ACTIONS)}.")
+        raise MigrationError(f"Invalid action '{action}': use one of {', '.join(FOREIGN_KEY_ACTIONS)}.")
     return normalized
 
 
 def positive(value: int, label: str) -> int:
     if value < 1:
-        raise MigrationError(f"{label} deve essere almeno 1.")
+        raise MigrationError(f"{label} must be at least 1.")
     return value
 
 
 class Expression:
-    """Un'espressione SQL scritta così com'è, es. ``Expression("CURRENT_TIMESTAMP")``.
+    """An SQL expression written as it is, e.g. ``Expression("CURRENT_TIMESTAMP")``.
 
-    Si usa come valore di :meth:`Column.default` quando il default non è un
-    valore fisso ma un'espressione del database. Il testo **non** viene controllato:
-    non costruirlo mai con dati che arrivano dagli utenti.
+    Use it as the value of :meth:`Column.default` when the default is not a fixed
+    value but a database expression. The text is **not** checked:
+    never build it from data that comes from users.
     """
 
     def __init__(self, sql: str) -> None:
@@ -60,7 +60,7 @@ class Expression:
 
 
 class ForeignKey:
-    """Una chiave esterna: ``table.foreign("team_id").references("teams").on_delete("cascade")``."""
+    """A foreign key: ``table.foreign("team_id").references("teams").on_delete("cascade")``."""
 
     def __init__(self, table: str, columns: list[str], name: str | None = None) -> None:
         self.table = table
@@ -72,18 +72,18 @@ class ForeignKey:
         self.update_action: str | None = None
 
     def references(self, table: str, columns: str | Sequence[str] = "id") -> ForeignKey:
-        """La tabella e le colonne riferite (di default ``id``)."""
+        """The referenced table and columns (``id`` by default)."""
         self.on_table = table
         self.on_columns = as_list(columns)
         return self
 
     def on_delete(self, action: str) -> ForeignKey:
-        """Cosa succede alle righe quando si elimina quella riferita: ``"cascade"``, ``"set null"``, ...)"""
+        """What happens to the rows when the referenced row is deleted: ``"cascade"``, ``"set null"``, ..."""
         self.delete_action = foreign_key_action(action)
         return self
 
     def on_update(self, action: str) -> ForeignKey:
-        """Cosa succede alle righe quando cambia la chiave riferita."""
+        """What happens to the rows when the referenced key changes."""
         self.update_action = foreign_key_action(action)
         return self
 
@@ -97,128 +97,126 @@ class ForeignKey:
         return self.on_delete("restrict")
 
 
-#: "nessun default": diverso da ``None``, che è un default valido (``DEFAULT NULL``).
+#: "no default": not the same as ``None``, which is a valid default (``DEFAULT NULL``).
 _MISSING: Any = object()
 
 
 class Column:
-    """Una colonna: tipo e opzioni, impostate a catena (``table.string("email").unique()``).
+    """A column: type and options, set by chaining (``table.string("email").unique()``).
 
-    Le colonne sono ``NOT NULL`` se non si chiama :meth:`nullable`.
+    Columns are ``NOT NULL`` unless you call :meth:`nullable`.
     """
 
     def __init__(self, table: str, name: str, type: str, **params: Any) -> None:
         self.table = table
         self.name = name
-        #: il tipo astratto (``string``, ``integer``, ...): il dialetto lo traduce.
+        #: the abstract type (``string``, ``integer``, ...): the dialect translates it.
         self.type = type
-        #: parametri del tipo, es. ``length`` per ``string`` o ``precision``/``scale`` per ``decimal``.
+        #: the type parameters, e.g. ``length`` for ``string`` or ``precision``/``scale`` for ``decimal``.
         self.params = params
         self.is_nullable = False
         self.default_value: Any = _MISSING
         self.collation_name: str | None = None
         self.comment_text: str | None = None
-        #: ``(espressione, stored)`` per le colonne calcolate.
+        #: ``(expression, stored)`` for generated columns.
         self.generated: tuple[str, bool] | None = None
         self.auto_increment = False
         self.is_primary = False
-        #: ``False``, ``True`` (nome automatico) o il nome dell'indice.
+        #: ``False``, ``True`` (automatic name) or the index name.
         self.unique_index: bool | str = False
         self.plain_index: bool | str = False
         self.foreign_key: ForeignKey | None = None
         self.is_change = False
-        #: con :meth:`change`, l'espressione che converte i valori esistenti.
+        #: with :meth:`change`, the expression that converts the existing values.
         self.using_expression: str | None = None
-        #: per le chiavi che si incrementano: il primo valore.
+        #: for auto-incrementing keys: the first value.
         self.start: int | None = None
 
     @property
     def has_default(self) -> bool:
         return self.default_value is not _MISSING
 
-    # -- opzioni -------------------------------------------------------------
+    # -- options --------------------------------------------------------------
 
     def nullable(self, value: bool = True) -> Column:
-        """La colonna accetta ``NULL`` (di default no)."""
+        """The column accepts ``NULL`` (it doesn't by default)."""
         self.is_nullable = value
         return self
 
     def default(self, value: Any) -> Column:
-        """Il valore di default: un valore Python (``0``, ``"bozza"``, ``True``, ``None``, ...)
-        o un'espressione del database con :class:`Expression`."""
+        """The default value: a Python value (``0``, ``"draft"``, ``True``, ``None``, ...)
+        or a database expression with :class:`Expression`."""
         self.default_value = value
         return self
 
     def use_current(self) -> Column:
-        """Default all'istante corrente (``CURRENT_TIMESTAMP``), per date e orari."""
+        """Default to the current time (``CURRENT_TIMESTAMP``), for dates and times."""
         return self.default(Expression("CURRENT_TIMESTAMP"))
 
     def unique(self, name: str | None = None) -> Column:
-        """Un indice ``UNIQUE`` sulla colonna (nome automatico: ``<tabella>_<colonna>_unique``)."""
+        """A ``UNIQUE`` index on the column (automatic name: ``<table>_<column>_unique``)."""
         self.unique_index = name or True
         return self
 
     def index(self, name: str | None = None) -> Column:
-        """Un indice sulla colonna (nome automatico: ``<tabella>_<colonna>_index``)."""
+        """An index on the column (automatic name: ``<table>_<column>_index``)."""
         self.plain_index = name or True
         return self
 
     def primary(self) -> Column:
-        """La colonna è la chiave primaria. Per una chiave su più colonne: ``table.primary([...])``."""
+        """The column is the primary key. For a key on several columns: ``table.primary([...])``."""
         self.is_primary = True
         return self
 
     def comment(self, text: str) -> Column:
-        """Un commento sulla colonna (PostgreSQL; SQLite non ha commenti e lo ignora)."""
+        """A comment on the column (PostgreSQL; SQLite has no comments and ignores it)."""
         self.comment_text = text
         return self
 
     def collation(self, name: str) -> Column:
-        """La collation della colonna, es. ``"NOCASE"`` su SQLite o ``"C"`` su PostgreSQL."""
+        """The column collation, e.g. ``"NOCASE"`` on SQLite or ``"C"`` on PostgreSQL."""
         self.collation_name = name
         return self
 
     def stored_as(self, expression: str) -> Column:
-        """Colonna calcolata e salvata su disco, es. ``stored_as("prezzo * quantita")``."""
+        """A generated column saved on disk, e.g. ``stored_as("price * quantity")``."""
         self.generated = (expression, True)
         return self
 
     def virtual_as(self, expression: str) -> Column:
-        """Colonna calcolata a ogni lettura (SQLite; PostgreSQL dalla versione 18)."""
+        """A generated column computed on every read (SQLite; PostgreSQL from version 18)."""
         self.generated = (expression, False)
         return self
 
     def starting_value(self, value: int) -> Column:
-        """Per ``id()``/``increments()``: il primo valore del contatore (di default 1)."""
+        """For ``id()``/``increments()``: the first value of the counter (1 by default)."""
         if not self.auto_increment:
-            raise MigrationError(
-                f"starting_value() vale solo per le chiavi che si incrementano ('{self.name}')."
-            )
+            raise MigrationError(f"starting_value() only works on auto-incrementing keys ('{self.name}').")
         self.start = value
         return self
 
     def change(self) -> Column:
-        """Modifica una colonna che esiste già, invece di aggiungerla (solo in ``schema.table``).
+        """Change a column that already exists, instead of adding it (only in ``schema.table``).
 
-        La nuova definizione **sostituisce** la vecchia: tipo, ``NULL``, default, collation e
-        commento sono quelli scritti qui. Se la colonna era ``nullable`` e deve restarlo,
-        va ripetuto. Indici, chiave primaria e chiavi esterne della colonna restano.
+        The new definition **replaces** the old one: type, ``NULL``, default, collation and
+        comment are the ones written here. If the column was ``nullable`` and must stay so,
+        say it again. The column's indexes, primary key and foreign keys stay.
         """
         self.is_change = True
         return self
 
     def using(self, expression: str) -> Column:
-        """Con :meth:`change`: come convertire i valori esistenti, es. ``using("trim(prezzo)")``.
+        """With :meth:`change`: how to convert the existing values, e.g. ``using("trim(price)")``.
 
-        Di default i valori sono convertiti al nuovo tipo dal database.
+        By default the database converts the values to the new type.
         """
         self.using_expression = expression
         return self
 
     def references(self, table: str, column: str = "id", name: str | None = None) -> ForeignKey:
-        """Chiave esterna verso ``table.column``; restituisce la chiave per ``on_delete``/``on_update``.
+        """A foreign key to ``table.column``; returns the key for ``on_delete``/``on_update``.
 
-        Va scritta **per ultima**: ``table.foreign_id("team_id").nullable().references("teams")``.
+        Write it **last**: ``table.foreign_id("team_id").nullable().references("teams")``.
         """
         self.foreign_key = ForeignKey(self.table, [self.name], name).references(table, column)
         return self.foreign_key

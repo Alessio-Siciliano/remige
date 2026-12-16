@@ -213,7 +213,7 @@ in cui, nel capitolo sui controlli di salute, `remige health` dirà se lo schedu
 
 ```text
 $ remige migrate
-Eseguita: 2026_12_14_110000_create_scheduled_tasks_table
+Migrated: 2026_12_14_110000_create_scheduled_tasks_table
 ```
 
 ## Vedere l'elenco

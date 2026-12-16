@@ -13,12 +13,12 @@ class CreateOrdersTable(Migration):
         with self.schema.create("orders") as table:
             table.id()
             table.foreign_id("user_id").references("users").cascade_on_delete()
-            table.string("codice", 20).unique()
-            table.enum("stato", ["bozza", "pagato", "spedito"]).default("bozza")
-            table.decimal("totale", 10, 2).default(0)
-            table.json("dettagli").nullable()
+            table.string("code", 20).unique()
+            table.enum("status", ["draft", "paid", "shipped"]).default("draft")
+            table.decimal("total", 10, 2).default(0)
+            table.json("details").nullable()
             table.timestamps()
-            table.check("totale >= 0")
+            table.check("total >= 0")
 
     def down(self, db: Connection) -> None:
         with self.schema.table("orders") as table:
@@ -39,11 +39,11 @@ class CreateOrdersTable(Migration):
 ## 1. Creare una tabella
 
 ```python
-with self.schema.create("sessioni") as table:
+with self.schema.create("sessions") as table:
     table.string("id", 64).primary()
     table.foreign_id("user_id").nullable().references("users").null_on_delete()
-    table.text("dati")
-    table.datetime_tz("scade").index()
+    table.text("data")
+    table.datetime_tz("expires_at").index()
 ```
 
 Le **opzioni della tabella** si scrivono nel blocco, in qualsiasi punto:
@@ -100,15 +100,15 @@ lo schema builder usa il tipo equivalente (`string` diventa `TEXT`, `boolean` `I
 `precision` è il numero di cifre dei secondi, da 0 a 6; senza, il default del database.
 SQLite salva date e orari come testo e la ignora.
 
-Un **enum** è una stringa con un vincolo `CHECK` di nome `<tabella>_<colonna>_check`: funziona
+Un **enum** è una stringa con un vincolo `CHECK` di nome `<table>_<column>_check`: funziona
 uguale ovunque e si cambia con `change()` senza toccare tipi del database.
 
 Per **qualsiasi altro tipo** del database c'è `custom`: il tipo finisce nell'SQL così com'è.
 
 ```python
-table.custom("tag", "TEXT[]")                           # PostgreSQL: un array
-table.custom("ricerca", "TSVECTOR").nullable()
-table.custom("posizione", "GEOGRAPHY(POINT, 4326)")     # con l'estensione PostGIS
+table.custom("tags", "TEXT[]")                          # PostgreSQL: un array
+table.custom("search", "TSVECTOR").nullable()
+table.custom("location", "GEOGRAPHY(POINT, 4326)")      # con l'estensione PostGIS
 ```
 
 ## 3. Le opzioni di una colonna
@@ -119,7 +119,7 @@ se non dici `nullable()`.
 | Opzione | Cosa fa |
 |---|---|
 | `nullable()` | accetta `NULL` |
-| `default(valore)` | il default: un valore Python (`0`, `"bozza"`, `True`, `None`, una data, un dict per JSON, dei `bytes`, un `Enum`) |
+| `default(value)` | il default: un valore Python (`0`, `"draft"`, `True`, `None`, una data, un dict per JSON, dei `bytes`, un `Enum`) |
 | `default(Expression("..."))` | un'espressione del database, scritta così com'è |
 | `use_current()` | default all'istante corrente (`CURRENT_TIMESTAMP`) |
 | `unique(name=None)` | un indice `UNIQUE` sulla colonna |
@@ -128,7 +128,7 @@ se non dici `nullable()`.
 | `references(table, column="id")` | chiave esterna (va scritta **per ultima**, vedi sotto) |
 | `collation(name)` | la collation, es. `"NOCASE"` (SQLite) o `"C"` (PostgreSQL) |
 | `comment(text)` | un commento (PostgreSQL; SQLite non ha commenti e lo ignora) |
-| `stored_as(expr)` | colonna calcolata e salvata, es. `stored_as("prezzo * quantita")` |
+| `stored_as(expr)` | colonna calcolata e salvata, es. `stored_as("price * quantity")` |
 | `virtual_as(expr)` | colonna calcolata a ogni lettura (SQLite; PostgreSQL dalla 18) |
 | `starting_value(n)` | per `id()`/`increments()`: il primo valore del contatore |
 | `change()` | modifica una colonna esistente invece di aggiungerla (vedi [8](#8-cambiare-una-colonna-change)) |
@@ -141,28 +141,28 @@ nell'SQL così come sono: **non costruirli mai con dati che arrivano dagli utent
 
 ```python
 with self.schema.table("users") as table:
-    table.index("cognome")                                      # un indice
+    table.index("last_name")                                    # un indice
     table.unique(["team_id", "email"])                          # UNIQUE su più colonne
     table.unique("email", where="deleted_at IS NULL")           # parziale: solo le righe attive
     table.index(Expression("lower(email)"), "users_email_lower")   # su un'espressione
-    table.index(["team_id", Expression("creato DESC")], "users_recenti")
-    table.index("dati", algorithm="gin")                        # PostgreSQL: il metodo
-    table.fulltext(["nome", "bio"], language="italian")         # ricerca testuale
-    table.spatial_index("posizione")                            # PostgreSQL: GiST
+    table.index(["team_id", Expression("created DESC")], "users_recent")
+    table.index("data", algorithm="gin")                        # PostgreSQL: il metodo
+    table.fulltext(["name", "bio"], language="english")         # ricerca testuale
+    table.spatial_index("location")                             # PostgreSQL: GiST
 ```
 
 | Metodo | Cosa fa | SQLite | PostgreSQL |
 |---|---|---|---|
-| `index(colonne, name=None, where=None, algorithm=None)` | un indice | sì, senza `algorithm` | sì |
-| `unique(colonne, name=None, where=None, algorithm=None)` | un indice `UNIQUE` | sì, senza `algorithm` | sì |
-| `fulltext(colonne, name=None, language="simple")` | indice di ricerca testuale | no (vedi sotto) | `GIN` su `to_tsvector` |
-| `spatial_index(colonne, name=None)` | indice spaziale | no | `USING gist` |
-| `drop_index(nome o colonne)`, `drop_unique(nome o colonne)` | elimina un indice | sì | sì |
+| `index(columns, name=None, where=None, algorithm=None)` | un indice | sì, senza `algorithm` | sì |
+| `unique(columns, name=None, where=None, algorithm=None)` | un indice `UNIQUE` | sì, senza `algorithm` | sì |
+| `fulltext(columns, name=None, language="simple")` | indice di ricerca testuale | no (vedi sotto) | `GIN` su `to_tsvector` |
+| `spatial_index(columns, name=None)` | indice spaziale | no | `USING gist` |
+| `drop_index(name o columns)`, `drop_unique(name o columns)` | elimina un indice | sì | sì |
 | `rename_index(old, new)` | rinomina un indice | sì | sì |
 
 - **Colonne**: un nome, una lista di nomi, o espressioni con `Expression(...)`. Un indice su
   espressioni vuole un nome. Su PostgreSQL un'espressione che non è una chiamata di funzione va
-  tra parentesi: `Expression("(prezzo * quantita)")`.
+  tra parentesi: `Expression("(price * quantity)")`.
 - **`where`**: un indice parziale, che contiene solo le righe che rispettano la condizione.
 - **`algorithm`** (PostgreSQL): `btree`, `hash`, `gist`, `spgist`, `gin`, `brin`. SQLite ha un
   solo tipo di indice e rifiuta l'opzione.
@@ -171,26 +171,26 @@ with self.schema.table("users") as table:
   scritte con la stessa espressione:
 
   ```sql
-  WHERE to_tsvector('italian', coalesce(nome, '') || ' ' || coalesce(bio, ''))
-        @@ to_tsquery('italian', 'python')
+  WHERE to_tsvector('english', coalesce(name, '') || ' ' || coalesce(bio, ''))
+        @@ to_tsquery('english', 'python')
   ```
 
   Su SQLite la ricerca testuale è una tabella virtuale FTS5, che si crea con `db.execute`:
   `fulltext()` lì dà un errore che lo spiega.
 
-I **nomi** automatici sono `<tabella>_<colonne>_<tipo>`: `users_email_unique`,
-`users_cognome_index`, `users_nome_bio_fulltext`. Con i nomi automatici puoi eliminare un
+I **nomi** automatici sono `<table>_<columns>_<type>`: `users_email_unique`,
+`users_last_name_index`, `users_name_bio_fulltext`. Con i nomi automatici puoi eliminare un
 indice indicando le colonne: `table.drop_unique(["email"])`. I nomi oltre 63 caratteri (il
 limite di PostgreSQL) finiscono con un hash, così restano unici.
 
 ## 5. Chiavi primarie ed esterne
 
 ```python
-with self.schema.create("righe") as table:
-    table.integer("ordine_id")
-    table.integer("numero")
-    table.primary(["ordine_id", "numero"])              # chiave primaria su più colonne
-    table.foreign("ordine_id").references("orders").cascade_on_delete()
+with self.schema.create("order_items") as table:
+    table.integer("order_id")
+    table.integer("line_number")
+    table.primary(["order_id", "line_number"])          # chiave primaria su più colonne
+    table.foreign("order_id").references("orders").cascade_on_delete()
 ```
 
 Su una colonna, la chiave esterna si aggiunge con `references`, che restituisce la chiave per
@@ -198,7 +198,7 @@ Su una colonna, la chiave esterna si aggiunge con `references`, che restituisce 
 
 ```python
 table.foreign_id("team_id").nullable().references("teams").null_on_delete()
-table.foreign(["paese", "codice"]).references("comuni", ["paese", "codice"]).on_update("cascade")
+table.foreign(["country", "code"]).references("cities", ["country", "code"]).on_update("cascade")
 ```
 
 Le azioni ammesse sono `"cascade"`, `"set null"`, `"set default"`, `"restrict"` e `"no action"`,
@@ -206,25 +206,25 @@ con le scorciatoie `cascade_on_delete()`, `null_on_delete()` e `restrict_on_dele
 
 | Metodo | Cosa fa |
 |---|---|
-| `primary(colonne, name=None)` | aggiunge la chiave primaria (nome di default `<tabella>_pkey`) |
+| `primary(columns, name=None)` | aggiunge la chiave primaria (nome di default `<table>_pkey`) |
 | `drop_primary(name=None)` | elimina la chiave primaria |
-| `foreign(colonne, name=None)` | aggiunge una chiave esterna (nome di default `<tabella>_<colonne>_foreign`) |
-| `drop_foreign(nome o colonne)` | elimina una chiave esterna |
+| `foreign(columns, name=None)` | aggiunge una chiave esterna (nome di default `<table>_<columns>_foreign`) |
+| `drop_foreign(name o columns)` | elimina una chiave esterna |
 
 ## 6. Vincoli `CHECK`
 
 ```python
-with self.schema.create("prodotti") as table:
-    table.decimal("prezzo")
-    table.integer("sconto").default(0)
-    table.check("prezzo >= 0", "prodotti_prezzo_positivo")
-    table.check("sconto BETWEEN 0 AND 100")             # nome: prodotti_check_2
+with self.schema.create("products") as table:
+    table.decimal("price")
+    table.integer("discount").default(0)
+    table.check("price >= 0", "products_price_positive")
+    table.check("discount BETWEEN 0 AND 100")           # nome: products_check_2
 
-with self.schema.table("prodotti") as table:
-    table.drop_check("prodotti_prezzo_positivo")
+with self.schema.table("products") as table:
+    table.drop_check("products_price_positive")
 ```
 
-Senza nome, il vincolo si chiama `<tabella>_check_<n>`, con `n` la sua posizione fra i
+Senza nome, il vincolo si chiama `<table>_check_<n>`, con `n` la sua posizione fra i
 `check()` del blocco. Per poterlo eliminare in seguito, dagli un nome.
 
 ## 7. Modificare una tabella
@@ -235,10 +235,10 @@ Senza nome, il vincolo si chiama `<tabella>_check_<n>`, con `n` la sua posizione
 class UpdateUsersTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.table("users") as table:
-            table.string("telefono", 30).nullable()           # aggiunge una colonna
-            table.rename_column("name", "nome")
+            table.string("phone", 30).nullable()              # aggiunge una colonna
+            table.rename_column("name", "full_name")
             table.text("bio").nullable().change()             # cambia una colonna esistente
-            table.drop_column("vecchia", "altra")
+            table.drop_column("old_field", "other_field")
             table.drop_unique(["email"])                      # l'indice users_email_unique
             table.foreign("team_id").references("teams")
 
@@ -246,17 +246,17 @@ class UpdateUsersTable(Migration):
         with self.schema.table("users") as table:
             table.drop_foreign(["team_id"])
             table.unique("email")
-            table.string("vecchia").nullable()
-            table.string("altra").nullable()
+            table.string("old_field").nullable()
+            table.string("other_field").nullable()
             table.string("bio").nullable().change()
-            table.rename_column("nome", "name")
-            table.drop_column("telefono")
+            table.rename_column("full_name", "name")
+            table.drop_column("phone")
 ```
 
 | Metodo | Cosa fa |
 |---|---|
-| `table.<tipo>(...)` | aggiunge una colonna |
-| `table.<tipo>(...).change()` | cambia una colonna esistente |
+| `table.<type>(...)` | aggiunge una colonna |
+| `table.<type>(...).change()` | cambia una colonna esistente |
 | `rename_column(old, new)` | rinomina una colonna |
 | `drop_column(*names)` | elimina colonne, con gli indici e i vincoli che le usano |
 | `drop_timestamps()` | elimina `created_at` e `updated_at` |
@@ -274,7 +274,7 @@ collation e commento diventano quelli che scrivi. Se la colonna era `nullable` e
 va ripetuto:
 
 ```python
-table.string("nome", 100).nullable().change()       # prima era string("nome", 50).nullable()
+table.string("name", 100).nullable().change()       # prima era string("name", 50).nullable()
 ```
 
 Restano invece gli **indici**, la **chiave primaria** e le **chiavi esterne** della colonna, e
@@ -286,8 +286,8 @@ I valori esistenti sono convertiti al nuovo tipo dal database. Quando serve una 
 diversa, scrivila con `using()`, nella sintassi del tuo database:
 
 ```python
-table.integer("prezzo").change().using("trim(prezzo)")                # SQLite
-table.integer("prezzo").change().using("trim(prezzo)::integer")       # PostgreSQL
+table.integer("price").change().using("trim(price)")                  # SQLite
+table.integer("price").change().using("trim(price)::integer")         # PostgreSQL
 ```
 
 Se un valore non si può convertire (es. `'abc'` in un intero su PostgreSQL), la migrazione
@@ -303,11 +303,11 @@ l'autoincremento e lascia la chiave primaria.
 Anche rinominare ed eliminare una tabella si fa nel blocco `with`:
 
 ```python
-with self.schema.table("clienti") as table:
+with self.schema.table("clients") as table:
     table.rename("customers")
-    table.string("paese", 2).nullable()       # dopo rename(), vale per "customers"
+    table.string("country", 2).nullable()     # dopo rename(), vale per "customers"
 
-with self.schema.table("vecchia") as table:
+with self.schema.table("legacy") as table:
     table.drop_if_exists()                    # o drop(), se deve esistere
 ```
 
@@ -324,13 +324,13 @@ Le modifiche scritte prima di `rename()` valgono per il vecchio nome, quelle dop
 | `self.schema.tables()` | i nomi delle tabelle (su PostgreSQL dello schema corrente) |
 | `self.schema.inspect(table)` | la struttura completa: un `TableInfo` con colonne (tipo, `NULL`, default, ...), chiave primaria, indici, chiavi esterne, `CHECK` |
 | `self.schema.drop_all_tables()` | elimina tutte le tabelle e restituisce i nomi (lo usa `migrate:fresh`) |
-| `self.schema.sync_auto_increment(*tabelle, column="id")` | dopo righe inserite con il loro id, fa ripartire il contatore dopo il più alto (PostgreSQL; su SQLite non serve) |
+| `self.schema.sync_auto_increment(*tables, column="id")` | dopo righe inserite con il loro id, fa ripartire il contatore dopo il più alto (PostgreSQL; su SQLite non serve) |
 
 ```python
 def up(self, db: Connection) -> None:
-    if not self.schema.has_column("users", "telefono"):
+    if not self.schema.has_column("users", "phone"):
         with self.schema.table("users") as table:
-            table.string("telefono").nullable()
+            table.string("phone").nullable()
 
     info = self.schema.inspect("users")
     info.column("email").nullable          # False
@@ -361,8 +361,8 @@ class DemoSeeder(Seeder):
         with self.schema.create("demo") as table:
             table.if_not_exists()
             table.id()
-            table.string("nome")
-        self.db.execute("INSERT INTO demo (nome) VALUES ('Ada')")
+            table.string("name")
+        self.db.execute("INSERT INTO demo (name) VALUES ('Ada')")
 ```
 
 Su una connessione qualsiasi: `Schema(db, "sqlite")`, con lo schema dell'URL (`"sqlite"`,
@@ -429,7 +429,7 @@ migrazione. L'SQL è quello del tuo database; alcune differenze comuni:
 ```python
 def up(self, db: Connection) -> None:
     db.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
-    db.execute("CREATE VIEW utenti_attivi AS SELECT * FROM users WHERE deleted_at IS NULL")
+    db.execute("CREATE VIEW active_users AS SELECT * FROM users WHERE deleted_at IS NULL")
 ```
 
 Consiglio: usa in sviluppo e nei test lo stesso database della produzione, così le migrazioni
@@ -461,7 +461,7 @@ gli stub e il passo passo per **aggiungere un database** sono in
 
 Lo schema builder ha i dialetti di SQLite e PostgreSQL. Per un altro database SQL servono un
 driver (`Database.register_driver`) e una cartella `schema/dialects/<database>/` con una
-sottoclasse di `Dialect`, registrata con `Schema.register_dialect("miodb", MioDbDialect)`: la
+sottoclasse di `Dialect`, registrata con `Schema.register_dialect("mydb", MyDbDialect)`: la
 guida, con un dialetto d'esempio completo, è in [Aggiungere un database](new-database.md).
 
 Senza un dialetto, le migrazioni di quel database funzionano con l'SQL a mano; `self.schema`

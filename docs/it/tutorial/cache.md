@@ -100,7 +100,7 @@ Una riga per chiave: il valore, come testo JSON, e quando scade.
 
 ```text
 $ remige migrate
-Eseguita: 2026_12_14_120000_create_cache_table
+Migrated: 2026_12_14_120000_create_cache_table
 ```
 
 ## Il servizio

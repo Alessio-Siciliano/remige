@@ -18,9 +18,6 @@ $ remige migrate --pretend --output deploy.sql # ...or write it to database/expo
 $ remige schema:import                         # a migration from the tables you already have
 ```
 
-Remige's command-line messages are in Italian (for example `Creata:`, `Eseguita:`,
-`in sospeso`): the terminal output on this page shows them exactly as Remige prints them.
-
 ## 1. Where they live
 
 In the `database/migrations/` folder of your project:
@@ -47,14 +44,14 @@ A complete project, from the first migration to a command that uses the table, i
 
 ```text
 $ remige make:migration create_users_table
-Creata: database/migrations/2026_12_10_153000_create_users_table.py
+Created: database/migrations/2026_12_10_153000_create_users_table.py
 ```
 
 It works out the table from the name and pre-fills the file:
 
 | Name | The file contains |
 |---|---|
-| `create_users_table` (or `crea_tabella_users`) | `schema.create("users")` in `up()`, `drop_if_exists()` in `down()` |
+| `create_users_table` | `schema.create("users")` in `up()`, `drop_if_exists()` in `down()` |
 | `add_email_to_users_table`, `remove_x_from_users_table` | `schema.table("users")` in `up()` and `down()` |
 | any other name | an empty template |
 
@@ -207,13 +204,11 @@ class AddPhoneToUsersTable(Migration):
 
 Without the default, `table.boolean("newsletter")` stops the migration, and nothing of it
 stays. The error is the same on SQLite and on PostgreSQL: it names the column, and says the
-typical cause (Italian: "the rows already in the table need a value: give a new column a
-default(...) or nullable(); before making a column required with change(), fill the rows where
-it's empty"):
+typical cause:
 
 ```text
 $ remige migrate
-2026-12-15 10:12:40,551 ERROR    remige: Command migrate failed: La migrazione '2026_03_01_000000_add_phone_to_users_table' (up) è fallita: Valore obbligatorio mancante in users.newsletter. Le righe già nella tabella hanno bisogno di un valore: a una colonna nuova dai un default(...) o nullable(); prima di rendere obbligatoria una colonna con change(), riempi le righe in cui è vuota.
+2026-12-15 10:12:40,551 ERROR    remige: Command migrate failed: The migration '2026_03_01_000000_add_phone_to_users_table' (up) failed: Missing required value in users.newsletter. The rows already in the table need a value: give a new column a default(...) or nullable(); before making a column required with change(), fill in the rows where it's empty.
 ```
 
 A `UNIQUE` constraint or a primary key on repeated values, and a `CHECK` that the existing
@@ -382,9 +377,9 @@ class CreateSettingsTable(Migration):
 
 ```text
 $ remige migrate
-Eseguita: 2026_12_10_090000_create_settings_table
+Migrated: 2026_12_10_090000_create_settings_table
 $ remige migrate
-Nessuna migrazione da eseguire.          # the second time it loads nothing
+Nothing to migrate.                      # the second time it loads nothing
 ```
 
 ### Example: changing the configuration later
@@ -531,7 +526,7 @@ with their name and batch.
 $ remige migrate:status
 batch 1      2026_12_10_090000_create_users_table
 batch 2      2026_12_11_090000_add_email_to_users_table
-in sospeso   2026_12_12_090000_create_orders_table
+pending      2026_12_12_090000_create_orders_table
 ```
 
 ### If a migration fails
@@ -656,7 +651,7 @@ SQL file, together with the list of migrations already run:
 
 ```text
 $ remige schema:dump
-Schema salvato: database/schema/sqlite-schema.sql
+Schema saved: database/schema/sqlite-schema.sql
 $ remige schema:dump --prune          # and delete the migrations now contained in the file
 ```
 
@@ -680,8 +675,8 @@ migration as run: from there on you continue with ordinary migrations.
 
 ```text
 $ remige schema:import --name create_initial_tables
-Creata: database/migrations/2026_12_10_164333_create_initial_tables.py (tabelle: teams, users, posts)
-Registrata come già eseguita: le tabelle ci sono già.
+Created: database/migrations/2026_12_10_164333_create_initial_tables.py (tables: teams, users, posts)
+Recorded as already run: the tables are already there.
 $ remige schema:import --table users --name create_users_table      # only some tables
 $ remige schema:import --file legacy.sql                            # from an SQL file
 ```

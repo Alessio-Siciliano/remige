@@ -1,4 +1,4 @@
-"""Il :class:`SeederRunner`: trova i seeder nella cartella e li esegue in una transazione."""
+"""The :class:`SeederRunner`: finds the seeders in the folder and runs them in a transaction."""
 
 from __future__ import annotations
 
@@ -23,22 +23,22 @@ from ..schema import Schema
 from .generator import SeederGenerator
 from .seeder import Seeder, current_runner
 
-#: il seeder eseguito da ``remige db:seed`` senza ``--class``.
+#: the seeder run by ``remige db:seed`` without ``--class``.
 DEFAULT_SEEDER = "DatabaseSeeder"
 
 _CLASS_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 
-#: i modelli dei nuovi seeder (``make:seeder``); quelli in ``STUBS_PATH`` hanno la precedenza.
+#: the templates of new seeders (``make:seeder``); the ones in ``STUBS_PATH`` take precedence.
 STUBS = Path(__file__).parent / "stubs"
 
 
 class SeederRunner:
-    """Esegue i seeder della cartella ``database/seeders`` (impostazione ``SEEDERS_PATH``).
+    """Runs the seeders of the ``database/seeders`` folder (setting ``SEEDERS_PATH``).
 
-    Ogni file è un modulo con una o più sottoclassi di :class:`Seeder`. La cartella si
-    importa come un pacchetto, quindi un seeder può importare gli altri con
-    ``from .utenti_seeder import UtentiSeeder``. I file che iniziano con ``_`` (come
-    ``__init__.py``) sono ignorati.
+    Each file is a module with one or more subclasses of :class:`Seeder`. The folder is
+    imported as a package, so a seeder can import the others with
+    ``from .users_seeder import UsersSeeder``. Files starting with ``_`` (like
+    ``__init__.py``) are ignored.
     """
 
     def __init__(self, db: Connection, config: Config, database: Database) -> None:
@@ -48,32 +48,32 @@ class SeederRunner:
         self.stubs_path = config.get_path("STUBS_PATH", "stubs")
         self.sql_path = config.get_path("IMPORTS_PATH", "database/imports")
         self._executed: list[str] = []
-        self._running: list[str] = []  # la pila dei seeder in corso: l'ultimo è quello che fallisce
+        self._running: list[str] = []  # the stack of running seeders: the last one is the one that fails
 
     def seeders(self) -> dict[str, type[Seeder]]:
-        """I seeder nella cartella: ``{nome della classe: classe}``."""
+        """The seeders in the folder: ``{class name: class}``."""
         found: dict[str, type[Seeder]] = {}
         for module in _import_folder(self.path):
             for obj in vars(module).values():
                 if inspect.isclass(obj) and issubclass(obj, Seeder) and obj.__module__ == module.__name__:
                     if obj.__name__ in found:
-                        raise SeederError(f"Due seeder si chiamano '{obj.__name__}' in {self.path}.")
+                        raise SeederError(f"Two seeders are named '{obj.__name__}' in {self.path}.")
                     found[obj.__name__] = obj
         return found
 
     def seed(self, name: str = DEFAULT_SEEDER) -> list[str]:
-        """Esegue il seeder ``name`` (e quelli che chiama) in un'unica transazione.
+        """Runs the ``name`` seeder (and the ones it calls) in a single transaction.
 
         Returns:
-            I seeder eseguiti, in ordine.
+            The seeders that ran, in order.
 
         Raises:
-            SeederError: se il seeder non esiste o fallisce; in quel caso non resta nulla.
+            SeederError: if the seeder doesn't exist or fails; in that case nothing is left behind.
         """
         classes = self.seeders()
         if name not in classes:
             raise SeederError(
-                f"Seeder '{name}' non trovato in {self.path}. Crealo con `remige make:seeder {name}`."
+                f"Seeder '{name}' not found in {self.path}. Create it with `remige make:seeder {name}`."
             )
         self._executed, self._running = [], []
         token = current_runner.set(self)
@@ -83,41 +83,41 @@ class SeederRunner:
         except Exception as exc:
             self.db.rollback()
             failed = self._running[-1] if self._running else name
-            raise SeederError(f"Il seeder '{failed}' è fallito: {exc}") from exc
+            raise SeederError(f"The seeder '{failed}' failed: {exc}") from exc
         finally:
             current_runner.reset(token)
         return list(self._executed)
 
     def run_class(self, seeder: type[Seeder]) -> None:
-        """Costruisce il seeder con le sue dipendenze e lo esegue."""
+        """Builds the seeder with its dependencies and runs it."""
         self._executed.append(seeder.__name__)
         self._running.append(seeder.__name__)
         resolve(seeder).run()
         self._running.pop()
 
     def run_sql_file(self, path: str | Path, dialect: str | None = None) -> int:
-        """Esegue un file SQL, o tutti i ``.sql`` di una cartella in ordine di nome, dentro la
-        transazione dei seeder; restituisce le istruzioni eseguite.
+        """Runs an SQL file, or all the ``.sql`` files of a folder in name order, inside the
+        seeders' transaction; returns the statements that ran.
 
-        Un percorso relativo si cerca nella cartella dei seeder e poi in quella dei file da
-        importare (``IMPORTS_PATH``, default ``database/imports``). Se un file dice di
-        essere per un altro database (intestazione ``-- remige: dialect=...`` o ``dialect``),
-        si ferma prima di eseguire qualcosa, anche degli altri file della cartella.
+        A relative path is looked up in the seeders folder and then in the folder of the files
+        to import (``IMPORTS_PATH``, default ``database/imports``). If a file says it's for
+        another database (``-- remige: dialect=...`` header or ``dialect``), it stops before
+        running anything, including the other files of the folder.
         """
         wanted = Path(path)
         if wanted.is_absolute():
             found = wanted if wanted.exists() else None
-            missing = f"Il file SQL '{wanted}' non esiste."
+            missing = f"The SQL file '{wanted}' doesn't exist."
         else:
             found = next(
                 (place for place in (self.path / wanted, self.sql_path / wanted) if place.exists()), None
             )
-            missing = f"Il file SQL '{path}' non esiste in {self.path} né in {self.sql_path}."
+            missing = f"The SQL file '{path}' doesn't exist in {self.path} or in {self.sql_path}."
         if found is None:
             raise SeederError(missing)
         files = SqlFiles.sql_files(found) if found.is_dir() else [found]
         if not files:
-            raise SeederError(f"Nessun file .sql nella cartella '{found}'.")
+            raise SeederError(f"No .sql files in the folder '{found}'.")
         scripts = [(file.name, file.read_text(encoding="utf-8")) for file in files]
         importer = DataImporter(self.db, self.database.scheme)
         try:
@@ -133,20 +133,20 @@ class SeederRunner:
         return count
 
     def make(self, name: str, tables: Sequence[str] | None = None) -> Path:
-        """Crea il file di un nuovo seeder, es. ``make("UtentiSeeder")`` → ``utenti_seeder.py``.
+        """Creates the file of a new seeder, e.g. ``make("UsersSeeder")`` → ``users_seeder.py``.
 
-        Con ``tables`` il seeder contiene le righe di quelle tabelle, lette dal database
-        (``make:seeder Nome --from-table tabella``).
+        With ``tables`` the seeder contains the rows of those tables, read from the database
+        (``make:seeder Name --from-table table``).
         """
         if not _CLASS_NAME.match(name):
-            raise SeederError(f"Nome '{name}' non valido: usa il nome della classe, es. UtentiSeeder.")
+            raise SeederError(f"Invalid name '{name}': use the class name, e.g. UsersSeeder.")
         file = self.path / f"{_snake(name)}.py"
         if file.exists():
-            raise SeederError(f"Il seeder '{file}' esiste già.")
+            raise SeederError(f"The seeder '{file}' already exists.")
         self.path.mkdir(parents=True, exist_ok=True)
         package = self.path / "__init__.py"
-        if not package.exists():  # così mypy e gli editor risolvono `from .utenti_seeder import ...`
-            package.write_text('"""I seeder del database: `remige db:seed`."""\n', encoding="utf-8")
+        if not package.exists():  # so mypy and editors resolve `from .users_seeder import ...`
+            package.write_text('"""The database seeders: `remige db:seed`."""\n', encoding="utf-8")
         if tables:
             source = Schema(self.db, self.database.scheme).dialect
             try:
@@ -163,17 +163,17 @@ class SeederRunner:
 
 
 def _snake(name: str) -> str:
-    """``UtentiSeeder`` → ``utenti_seeder``."""
+    """``UsersSeeder`` → ``users_seeder``."""
     return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
 
 
 def _import_folder(path: Path) -> list[types.ModuleType]:
-    """Importa i file della cartella come moduli di un pacchetto, rileggendoli ogni volta."""
+    """Imports the files of the folder as modules of a package, reading them again every time."""
     if not path.is_dir():
         return []
     package = "remige_seeders_" + hashlib.sha1(str(path.resolve()).encode()).hexdigest()[:12]  # noqa: S324
     for key in [key for key in sys.modules if key == package or key.startswith(package + ".")]:
-        del sys.modules[key]  # i file potrebbero essere cambiati: si rileggono
+        del sys.modules[key]  # the files may have changed: read them again
     module = types.ModuleType(package)
     module.__path__ = [str(path)]
     sys.modules[package] = module
@@ -183,6 +183,6 @@ def _import_folder(path: Path) -> list[types.ModuleType]:
         if file.name.startswith("_"):
             continue
         if not file.stem.isidentifier():
-            raise SeederError(f"Nome di file non valido: '{file.name}'. Usa lettere, cifre e '_'.")
+            raise SeederError(f"Invalid file name: '{file.name}'. Use letters, digits and '_'.")
         modules.append(importlib.import_module(f"{package}.{file.stem}"))
     return modules

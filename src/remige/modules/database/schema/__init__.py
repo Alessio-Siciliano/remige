@@ -1,23 +1,23 @@
-"""Lo schema builder: tabelle, colonne, indici e vincoli scritti in Python, per ogni database.
+"""The schema builder: tables, columns, indexes and constraints written in Python, for every database.
 
-Si usa nelle migrazioni (``self.schema``), nei seeder e ovunque serva modificare lo schema::
+Use it in migrations (``self.schema``), in seeders and wherever you need to change the schema::
 
     with schema.create("users") as table:
         table.id()
         table.string("email").unique()
 
-- ``schema.py``: :class:`Schema`, il punto d'ingresso (``create``, ``table``, letture) e lo
-  schema in un file SQL (``schema:dump``, scritto e caricato dal dialetto);
-- ``table.py``: :class:`Table`, la tabella che descrivi nel ``with`` (uguale per ogni
-  database), e le :class:`Operation` che raccoglie;
-- ``column.py``: :class:`Column`, :class:`ForeignKey`, :class:`Expression` (SQL libero) e i
-  controlli sui valori scritti nella tabella;
-- ``inspection.py``: :class:`TableInfo`, una tabella com'è nel database (letta dai dialetti);
-- ``reflect.py``: :func:`reflect`, da una :class:`TableInfo` alla :class:`Table` che la crea
+- ``schema.py``: :class:`Schema`, the entry point (``create``, ``table``, reads) and the
+  schema in an SQL file (``schema:dump``, written and loaded by the dialect);
+- ``table.py``: :class:`Table`, the table you describe in the ``with`` (the same for every
+  database), and the :class:`Operation` objects it collects;
+- ``column.py``: :class:`Column`, :class:`ForeignKey`, :class:`Expression` (raw SQL) and the
+  checks on the values written in the table;
+- ``inspection.py``: :class:`TableInfo`, a table as it is in the database (read by the dialects);
+- ``reflect.py``: :func:`reflect`, from a :class:`TableInfo` to the :class:`Table` that creates it
   (``schema:import``, ``db:export --dialect``);
-- ``dialects/``: l'SQL di ogni database, una cartella per database.
+- ``dialects/``: the SQL of each database, one folder per database.
 
-Guide: ``docs/it/database/schema.md`` (l'uso), ``docs/it/database/internals.md`` (com'è fatto).
+Guides: ``docs/en/database/schema.md`` (usage), ``docs/en/database/internals.md`` (how it's built).
 """
 
 from __future__ import annotations

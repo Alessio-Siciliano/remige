@@ -101,7 +101,7 @@ One row per key: the value, as JSON text, and when it expires.
 
 ```text
 $ remige migrate
-Eseguita: 2026_12_14_120000_create_cache_table
+Migrated: 2026_12_14_120000_create_cache_table
 ```
 
 ## The service

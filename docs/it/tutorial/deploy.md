@@ -255,7 +255,7 @@ perché è nel suo log, in una riga `ERROR`
 
 ```text
 $ docker compose logs migrate
-migrate-1  | 2026-12-14 13:59:12,804 ERROR    remige: Command migrate failed: La migrazione '2026_12_20_090000_add_name_to_subscribers_table' (up) è fallita: ...
+migrate-1  | 2026-12-14 13:59:12,804 ERROR    remige: Command migrate failed: The migration '2026_12_20_090000_add_name_to_subscribers_table' (up) failed: ...
 ```
 
 ### Un'iscrizione, dall'inizio alla fine

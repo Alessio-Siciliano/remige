@@ -1,4 +1,4 @@
-"""La connessione di una richiesta: query con righe come dizionari, commit e rollback."""
+"""The connection of a request: queries with rows as dictionaries, commit and rollback."""
 
 from __future__ import annotations
 
@@ -10,14 +10,14 @@ from .errors import integrity_error
 if TYPE_CHECKING:
     from .query import AsyncQuery, Query
 
-#: parametri di una query, posizionali o per nome, con i segnaposto del driver.
+#: the parameters of a query, positional or by name, with the driver's placeholders.
 Params = Sequence[Any] | dict[str, Any]
-#: righe da inserire: un dizionario ``{colonna: valore}`` o una lista di dizionari.
+#: rows to insert: a ``{column: value}`` dictionary or a list of dictionaries.
 Rows = dict[str, Any] | Sequence[dict[str, Any]]
 
 
 class DBAPIConnection(Protocol):
-    """Una connessione DB-API 2.0 (PEP 249), come quelle di sqlite3 o psycopg."""
+    """A DB-API 2.0 connection (PEP 249), like those of sqlite3 or psycopg."""
 
     def cursor(self) -> Any: ...
     def commit(self) -> None: ...
@@ -26,17 +26,17 @@ class DBAPIConnection(Protocol):
 
 
 class Connection:
-    """La connessione di una richiesta: query con risultati come dizionari, commit e rollback.
+    """The connection of a request: queries with results as dictionaries, commit and rollback.
 
-    Avvolge una connessione DB-API del driver, raggiungibile da :attr:`raw` per
-    le funzioni specifiche del driver.
+    It wraps a DB-API connection of the driver, reachable from :attr:`raw` for
+    the driver's own features.
 
     Args:
-        raw: la connessione del driver.
-        release: con il pool, la funzione che la restituisce al pool. A fine richiesta
-            :meth:`close` chiama questa invece di chiudere la connessione.
-        placeholder: il segnaposto dei parametri del driver (``?`` per SQLite, ``%s`` per
-            PostgreSQL), usato da :meth:`insert`, :meth:`update` e :meth:`delete`.
+        raw: the driver's connection.
+        release: with the pool, the function that gives it back to the pool. At the end of the
+            request :meth:`close` calls this instead of closing the connection.
+        placeholder: the driver's parameter placeholder (``?`` for SQLite, ``%s`` for
+            PostgreSQL), used by :meth:`insert`, :meth:`update` and :meth:`delete`.
     """
 
     def __init__(
@@ -49,26 +49,26 @@ class Connection:
         self._release = release
         self._closed = False
         self.placeholder = placeholder
-        #: la transazione in corso ha già eseguito qualcosa (e su SQLite ha una lettura aperta)
+        #: the current transaction has already run something (and on SQLite has an open read)
         self._started = False
 
     def execute(self, sql: str, params: Params = ()) -> Any:
-        """Esegue una query e restituisce il cursore del driver.
+        """Runs a query and returns the driver's cursor.
 
-        Su SQLite, se la transazione ha solo letto e un'altra connessione scrive, la prima
-        scrittura riparte dai dati più recenti invece di fallire: vedi :func:`_stale_read`.
+        On SQLite, if the transaction has only read and another connection writes, the first
+        write starts again from the latest data instead of failing: see :func:`_stale_read`.
 
         Raises:
-            IntegrityError: (o una sua sottoclasse, come :class:`UniqueViolation`) se il
-                database rifiuta la riga per un vincolo; le altre eccezioni del driver
-                arrivano così come sono.
+            IntegrityError: (or a subclass, like :class:`UniqueViolation`) if the database
+                rejects the row because of a constraint; the driver's other exceptions
+                come through as they are.
         """
         try:
             cursor = self._execute(sql, params)
         except Exception as exc:
             if not _stale_read(exc, self._started):
                 _reraise(exc)
-            self.raw.rollback()  # la transazione non ha scritto niente: non si perde nulla
+            self.raw.rollback()  # the transaction wrote nothing: nothing is lost
             try:
                 cursor = self._execute(sql, params)
             except Exception as retry:
@@ -81,7 +81,7 @@ class Connection:
         if params:
             cursor.execute(sql, params)
         else:
-            # senza parametri il driver non cerca segnaposto: `LIKE 'a%'` funziona anche con psycopg
+            # without parameters the driver looks for no placeholders: `LIKE 'a%'` works with psycopg too
             cursor.execute(sql)
         return cursor
 
@@ -92,10 +92,10 @@ class Connection:
     def fetch_all(
         self, sql: str, params: Params = (), *, into: Callable[..., Any] | None = None
     ) -> list[Any]:
-        """Tutte le righe del risultato, ognuna come ``{colonna: valore}``.
+        """All the rows of the result, each as ``{column: value}``.
 
-        Con ``into`` ogni riga diventa un oggetto, ``into(**riga)``: una dataclass, un
-        modello Pydantic, ... ::
+        With ``into`` every row becomes an object, ``into(**row)``: a dataclass, a
+        Pydantic model, ... ::
 
             users = db.fetch_all("SELECT id, name FROM users", into=User)   # list[User]
         """
@@ -108,7 +108,7 @@ class Connection:
     @overload
     def fetch_one[T](self, sql: str, params: Params = (), *, into: Callable[..., T]) -> T | None: ...
     def fetch_one(self, sql: str, params: Params = (), *, into: Callable[..., Any] | None = None) -> Any:
-        """La prima riga del risultato come dizionario (o come ``into``), o ``None`` se non ce ne sono."""
+        """The first row of the result as a dictionary (or as ``into``), or ``None`` if there are none."""
         cursor = self.execute(sql, params)
         row = cursor.fetchone()
         if row is None:
@@ -117,28 +117,28 @@ class Connection:
         return _build_one(dict(zip(columns, row, strict=True)), into)
 
     def fetch_value(self, sql: str, params: Params = ()) -> Any:
-        """Il primo valore della prima riga (es. ``SELECT count(*) ...``), o ``None``."""
+        """The first value of the first row (e.g. ``SELECT count(*) ...``), or ``None``."""
         row = self.execute(sql, params).fetchone()
         return None if row is None else row[0]
 
     def table(self, name: str) -> Query[dict[str, Any]]:
-        """Una query su una tabella, con il query builder::
+        """A query on a table, with the query builder::
 
         db.table("users").where("active", True).order_by("name").get()
         """
-        from .query import Query  # qui: query.py importa questo modulo
+        from .query import Query  # here: query.py imports this module
 
         return Query(self, name)
 
-    # -- scrivere senza SQL ---------------------------------------------------
+    # -- writing without SQL -------------------------------------------------
 
     def insert(self, table: str, rows: Rows) -> int:
-        """Inserisce una riga o più righe e restituisce quante.
+        """Inserts one or more rows and returns how many.
 
-        Il segnaposto dei parametri è quello del driver: la stessa chiamata funziona su
-        SQLite e PostgreSQL::
+        The parameter placeholder is the driver's: the same call works on
+        SQLite and PostgreSQL::
 
-            db.insert("settings", {"key": "lingua", "value": "it"})
+            db.insert("settings", {"key": "language", "value": "it"})
             db.insert("roles", [{"name": "admin"}, {"name": "editor"}])
         """
         statements = _insert_statements(table, rows, self.placeholder)
@@ -147,24 +147,24 @@ class Connection:
         return len(statements)
 
     def update(self, table: str, values: dict[str, Any], where: dict[str, Any]) -> int:
-        """Aggiorna le righe che rispettano ``where`` e restituisce quante (vedi :meth:`delete`).
+        """Updates the rows that match ``where`` and returns how many (see :meth:`delete`).
 
         ::
 
-            db.update("settings", {"value": "en"}, where={"key": "lingua"})
+            db.update("settings", {"value": "en"}, where={"key": "language"})
         """
         sql, params = _update_statement(table, values, where, self.placeholder)
         return int(self.execute(sql, params).rowcount)
 
     def delete(self, table: str, where: dict[str, Any]) -> int:
-        """Elimina le righe che rispettano ``where`` e restituisce quante.
+        """Deletes the rows that match ``where`` and returns how many.
 
-        ``where`` è ``{colonna: valore}``, in ``AND``; una lista vale ``IN (...)``, ``None``
-        vale ``IS NULL``. Non può essere vuoto: per svuotare una tabella scrivi l'SQL.
+        ``where`` is ``{column: value}``, joined with ``AND``; a list means ``IN (...)``, ``None``
+        means ``IS NULL``. It can't be empty: to empty a table write the SQL.
 
         ::
 
-            db.delete("settings", where={"key": ["lingua", "tema"]})
+            db.delete("settings", where={"key": ["language", "theme"]})
         """
         sql, params = _delete_statement(table, where, self.placeholder)
         return int(self.execute(sql, params).rowcount)
@@ -174,30 +174,30 @@ class Connection:
         try:
             self.raw.commit()
         except Exception as exc:
-            _reraise(exc)  # un vincolo controllato solo alla fine (DEFERRABLE)
+            _reraise(exc)  # a constraint checked only at the end (DEFERRABLE)
 
     def rollback(self) -> None:
         self._started = False
         self.raw.rollback()
 
     def close(self) -> None:
-        """Chiude la connessione, o la restituisce al pool. La chiama Remige a fine scope."""
+        """Closes the connection, or gives it back to the pool. Remige calls it at the end of the scope."""
         if self._closed:
             return
         self._closed = True
         if self._release is None:
             self.raw.close()
             return
-        # le modifiche non confermate non devono passare alla prossima richiesta
+        # uncommitted changes must not pass on to the next request
         try:
             self.raw.rollback()
-        except Exception:  # noqa: BLE001 - connessione rotta: il pool la scarta da solo
+        except Exception:  # noqa: BLE001 - broken connection: the pool discards it by itself
             pass
         self._release(self.raw)
 
 
 class AsyncCursor(Protocol):
-    """Il cursore di una connessione asincrona: ``description``, ``rowcount`` e letture con ``await``."""
+    """The cursor of an async connection: ``description``, ``rowcount`` and reads with ``await``."""
 
     @property
     def description(self) -> Any: ...
@@ -208,7 +208,7 @@ class AsyncCursor(Protocol):
 
 
 class AsyncDBAPIConnection(Protocol):
-    """Una connessione asincrona, come ``psycopg.AsyncConnection``."""
+    """An async connection, like ``psycopg.AsyncConnection``."""
 
     async def execute(self, query: Any, params: Any = None) -> AsyncCursor: ...
     async def commit(self) -> None: ...
@@ -217,22 +217,22 @@ class AsyncDBAPIConnection(Protocol):
 
 
 class AsyncConnection:
-    """La connessione di una richiesta per il codice ``async``: gli stessi metodi di
-    :class:`Connection`, da usare con ``await``.
+    """The connection of a request for ``async`` code: the same methods as
+    :class:`Connection`, to use with ``await``.
 
-    Non blocca l'event loop mentre aspetta il database, quindi è quella da usare negli
-    endpoint ``async def`` (FastAPI, Starlette, ...) e nei comandi async::
+    It doesn't block the event loop while it waits for the database, so it's the one to use in
+    ``async def`` endpoints (FastAPI, Starlette, ...) and in async commands::
 
-        class UtenteRepository:
+        class UserRepository:
             def __init__(self, db: AsyncConnection) -> None:
                 self.db = db
 
-            async def tutti(self) -> list[dict[str, Any]]:
+            async def all(self) -> list[dict[str, Any]]:
                 return await self.db.fetch_all("SELECT id, name FROM users")
 
-    Si collega al database al primo ``await``, non quando viene creata: così il
-    Container la costruisce senza ``await``. La chiude ``app.scope_async()`` (o il
-    middleware ASGI) alla fine della richiesta.
+    It connects to the database at the first ``await``, not when it's created: so the
+    Container builds it without ``await``. ``app.scope_async()`` (or the ASGI middleware)
+    closes it at the end of the request.
     """
 
     def __init__(
@@ -245,24 +245,24 @@ class AsyncConnection:
         self._release = release
         self._raw: AsyncDBAPIConnection | None = None
         self.placeholder = placeholder
-        self._started = False  # come in Connection
+        self._started = False  # as in Connection
 
     async def raw(self) -> AsyncDBAPIConnection:
-        """La connessione asincrona del driver, aperta al primo utilizzo."""
+        """The driver's async connection, opened at first use."""
         if self._raw is None:
             self._raw = await self._opener()
         return self._raw
 
     async def execute(self, sql: str, params: Params = ()) -> AsyncCursor:
-        """Esegue una query e restituisce il cursore del driver (come :meth:`Connection.execute`)."""
+        """Runs a query and returns the driver's cursor (like :meth:`Connection.execute`)."""
         raw = await self.raw()
         try:
-            # senza parametri il driver non cerca segnaposto: `LIKE 'a%'` funziona
+            # without parameters the driver looks for no placeholders: `LIKE 'a%'` works
             cursor = await raw.execute(sql, params or None)
         except Exception as exc:
             if not _stale_read(exc, self._started):
                 _reraise(exc)
-            await raw.rollback()  # la transazione non ha scritto niente: non si perde nulla
+            await raw.rollback()  # the transaction wrote nothing: nothing is lost
             try:
                 cursor = await raw.execute(sql, params or None)
             except Exception as retry:
@@ -277,7 +277,7 @@ class AsyncConnection:
     async def fetch_all(
         self, sql: str, params: Params = (), *, into: Callable[..., Any] | None = None
     ) -> list[Any]:
-        """Tutte le righe del risultato, ognuna come ``{colonna: valore}`` (o come ``into``)."""
+        """All the rows of the result, each as ``{column: value}`` (or as ``into``)."""
         cursor = await self.execute(sql, params)
         columns = [column[0] for column in cursor.description or ()]
         return _build([dict(zip(columns, row, strict=True)) for row in await cursor.fetchall()], into)
@@ -289,7 +289,7 @@ class AsyncConnection:
     async def fetch_one(
         self, sql: str, params: Params = (), *, into: Callable[..., Any] | None = None
     ) -> Any:
-        """La prima riga del risultato come dizionario (o come ``into``), o ``None``."""
+        """The first row of the result as a dictionary (or as ``into``), or ``None``."""
         cursor = await self.execute(sql, params)
         row = await cursor.fetchone()
         if row is None:
@@ -298,33 +298,33 @@ class AsyncConnection:
         return _build_one(dict(zip(columns, row, strict=True)), into)
 
     async def fetch_value(self, sql: str, params: Params = ()) -> Any:
-        """Il primo valore della prima riga, o ``None``."""
+        """The first value of the first row, or ``None``."""
         row = await (await self.execute(sql, params)).fetchone()
         return None if row is None else row[0]
 
     def table(self, name: str) -> AsyncQuery[dict[str, Any]]:
-        """Una query su una tabella, con il query builder (vedi :meth:`Connection.table`)::
+        """A query on a table, with the query builder (see :meth:`Connection.table`)::
 
         await db.table("users").where("active", True).order_by("name").get()
         """
-        from .query import AsyncQuery  # qui: query.py importa questo modulo
+        from .query import AsyncQuery  # here: query.py imports this module
 
         return AsyncQuery(self, name)
 
     async def insert(self, table: str, rows: Rows) -> int:
-        """Come :meth:`Connection.insert`."""
+        """Like :meth:`Connection.insert`."""
         statements = _insert_statements(table, rows, self.placeholder)
         for sql, params in statements:
             await self.execute(sql, params)
         return len(statements)
 
     async def update(self, table: str, values: dict[str, Any], where: dict[str, Any]) -> int:
-        """Come :meth:`Connection.update`."""
+        """Like :meth:`Connection.update`."""
         sql, params = _update_statement(table, values, where, self.placeholder)
         return int((await self.execute(sql, params)).rowcount)
 
     async def delete(self, table: str, where: dict[str, Any]) -> int:
-        """Come :meth:`Connection.delete`."""
+        """Like :meth:`Connection.delete`."""
         sql, params = _delete_statement(table, where, self.placeholder)
         return int((await self.execute(sql, params)).rowcount)
 
@@ -334,7 +334,7 @@ class AsyncConnection:
             try:
                 await self._raw.commit()
             except Exception as exc:
-                _reraise(exc)  # un vincolo controllato solo alla fine (DEFERRABLE)
+                _reraise(exc)  # a constraint checked only at the end (DEFERRABLE)
 
     async def rollback(self) -> None:
         self._started = False
@@ -342,9 +342,9 @@ class AsyncConnection:
             await self._raw.rollback()
 
     async def aclose(self) -> None:
-        """Chiude la connessione (o la restituisce al pool), se è stata aperta.
+        """Closes the connection (or gives it back to the pool), if it was opened.
 
-        La chiama Remige a fine scope.
+        Remige calls it at the end of the scope.
         """
         if self._raw is not None:
             raw, self._raw = self._raw, None
@@ -352,42 +352,42 @@ class AsyncConnection:
                 await raw.close()
                 return
             try:
-                await raw.rollback()  # come Connection.close(): niente transazioni aperte nel pool
-            except Exception:  # noqa: BLE001 - connessione rotta: il pool la scarta da solo
+                await raw.rollback()  # like Connection.close(): no open transactions in the pool
+            except Exception:  # noqa: BLE001 - broken connection: the pool discards it by itself
                 pass
             await self._release(raw)
 
 
 def _stale_read(exc: Exception, started: bool) -> bool:
-    """SQLite: una transazione che ha solo letto non può scrivere, perché un'altra scrive.
+    """SQLite: a transaction that has only read can't write, because another one is writing.
 
-    In modo WAL una transazione vede il database com'era alla sua prima lettura. Per scrivere
-    deve prendere il lucchetto di scrittura, e SQLite glielo rifiuta subito, senza aspettare:
+    In WAL mode a transaction sees the database as it was at its first read. To write it
+    must take the write lock, and SQLite refuses it right away, without waiting:
 
-    - ``SQLITE_BUSY_SNAPSHOT``: un'altra connessione ha fatto commit dopo quella lettura, e la
-      transazione scriverebbe su dati vecchi;
-    - ``SQLITE_BUSY``, con una lettura aperta (``started``): un'altra connessione sta
-      scrivendo. Aspettarla non servirebbe: dopo il suo commit i dati letti sarebbero vecchi.
+    - ``SQLITE_BUSY_SNAPSHOT``: another connection committed after that read, and the
+      transaction would write on stale data;
+    - ``SQLITE_BUSY``, with an open read (``started``): another connection is writing.
+      Waiting for it wouldn't help: after its commit the data read would be stale.
 
-    Una transazione che ha già scritto tiene il lucchetto e non riceve mai questi errori,
-    quindi non ha niente da perdere: :meth:`Connection.execute` fa rollback e riprova
-    l'istruzione in una transazione nuova, che aspetta il suo turno e vede i dati più recenti.
-    È quello che fa PostgreSQL in ``READ COMMITTED``, dove ogni istruzione vede gli ultimi
-    commit. Senza letture aperte ``SQLITE_BUSY`` arriva dopo l'attesa (``timeout``): resta.
+    A transaction that has already written holds the lock and never gets these errors,
+    so it has nothing to lose: :meth:`Connection.execute` rolls back and retries the
+    statement in a new transaction, which waits its turn and sees the latest data.
+    It's what PostgreSQL does in ``READ COMMITTED``, where every statement sees the latest
+    commits. Without open reads ``SQLITE_BUSY`` comes after the wait (``timeout``): it stays.
     """
     name = getattr(exc, "sqlite_errorname", None)
     return name == "SQLITE_BUSY_SNAPSHOT" or (started and name == "SQLITE_BUSY")
 
 
 def _reraise(exc: Exception) -> NoReturn:
-    """Rilancia l'eccezione del driver: tradotta in :class:`IntegrityError`, se lo è."""
+    """Raises the driver's exception again: translated into :class:`IntegrityError`, if it is one."""
     error = integrity_error(exc)
     if error is None:
         raise exc
     raise error from exc
 
 
-# -- righe come oggetti -----------------------------------------------------------
+# -- rows as objects --------------------------------------------------------------
 
 
 def _build(rows: list[dict[str, Any]], into: Callable[..., Any] | None) -> list[Any]:
@@ -398,11 +398,11 @@ def _build_one(row: dict[str, Any], into: Callable[..., Any] | None) -> Any:
     return row if into is None else into(**row)
 
 
-# -- l'SQL di insert, update e delete -------------------------------------------
+# -- the SQL of insert, update and delete ---------------------------------------
 
 
 def quote(name: str) -> str:
-    """Un nome di tabella o colonna tra virgolette doppie: ``"users"``."""
+    """A table or column name in double quotes: ``"users"``."""
     return '"' + name.replace('"', '""') + '"'
 
 
@@ -411,7 +411,7 @@ def _insert_statements(table: str, rows: Rows, placeholder: str) -> list[tuple[s
     statements: list[tuple[str, list[Any]]] = []
     for row in rows:
         if not row:
-            raise ValueError(f"insert('{table}'): una riga senza colonne.")
+            raise ValueError(f"insert('{table}'): a row without columns.")
         columns = ", ".join(quote(column) for column in row)
         marks = ", ".join(placeholder for _ in row)
         sql = f"INSERT INTO {quote(table)} ({columns}) VALUES ({marks})"
@@ -421,7 +421,7 @@ def _insert_statements(table: str, rows: Rows, placeholder: str) -> list[tuple[s
 
 def _where(where: dict[str, Any], placeholder: str) -> tuple[str, list[Any]]:
     if not where:
-        raise ValueError("where vuoto: per toccare tutte le righe scrivi l'SQL con db.execute(...).")
+        raise ValueError("Empty where: to change every row write the SQL with db.execute(...).")
     parts: list[str] = []
     params: list[Any] = []
     for column, value in where.items():
@@ -430,7 +430,7 @@ def _where(where: dict[str, Any], placeholder: str) -> tuple[str, list[Any]]:
         elif isinstance(value, list | tuple | set | frozenset):
             values = list(value)
             if not values:
-                raise ValueError(f"where: la lista di '{column}' è vuota.")
+                raise ValueError(f"where: the list of '{column}' is empty.")
             parts.append(f"{quote(column)} IN ({', '.join(placeholder for _ in values)})")
             params.extend(values)
         else:
@@ -443,7 +443,7 @@ def _update_statement(
     table: str, values: dict[str, Any], where: dict[str, Any], placeholder: str
 ) -> tuple[str, list[Any]]:
     if not values:
-        raise ValueError(f"update('{table}'): nessuna colonna da aggiornare.")
+        raise ValueError(f"update('{table}'): no columns to update.")
     assignments = ", ".join(f"{quote(column)} = {placeholder}" for column in values)
     condition, params = _where(where, placeholder)
     return f"UPDATE {quote(table)} SET {assignments} WHERE {condition}", [*values.values(), *params]

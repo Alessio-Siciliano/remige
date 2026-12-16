@@ -20,7 +20,7 @@ girano sul tuo computer, nei test e in produzione. Si crea con:
 
 ```text
 $ remige make:migration create_subscribers_table
-Creata: database/migrations/2026_12_14_090000_create_subscribers_table.py
+Created: database/migrations/2026_12_14_090000_create_subscribers_table.py
 ```
 
 Il nome del tuo file inizia con la data e l'ora in cui lanci il comando: tiene le migrazioni in
@@ -62,7 +62,7 @@ annullata.
 
 ```text
 $ remige migrate
-Eseguita: 2026_12_14_090000_create_subscribers_table
+Migrated: 2026_12_14_090000_create_subscribers_table
 ```
 
 La tabella ora è in `database.sqlite3`. Per vederla con i tuoi occhi puoi usare qualsiasi

@@ -1,9 +1,9 @@
-"""La struttura di una tabella esistente, letta dal database: :class:`TableInfo`.
+"""The structure of an existing table, read from the database: :class:`TableInfo`.
 
-Ogni dialetto la legge dal suo catalogo (:meth:`Dialect.inspect`). La usano
-``remige schema:import``, che scrive una migrazione da un database esistente, e
-``remige db:export``, che deve sapere in che ordine esportare le tabelle e quali colonne
-sono calcolate.
+Each dialect reads it from its catalog (:meth:`Dialect.inspect`). It's used by
+``remige schema:import``, which writes a migration from an existing database, and
+``remige db:export``, which needs to know in which order to export the tables and which columns
+are generated.
 """
 
 from __future__ import annotations
@@ -14,16 +14,16 @@ from typing import Any
 
 @dataclass
 class ColumnInfo:
-    """Una colonna com'è nel database."""
+    """A column as it is in the database."""
 
     name: str
-    #: il tipo SQL com'è scritto nel catalogo, es. ``VARCHAR(255)`` o ``character varying(255)``.
+    #: the SQL type as written in the catalog, e.g. ``VARCHAR(255)`` or ``character varying(255)``.
     sql_type: str
     nullable: bool = True
-    #: il default come SQL (``'bozza'``, ``0``, ``CURRENT_TIMESTAMP``), o ``None``.
+    #: the default as SQL (``'draft'``, ``0``, ``CURRENT_TIMESTAMP``), or ``None``.
     default: str | None = None
     auto_increment: bool = False
-    #: per le colonne calcolate: ``(espressione, stored)``.
+    #: for generated columns: ``(expression, stored)``.
     generated: tuple[str, bool] | None = None
     collation: str | None = None
     comment: str | None = None
@@ -31,16 +31,16 @@ class ColumnInfo:
 
 @dataclass
 class IndexInfo:
-    """Un indice: colonne (nomi, o :class:`Expression` per le espressioni), ``WHERE``, metodo.
+    """An index: columns (names, or :class:`Expression` for expressions), ``WHERE``, method.
 
-    ``name`` è vuoto per gli indici che il database crea da solo per un vincolo ``UNIQUE``.
+    ``name`` is empty for the indexes the database creates by itself for a ``UNIQUE`` constraint.
     """
 
     name: str
     columns: list[Any]
     unique: bool = False
     where: str | None = None
-    #: il metodo dell'indice (``gin``, ``gist``, ...), se non è quello di default.
+    #: the index method (``gin``, ``gist``, ...), if it isn't the default one.
     algorithm: str | None = None
 
 
@@ -62,7 +62,7 @@ class CheckInfo:
 
 @dataclass
 class TableInfo:
-    """Una tabella: colonne, chiave primaria, indici, chiavi esterne, vincoli ``CHECK``."""
+    """A table: columns, primary key, indexes, foreign keys, ``CHECK`` constraints."""
 
     name: str
     columns: list[ColumnInfo] = field(default_factory=list)
@@ -78,21 +78,21 @@ class TableInfo:
 
     @property
     def stored_columns(self) -> list[str]:
-        """Le colonne in cui si può scrivere (non calcolate)."""
+        """The columns you can write to (not generated)."""
         return [column.name for column in self.columns if column.generated is None]
 
     @property
     def references(self) -> set[str]:
-        """Le altre tabelle che questa riferisce con le chiavi esterne."""
+        """The other tables this one references with its foreign keys."""
         return {key.on_table for key in self.foreign_keys if key.on_table != self.name}
 
 
 def dependency_order(tables: dict[str, TableInfo]) -> list[str]:
-    """I nomi delle tabelle in un ordine in cui ognuna viene dopo quelle che riferisce.
+    """The table names in an order where each one comes after the tables it references.
 
-    Con riferimenti circolari (``teams`` → ``users`` → ``teams``) il ciclo si spezza dalla
-    prima delle sue tabelle in ordine alfabetico: le sue chiavi verso le altre del ciclo
-    vanno aggiunte dopo.
+    With circular references (``teams`` → ``users`` → ``teams``) the cycle is broken at the
+    first of its tables in alphabetical order: its keys to the other tables of the cycle
+    must be added afterwards.
     """
     ordered: list[str] = []
     remaining = dict(sorted(tables.items()))
@@ -107,7 +107,7 @@ def dependency_order(tables: dict[str, TableInfo]) -> list[str]:
 
 
 def _in_cycle(start: str, tables: dict[str, TableInfo]) -> bool:
-    """``True`` se, seguendo i riferimenti, da ``start`` si torna a ``start``."""
+    """``True`` if, following the references, ``start`` leads back to ``start``."""
     seen: set[str] = set()
     pending = [start]
     while pending:
@@ -121,10 +121,10 @@ def _in_cycle(start: str, tables: dict[str, TableInfo]) -> bool:
 
 
 def plain_default(sql: str | None) -> tuple[bool, Any]:
-    """Un default SQL come valore Python, se è un letterale semplice: ``(True, valore)``.
+    """An SQL default as a Python value, if it's a plain literal: ``(True, value)``.
 
-    ``'bozza'`` → ``"bozza"``, ``12`` → ``12``, ``1.5`` → ``1.5``, ``true`` → ``True``, ``NULL``
-    → ``None``. Le espressioni (``CURRENT_TIMESTAMP``, ``now()``, ...) danno ``(False, sql)``.
+    ``'draft'`` → ``"draft"``, ``12`` → ``12``, ``1.5`` → ``1.5``, ``true`` → ``True``, ``NULL``
+    → ``None``. Expressions (``CURRENT_TIMESTAMP``, ``now()``, ...) give ``(False, sql)``.
     """
     if sql is None:
         return False, None
@@ -138,7 +138,7 @@ def plain_default(sql: str | None) -> tuple[bool, Any]:
     if text.startswith("'"):
         end = _string_end(text)
         rest = text[end:].strip()
-        if end and (not rest or rest.startswith("::")):  # PostgreSQL: 'bozza'::character varying
+        if end and (not rest or rest.startswith("::")):  # PostgreSQL: 'draft'::character varying
             return True, text[1 : end - 1].replace("''", "'")
     for kind in (int, float):
         try:
@@ -149,7 +149,7 @@ def plain_default(sql: str | None) -> tuple[bool, Any]:
 
 
 def _string_end(text: str) -> int:
-    """La posizione dopo l'apice che chiude la stringa iniziale, o 0."""
+    """The position after the quote that closes the leading string, or 0."""
     position = 1
     while position < len(text):
         if text[position] == "'":

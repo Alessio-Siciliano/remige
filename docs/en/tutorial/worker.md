@@ -67,7 +67,7 @@ class CreateJobsTable(Migration):
 
 ```text
 $ remige migrate
-Eseguita: 2026_12_14_100000_create_jobs_table
+Migrated: 2026_12_14_100000_create_jobs_table
 ```
 
 ## The setting

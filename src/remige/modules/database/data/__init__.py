@@ -1,9 +1,9 @@
-"""Importare ed esportare schema e dati in SQL: ``remige db:export`` e ``remige db:import``.
+"""Importing and exporting schema and data as SQL: ``remige db:export`` and ``remige db:import``.
 
-- ``script.py``: i file SQL (dividerli in istruzioni, i parametri, l'intestazione);
-- ``exporter.py``: il :class:`DataExporter`, che scrive schema e dati per un database a scelta;
-- ``importer.py``: il :class:`DataImporter`, che esegue un file SQL in una transazione;
-- ``files.py``: :class:`SqlFiles`, le cartelle dei file SQL (``database/imports`` e
+- ``script.py``: the SQL files (splitting them into statements, the parameters, the header);
+- ``exporter.py``: the :class:`DataExporter`, which writes schema and data for a database of choice;
+- ``importer.py``: the :class:`DataImporter`, which runs an SQL file in one transaction;
+- ``files.py``: :class:`SqlFiles`, the folders of the SQL files (``database/imports`` and
   ``database/exports``).
 """
 

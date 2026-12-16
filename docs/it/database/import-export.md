@@ -10,8 +10,8 @@ esiste già in SQL. Tutto passa per lo [schema builder](schema.md), quindi l'SQL
 | eseguire un file SQL nel database | `remige db:import FILE [--dialect ...]` |
 | l'SQL delle migrazioni, da eseguire altrove | `remige migrate --pretend --output FILE [--dialect ...]` |
 | una migrazione dalle tabelle che hai già | `remige schema:import [--table ...] [--file FILE]` |
-| un seeder con le righe di una tabella | `remige make:seeder Nome --from-table tabella` |
-| caricare un file SQL (o una cartella) da un seeder | `self.run_sql_file("file.sql")`, `self.run_sql_file("cartella")` |
+| un seeder con le righe di una tabella | `remige make:seeder Name --from-table table` |
+| caricare un file SQL (o una cartella) da un seeder | `self.run_sql_file("file.sql")`, `self.run_sql_file("folder")` |
 
 `--dialect` dice **per quale database** è l'SQL: `sqlite` o `postgresql` (anche `postgres`), e
 ogni database che [aggiungi tu](new-database.md). Senza `--dialect` vale il database della
@@ -23,16 +23,16 @@ I file SQL hanno due cartelle, accanto a quelle delle migrazioni e dei seeder, c
 carichi e quelli che generi non si mischiano:
 
 ```
-mio_progetto/
+my_project/
 └── database/
     ├── migrations/
     ├── seeders/
     ├── imports/                       IMPORTS_PATH: i file da caricare
-    │   ├── 001_ruoli.sql                  remige db:import          (tutti, in ordine di nome)
-    │   ├── 002_clienti.sql                remige db:import 002_clienti.sql
-    │   └── catalogo/                      remige db:import catalogo  (solo questa cartella)
-    │       ├── 001_categorie.sql
-    │       └── 002_prodotti.sql
+    │   ├── 001_roles.sql                  remige db:import          (tutti, in ordine di nome)
+    │   ├── 002_customers.sql              remige db:import 002_customers.sql
+    │   └── catalog/                       remige db:import catalog   (solo questa cartella)
+    │       ├── 001_categories.sql
+    │       └── 002_products.sql
     └── exports/                       EXPORTS_PATH: i file generati
         ├── export_2026_12_11_153000.sql   remige db:export
         ├── export_2026_12_11_160000/      remige db:export --per-table
@@ -48,7 +48,7 @@ corrente), non dentro il pacchetto di Remige. All'inizio non ci sono:
 
 - `database/exports` si crea da sola al primo `db:export` (o `migrate --pretend --output`);
 - `database/imports` la crei tu quando metti il primo file: `mkdir -p database/imports`.
-  Finché non c'è, `remige db:import` risponde `La cartella 'database/imports' non esiste.`
+  Finché non c'è, `remige db:import` risponde `Error: The folder 'database/imports' doesn't exist.`
 
 Un file da importare è SQL normale, un'istruzione dopo l'altra:
 
@@ -61,7 +61,7 @@ INSERT INTO users (name, email) VALUES ('Edsger', 'edsger@example.com');
 ```text
 $ remige migrate
 $ remige db:import
-Importato: database/imports (1 file, 2 istruzioni)
+Imported: database/imports (1 file, 2 statements)
 ```
 
 | Comando | Cartella |
@@ -75,29 +75,29 @@ assoluto, vale così com'è.
 | Scrivi | File |
 |---|---|
 | `remige db:import` | tutti i `.sql` di `database/imports`, in ordine di nome (le sottocartelle no) |
-| `remige db:import catalogo` | tutti i `.sql` di `database/imports/catalogo`, in ordine di nome |
-| `remige db:import clienti.sql` | `database/imports/clienti.sql` (solo file `.sql`) |
-| `remige db:import catalogo/002_prodotti.sql` | un file di una sottocartella |
+| `remige db:import catalog` | tutti i `.sql` di `database/imports/catalog`, in ordine di nome |
+| `remige db:import customers.sql` | `database/imports/customers.sql` (solo file `.sql`) |
+| `remige db:import catalog/002_products.sql` | un file di una sottocartella |
 | `remige db:import ./dump.sql` | `dump.sql` nella cartella corrente |
-| `remige db:export` | `database/exports/export_<data>_<ora>.sql` |
-| `remige db:export --per-table` | la cartella `database/exports/export_<data>_<ora>/`, un file per tabella |
+| `remige db:export` | `database/exports/export_<date>_<time>.sql` |
+| `remige db:export --per-table` | la cartella `database/exports/export_<date>_<time>/`, un file per tabella |
 | `remige db:export backup.sql` | `database/exports/backup.sql` |
-| `remige db:export clienti/2026.sql` | `database/exports/clienti/2026.sql` |
+| `remige db:export customers/2026.sql` | `database/exports/customers/2026.sql` |
 | `remige db:export /tmp/backup.sql` | `/tmp/backup.sql` |
 | `remige db:export -` | nessun file: sullo schermo (da passare a `less`, `sqlite3`, `psql`) |
 | `remige migrate --pretend --output deploy.sql` | `database/exports/deploy.sql` |
 | `remige schema:import --file legacy.sql` | legge `database/imports/legacy.sql` |
-| `self.run_sql_file("comuni.sql")` | `database/seeders/comuni.sql`, se no `database/imports/comuni.sql` |
-| `self.run_sql_file("catalogo")` | tutti i `.sql` di `database/imports/catalogo`, in ordine di nome |
+| `self.run_sql_file("municipalities.sql")` | `database/seeders/municipalities.sql`, se no `database/imports/municipalities.sql` |
+| `self.run_sql_file("catalog")` | tutti i `.sql` di `database/imports/catalog`, in ordine di nome |
 
 Per caricare un file che ti hanno dato, o un export fatto su un altro computer:
 
 ```text
 $ mkdir -p database/imports
-$ cp ~/Scaricati/clienti.sql database/imports/
-$ remige db:import clienti.sql                                    # solo questo
-$ cp -r database/exports/export_2026_12_11_160000 database/imports/copia
-$ remige db:import copia                                          # tutta la cartella
+$ cp ~/Downloads/customers.sql database/imports/
+$ remige db:import customers.sql                                  # solo questo
+$ cp -r database/exports/export_2026_12_11_160000 database/imports/copy
+$ remige db:import copy                                           # tutta la cartella
 $ remige db:import                                                # tutti i .sql di imports/
 ```
 
@@ -125,8 +125,8 @@ dichiari tu il database con `--dialect`.
 
 ```text
 $ DATABASE_URL=sqlite:///app.sqlite3 remige db:import backup-pg.sql
-2026-12-15 10:12:40,551 ERROR    remige: Command db:import failed: backup-pg.sql è SQL per postgresql, ma il database è sqlite: rigeneralo con
-`remige db:export FILE --dialect sqlite` (o `remige migrate --pretend --output FILE --dialect sqlite`).
+2026-12-15 10:12:40,551 ERROR    remige: Command db:import failed: backup-pg.sql is SQL for postgresql, but the database is sqlite: generate it again with
+`remige db:export FILE --dialect sqlite` (or `remige migrate --pretend --output FILE --dialect sqlite`).
 ```
 
 ## 2. `db:export`: schema e dati in un file
@@ -135,9 +135,9 @@ $ DATABASE_URL=sqlite:///app.sqlite3 remige db:import backup-pg.sql
 $ remige db:export backup.sql                          # tutto, per questo database
 $ remige db:export prod.sql --dialect postgresql       # tutto, per PostgreSQL
 $ remige db:export schema.sql --schema-only            # solo le tabelle
-$ remige db:export dati.sql --data-only                # solo le righe
-$ remige db:export stati.sql --table stati --table ruoli   # solo alcune tabelle
-$ remige db:export                                     # database/exports/export_<data>_<ora>.sql
+$ remige db:export data.sql --data-only                # solo le righe
+$ remige db:export statuses.sql --table statuses --table roles   # solo alcune tabelle
+$ remige db:export                                     # database/exports/export_<date>_<time>.sql
 $ remige db:export --per-table                         # una cartella, un file per tabella
 $ remige db:export - | less                            # sullo schermo
 ```
@@ -156,30 +156,30 @@ Un esempio: questo database SQLite...
 with self.schema.create("users") as table:
     table.id()
     table.string("email", 120).unique()
-    table.enum("stato", ["attivo", "sospeso"]).default("attivo")
+    table.enum("status", ["active", "suspended"]).default("active")
     table.boolean("admin").default(False)
     table.binary("avatar").nullable()
 
 with self.schema.create("posts") as table:
     table.id()
     table.foreign_id("user_id").references("users").cascade_on_delete()
-    table.string("titolo")
-    table.integer("voti").default(0)
-    table.index("titolo", "posts_popolari", where="voti > 10")
+    table.string("title")
+    table.integer("votes").default(0)
+    table.index("title", "posts_popular", where="votes > 10")
 ```
 
 ...esportato con `remige db:export prod.sql --dialect postgresql` diventa:
 
 ```sql
 -- remige: dialect=postgresql
--- remige db:export da sqlite: schema e dati, 2 tabelle.
+-- remige db:export from sqlite: schema and data, 2 tables.
 
 BEGIN;
 
 CREATE TABLE "users" (
     "id" BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
     "email" VARCHAR(120) NOT NULL,
-    "stato" VARCHAR(255) NOT NULL DEFAULT 'attivo' CONSTRAINT "users_stato_check" CHECK ("stato" IN ('attivo', 'sospeso')),
+    "status" VARCHAR(255) NOT NULL DEFAULT 'active' CONSTRAINT "users_status_check" CHECK ("status" IN ('active', 'suspended')),
     "admin" BOOLEAN NOT NULL DEFAULT FALSE,
     "avatar" BYTEA
 );
@@ -188,20 +188,20 @@ CREATE UNIQUE INDEX "users_email_unique" ON "users" ("email");
 CREATE TABLE "posts" (
     "id" BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
     "user_id" BIGINT NOT NULL,
-    "titolo" VARCHAR(255) NOT NULL,
-    "voti" INTEGER NOT NULL DEFAULT 0
+    "title" VARCHAR(255) NOT NULL,
+    "votes" INTEGER NOT NULL DEFAULT 0
 );
-CREATE INDEX "posts_popolari" ON "posts" ("titolo") WHERE voti > 10;
+CREATE INDEX "posts_popular" ON "posts" ("title") WHERE votes > 10;
 
 -- users
-INSERT INTO "users" ("id", "email", "stato", "admin", "avatar") VALUES
-    (1, 'ada@example.com', 'attivo', TRUE, '\x00ff'::bytea),
-    (2, 'bob@example.com', 'sospeso', FALSE, NULL);
+INSERT INTO "users" ("id", "email", "status", "admin", "avatar") VALUES
+    (1, 'ada@example.com', 'active', TRUE, '\x00ff'::bytea),
+    (2, 'bob@example.com', 'suspended', FALSE, NULL);
 SELECT setval(pg_get_serial_sequence('"users"', 'id'), coalesce(max("id"), 0) + 1, false) FROM "users";
 
 -- posts
-INSERT INTO "posts" ("id", "user_id", "titolo", "voti") VALUES
-    (1, 1, 'Ciao; mondo', 12);
+INSERT INTO "posts" ("id", "user_id", "title", "votes") VALUES
+    (1, 1, 'Hello; world', 12);
 SELECT setval(pg_get_serial_sequence('"posts"', 'id'), coalesce(max("id"), 0) + 1, false) FROM "posts";
 
 ALTER TABLE "posts" ADD CONSTRAINT "posts_user_id_foreign" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE;
@@ -238,8 +238,8 @@ Il file si può eseguire con `remige db:import`, ma anche con gli strumenti del 
 
 ```text
 $ psql "$DATABASE_URL" -f database/exports/prod.sql
-$ sqlite3 copia.sqlite3 < database/exports/backup.sql
-$ remige db:export - --dialect sqlite | sqlite3 copia.sqlite3
+$ sqlite3 copy.sqlite3 < database/exports/backup.sql
+$ remige db:export - --dialect sqlite | sqlite3 copy.sqlite3
 ```
 
 ### Un file per tabella: `--per-table`
@@ -250,10 +250,10 @@ ricaricare una tabella sola.
 
 ```text
 $ remige db:export --per-table
-Esportato: database/exports/export_2026_12_11_160000 (4 file)
-$ remige db:export catalogo --per-table --table categorie --table prodotti   # database/exports/catalogo/
+Exported: database/exports/export_2026_12_11_160000 (4 files)
+$ remige db:export catalog --per-table --table categories --table products   # database/exports/catalog/
 $ remige db:export pg --per-table --dialect postgresql                       # per PostgreSQL
-$ remige db:export stati --per-table --data-only                             # solo le righe
+$ remige db:export statuses --per-table --data-only                          # solo le righe
 ```
 
 ```
@@ -278,27 +278,27 @@ Per importarla, copiala tra gli import; poi si carica la cartella intera, in un'
 transazione, o un file solo:
 
 ```text
-$ cp -r database/exports/export_2026_12_11_160000 database/imports/copia
-$ remige db:import copia                                        # tutti i file, tutto o niente
-Importato: database/imports/copia (4 file, 31 istruzioni)
-$ remige db:import copia/003_users.sql                          # solo users
+$ cp -r database/exports/export_2026_12_11_160000 database/imports/copy
+$ remige db:import copy                                         # tutti i file, tutto o niente
+Imported: database/imports/copy (4 files, 31 statements)
+$ remige db:import copy/003_users.sql                           # solo users
 ```
 
 ## 3. `db:import`: eseguire un file
 
 ```text
 $ remige db:import                                      # tutti i .sql di database/imports
-Importato: database/imports (3 file, 42 istruzioni)
+Imported: database/imports (3 files, 42 statements)
 $ remige db:import backup.sql                           # database/imports/backup.sql
-Importato: database/imports/backup.sql (14 istruzioni)
-$ remige db:import catalogo                             # una sottocartella: i suoi .sql in ordine di nome
+Imported: database/imports/backup.sql (14 statements)
+$ remige db:import catalog                              # una sottocartella: i suoi .sql in ordine di nome
 $ remige db:import legacy.sql --dialect postgresql      # file senza intestazione
 $ remige db:import backup.sql --force                   # in produzione, senza conferma
 ```
 
 - Il file è eseguito **in un'unica transazione**: se un'istruzione fallisce, non resta nulla e
-  l'errore dice quale (`istruzione 7`). Con una cartella la transazione è una per tutti i file, e
-  l'errore dice anche il file (`Import di 003_users.sql fallito (istruzione 2)`).
+  l'errore dice quale (`statement 7`). Con una cartella la transazione è una per tutti i file, e
+  l'errore dice anche il file (`Import of 003_users.sql failed (statement 2)`).
 - I `BEGIN`/`COMMIT` e i `PRAGMA foreign_keys` del file sono saltati: la transazione la gestisce
   `db:import`.
 - Su SQLite le chiavi esterne sono sospese durante l'import e **controllate alla fine**: un
@@ -318,19 +318,19 @@ registrano le migrazioni nella tabella `migrations`.
 
 ```text
 $ remige migrate --pretend --output deploy.sql
-SQL scritto: database/exports/deploy.sql
+SQL written: database/exports/deploy.sql
 ```
 
 ```sql
 -- remige: dialect=postgresql
--- remige migrate --pretend --output: 1 migrazione.
+-- remige migrate --pretend --output: 1 migration.
 
 BEGIN;
 CREATE TABLE IF NOT EXISTS migrations (migration VARCHAR(255) PRIMARY KEY, batch INTEGER NOT NULL);
 
--- 2026_12_12_090000_add_telefono_to_users_table
-ALTER TABLE "users" ADD COLUMN "telefono" VARCHAR(30);
-INSERT INTO migrations (migration, batch) VALUES ('2026_12_12_090000_add_telefono_to_users_table', 3);
+-- 2026_12_12_090000_add_phone_to_users_table
+ALTER TABLE "users" ADD COLUMN "phone" VARCHAR(30);
+INSERT INTO migrations (migration, batch) VALUES ('2026_12_12_090000_add_phone_to_users_table', 3);
 
 COMMIT;
 ```
@@ -355,12 +355,12 @@ vede tutte le migrazioni come eseguite, e i deploy successivi proseguono con `re
 Anche le migrazioni di dati finiscono nel file, con i valori scritti per quel database:
 
 ```python
-db.insert("stati", [{"nome": "bozza"}, {"nome": "pubblicato", "finale": True}])
+db.insert("statuses", [{"name": "draft"}, {"name": "published", "final": True}])
 ```
 
 ```sql
-INSERT INTO "stati" ("nome") VALUES ('bozza');
-INSERT INTO "stati" ("nome", "finale") VALUES ('pubblicato', TRUE);
+INSERT INTO "statuses" ("name") VALUES ('draft');
+INSERT INTO "statuses" ("name", "final") VALUES ('published', TRUE);
 ```
 
 ### Il rollback in SQL
@@ -385,18 +385,18 @@ crea, con lo schema builder.
 
 ```text
 $ remige schema:import
-Creata: database/migrations/2026_12_10_164333_import_schema.py (tabelle: teams, users, posts, tags)
-Registrata come già eseguita: le tabelle ci sono già.
+Created: database/migrations/2026_12_10_164333_import_schema.py (tables: teams, users, posts, tags)
+Recorded as already run: the tables are already there.
 
 $ remige schema:import --table users --table posts --name create_blog_tables
 $ remige schema:import --file legacy.sql --name create_legacy_tables
-$ remige schema:import --file dump-mysql-convertito.sql --dialect sqlite
+$ remige schema:import --file dump-mysql-converted.sql --dialect sqlite
 ```
 
 La migrazione generata è codice normale, da leggere e sistemare:
 
 ```python
-"""Le tabelle teams, users, posts, tags: generata da `remige schema:import`."""
+"""The tables teams, users, posts, tags: generated by `remige schema:import`."""
 
 from decimal import Decimal
 
@@ -407,41 +407,41 @@ class ImportSchema(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.create("teams") as table:
             table.id()
-            table.string("nome", 80).unique()
-            table.big_integer("capo_id").nullable()
+            table.string("name", 80).unique()
+            table.big_integer("leader_id").nullable()
 
         with self.schema.create("users") as table:
             table.id()
             table.string("email", 120).unique()
-            table.enum("stato", ["attivo", "sospeso"]).default("attivo")
-            table.decimal("credito", 10, 3).default(Decimal("0"))
+            table.enum("status", ["active", "suspended"]).default("active")
+            table.decimal("credit", 10, 3).default(Decimal("0"))
             table.boolean("admin").default(False)
             table.big_integer("team_id").nullable().references("teams").null_on_delete()
-            table.datetime("visto").use_current()
+            table.datetime("last_seen").use_current()
             table.timestamps()
 
         with self.schema.create("posts") as table:
             table.id()
             table.big_integer("user_id").references("users").cascade_on_delete()
-            table.string("titolo")
-            table.integer("voti").default(0)
-            table.string("slug").stored_as("lower(titolo)")
-            table.index("titolo", name="posts_popolari", where="voti > 10")
-            table.index(Expression("lower(titolo)"), name="posts_titolo_lower")
-            table.index(["titolo", "voti"])
-            table.check("voti >= 0", "voti_positivi")
+            table.string("title")
+            table.integer("votes").default(0)
+            table.string("slug").stored_as("lower(title)")
+            table.index("title", name="posts_popular", where="votes > 10")
+            table.index(Expression("lower(title)"), name="posts_title_lower")
+            table.index(["title", "votes"])
+            table.check("votes >= 0", "votes_positive")
 
         with self.schema.create("tags") as table:
-            table.string("nome", 40)
+            table.string("name", 40)
             table.big_integer("post_id").references("posts")
-            table.primary(["nome", "post_id"])
+            table.primary(["name", "post_id"])
 
         with self.schema.table("teams") as table:
-            table.foreign("capo_id").references("users")
+            table.foreign("leader_id").references("users")
 
     def down(self, db: Connection) -> None:
         with self.schema.table("teams") as table:
-            table.drop_foreign("teams_capo_id_foreign")
+            table.drop_foreign("teams_leader_id_foreign")
 
         with self.schema.table("tags") as table:
             table.drop_if_exists()
@@ -460,11 +460,11 @@ Cosa riconosce:
 
 - i tipi (`VARCHAR(120)` → `string("email", 120)`, `NUMERIC(10, 3)` → `decimal(...)`,
   `timestamp with time zone` → `datetime_tz(...)`, ...); quello che non conosce diventa
-  `table.custom("colonna", "TIPO")`;
+  `table.custom("column", "TYPE")`;
 - `id()` per una chiave primaria intera che si incrementa (identità o `serial` su PostgreSQL,
   `INTEGER PRIMARY KEY` su SQLite), `timestamps()` per `created_at`/`updated_at`;
-- le colonne `enum` (il vincolo `<tabella>_<colonna>_check` con l'elenco dei valori);
-- i default: valori (`.default(0)`, `.default("attivo")`), "adesso" (`.use_current()`) ed
+- le colonne `enum` (il vincolo `<table>_<column>_check` con l'elenco dei valori);
+- i default: valori (`.default(0)`, `.default("active")`), "adesso" (`.use_current()`) ed
   espressioni (`.default(Expression("..."))`);
 - indici (anche parziali, su espressioni, con un metodo come `hash` o `gin`), chiavi esterne con
   le azioni, chiavi primarie su più colonne, `CHECK`, colonne calcolate, collation, commenti;
@@ -492,32 +492,32 @@ Hai riempito a mano una tabella (stati, categorie, impostazioni) e vuoi che ogni
 abbia uguale? `make:seeder --from-table` scrive un seeder con le sue righe:
 
 ```text
-$ remige make:seeder StatiSeeder --from-table stati
-Creato: database/seeders/stati_seeder.py
+$ remige make:seeder StatusesSeeder --from-table statuses
+Created: database/seeders/statuses_seeder.py
 
-$ remige make:seeder CatalogoSeeder --from-table categorie --from-table prodotti
+$ remige make:seeder CatalogSeeder --from-table categories --from-table products
 ```
 
 ```python
-"""StatiSeeder: le righe di stati (`remige make:seeder --from-table`)."""
+"""StatusesSeeder: the rows of statuses (`remige make:seeder --from-table`)."""
 
 from remige.modules.database import Connection, Schema, Seeder
 
 
-class StatiSeeder(Seeder):
+class StatusesSeeder(Seeder):
     def __init__(self, db: Connection, schema: Schema) -> None:
         self.db = db
         self.schema = schema
 
     def run(self) -> None:
         self.db.insert(
-            "stati",
+            "statuses",
             [
-                {"id": 1, "nome": "bozza", "finale": False},
-                {"id": 2, "nome": "pubblicato", "finale": True},
+                {"id": 1, "name": "draft", "final": False},
+                {"id": 2, "name": "published", "final": True},
             ],
         )
-        self.schema.sync_auto_increment("stati")
+        self.schema.sync_auto_increment("statuses")
 ```
 
 - Il seeder è **Python**, non SQL: funziona su ogni database e si modifica come gli altri.
@@ -533,15 +533,15 @@ Per tanti dati che hai già in SQL (comuni, CAP, un catalogo esportato), un seed
 file, o **tutti i file di una cartella** con una riga sola:
 
 ```python
-class ComuniSeeder(Seeder):
+class MunicipalitiesSeeder(Seeder):
     def run(self) -> None:
-        self.run_sql_file("comuni.sql")                  # database/imports/comuni.sql
-        self.run_sql_file("sql/cap.sql")                 # database/seeders/sql/cap.sql
+        self.run_sql_file("municipalities.sql")          # database/imports/municipalities.sql
+        self.run_sql_file("sql/postcodes.sql")           # database/seeders/sql/postcodes.sql
 
 
-class CatalogoSeeder(Seeder):
+class CatalogSeeder(Seeder):
     def run(self) -> None:
-        self.run_sql_file("catalogo")                    # tutti i .sql di database/imports/catalogo
+        self.run_sql_file("catalog")                     # tutti i .sql di database/imports/catalog
 ```
 
 Con una cartella i file si eseguono **in ordine di nome**: numerali (`001_categorie.sql`,
@@ -549,12 +549,12 @@ Con una cartella i file si eseguono **in ordine di nome**: numerali (`001_catego
 non si leggono.
 
 ```
-database/imports/catalogo/
-├── 001_categorie.sql
-├── 002_marche.sql
-├── 003_prodotti.sql        riferisce categorie e marche: dopo di loro
-├── 004_prezzi.sql
-└── 005_immagini.sql
+database/imports/catalog/
+├── 001_categories.sql
+├── 002_brands.sql
+├── 003_products.sql        riferisce categories e brands: dopo di loro
+├── 004_prices.sql
+└── 005_images.sql
 ```
 
 - Un percorso relativo si cerca prima nella cartella dei seeder (`SEEDERS_PATH`), poi in
@@ -563,15 +563,15 @@ database/imports/catalogo/
   loro righe spariscono.
 - Se un file ha l'intestazione di un altro database, il seeder si ferma prima di eseguire
   qualcosa, anche degli altri file della cartella. Per un file senza
-  intestazione puoi dichiararlo: `self.run_sql_file("comuni.sql", dialect="postgresql")`.
+  intestazione puoi dichiararlo: `self.run_sql_file("municipalities.sql", dialect="postgresql")`.
 
 Un file così si prepara con `db:export --data-only`, una cartella con `--per-table`:
 
 ```text
-$ remige db:export comuni.sql --data-only --table comuni     # database/exports/comuni.sql
-$ cp database/exports/comuni.sql database/imports/            # dove lo cerca run_sql_file
-$ remige db:export catalogo --per-table --data-only --table categorie --table prodotti
-$ cp -r database/exports/catalogo database/imports/           # self.run_sql_file("catalogo")
+$ remige db:export municipalities.sql --data-only --table municipalities   # database/exports/municipalities.sql
+$ cp database/exports/municipalities.sql database/imports/                 # dove lo cerca run_sql_file
+$ remige db:export catalog --per-table --data-only --table categories --table products
+$ cp -r database/exports/catalog database/imports/                         # self.run_sql_file("catalog")
 ```
 
 ## 7. Ricette
@@ -579,9 +579,9 @@ $ cp -r database/exports/catalogo database/imports/           # self.run_sql_fil
 **Da SQLite (sviluppo) a PostgreSQL (produzione), con i dati.**
 
 ```text
-$ remige db:export trasloco.sql --dialect postgresql
-$ DATABASE_URL=postgresql://app:segreto@db/app remige db:import trasloco.sql
-$ DATABASE_URL=postgresql://app:segreto@db/app remige migrate:status    # tutte eseguite
+$ remige db:export move.sql --dialect postgresql
+$ DATABASE_URL=postgresql://app:secret@db/app remige db:import move.sql
+$ DATABASE_URL=postgresql://app:secret@db/app remige migrate:status    # tutte eseguite
 ```
 
 **Lo script d'installazione per un cliente che usa PostgreSQL**, senza un PostgreSQL sotto mano:
@@ -593,15 +593,15 @@ $ remige migrate --pretend --output install.sql --dialect postgresql
 **Una copia dei dati di produzione in locale** (su SQLite):
 
 ```text
-$ DATABASE_URL=postgresql://... remige db:export prod-locale.sql --dialect sqlite
-$ rm -f database.sqlite3 && remige db:import prod-locale.sql
+$ DATABASE_URL=postgresql://... remige db:export prod-local.sql --dialect sqlite
+$ rm -f database.sqlite3 && remige db:import prod-local.sql
 ```
 
 **Solo i dati, su un database già migrato** (es. tra due PostgreSQL con le stesse migrazioni):
 
 ```text
 $ remige migrate
-$ remige db:import dati.sql             # dati.sql scritto con db:export --data-only
+$ remige db:import data.sql             # data.sql scritto con db:export --data-only
 ```
 
 **Un backup prima di una migrazione rischiosa:**
@@ -614,13 +614,13 @@ $ remige db:export backup-$(date +%F).sql && remige migrate --force
 
 ```text
 $ remige schema:import --name create_initial_tables
-$ git add database/migrations && git commit -m "feat: migrazioni"
+$ git add database/migrations && git commit -m "feat: migrations"
 ```
 
 **La configurazione iniziale come seeder**, partendo da quella che hai preparato a mano:
 
 ```text
-$ remige make:seeder ImpostazioniSeeder --from-table impostazioni
+$ remige make:seeder SettingsSeeder --from-table settings
 ```
 
 (Per dati che devono essere caricati **una volta sola** in ogni database, meglio una
@@ -656,11 +656,11 @@ queste classi.
 | `db:export` | `DataExporter(db, scheme).export(dialect=..., tables=..., schema=..., data=...)` (le righe) |
 | `db:export --per-table` | `DataExporter(db, scheme).export_files(...)`: `(nome del file, righe)` per ogni file |
 | `db:import` | `DataImporter(db, scheme).run(sql, dialect=...)` (le istruzioni eseguite) |
-| `db:import` di una cartella | `DataImporter(db, scheme).run_scripts([(nome, sql), ...])`, in un'unica transazione |
+| `db:import` di una cartella | `DataImporter(db, scheme).run_scripts([(name, sql), ...])`, in un'unica transazione |
 | `migrate --pretend --output` | `Migrator.migrate_script(dialect=...)`, `Migrator.rollback_script(steps)` |
 | `migrate --pretend` | `Migrator.pretend_migrate()`, `Migrator.pretend_rollback()` |
 | `schema:import` | `Migrator.generate(name, tables=..., file=..., dialect=...)` |
-| le cartelle `database/imports` ed `export` | `SqlFiles(config)`: `import_path_of(...)`, `export_path_of(...)`, `to_import(nome)`, `export_file()`, `write(file, righe)`, `write_folder(cartella, file)` |
+| le cartelle `database/imports` ed `export` | `SqlFiles(config)`: `import_path_of(...)`, `export_path_of(...)`, `to_import(name)`, `export_file()`, `write(file, lines)`, `write_folder(folder, files)` |
 
 Un servizio di backup, con le dipendenze nel costruttore:
 
@@ -678,24 +678,24 @@ class Backup:
         self.scheme = database.scheme
         self.files = SqlFiles(config)
 
-    def salva(self, per: str | None = None) -> Path:
-        """Come `remige db:export [--dialect per]`: un file nuovo in database/exports."""
+    def save(self, target: str | None = None) -> Path:
+        """Like `remige db:export [--dialect target]`: a new file in database/exports."""
         file = self.files.export_file()
-        self.files.write(file, DataExporter(self.db, self.scheme).export(dialect=per))
+        self.files.write(file, DataExporter(self.db, self.scheme).export(dialect=target))
         return file
 
-    def carica(self, nome: str | None = None) -> int:
-        """Come `remige db:import [nome]`: tutto o niente (commit o rollback li fa run_scripts)."""
-        file = [(f.name, f.read_text(encoding="utf-8")) for f in self.files.to_import(nome)]
-        return DataImporter(self.db, self.scheme).run_scripts(file)
+    def load(self, name: str | None = None) -> int:
+        """Like `remige db:import [name]`: all or nothing (run_scripts commits or rolls back)."""
+        scripts = [(f.name, f.read_text(encoding="utf-8")) for f in self.files.to_import(name)]
+        return DataImporter(self.db, self.scheme).run_scripts(scripts)
 
 
 with app.scope():
     backup = app.resolve(Backup)
-    backup.salva()                              # database/exports/export_2026_12_11_153000.sql
-    backup.salva(per="postgresql")              # lo stesso, per PostgreSQL
-    backup.carica()                             # tutti i .sql di database/imports
-    backup.carica("clienti.sql")                # solo database/imports/clienti.sql
+    backup.save()                               # database/exports/export_2026_12_11_153000.sql
+    backup.save(target="postgresql")            # lo stesso, per PostgreSQL
+    backup.load()                               # tutti i .sql di database/imports
+    backup.load("customers.sql")                # solo database/imports/customers.sql
 ```
 
 Un file per tabella, come `db:export --per-table`, e il ritorno:
@@ -704,11 +704,11 @@ Un file per tabella, come `db:export --per-table`, e il ritorno:
 with app.scope():
     db, scheme = app.resolve(Connection), app.resolve(Database).scheme
     files = SqlFiles(app.resolve(Config))
-    cartella = files.export_file(folder=True)            # database/exports/export_<data>_<ora>
-    files.write_folder(cartella, DataExporter(db, scheme).export_files(dialect="postgresql"))
+    folder = files.export_file(folder=True)              # database/exports/export_<date>_<time>
+    files.write_folder(folder, DataExporter(db, scheme).export_files(dialect="postgresql"))
 
-    file = [(f.name, f.read_text(encoding="utf-8")) for f in files.sql_files(cartella)]
-    DataImporter(db, scheme).run_scripts(file, name=cartella.name)   # tutto o niente
+    scripts = [(f.name, f.read_text(encoding="utf-8")) for f in files.sql_files(folder)]
+    DataImporter(db, scheme).run_scripts(scripts, name=folder.name)   # tutto o niente
 ```
 
 Solo le righe di due tabelle, in memoria, senza file:
@@ -716,7 +716,7 @@ Solo le righe di due tabelle, in memoria, senza file:
 ```python
 with app.scope():
     exporter = DataExporter(app.resolve(Connection), app.resolve(Database).scheme)
-    sql = "\n".join(exporter.export(tables=["stati", "ruoli"], schema=False))
+    sql = "\n".join(exporter.export(tables=["statuses", "roles"], schema=False))
 ```
 
 Le migrazioni in SQL, e una migrazione dalle tabelle che esistono già:
@@ -726,10 +726,10 @@ from remige.modules.database import Migrator
 
 with app.scope():
     migrator = app.resolve(Migrator)
-    for nome, istruzioni in migrator.pretend_migrate():      # come migrate --pretend
-        print(nome, *istruzioni, sep="\n  ")
+    for name, statements in migrator.pretend_migrate():      # come migrate --pretend
+        print(name, *statements, sep="\n  ")
     sql = migrator.migrate_script(dialect="postgresql")      # come --pretend --output --dialect
-    file, tabelle, registrata = migrator.generate("create_initial_tables", tables=["users"])
+    file, tables, recorded = migrator.generate("create_initial_tables", tables=["users"])
 ```
 
 Per leggere la struttura di una tabella c'è `schema.inspect("users")`, che restituisce un

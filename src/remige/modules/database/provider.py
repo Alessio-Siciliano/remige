@@ -1,4 +1,4 @@
-"""Il provider del modulo database."""
+"""The provider of the database module."""
 
 from __future__ import annotations
 
@@ -12,21 +12,21 @@ from .schema import Schema
 
 
 class DatabaseProvider(ServiceProvider):
-    """Registra :class:`Database` (singleton), :class:`Connection`, :class:`AsyncConnection` e
-    :class:`Schema` (una per richiesta) e i comandi delle migrazioni e dei seeder
+    """Registers :class:`Database` (singleton), :class:`Connection`, :class:`AsyncConnection` and
+    :class:`Schema` (one per request) and the migration and seeder commands
     (``migrate``, ``db:seed``, ...)."""
 
     def register(self) -> None:
         self.app.singleton(Database, _database_from_config)
         self.app.scoped(Connection, _connection_from_database)
-        # per il codice async (endpoint `async def`): si collega al primo await
+        # for async code (`async def` endpoints): it connects at the first await
         self.app.scoped(AsyncConnection, _async_connection_from_database)
-        # lo schema builder sulla connessione della richiesta (seeder, comandi, codice)
+        # the schema builder on the request's connection (seeders, commands, code)
         self.app.scoped(Schema, _schema_from_connection)
 
     def boot(self) -> None:
-        # Controlla subito DATABASE_URL e il driver: un errore ferma l'avvio, non la prima richiesta.
-        # Non apre connessioni: il database potrebbe non essere ancora raggiungibile.
+        # Checks DATABASE_URL and the driver right away: an error stops the startup, not the first
+        # request. It opens no connections: the database may not be reachable yet.
         self.app.resolve(Database)
         self.app.console.add(*DATABASE_COMMANDS)
 

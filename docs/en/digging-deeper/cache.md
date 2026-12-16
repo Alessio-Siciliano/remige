@@ -232,7 +232,7 @@ in the list, besides `CacheProvider`: without it, `Application(...)` stops right
     Creato: database/migrations/2026_12_12_090000_create_cache_table.py
     Ora: remige migrate
     $ remige migrate
-    Eseguita: 2026_12_12_090000_create_cache_table
+    Migrated: 2026_12_12_090000_create_cache_table
     ```
 
 3. Clean up expired keys every hour, with the [scheduler](scheduling.md):

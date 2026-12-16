@@ -383,7 +383,7 @@ $ remige schedule:table
 Creato: database/migrations/2026_12_11_175352_create_scheduled_tasks_table.py
 Ora: remige migrate
 $ remige migrate
-Eseguita: 2026_12_11_175352_create_scheduled_tasks_table
+Migrated: 2026_12_11_175352_create_scheduled_tasks_table
 ```
 
 - Tasks **without** `without_overlapping()` don't need a database.

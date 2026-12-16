@@ -1,4 +1,4 @@
-"""DataImporter: un file SQL eseguito in un'unica transazione, solo sul database per cui è scritto."""
+"""DataImporter: an SQL file run in a single transaction, only on the database it is written for."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from remige import DataTransferError
 from remige.modules.database import Connection, Database
 from remige.modules.database.data import DataImporter
 
-from .conftest import crea_tabelle
+from .conftest import create_tables
 
 FILE = """\
 -- remige: dialect=sqlite
@@ -24,124 +24,124 @@ PRAGMA foreign_keys = ON;
 """
 
 
-def _tabelle(db: Connection) -> list[str]:
-    righe = db.fetch_all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
-    return [riga["name"] for riga in righe]
+def _tables(db: Connection) -> list[str]:
+    rows = db.fetch_all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+    return [row["name"] for row in rows]
 
 
-def test_esegue_e_conta_le_istruzioni(vuoto: Connection) -> None:
-    assert DataImporter(vuoto, "sqlite").run(FILE) == 3  # senza transazione e PRAGMA
-    assert vuoto.fetch_all("SELECT a FROM t") == [{"a": 1}, {"a": 2}]
-    vuoto.rollback()  # già confermato
-    assert vuoto.fetch_value("SELECT count(*) FROM t") == 2
+def test_runs_and_counts_the_statements(empty: Connection) -> None:
+    assert DataImporter(empty, "sqlite").run(FILE) == 3  # without transaction and PRAGMA
+    assert empty.fetch_all("SELECT a FROM t") == [{"a": 1}, {"a": 2}]
+    empty.rollback()  # already committed
+    assert empty.fetch_value("SELECT count(*) FROM t") == 2
 
 
-def test_un_errore_annulla_tutto(vuoto: Connection) -> None:
-    sql = "CREATE TABLE t (a INTEGER);\nINSERT INTO t VALUES (1);\nINSERT INTO nessuna VALUES (1);"
-    with pytest.raises(DataTransferError, match=r"Import di dati\.sql fallito \(istruzione 3\): .*nessuna"):
-        DataImporter(vuoto, "sqlite").run(sql, source="dati.sql")
-    assert _tabelle(vuoto) == []
+def test_an_error_rolls_back_everything(empty: Connection) -> None:
+    sql = "CREATE TABLE t (a INTEGER);\nINSERT INTO t VALUES (1);\nINSERT INTO missing VALUES (1);"
+    with pytest.raises(DataTransferError, match=r"Import of data\.sql failed \(statement 3\): .*missing"):
+        DataImporter(empty, "sqlite").run(sql, source="data.sql")
+    assert _tables(empty) == []
 
 
-def test_file_per_un_altro_database(vuoto: Connection) -> None:
+def test_file_for_another_database(empty: Connection) -> None:
     sql = FILE.replace("dialect=sqlite", "dialect=postgresql")
-    with pytest.raises(DataTransferError, match=r"x\.sql è SQL per postgresql, ma il database è sqlite") as e:
-        DataImporter(vuoto, "sqlite").run(sql, source="x.sql")
-    assert "--dialect sqlite" in str(e.value)
-    assert _tabelle(vuoto) == []  # fermo prima di eseguire
-
-
-def test_dialect_da_riga_di_comando_vince_sull_intestazione(vuoto: Connection) -> None:
-    sql = FILE.replace("dialect=sqlite", "dialect=postgresql")
-    assert DataImporter(vuoto, "sqlite").run(sql, dialect="sqlite") == 3
-    with pytest.raises(DataTransferError, match="SQL per postgresql"):
-        DataImporter(vuoto, "sqlite").run(FILE, dialect="postgres")
-
-
-def test_database_sconosciuto(vuoto: Connection) -> None:
     with pytest.raises(
-        DataTransferError, match=r"SQL: database 'mysql' sconosciuto \(disponibili: postgres,"
-    ):
-        DataImporter(vuoto, "sqlite").run("SELECT 1", dialect="mysql")
+        DataTransferError, match=r"x\.sql is SQL for postgresql, but the database is sqlite"
+    ) as e:
+        DataImporter(empty, "sqlite").run(sql, source="x.sql")
+    assert "--dialect sqlite" in str(e.value)
+    assert _tables(empty) == []  # stopped before running
 
 
-def test_senza_intestazione_si_esegue(vuoto: Connection) -> None:
-    assert DataImporter(vuoto, "sqlite").run("CREATE TABLE t (a INTEGER)") == 1
-    assert _tabelle(vuoto) == ["t"]
-
-
-def test_altri_database_senza_controllo_delle_chiavi_esterne(vuoto: Connection) -> None:
-    """Fuori da SQLite le chiavi esterne non si sospendono (il database qui è un SQLite qualsiasi)."""
+def test_dialect_from_the_command_line_wins_over_the_header(empty: Connection) -> None:
     sql = FILE.replace("dialect=sqlite", "dialect=postgresql")
-    assert DataImporter(vuoto, "postgresql").run(sql) == 3
-    assert vuoto.fetch_value("SELECT count(*) FROM t") == 2
+    assert DataImporter(empty, "sqlite").run(sql, dialect="sqlite") == 3
+    with pytest.raises(DataTransferError, match="SQL for postgresql"):
+        DataImporter(empty, "sqlite").run(FILE, dialect="postgres")
+
+
+def test_unknown_database(empty: Connection) -> None:
+    with pytest.raises(DataTransferError, match=r"SQL: unknown database 'mysql' \(available: postgres,"):
+        DataImporter(empty, "sqlite").run("SELECT 1", dialect="mysql")
+
+
+def test_without_a_header_it_runs(empty: Connection) -> None:
+    assert DataImporter(empty, "sqlite").run("CREATE TABLE t (a INTEGER)") == 1
+    assert _tables(empty) == ["t"]
+
+
+def test_other_databases_without_foreign_key_check(empty: Connection) -> None:
+    """Outside SQLite the foreign keys aren't suspended (the database here is just any SQLite)."""
+    sql = FILE.replace("dialect=sqlite", "dialect=postgresql")
+    assert DataImporter(empty, "postgresql").run(sql) == 3
+    assert empty.fetch_value("SELECT count(*) FROM t") == 2
 
 
 @pytest.fixture
-def con_chiavi_esterne() -> Iterator[Connection]:
-    """SQLite (chiavi esterne attive, il default) con le tabelle squadre/utenti, vuote."""
+def with_foreign_keys() -> Iterator[Connection]:
+    """SQLite (foreign keys on, the default) with the teams/users tables, empty."""
     db = Database("sqlite:///:memory:").connect()
-    crea_tabelle(db)
+    create_tables(db)
     db.commit()
     yield db
     db.close()
 
 
-def test_chiavi_esterne_sospese_durante_l_import(con_chiavi_esterne: Connection) -> None:
-    db = con_chiavi_esterne
-    # l'utente prima della sua squadra: con il controllo attivo fallirebbe subito
+def test_foreign_keys_suspended_during_the_import(with_foreign_keys: Connection) -> None:
+    db = with_foreign_keys
+    # the user before its team: with the check on it would fail right away
     sql = (
         "INSERT INTO users (id, name, points, team_id) VALUES (1, 'Ada', 1, 7);\n"
-        "INSERT INTO teams (id, name) VALUES (7, 'Blu');"
+        "INSERT INTO teams (id, name) VALUES (7, 'Blue');"
     )
     assert DataImporter(db, "sqlite").run(sql) == 2
-    assert db.fetch_value("PRAGMA foreign_keys") == 1  # ripristinato
+    assert db.fetch_value("PRAGMA foreign_keys") == 1  # restored
     assert db.fetch_value("SELECT team_id FROM users") == 7
 
 
-def test_riferimenti_rotti_alla_fine_annullano_l_import(con_chiavi_esterne: Connection) -> None:
-    db = con_chiavi_esterne
+def test_broken_references_at_the_end_roll_back_the_import(with_foreign_keys: Connection) -> None:
+    db = with_foreign_keys
     sql = (
-        "INSERT INTO teams (id, name) VALUES (1, 'Blu');\n"
+        "INSERT INTO teams (id, name) VALUES (1, 'Blue');\n"
         "INSERT INTO users (name, points, team_id) VALUES ('Ada', 1, 9);"
     )
-    # il controllo finale non è un'istruzione: niente numero
-    with pytest.raises(DataTransferError, match=r"^Import di SQL fallito: 1 riferimento rotto"):
+    # the final check isn't a statement: no number
+    with pytest.raises(DataTransferError, match=r"^Import of SQL failed: 1 broken reference"):
         DataImporter(db, "sqlite").run(sql)
     assert db.fetch_value("SELECT count(*) FROM teams") == 0
     assert db.fetch_value("PRAGMA foreign_keys") == 1
 
 
-def test_errore_prima_di_ogni_istruzione_senza_numero(con_chiavi_esterne: Connection) -> None:
-    """Riferimenti già rotti e un file senza istruzioni: fallisce il controllo finale, non un'istruzione."""
-    db = con_chiavi_esterne
+def test_error_before_any_statement_without_a_number(with_foreign_keys: Connection) -> None:
+    """References already broken and a file without statements: the final check fails, not a statement."""
+    db = with_foreign_keys
     db.raw.autocommit = True  # type: ignore[attr-defined]
     db.execute("PRAGMA foreign_keys = OFF")
     db.execute("INSERT INTO users (name, points, team_id) VALUES ('Ada', 1, 9)")
     db.execute("PRAGMA foreign_keys = ON")
     db.raw.autocommit = False  # type: ignore[attr-defined]
-    with pytest.raises(DataTransferError, match=r"^Import di SQL fallito: 1 riferimento rotto"):
-        DataImporter(db, "sqlite").run("-- solo un commento\nBEGIN;\nCOMMIT;")
+    with pytest.raises(DataTransferError, match=r"^Import of SQL failed: 1 broken reference"):
+        DataImporter(db, "sqlite").run("-- only a comment\nBEGIN;\nCOMMIT;")
 
 
-def test_piu_file_in_un_unica_transazione(con_chiavi_esterne: Connection) -> None:
-    db = con_chiavi_esterne
+def test_several_files_in_a_single_transaction(with_foreign_keys: Connection) -> None:
+    db = with_foreign_keys
     file = [
-        ("001_teams.sql", "INSERT INTO teams (id, name) VALUES (1, 'Blu');"),
+        ("001_teams.sql", "INSERT INTO teams (id, name) VALUES (1, 'Blue');"),
         (
             "002_users.sql",
             "INSERT INTO users (name, points, team_id) VALUES ('Ada', 1, 1);\nINSERT INTO x VALUES (1);",
         ),
     ]
-    with pytest.raises(DataTransferError, match=r"^Import di 002_users\.sql fallito \(istruzione 2\)"):
+    with pytest.raises(DataTransferError, match=r"^Import of 002_users\.sql failed \(statement 2\)"):
         DataImporter(db, "sqlite").run_scripts(file, name="export")
-    assert db.fetch_value("SELECT count(*) FROM teams") == 0  # nemmeno il primo file resta
+    assert db.fetch_value("SELECT count(*) FROM teams") == 0  # not even the first file stays
 
     file[1] = ("002_users.sql", "INSERT INTO users (name, points, team_id) VALUES ('Ada', 1, 9);")
-    with pytest.raises(DataTransferError, match=r"^Import di export fallito: 1 riferimento rotto"):
+    with pytest.raises(DataTransferError, match=r"^Import of export failed: 1 broken reference"):
         DataImporter(db, "sqlite").run_scripts(file, name="export")
 
     file[1] = ("002_users.sql", "-- remige: dialect=postgresql\nSELECT 1;")
-    with pytest.raises(DataTransferError, match=r"002_users\.sql è SQL per postgresql"):
+    with pytest.raises(DataTransferError, match=r"002_users\.sql is SQL for postgresql"):
         DataImporter(db, "sqlite").run_scripts(file)
-    assert db.fetch_value("SELECT count(*) FROM teams") == 0  # controllato prima di eseguire il primo
+    assert db.fetch_value("SELECT count(*) FROM teams") == 0  # checked before running the first one

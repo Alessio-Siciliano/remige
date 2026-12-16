@@ -1,4 +1,4 @@
-"""I comandi ``remige db:export`` e ``remige db:import``: file, schermo, opzioni e conferma in produzione."""
+"""The ``remige db:export`` and ``remige db:import`` commands: file, screen, options, production."""
 
 from __future__ import annotations
 
@@ -12,260 +12,262 @@ import pytest
 from remige import Application, Config, DatabaseProvider, DataTransferError, MigrationError
 from remige.modules.database import Connection, Database
 
-from .conftest import crea_tabelle, riempi
+from .conftest import create_tables, fill
 
 
-def _app(tmp_path: Path, nome: str = "test.db", **altro: str) -> Application:
-    valori = {
-        "DATABASE_URL": f"sqlite:///{tmp_path / nome}",
+def _app(tmp_path: Path, name: str = "test.db", **other: str) -> Application:
+    values = {
+        "DATABASE_URL": f"sqlite:///{tmp_path / name}",
         "IMPORTS_PATH": str(tmp_path / "import"),
         "EXPORTS_PATH": str(tmp_path / "export"),
-        **altro,
+        **other,
     }
-    config = Config(valori)
+    config = Config(values)
     return Application(providers=[DatabaseProvider], config=config)
 
 
 @pytest.fixture
 def app(tmp_path: Path) -> Application:
-    """Un'applicazione su un file SQLite con squadre, utenti e migrazioni."""
+    """An application on an SQLite file with teams, users and migrations."""
     app = _app(tmp_path)
     db = app.resolve(Database).connect()
-    crea_tabelle(db)
-    riempi(db)
+    create_tables(db)
+    fill(db)
     db.close()
     return app
 
 
-def _conta(app: Application, tabella: str) -> int:
+def _count(app: Application, table: str) -> int:
     with app.scope():
-        return int(app.resolve(Connection).fetch_value(f'SELECT count(*) FROM "{tabella}"'))
+        return int(app.resolve(Connection).fetch_value(f'SELECT count(*) FROM "{table}"'))
 
 
-def test_export_sullo_schermo(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
+def test_export_to_the_screen(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
     assert app.console.run(["db:export", "-"]) == 0
-    uscita = capsys.readouterr().out
-    assert uscita.startswith("-- remige: dialect=sqlite\n")
-    assert 'CREATE TABLE "users"' in uscita
-    assert 'INSERT INTO "users"' in uscita
+    output = capsys.readouterr().out
+    assert output.startswith("-- remige: dialect=sqlite\n")
+    assert 'CREATE TABLE "users"' in output
+    assert 'INSERT INTO "users"' in output
 
 
-def test_export_in_un_file_e_import(
+def test_export_to_a_file_and_import(
     app: Application, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    file = tmp_path / "backup" / "oggi" / "dump.sql"  # le cartelle si creano
+    file = tmp_path / "backup" / "today" / "dump.sql"  # the folders are created
     assert app.console.run(["db:export", str(file)]) == 0
-    assert capsys.readouterr().err == f"Esportato: {file}\n"
+    assert capsys.readouterr().err == f"Exported: {file}\n"
     assert file.read_text(encoding="utf-8").startswith("-- remige: dialect=sqlite\n")
     assert not file.with_name("dump.sql.tmp").exists()
 
-    altra = _app(tmp_path, "altra.db")
-    assert altra.console.run(["db:import", str(file)]) == 0
-    assert capsys.readouterr().out.startswith(f"Importato: {file} (")
-    assert _conta(altra, "users") == 3
-    assert _conta(altra, "migrations") == 1
+    other = _app(tmp_path, "other.db")
+    assert other.console.run(["db:import", str(file)]) == 0
+    assert capsys.readouterr().out.startswith(f"Imported: {file} (")
+    assert _count(other, "users") == 3
+    assert _count(other, "migrations") == 1
 
 
-def test_export_senza_nome_nella_cartella_degli_export(
+def test_export_without_a_name_goes_to_the_exports_folder(
     app: Application, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert app.console.run(["db:export"]) == 0
-    (file,) = (tmp_path / "export").glob("export_*.sql")  # la cartella si crea
+    (file,) = (tmp_path / "export").glob("export_*.sql")  # the folder is created
     assert re.fullmatch(r"export_\d{4}_\d{2}_\d{2}_\d{6}\.sql", file.name)
-    assert capsys.readouterr().err == f"Esportato: {file}\n"
+    assert capsys.readouterr().err == f"Exported: {file}\n"
     assert file.read_text(encoding="utf-8").startswith("-- remige: dialect=sqlite\n")
-    assert not (tmp_path / "import").exists()  # le due cartelle non si mischiano
+    assert not (tmp_path / "import").exists()  # the two folders don't get mixed up
 
 
-def test_si_esporta_in_una_cartella_e_si_importa_dall_altra(
+def test_export_goes_to_one_folder_and_import_reads_from_the_other(
     app: Application, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert app.console.run(["db:export", "backup.sql", "--schema-only"]) == 0
-    esportato = tmp_path / "export" / "backup.sql"
-    assert capsys.readouterr().err == f"Esportato: {esportato}\n"
+    exported = tmp_path / "export" / "backup.sql"
+    assert capsys.readouterr().err == f"Exported: {exported}\n"
 
-    altra = _app(tmp_path, "altra.db")
-    assert altra.console.run(["db:import", "backup.sql"]) == 1  # non è tra gli import
-    assert capsys.readouterr().err == f"Il file '{tmp_path / 'import' / 'backup.sql'}' non esiste.\n"
-
-    (tmp_path / "import").mkdir()
-    shutil.copy(esportato, tmp_path / "import" / "backup.sql")
-    assert altra.console.run(["db:import", "backup.sql"]) == 0
-    assert f"Importato: {tmp_path / 'import' / 'backup.sql'} (" in capsys.readouterr().out
-
-
-def test_import_senza_nome_tutta_la_cartella_degli_import(
-    app: Application, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    cartella = tmp_path / "import"
-    assert app.console.run(["db:import"]) == 1
-    assert capsys.readouterr().err == f"La cartella '{cartella}' non esiste.\n"
-
-    cartella.mkdir()
-    (cartella / "001_squadre.sql").write_text("INSERT INTO teams (name) VALUES ('Verde');\n")
-    (cartella / "002_utenti.sql").write_text(
-        "INSERT INTO users (name, points, team_id) VALUES ('Ivo', 1, 3);\n"
+    other = _app(tmp_path, "other.db")
+    assert other.console.run(["db:import", "backup.sql"]) == 1  # it isn't among the imports
+    assert (
+        capsys.readouterr().err == f"Error: The file '{tmp_path / 'import' / 'backup.sql'}' doesn't exist.\n"
     )
-    (cartella / "leggimi.txt").write_text("non SQL")
-    (cartella / "vecchi").mkdir()  # una sottocartella si importa solo chiedendola
-    (cartella / "vecchi" / "001.sql").write_text("INSERT INTO teams (name) VALUES ('Vecchia');\n")
+
+    (tmp_path / "import").mkdir()
+    shutil.copy(exported, tmp_path / "import" / "backup.sql")
+    assert other.console.run(["db:import", "backup.sql"]) == 0
+    assert f"Imported: {tmp_path / 'import' / 'backup.sql'} (" in capsys.readouterr().out
+
+
+def test_import_without_a_name_runs_the_whole_imports_folder(
+    app: Application, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder = tmp_path / "import"
+    assert app.console.run(["db:import"]) == 1
+    assert capsys.readouterr().err == f"Error: The folder '{folder}' doesn't exist.\n"
+
+    folder.mkdir()
+    (folder / "001_teams.sql").write_text("INSERT INTO teams (name) VALUES ('Green');\n")
+    (folder / "002_users.sql").write_text("INSERT INTO users (name, points, team_id) VALUES ('Ivo', 1, 3);\n")
+    (folder / "readme.txt").write_text("not SQL")
+    (folder / "old").mkdir()  # a subfolder is imported only when asked for
+    (folder / "old" / "001.sql").write_text("INSERT INTO teams (name) VALUES ('Old');\n")
     assert app.console.run(["db:import"]) == 0
-    assert capsys.readouterr().out == f"Importato: {cartella} (2 file, 2 istruzioni)\n"
-    assert _conta(app, "teams") == 3  # Verde (id 3) prima di Ivo che la riferisce
-    assert _conta(app, "users") == 4
+    assert capsys.readouterr().out == f"Imported: {folder} (2 files, 2 statements)\n"
+    assert _count(app, "teams") == 3  # Green (id 3) before Ivo, who refers to it
+    assert _count(app, "users") == 4
 
 
-def test_import_di_un_file_non_sql(
+def test_import_of_a_file_that_isnt_sql(
     app: Application, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     (tmp_path / "import").mkdir()
-    (tmp_path / "import" / "dati.txt").write_text("SELECT 1;")
-    assert app.console.run(["db:import", "dati.txt"]) == 1
-    assert "non è un file .sql" in capsys.readouterr().err
+    (tmp_path / "import" / "data.txt").write_text("SELECT 1;")
+    assert app.console.run(["db:import", "data.txt"]) == 1
+    assert "isn't a .sql file" in capsys.readouterr().err
 
 
-def test_un_percorso_con_una_cartella_vale_com_e(
+def test_a_path_with_a_folder_is_taken_as_it_is(
     app: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    assert app.console.run(["db:export", "./qui.sql", "--schema-only"]) == 0
-    assert (tmp_path / "qui.sql").is_file()
+    assert app.console.run(["db:export", "./here.sql", "--schema-only"]) == 0
+    assert (tmp_path / "here.sql").is_file()
     assert not (tmp_path / "export").exists()
 
 
-def test_export_fallito_non_lascia_file(app: Application, tmp_path: Path) -> None:
+def test_failed_export_leaves_no_file(app: Application, tmp_path: Path) -> None:
     file = tmp_path / "dump.sql"
-    with pytest.raises(MigrationError, match="La tabella 'nessuna' non esiste"):
-        app.console.run(["db:export", str(file), "--table", "nessuna"])
+    with pytest.raises(MigrationError, match="The table 'missing' doesn't exist"):
+        app.console.run(["db:export", str(file), "--table", "missing"])
     assert list(tmp_path.glob("dump.sql*")) == []
 
 
-def test_export_dialect_sconosciuto(app: Application, tmp_path: Path) -> None:
-    with pytest.raises(MigrationError, match="dialetto per il database 'mysql'"):
+def test_export_unknown_dialect(app: Application, tmp_path: Path) -> None:
+    with pytest.raises(MigrationError, match="no dialect for the database 'mysql'"):
         app.console.run(["db:export", str(tmp_path / "dump.sql"), "--dialect", "mysql"])
     assert not (tmp_path / "dump.sql").exists()
 
 
-def test_export_opzioni(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
+def test_export_options(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
     app.console.run(["db:export", "-", "--dialect", "postgresql", "--table", "teams", "--table", "users"])
-    uscita = capsys.readouterr().out
-    assert uscita.startswith("-- remige: dialect=postgresql\n")
-    assert "2 tabelle." in uscita
-    assert '"migrations"' not in uscita
+    output = capsys.readouterr().out
+    assert output.startswith("-- remige: dialect=postgresql\n")
+    assert "2 tables." in output
+    assert '"migrations"' not in output
 
     app.console.run(["db:export", "-", "--schema-only"])
-    uscita = capsys.readouterr().out
-    assert "CREATE TABLE" in uscita and "INSERT" not in uscita
+    output = capsys.readouterr().out
+    assert "CREATE TABLE" in output and "INSERT" not in output
 
     app.console.run(["db:export", "-", "--data-only"])
-    uscita = capsys.readouterr().out
-    assert "CREATE TABLE" not in uscita and 'INSERT INTO "users"' in uscita
-    assert '"migrations"' not in uscita  # la tabella delle migrazioni di MIGRATIONS_TABLE
+    output = capsys.readouterr().out
+    assert "CREATE TABLE" not in output and 'INSERT INTO "users"' in output
+    assert '"migrations"' not in output  # the migrations table of MIGRATIONS_TABLE
 
-    assert app.console.run(["db:export", "--schema-only", "--data-only"]) == 2  # si escludono
+    assert app.console.run(["db:export", "--schema-only", "--data-only"]) == 2  # they exclude each other
     assert "argument --data-only: not allowed with argument --schema-only" in capsys.readouterr().err
 
 
-def test_import_di_un_file_che_non_esiste(
+def test_import_of_a_file_that_doesnt_exist(
     app: Application, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert app.console.run(["db:import", str(tmp_path / "nessuno.sql")]) == 1
-    assert "non esiste" in capsys.readouterr().err
+    assert app.console.run(["db:import", str(tmp_path / "missing.sql")]) == 1
+    assert "doesn't exist" in capsys.readouterr().err
 
 
-def test_import_fallito(app: Application, tmp_path: Path) -> None:
-    file = tmp_path / "dati.sql"
+def test_failed_import(app: Application, tmp_path: Path) -> None:
+    file = tmp_path / "data.sql"
     file.write_text(
-        "INSERT INTO teams (name) VALUES ('Verde');\nINSERT INTO nessuna VALUES (1);\n", encoding="utf-8"
+        "INSERT INTO teams (name) VALUES ('Green');\nINSERT INTO missing VALUES (1);\n", encoding="utf-8"
     )
-    with pytest.raises(DataTransferError, match=r"dati\.sql fallito \(istruzione 2\)"):
+    with pytest.raises(DataTransferError, match=r"data\.sql failed \(statement 2\)"):
         app.console.run(["db:import", str(file)])
-    assert _conta(app, "teams") == 2  # nulla è cambiato
+    assert _count(app, "teams") == 2  # nothing changed
 
 
-def test_import_con_dialect(app: Application, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    file = tmp_path / "dati.sql"
+def test_import_with_dialect(app: Application, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    file = tmp_path / "data.sql"
     file.write_text(
-        "-- remige: dialect=postgresql\nINSERT INTO teams (name) VALUES ('Verde');\n", encoding="utf-8"
+        "-- remige: dialect=postgresql\nINSERT INTO teams (name) VALUES ('Green');\n", encoding="utf-8"
     )
-    with pytest.raises(DataTransferError, match="SQL per postgresql"):
+    with pytest.raises(DataTransferError, match="SQL for postgresql"):
         app.console.run(["db:import", str(file)])
     assert app.console.run(["db:import", str(file), "--dialect", "sqlite"]) == 0
-    assert capsys.readouterr().out == f"Importato: {file} (1 istruzione)\n"
-    assert _conta(app, "teams") == 3
+    assert capsys.readouterr().out == f"Imported: {file} (1 statement)\n"
+    assert _count(app, "teams") == 3
 
 
-def test_import_in_produzione_serve_conferma_o_force(
+def test_import_in_production_needs_confirmation_or_force(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     app = _app(tmp_path, APP_ENV="production")
-    file = tmp_path / "dati.sql"
+    file = tmp_path / "data.sql"
     file.write_text("CREATE TABLE t (a INTEGER);\n", encoding="utf-8")
 
-    monkeypatch.setattr("sys.stdin.isatty", lambda: False)  # senza terminale: rifiuta
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)  # without a terminal: it refuses
     assert app.console.run(["db:import", str(file)]) == 1
     assert "--force" in capsys.readouterr().out
 
-    monkeypatch.setattr("sys.stdin.isatty", lambda: True)  # con un terminale: chiede
-    monkeypatch.setattr("builtins.input", _risponde("n"))
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)  # with a terminal: it asks
+    monkeypatch.setattr("builtins.input", _answers("n"))
     assert app.console.run(["db:import", str(file)]) == 1
-    assert "Comando annullato." in capsys.readouterr().out
-    monkeypatch.setattr("builtins.input", _risponde("y"))
+    assert "Command cancelled." in capsys.readouterr().out
+    monkeypatch.setattr("builtins.input", _answers("y"))
     assert app.console.run(["db:import", str(file)]) == 0
 
     file.write_text("CREATE TABLE u (a INTEGER);\n", encoding="utf-8")
-    monkeypatch.setattr("builtins.input", _risponde("n"))  # con --force non chiede
+    monkeypatch.setattr("builtins.input", _answers("n"))  # with --force it doesn't ask
     assert app.console.run(["db:import", str(file), "--force"]) == 0
-    assert "Importato" in capsys.readouterr().out
+    assert "Imported" in capsys.readouterr().out
 
 
-def test_export_non_chiede_conferma_in_produzione(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_export_doesnt_ask_for_confirmation_in_production(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     app = _app(tmp_path, APP_ENV="production")
     db = app.resolve(Database).connect()
-    crea_tabelle(db)
+    create_tables(db)
     db.commit()
     db.close()
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
     assert app.console.run(["db:export", "-", "--schema-only"]) == 0
 
 
-def _risponde(risposta: str) -> Callable[[str], str]:
-    """Un finto ``input()`` che risponde sempre ``risposta``."""
+def _answers(answer: str) -> Callable[[str], str]:
+    """A fake ``input()`` that always answers ``answer``."""
 
-    def finto_input(domanda: str) -> str:
-        return risposta
+    def fake_input(question: str) -> str:
+        return answer
 
-    return finto_input
+    return fake_input
 
 
-def test_export_per_tabella_e_import_della_cartella(
+def test_export_per_table_and_import_of_the_folder(
     app: Application, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert app.console.run(["db:export", "--per-table"]) == 0
-    (cartella,) = (tmp_path / "export").glob("export_*")
-    assert re.fullmatch(r"export_\d{4}_\d{2}_\d{2}_\d{6}", cartella.name)
-    assert capsys.readouterr().err == f"Esportato: {cartella} (4 file)\n"
-    assert [p.name for p in sorted(cartella.iterdir())] == [
+    (folder,) = (tmp_path / "export").glob("export_*")
+    assert re.fullmatch(r"export_\d{4}_\d{2}_\d{2}_\d{6}", folder.name)
+    assert capsys.readouterr().err == f"Exported: {folder} (4 files)\n"
+    assert [p.name for p in sorted(folder.iterdir())] == [
         "001_empty.sql",
         "002_migrations.sql",
         "003_teams.sql",
         "004_users.sql",
     ]
 
-    importa = tmp_path / "import" / cartella.name
-    shutil.copytree(cartella, importa)
-    altra = _app(tmp_path, "altra.db")
-    assert altra.console.run(["db:import", cartella.name]) == 0  # una sottocartella degli import
-    assert capsys.readouterr().out.startswith(f"Importato: {importa} (4 file, ")
-    assert _conta(altra, "users") == 3
+    to_import = tmp_path / "import" / folder.name
+    shutil.copytree(folder, to_import)
+    other = _app(tmp_path, "other.db")
+    assert other.console.run(["db:import", folder.name]) == 0  # a subfolder of the imports
+    assert capsys.readouterr().out.startswith(f"Imported: {to_import} (4 files, ")
+    assert _count(other, "users") == 3
 
-    terza = _app(tmp_path, "terza.db")
-    assert terza.console.run(["db:import", f"{cartella.name}/003_teams.sql"]) == 0  # un file solo
-    assert capsys.readouterr().out.startswith(f"Importato: {importa / '003_teams.sql'} (")
-    assert _conta(terza, "teams") == 2
+    third = _app(tmp_path, "third.db")
+    assert third.console.run(["db:import", f"{folder.name}/003_teams.sql"]) == 0  # one file only
+    assert capsys.readouterr().out.startswith(f"Imported: {to_import / '003_teams.sql'} (")
+    assert _count(third, "teams") == 2
 
 
-def test_export_per_tabella_con_un_nome(
+def test_export_per_table_with_a_name(
     app: Application, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     argv = [
@@ -280,23 +282,33 @@ def test_export_per_tabella_con_un_nome(
         "users",
     ]
     assert app.console.run(argv) == 0
-    cartella = tmp_path / "export" / "pg"
-    assert capsys.readouterr().err == f"Esportato: {cartella} (3 file)\n"
-    assert (cartella / "003_foreign_keys.sql").is_file()
-    with pytest.raises(DataTransferError, match="esiste già"):  # non sovrascrive
+    folder = tmp_path / "export" / "pg"
+    assert capsys.readouterr().err == f"Exported: {folder} (3 files)\n"
+    assert (folder / "003_foreign_keys.sql").is_file()
+    with pytest.raises(DataTransferError, match="already exists"):  # it doesn't overwrite
         app.console.run(argv)
 
 
-def test_export_per_tabella_non_va_sullo_schermo(
+def test_export_per_table_of_a_single_table(
+    app: Application, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert app.console.run(["db:export", "one", "--per-table", "--table", "teams"]) == 0
+    assert capsys.readouterr().err == f"Exported: {tmp_path / 'export' / 'one'} (1 file)\n"
+
+
+def test_export_per_table_doesnt_go_to_the_screen(
     app: Application, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert app.console.run(["db:export", "-", "--per-table"]) == 1
-    assert "non va con -" in capsys.readouterr().err
+    assert (
+        capsys.readouterr().err
+        == "Error: --per-table writes a folder, so it can't be used with - (the screen).\n"
+    )
 
 
-def test_import_di_una_cartella_vuota(
+def test_import_of_an_empty_folder(
     app: Application, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (tmp_path / "import" / "vuota").mkdir(parents=True)
-    assert app.console.run(["db:import", "vuota"]) == 1
-    assert "Nessun file .sql nella cartella" in capsys.readouterr().err
+    (tmp_path / "import" / "empty").mkdir(parents=True)
+    assert app.console.run(["db:import", "empty"]) == 1
+    assert "No .sql files in the folder" in capsys.readouterr().err

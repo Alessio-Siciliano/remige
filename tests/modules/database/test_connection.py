@@ -1,4 +1,4 @@
-"""Test della connessione: una per richiesta, righe come dizionari, transazioni e rollback."""
+"""Tests of the connection: one per request, rows as dictionaries, transactions and rollback."""
 
 from __future__ import annotations
 
@@ -14,216 +14,218 @@ from remige import Application, Config, ConfigError, DatabaseProvider, transacti
 from remige.modules.database import Connection, Database
 
 
-class UtenteRepository:
+class UserRepository:
     def __init__(self, db: Connection) -> None:
         self.db = db
 
     @transactional(Connection)
-    def crea(self, nome: str) -> None:
+    def create(self, name: str) -> None:
         self.db.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT)")
-        self.db.execute("INSERT INTO users (name) VALUES (?)", (nome,))
+        self.db.execute("INSERT INTO users (name) VALUES (?)", (name,))
 
     @transactional(Connection)
-    def crea_e_fallisci(self, nome: str) -> None:
-        self.db.execute("INSERT INTO users (name) VALUES (?)", (nome,))
-        raise ValueError("errore dopo l'insert")
+    def create_and_fail(self, name: str) -> None:
+        self.db.execute("INSERT INTO users (name) VALUES (?)", (name,))
+        raise ValueError("error after the insert")
 
-    def tutti(self) -> list[dict[str, Any]]:
+    def all(self) -> list[dict[str, Any]]:
         return self.db.fetch_all("SELECT id, name FROM users ORDER BY id")
 
 
 @pytest.fixture
-def app_sqlite(tmp_path: Path) -> Application:
-    """Un'applicazione con il database su un file SQLite temporaneo."""
+def sqlite_app(tmp_path: Path) -> Application:
+    """An application with the database on a temporary SQLite file."""
     url = f"sqlite:///{tmp_path / 'test.db'}"
     return Application(providers=[DatabaseProvider], config=Config({"DATABASE_URL": url}))
 
 
-def test_query_con_righe_come_dizionari(app_sqlite: Application) -> None:
-    with app_sqlite.scope():
-        app_sqlite.resolve(UtenteRepository).crea("Ada")
-    with app_sqlite.scope():  # nuova richiesta, nuova connessione: i dati sono stati salvati
-        repo = app_sqlite.resolve(UtenteRepository)
-        assert repo.tutti() == [{"id": 1, "name": "Ada"}]
+def test_queries_with_rows_as_dictionaries(sqlite_app: Application) -> None:
+    with sqlite_app.scope():
+        sqlite_app.resolve(UserRepository).create("Ada")
+    with sqlite_app.scope():  # new request, new connection: the data was saved
+        repo = sqlite_app.resolve(UserRepository)
+        assert repo.all() == [{"id": 1, "name": "Ada"}]
         assert repo.db.fetch_one("SELECT name FROM users WHERE id = ?", (1,)) == {"name": "Ada"}
         assert repo.db.fetch_one("SELECT name FROM users WHERE id = ?", (99,)) is None
         assert repo.db.fetch_value("SELECT count(*) FROM users") == 1
 
 
-def test_rollback_annulla_le_modifiche(app_sqlite: Application) -> None:
-    with app_sqlite.scope():
-        repo = app_sqlite.resolve(UtenteRepository)
-        repo.crea("Ada")
-        with pytest.raises(ValueError, match="errore dopo l'insert"):
-            repo.crea_e_fallisci("Bob")
-        assert [u["name"] for u in repo.tutti()] == ["Ada"]
+def test_rollback_undoes_the_changes(sqlite_app: Application) -> None:
+    with sqlite_app.scope():
+        repo = sqlite_app.resolve(UserRepository)
+        repo.create("Ada")
+        with pytest.raises(ValueError, match="error after the insert"):
+            repo.create_and_fail("Bob")
+        assert [u["name"] for u in repo.all()] == ["Ada"]
 
 
-def test_una_connessione_per_scope_chiusa_alla_fine(app_sqlite: Application) -> None:
-    with app_sqlite.scope():
-        prima = app_sqlite.resolve(Connection)
-        assert prima is app_sqlite.resolve(Connection)
-    with app_sqlite.scope():
-        assert app_sqlite.resolve(Connection) is not prima
-    with pytest.raises(sqlite3.ProgrammingError):  # la connessione della prima richiesta è chiusa
-        prima.execute("SELECT 1")
+def test_one_connection_per_scope_closed_at_the_end(sqlite_app: Application) -> None:
+    with sqlite_app.scope():
+        first = sqlite_app.resolve(Connection)
+        assert first is sqlite_app.resolve(Connection)
+    with sqlite_app.scope():
+        assert sqlite_app.resolve(Connection) is not first
+    with pytest.raises(sqlite3.ProgrammingError):  # the first request's connection is closed
+        first.execute("SELECT 1")
 
 
-def test_url_in_memoria() -> None:
+def test_in_memory_url() -> None:
     db = Database("sqlite:///:memory:").connect()
     assert db.fetch_value("SELECT 1 + 1") == 2
     db.close()
 
 
-def test_query_senza_parametri_con_simbolo_percentuale() -> None:
+def test_query_without_parameters_with_a_percent_sign() -> None:
     db = Database("sqlite:///:memory:").connect()
-    assert db.fetch_value("SELECT 'sconto 10%'") == "sconto 10%"
+    assert db.fetch_value("SELECT 'discount 10%'") == "discount 10%"
     db.close()
 
 
-def test_errori_di_configurazione_fermano_l_avvio() -> None:
+def test_configuration_errors_stop_the_startup() -> None:
     with pytest.raises(ConfigError, match="mysql"):
         Application(providers=[DatabaseProvider], config=Config({"DATABASE_URL": "mysql://db/app"}))
 
 
-# -- insert, update e delete senza SQL ------------------------------------------
+# -- insert, update and delete without SQL --------------------------------------
 
 
 @pytest.fixture
 def db() -> Iterator[Connection]:
-    """Una connessione SQLite in memoria con la tabella ``settings``."""
+    """An in-memory SQLite connection with the ``settings`` table."""
     conn = Database("sqlite:///:memory:").connect()
     conn.execute('CREATE TABLE settings (id INTEGER PRIMARY KEY, "key" TEXT, value TEXT)')
     yield conn
     conn.close()
 
 
-def _righe(db: Connection) -> list[dict[str, Any]]:
+def _rows(db: Connection) -> list[dict[str, Any]]:
     return db.fetch_all('SELECT "key", value FROM settings ORDER BY id')
 
 
-def test_insert_una_riga_o_una_lista(db: Connection) -> None:
-    assert db.insert("settings", {"key": "lingua", "value": "it"}) == 1
-    assert db.insert("settings", [{"key": "tema", "value": "scuro"}, {"key": "fuso"}]) == 2
-    assert db.insert("settings", []) == 0  # nessuna riga: nessuna query
-    assert _righe(db) == [
-        {"key": "lingua", "value": "it"},
-        {"key": "tema", "value": "scuro"},
-        {"key": "fuso", "value": None},  # righe con colonne diverse: ognuna con le sue
+def test_insert_one_row_or_a_list(db: Connection) -> None:
+    assert db.insert("settings", {"key": "language", "value": "it"}) == 1
+    assert db.insert("settings", [{"key": "theme", "value": "dark"}, {"key": "timezone"}]) == 2
+    assert db.insert("settings", []) == 0  # no rows: no query
+    assert _rows(db) == [
+        {"key": "language", "value": "it"},
+        {"key": "theme", "value": "dark"},
+        {"key": "timezone", "value": None},  # rows with different columns: each with its own
     ]
 
 
-def test_insert_di_una_riga_senza_colonne(db: Connection) -> None:
-    with pytest.raises(ValueError, match="riga senza colonne"):
+def test_insert_of_a_row_without_columns(db: Connection) -> None:
+    with pytest.raises(ValueError, match="a row without columns"):
         db.insert("settings", [{"key": "a"}, {}])
 
 
-def test_update_e_delete_restituiscono_le_righe_toccate(db: Connection) -> None:
-    db.insert("settings", [{"key": "lingua", "value": "it"}, {"key": "tema"}, {"key": "fuso", "value": "x"}])
-    assert db.update("settings", {"value": "en"}, where={"key": "lingua"}) == 1
-    assert db.update("settings", {"value": "chiaro"}, where={"value": None}) == 1  # IS NULL
-    assert db.update("settings", {"value": "?"}, where={"key": "nessuna"}) == 0
-    assert _righe(db) == [
-        {"key": "lingua", "value": "en"},
-        {"key": "tema", "value": "chiaro"},
-        {"key": "fuso", "value": "x"},
+def test_update_and_delete_return_the_rows_changed(db: Connection) -> None:
+    db.insert(
+        "settings", [{"key": "language", "value": "it"}, {"key": "theme"}, {"key": "timezone", "value": "x"}]
+    )
+    assert db.update("settings", {"value": "en"}, where={"key": "language"}) == 1
+    assert db.update("settings", {"value": "light"}, where={"value": None}) == 1  # IS NULL
+    assert db.update("settings", {"value": "?"}, where={"key": "none"}) == 0
+    assert _rows(db) == [
+        {"key": "language", "value": "en"},
+        {"key": "theme", "value": "light"},
+        {"key": "timezone", "value": "x"},
     ]
-    assert db.delete("settings", where={"key": ["lingua", "tema"], "value": ("en", "chiaro")}) == 2
-    assert db.delete("settings", where={"key": {"fuso"}}) == 1
-    assert _righe(db) == []
+    assert db.delete("settings", where={"key": ["language", "theme"], "value": ("en", "light")}) == 2
+    assert db.delete("settings", where={"key": {"timezone"}}) == 1
+    assert _rows(db) == []
 
 
-def test_where_e_values_vuoti_sono_errori(db: Connection) -> None:
-    with pytest.raises(ValueError, match="where vuoto"):
+def test_empty_where_and_values_are_errors(db: Connection) -> None:
+    with pytest.raises(ValueError, match="Empty where"):
         db.delete("settings", where={})
-    with pytest.raises(ValueError, match="where vuoto"):
+    with pytest.raises(ValueError, match="Empty where"):
         db.update("settings", {"value": "x"}, where={})
-    with pytest.raises(ValueError, match="la lista di 'key' è vuota"):
+    with pytest.raises(ValueError, match="the list of 'key' is empty"):
         db.delete("settings", where={"key": []})
-    with pytest.raises(ValueError, match="nessuna colonna da aggiornare"):
-        db.update("settings", {}, where={"key": "lingua"})
+    with pytest.raises(ValueError, match="no columns to update"):
+        db.update("settings", {}, where={"key": "language"})
 
 
-class CursoreFinto:
-    def __init__(self, registro: list[tuple[str, Any]]) -> None:
-        self.registro = registro
+class FakeCursor:
+    def __init__(self, log: list[tuple[str, Any]]) -> None:
+        self.log = log
         self.rowcount = 7
 
     def execute(self, sql: str, params: Any = None) -> None:
-        self.registro.append((sql, params))
+        self.log.append((sql, params))
 
 
-class RawFinta:
-    """Una connessione DB-API che registra le query invece di eseguirle."""
+class FakeRaw:
+    """A DB-API connection that records the queries instead of running them."""
 
     def __init__(self) -> None:
-        self.query: list[tuple[str, Any]] = []
+        self.queries: list[tuple[str, Any]] = []
 
-    def cursor(self) -> CursoreFinto:
-        return CursoreFinto(self.query)
+    def cursor(self) -> FakeCursor:
+        return FakeCursor(self.queries)
 
     def commit(self) -> None: ...
     def rollback(self) -> None: ...
     def close(self) -> None: ...
 
 
-def test_sql_con_il_segnaposto_del_driver_e_nomi_tra_virgolette() -> None:
-    raw = RawFinta()
+def test_sql_with_the_driver_placeholder_and_quoted_names() -> None:
+    raw = FakeRaw()
     db = Connection(raw, placeholder="%s")
     assert db.insert('ta"b', {"a": 1, 'b"c': 2}) == 1
-    assert db.update("t", {"a": 1}, where={"b": 2, "c": None, "d": [3, 4]}) == 7  # il rowcount del driver
+    assert db.update("t", {"a": 1}, where={"b": 2, "c": None, "d": [3, 4]}) == 7  # the driver's rowcount
     assert db.delete("t", where={"a": (1,)}) == 7
-    assert raw.query == [
+    assert raw.queries == [
         ('INSERT INTO "ta""b" ("a", "b""c") VALUES (%s, %s)', [1, 2]),
         ('UPDATE "t" SET "a" = %s WHERE "b" = %s AND "c" IS NULL AND "d" IN (%s, %s)', [1, 2, 3, 4]),
         ('DELETE FROM "t" WHERE "a" IN (%s)', [1]),
     ]
 
 
-# -- SQLite: leggere e poi scrivere mentre un'altra connessione scrive (#46) ---------------------
+# -- SQLite: read and then write while another connection writes (#46) ---------------------------
 
 
-class ConnessioneContata(sqlite3.Connection):
-    """La connessione di sqlite3, che conta i rollback: per vedere se Remige ha riprovato."""
+class CountedConnection(sqlite3.Connection):
+    """sqlite3's connection, counting the rollbacks: to see whether Remige retried."""
 
-    rollback_fatti = 0
+    rollbacks = 0
 
     def rollback(self) -> None:
-        ConnessioneContata.rollback_fatti += 1
+        CountedConnection.rollbacks += 1
         super().rollback()
 
 
-def file_condiviso(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, attesa: float) -> Database:
-    """Un file SQLite con la tabella ``t``, da aprire con più connessioni, che aspettano il
-    lucchetto di scrittura al massimo ``attesa`` secondi."""
+def shared_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wait: float) -> Database:
+    """An SQLite file with the ``t`` table, to open with several connections, which wait for the
+    write lock at most ``wait`` seconds."""
     connect = sqlite3.connect
 
-    def con_attesa(*args: Any, **kwargs: Any) -> sqlite3.Connection:
-        connessione: sqlite3.Connection = connect(
-            *args, **{**kwargs, "timeout": attesa, "factory": ConnessioneContata}
+    def with_wait(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+        connection: sqlite3.Connection = connect(
+            *args, **{**kwargs, "timeout": wait, "factory": CountedConnection}
         )
-        return connessione
+        return connection
 
-    monkeypatch.setattr(sqlite3, "connect", con_attesa)
-    ConnessioneContata.rollback_fatti = 0
-    return con_la_tabella(Database(f"sqlite:///{tmp_path / 'app.sqlite3'}"))
-
-
-@pytest.fixture
-def stesso_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Database:
-    """L'attesa ridotta a 50 ms: un test che deve fallire non aspetta i 5 secondi predefiniti."""
-    return file_condiviso(tmp_path, monkeypatch, attesa=0.05)
+    monkeypatch.setattr(sqlite3, "connect", with_wait)
+    CountedConnection.rollbacks = 0
+    return with_the_table(Database(f"sqlite:///{tmp_path / 'app.sqlite3'}"))
 
 
 @pytest.fixture
-def stesso_file_paziente(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Database:
-    """L'attesa normale di SQLite, 5 secondi: per un test che deve riuscire. Con 50 ms, su una
-    macchina carica (la CI) il thread che lascia il lucchetto può arrivare dopo la fine
-    dell'attesa, e il test fallirebbe senza un difetto vero."""
-    return file_condiviso(tmp_path, monkeypatch, attesa=5.0)
+def same_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Database:
+    """The wait cut to 50 ms: a test that must fail doesn't wait the default 5 seconds."""
+    return shared_file(tmp_path, monkeypatch, wait=0.05)
 
 
-def con_la_tabella(database: Database) -> Database:
+@pytest.fixture
+def same_file_patient(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Database:
+    """SQLite's normal wait, 5 seconds: for a test that must succeed. With 50 ms, on a busy
+    machine (the CI) the thread that releases the lock may come after the end of the wait,
+    and the test would fail without a real defect."""
+    return shared_file(tmp_path, monkeypatch, wait=5.0)
+
+
+def with_the_table(database: Database) -> Database:
     db = database.connect()
     db.execute("CREATE TABLE t (x INTEGER)")
     db.commit()
@@ -231,31 +233,31 @@ def con_la_tabella(database: Database) -> Database:
     return database
 
 
-def test_leggere_e_poi_scrivere_dopo_il_commit_di_un_altra_connessione(stesso_file: Database) -> None:
-    a, b = stesso_file.connect(), stesso_file.connect()
-    letti = a.fetch_value("SELECT count(*) FROM t")  # la transazione di a resta aperta
+def test_read_then_write_after_another_connection_commits(same_file: Database) -> None:
+    a, b = same_file.connect(), same_file.connect()
+    read = a.fetch_value("SELECT count(*) FROM t")  # a's transaction stays open
     b.insert("t", {"x": 1})
     b.commit()
 
-    a.insert("t", {"x": 2})  # prima: "database is locked" (SQLITE_BUSY_SNAPSHOT)
+    a.insert("t", {"x": 2})  # before: "database is locked" (SQLITE_BUSY_SNAPSHOT)
     a.commit()
 
-    assert letti == 0  # letto prima del commit di b: come su PostgreSQL in READ COMMITTED
+    assert read == 0  # read before b's commit: as on PostgreSQL in READ COMMITTED
     assert a.fetch_value("SELECT count(*) FROM t") == 2
     a.close()
     b.close()
 
 
-def test_leggere_e_poi_scrivere_mentre_un_altra_connessione_scrive(stesso_file_paziente: Database) -> None:
-    a, b = stesso_file_paziente.connect(), stesso_file_paziente.connect()
+def test_read_then_write_while_another_connection_writes(same_file_patient: Database) -> None:
+    a, b = same_file_patient.connect(), same_file_patient.connect()
     timer = threading.Timer(0.02, b.commit)
     try:
         a.fetch_value("SELECT count(*) FROM t")
-        b.insert("t", {"x": 1})  # b tiene il lucchetto di scrittura, e lo lascia fra 20 ms
+        b.insert("t", {"x": 1})  # b holds the write lock, and releases it in 20 ms
         timer.start()
 
-        # senza il secondo tentativo: "database is locked" subito (SQLITE_BUSY), qualunque sia
-        # l'attesa, perché SQLite non fa aspettare una transazione che ha già letto
+        # without the retry: "database is locked" right away (SQLITE_BUSY), whatever the
+        # wait, because SQLite doesn't make a transaction that has already read wait
         a.insert("t", {"x": 2})
         a.commit()
 
@@ -263,16 +265,16 @@ def test_leggere_e_poi_scrivere_mentre_un_altra_connessione_scrive(stesso_file_p
         assert a.fetch_value("SELECT count(*) FROM t") == 2
     finally:
         timer.cancel()
-        if timer.ident is not None:  # avviato: aspetta che abbia finito prima di chiudere
+        if timer.ident is not None:  # started: wait for it to finish before closing
             timer.join()
         a.close()
         b.close()
 
 
-def test_se_l_altra_non_lascia_il_lucchetto_l_errore_arriva_dopo_l_attesa(stesso_file: Database) -> None:
-    a, b = stesso_file.connect(), stesso_file.connect()
+def test_if_the_other_keeps_the_lock_the_error_comes_after_the_wait(same_file: Database) -> None:
+    a, b = same_file.connect(), same_file.connect()
     a.fetch_value("SELECT count(*) FROM t")
-    b.insert("t", {"x": 1})  # b non lascia il lucchetto: anche il secondo tentativo aspetta invano
+    b.insert("t", {"x": 1})  # b keeps the lock: the retry waits in vain too
 
     with pytest.raises(sqlite3.OperationalError, match="database is locked"):
         a.insert("t", {"x": 2})
@@ -282,49 +284,49 @@ def test_se_l_altra_non_lascia_il_lucchetto_l_errore_arriva_dopo_l_attesa(stesso
     b.close()
 
 
-def test_senza_letture_aperte_l_attesa_finita_resta_un_errore(stesso_file: Database) -> None:
-    a, b = stesso_file.connect(), stesso_file.connect()
+def test_without_open_reads_the_finished_wait_stays_an_error(same_file: Database) -> None:
+    a, b = same_file.connect(), same_file.connect()
     a.fetch_value("SELECT count(*) FROM t")
-    a.commit()  # la lettura è chiusa: la prossima scrittura aspetta il suo turno
-    b.insert("t", {"x": 1})  # e b non lascia il lucchetto
-    rollback_prima = ConnessioneContata.rollback_fatti
+    a.commit()  # the read is closed: the next write waits its turn
+    b.insert("t", {"x": 1})  # and b keeps the lock
+    rollbacks_before = CountedConnection.rollbacks
 
     with pytest.raises(sqlite3.OperationalError, match="database is locked"):
         a.insert("t", {"x": 2})
 
-    assert ConnessioneContata.rollback_fatti == rollback_prima  # nessun secondo tentativo
+    assert CountedConnection.rollbacks == rollbacks_before  # no retry
     b.rollback()
     a.close()
     b.close()
 
 
-def test_tante_connessioni_che_leggono_e_scrivono_insieme(tmp_path: Path) -> None:
-    """Come API, worker e scheduler: ognuno controlla qualcosa e poi scrive. Con l'attesa
-    normale di SQLite: chi trova il lucchetto occupato fa la coda."""
-    stesso_file = con_la_tabella(Database(f"sqlite:///{tmp_path / 'app.sqlite3'}"))
-    insieme = threading.Barrier(8)
-    errori: list[Exception] = []
+def test_many_connections_reading_and_writing_together(tmp_path: Path) -> None:
+    """Like API, worker and scheduler: each one checks something and then writes. With SQLite's
+    normal wait: whoever finds the lock taken queues up."""
+    same_file = with_the_table(Database(f"sqlite:///{tmp_path / 'app.sqlite3'}"))
+    together = threading.Barrier(8)
+    errors: list[Exception] = []
 
-    def lavora() -> None:
-        db = stesso_file.connect()
-        insieme.wait()
+    def work() -> None:
+        db = same_file.connect()
+        together.wait()
         for i in range(25):
             try:
                 db.fetch_value("SELECT count(*) FROM t")
                 db.insert("t", {"x": i})
                 db.commit()
-            except Exception as errore:  # noqa: BLE001 - li conta il test
-                errori.append(errore)
+            except Exception as error:  # noqa: BLE001 - the test counts them
+                errors.append(error)
                 db.rollback()
         db.close()
 
-    threads = [threading.Thread(target=lavora) for _ in range(8)]
+    threads = [threading.Thread(target=work) for _ in range(8)]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join()
 
-    assert errori == []
-    db = stesso_file.connect()
+    assert errors == []
+    db = same_file.connect()
     assert db.fetch_value("SELECT count(*) FROM t") == 200
     db.close()

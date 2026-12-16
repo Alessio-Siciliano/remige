@@ -193,11 +193,9 @@ the other modules (mail, cache, queue...) is in
 
 ### 3. The table, with a migration
 
-Remige's CLI messages are in Italian ("Creata" means "Created", "Eseguita" means "Ran"):
-
 ```text
 $ remige make:migration create_products_table
-Creata: database/migrations/2026_12_11_090000_create_products_table.py
+Created: database/migrations/2026_12_11_090000_create_products_table.py
 ```
 
 The file is already set up to create the table: add the columns.
@@ -221,7 +219,7 @@ class CreateProductsTable(Migration):
 
 ```text
 $ remige migrate
-Eseguita: 2026_12_11_090000_create_products_table
+Migrated: 2026_12_11_090000_create_products_table
 ```
 
 Migrations are explained in [Migrations](../database/migrations.md), columns in

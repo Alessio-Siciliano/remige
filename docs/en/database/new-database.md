@@ -95,8 +95,7 @@ $ DATABASE_URL=mydb://app:secret@localhost/app remige migrate
 ```
 
 with migrations that use `db.execute(...)`, and seeders. `self.schema`, on the other hand,
-answers (Remige's messages are in Italian): *"Lo schema builder non ha un dialetto per il
-database 'mydb'"* ("the schema builder has no dialect for the database 'mydb'").
+answers: *"The schema builder has no dialect for the database 'mydb'"*.
 
 ## 4. Step 2: the dialect
 
@@ -377,7 +376,7 @@ The dialect implements three methods:
           (table,),
       )
       if not rows:
-          raise MigrationError(f"The table '{table}' does not exist.")
+          raise MigrationError(f"The table '{table}' doesn't exist.")
       info = TableInfo(table)
       for row in rows:
           info.columns.append(
@@ -491,7 +490,7 @@ As for the built-in dialects:
 - **integration tests**, in `tests/integration/`, against a real MyDB in Docker: migrations with
   the schema builder, `inspect` + `reflect` recreating the same tables, `db:export --dialect` to
   and from SQLite, `db.insert/update/delete` with the driver's placeholder. The model is
-  `tests/integration/test_postgres_dati.py`.
+  `tests/integration/test_postgres_data.py`.
 
 ## 8. The complete provider
 

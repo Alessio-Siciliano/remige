@@ -232,7 +232,7 @@ nella lista, oltre a `CacheProvider`: senza, `Application(...)` si ferma subito 
     Creato: database/migrations/2026_12_12_090000_create_cache_table.py
     Ora: remige migrate
     $ remige migrate
-    Eseguita: 2026_12_12_090000_create_cache_table
+    Migrated: 2026_12_12_090000_create_cache_table
     ```
 
 3. Pulisci le chiavi scadute ogni ora, con lo [scheduler](scheduling.md):

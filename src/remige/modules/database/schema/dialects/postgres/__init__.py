@@ -1,4 +1,4 @@
-"""PostgreSQL (17 o successivo): il dialetto (:class:`PostgresDialect`) e ``schema:dump``."""
+"""PostgreSQL (17 or later): the dialect (:class:`PostgresDialect`) and ``schema:dump``."""
 
 from .dialect import PostgresDialect
 

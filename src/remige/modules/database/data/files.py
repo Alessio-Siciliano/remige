@@ -1,20 +1,20 @@
-"""Le cartelle dei file SQL: una per quelli da importare, una per quelli esportati.
+"""The folders of the SQL files: one for those to import, one for those exported.
 
-- ``database/imports`` (impostazione ``IMPORTS_PATH``): i file da caricare. Da qui
-  leggono ``remige db:import``, ``schema:import --file`` e ``Seeder.run_sql_file``.
-- ``database/exports`` (impostazione ``EXPORTS_PATH``): i file generati. Qui scrivono
-  ``remige db:export`` e ``migrate --pretend --output``.
+- ``database/imports`` (setting ``IMPORTS_PATH``): the files to load. ``remige db:import``,
+  ``schema:import --file`` and ``Seeder.run_sql_file`` read from here.
+- ``database/exports`` (setting ``EXPORTS_PATH``): the generated files. ``remige db:export``
+  and ``migrate --pretend --output`` write here.
 
-Un percorso relativo vale dentro la cartella; uno che inizia con ``./`` o ``../``, o
-assoluto, vale così com'è.
+A relative path is taken inside the folder; one that starts with ``./`` or ``../``, or
+an absolute one, is taken as it is.
 
 .. code-block:: python
 
     files = SqlFiles(config)
-    files.import_path_of("clienti.sql")    # database/imports/clienti.sql
-    files.import_path_of("catalogo")       # database/imports/catalogo (una cartella)
+    files.import_path_of("customers.sql")  # database/imports/customers.sql
+    files.import_path_of("catalog")        # database/imports/catalog (a folder)
     files.export_path_of("backup.sql")     # database/exports/backup.sql
-    files.export_path_of("./backup.sql")   # backup.sql, nella cartella corrente
+    files.export_path_of("./backup.sql")   # backup.sql, in the current folder
     files.export_file()                    # database/exports/export_2026_12_11_153000.sql
     files.export_file(folder=True)         # database/exports/export_2026_12_11_153000/
 """
@@ -29,33 +29,33 @@ from pathlib import Path
 from ....config import Config
 from ....exceptions import DataTransferError
 
-#: un percorso che inizia così parte dalla cartella corrente, non da quella dei file SQL.
+#: a path that starts like this begins at the current folder, not at the one of the SQL files.
 _HERE = ("./", "../", ".\\", "..\\")
 
 
 class SqlFiles:
-    """Trova, legge e scrive i file SQL nelle cartelle di import e di export."""
+    """Finds, reads and writes the SQL files in the import and export folders."""
 
     def __init__(self, config: Config) -> None:
         self.import_path = config.get_path("IMPORTS_PATH", "database/imports")
         self.export_path = config.get_path("EXPORTS_PATH", "database/exports")
 
     def import_path_of(self, name: str | Path) -> Path:
-        """``name`` dentro la cartella degli import (se non è assoluto e non inizia con ``./``)."""
+        """``name`` inside the imports folder (unless it is absolute or starts with ``./``)."""
         return _resolve(name, self.import_path)
 
     def export_path_of(self, name: str | Path) -> Path:
-        """``name`` dentro la cartella degli export (se non è assoluto e non inizia con ``./``)."""
+        """``name`` inside the exports folder (unless it is absolute or starts with ``./``)."""
         return _resolve(name, self.export_path)
 
     def export_file(self, now: datetime | None = None, folder: bool = False) -> Path:
-        """Il file (o con ``folder`` la cartella) di un export senza nome: ``export_<data>_<ora>``."""
+        """The file (or with ``folder`` the folder) of an export without a name: ``export_<date>_<time>``."""
         now = now or datetime.now()
         name = f"export_{now:%Y_%m_%d_%H%M%S}"
         return self.export_path / (name if folder else f"{name}.sql")
 
     def write(self, file: Path, lines: Iterable[str]) -> None:
-        """Scrive le righe in ``file`` passando da un ``.tmp``: se qualcosa fallisce, nessun file a metà."""
+        """Writes the lines to ``file`` through a ``.tmp``: if something fails, no half-written file."""
         file.parent.mkdir(parents=True, exist_ok=True)
         temporary = file.with_name(file.name + ".tmp")
         try:
@@ -68,15 +68,15 @@ class SqlFiles:
         temporary.replace(file)
 
     def write_folder(self, folder: Path, files: Iterable[tuple[str, Iterable[str]]]) -> list[Path]:
-        """Scrive più file in una cartella nuova; se qualcosa fallisce, la cartella non c'è.
+        """Writes several files to a new folder; if something fails, the folder isn't there.
 
         Raises:
-            DataTransferError: se la cartella esiste già (un export non ne sovrascrive un altro).
+            DataTransferError: if the folder already exists (an export doesn't overwrite another one).
         """
         if folder.exists():
-            raise DataTransferError(f"La cartella '{folder}' esiste già: scegli un altro nome.")
+            raise DataTransferError(f"The folder '{folder}' already exists: choose another name.")
         temporary = folder.with_name(folder.name + ".tmp")
-        shutil.rmtree(temporary, ignore_errors=True)  # i resti di un export interrotto
+        shutil.rmtree(temporary, ignore_errors=True)  # what is left of an interrupted export
         temporary.mkdir(parents=True)
         written: list[str] = []
         try:
@@ -93,30 +93,30 @@ class SqlFiles:
 
     @staticmethod
     def sql_files(folder: Path) -> list[Path]:
-        """I file ``.sql`` di una cartella (non delle sottocartelle), in ordine di nome."""
+        """The ``.sql`` files of a folder (not of its subfolders), in name order."""
         return sorted(file for file in folder.iterdir() if file.suffix == ".sql" and file.is_file())
 
     def to_import(self, name: str | Path | None) -> list[Path]:
-        """I file che ``remige db:import [name]`` esegue, in ordine.
+        """The files that ``remige db:import [name]`` runs, in order.
 
-        - nessun nome: i ``.sql`` della cartella degli import;
-        - una cartella: i suoi ``.sql``, in ordine di nome;
-        - un file: deve finire in ``.sql``.
+        - no name: the ``.sql`` files of the imports folder;
+        - a folder: its ``.sql`` files, in name order;
+        - a file: it must end in ``.sql``.
 
         Raises:
-            DataTransferError: se non c'è nulla da importare, o il file non è un ``.sql``.
+            DataTransferError: if there is nothing to import, or the file isn't a ``.sql`` file.
         """
         path = self.import_path if name is None else self.import_path_of(name)
         if path.is_dir():
             files = self.sql_files(path)
             if not files:
-                raise DataTransferError(f"Nessun file .sql nella cartella '{path}'.")
+                raise DataTransferError(f"No .sql files in the folder '{path}'.")
             return files
         if not path.is_file():
-            what = "La cartella" if name is None else "Il file"
-            raise DataTransferError(f"{what} '{path}' non esiste.")
+            what = "folder" if name is None else "file"
+            raise DataTransferError(f"The {what} '{path}' doesn't exist.")
         if path.suffix != ".sql":
-            raise DataTransferError(f"'{path}' non è un file .sql.")
+            raise DataTransferError(f"'{path}' isn't a .sql file.")
         return [path]
 
 

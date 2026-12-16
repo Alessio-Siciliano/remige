@@ -1,4 +1,4 @@
-"""``reflect``: da una tabella letta dal database alla :class:`Table` che la crea."""
+"""``reflect``: from a table read from the database to the :class:`Table` that creates it."""
 
 from __future__ import annotations
 
@@ -30,249 +30,247 @@ from remige.modules.database.schema.reflect import (
     read_tables,
 )
 
-from .conftest import FintoPostgres, Registro, definizione
+from .conftest import FakePostgres, Recorder, definition
 
 
 @pytest.fixture
-def altro() -> Iterator[Schema]:
-    """Un secondo SQLite in memoria, dove ricreare le tabelle lette dal primo."""
-    connessione = Connection(sqlite3.connect(":memory:", autocommit=False))
-    yield Schema(connessione, "sqlite")
-    connessione.raw.close()
+def other() -> Iterator[Schema]:
+    """A second in-memory SQLite, where the tables read from the first one are created again."""
+    connection = Connection(sqlite3.connect(":memory:", autocommit=False))
+    yield Schema(connection, "sqlite")
+    connection.raw.close()
 
 
 @pytest.fixture
-def articoli(schema: Schema) -> Schema:
+def posts(schema: Schema) -> Schema:
     with schema.create("teams") as table:
         table.id()
-        table.string("nome", 80).collation("NOCASE").unique()
-    with schema.create("articoli") as table:
+        table.string("name", 80).collation("NOCASE").unique()
+    with schema.create("posts") as table:
         table.id()
-        table.string("titolo", 120)
-        table.enum("stato", ["bozza", "pubblicato"]).default("bozza")
-        table.decimal("prezzo", 10, 2).default(Decimal("1.5"))
-        table.boolean("attivo").default(True)
-        table.text("nota").nullable()
-        table.datetime("creato").use_current()
-        table.integer("doppio").stored_as("length(titolo) * 2")
-        table.integer("triplo").virtual_as("length(titolo) * 3")
+        table.string("title", 120)
+        table.enum("status", ["draft", "published"]).default("draft")
+        table.decimal("price", 10, 2).default(Decimal("1.5"))
+        table.boolean("active").default(True)
+        table.text("note").nullable()
+        table.datetime("created").use_current()
+        table.integer("double").stored_as("length(title) * 2")
+        table.integer("triple").virtual_as("length(title) * 3")
         table.foreign_id("team_id").references("teams").cascade_on_delete()
-        table.index(["titolo", "stato"])
-        table.index("nota", "articoli_nota_piena", where="nota IS NOT NULL")
-        table.index(Expression("lower(titolo)"), "articoli_titolo_lower")
-        table.check("prezzo >= 0", "prezzo_positivo")
-    with schema.create("righe") as table:
-        table.integer("ordine_id")
-        table.integer("riga")
-        table.primary(["ordine_id", "riga"])
+        table.index(["title", "status"])
+        table.index("note", "posts_note_filled", where="note IS NOT NULL")
+        table.index(Expression("lower(title)"), "posts_title_lower")
+        table.check("price >= 0", "price_positive")
+    with schema.create("lines") as table:
+        table.integer("order_id")
+        table.integer("line")
+        table.primary(["order_id", "line"])
     return schema
 
 
-def colonne(table: Table) -> dict[str, Column]:
+def columns(table: Table) -> dict[str, Column]:
     return {column.name: column for column in table.columns}
 
 
-def operazioni(table: Table, kind: str) -> list[Any]:
+def operations(table: Table, kind: str) -> list[Any]:
     return [operation for operation in table.operations if operation.kind == kind]
 
 
-class Ignorante(PostgresDialect):
-    """Un dialetto che non riconosce nessun tipo dalle colonne: tutto ``custom``."""
+class Unaware(PostgresDialect):
+    """A dialect that recognizes no column type: everything is ``custom``."""
 
     def abstract_type(self, column: ColumnInfo) -> tuple[str, dict[str, Any]]:
         return "custom", {"sql_type": column.sql_type}
 
 
-def ignorante() -> Ignorante:
-    return Ignorante(FintoPostgres(), FintoPostgres())
+def unaware() -> Unaware:
+    return Unaware(FakePostgres(), FakePostgres())
 
 
-def test_una_tabella_letta_e_ricreata_altrove_e_identica(articoli: Schema, altro: Schema) -> None:
-    for nome in ("teams", "articoli", "righe"):
-        originale = articoli.inspect(nome)
-        altro.dialect.create(reflect(originale, articoli.dialect))
-        assert altro.inspect(nome) == originale
-        assert definizione(altro.db, nome) == definizione(articoli.db, nome)
+def test_a_table_read_and_created_elsewhere_is_identical(posts: Schema, other: Schema) -> None:
+    for name in ("teams", "posts", "lines"):
+        original = posts.inspect(name)
+        other.dialect.create(reflect(original, posts.dialect))
+        assert other.inspect(name) == original
+        assert definition(other.db, name) == definition(posts.db, name)
 
 
-def test_reflect_riconosce_tipi_default_e_vincoli(articoli: Schema) -> None:
-    table = reflect(articoli.inspect("articoli"), articoli.dialect)
-    assert table.name == "articoli" and table.creating
-    c = colonne(table)
+def test_reflect_recognizes_types_defaults_and_constraints(posts: Schema) -> None:
+    table = reflect(posts.inspect("posts"), posts.dialect)
+    assert table.name == "posts" and table.creating
+    c = columns(table)
     assert c["id"].type == "big_increments" and c["id"].auto_increment
-    assert (c["titolo"].type, c["titolo"].params) == ("string", {"length": 120})
-    assert (c["stato"].type, c["stato"].params) == ("enum", {"values": ["bozza", "pubblicato"]})
-    assert c["stato"].default_value == "bozza"
-    assert c["prezzo"].default_value == Decimal("1.5") and isinstance(c["prezzo"].default_value, Decimal)
-    assert c["attivo"].default_value is True
-    assert c["nota"].is_nullable and not c["nota"].has_default
-    assert c["creato"].default_value == Expression("CURRENT_TIMESTAMP")
-    assert c["doppio"].generated == ("length(titolo) * 2", True)
-    assert c["triplo"].generated == ("length(titolo) * 3", False)
-    # il vincolo dell'enum lo riscrive enum(): non diventa un check
-    assert [(o.name, o.expression) for o in operazioni(table, "check")] == [
-        ("prezzo_positivo", "prezzo >= 0")
+    assert (c["title"].type, c["title"].params) == ("string", {"length": 120})
+    assert (c["status"].type, c["status"].params) == ("enum", {"values": ["draft", "published"]})
+    assert c["status"].default_value == "draft"
+    assert c["price"].default_value == Decimal("1.5") and isinstance(c["price"].default_value, Decimal)
+    assert c["active"].default_value is True
+    assert c["note"].is_nullable and not c["note"].has_default
+    assert c["created"].default_value == Expression("CURRENT_TIMESTAMP")
+    assert c["double"].generated == ("length(title) * 2", True)
+    assert c["triple"].generated == ("length(title) * 3", False)
+    # enum() writes the enum's constraint again: it doesn't become a check
+    assert [(o.name, o.expression) for o in operations(table, "check")] == [("price_positive", "price >= 0")]
+    # automatic names aren't repeated: the schema builder generates them again
+    indexes = operations(table, "index")
+    assert [(o.name, o.columns, o.where) for o in indexes] == [
+        ("posts_title_status_index", ["title", "status"], None),
+        ("posts_note_filled", ["note"], "note IS NOT NULL"),
+        ("posts_title_lower", [Expression("lower(title)")], None),
     ]
-    # i nomi automatici non si ripetono: li rigenera lo schema builder
-    indici = operazioni(table, "index")
-    assert [(o.name, o.columns, o.where) for o in indici] == [
-        ("articoli_titolo_stato_index", ["titolo", "stato"], None),
-        ("articoli_nota_piena", ["nota"], "nota IS NOT NULL"),
-        ("articoli_titolo_lower", [Expression("lower(titolo)")], None),
-    ]
-    (chiave,) = operazioni(table, "foreign")
-    assert chiave.name is None and chiave.foreign.name is None
-    assert (chiave.foreign.on_table, chiave.foreign.on_columns) == ("teams", ["id"])
-    assert (chiave.foreign.delete_action, chiave.foreign.update_action) == ("cascade", None)
-    assert operazioni(table, "primary") == []
+    (key,) = operations(table, "foreign")
+    assert key.name is None and key.foreign.name is None
+    assert (key.foreign.on_table, key.foreign.on_columns) == ("teams", ["id"])
+    assert (key.foreign.delete_action, key.foreign.update_action) == ("cascade", None)
+    assert operations(table, "primary") == []
 
 
-def test_reflect_con_la_collation_sullo_stesso_database(articoli: Schema) -> None:
-    nome = colonne(reflect(articoli.inspect("teams"), articoli.dialect))["nome"]
-    assert nome.collation_name == "NOCASE"
+def test_reflect_with_the_collation_on_the_same_database(posts: Schema) -> None:
+    name = columns(reflect(posts.inspect("teams"), posts.dialect))["name"]
+    assert name.collation_name == "NOCASE"
 
 
-def test_reflect_per_un_altro_database_perde_la_collation(articoli: Schema) -> None:
-    info = articoli.inspect("articoli")
-    table = reflect(articoli.inspect("teams"), articoli.dialect, same_database=False)
-    assert colonne(table)["nome"].collation_name is None
-    # su SQLite portable_expression non toglie nulla
-    copia = reflect(info, articoli.dialect, same_database=False)
-    assert colonne(copia)["doppio"].generated == ("length(titolo) * 2", True)
-    assert [o.expression for o in operazioni(copia, "check")] == ["prezzo >= 0"]
-    assert operazioni(copia, "index")[2].columns == [Expression("lower(titolo)")]
+def test_reflect_for_another_database_drops_the_collation(posts: Schema) -> None:
+    info = posts.inspect("posts")
+    table = reflect(posts.inspect("teams"), posts.dialect, same_database=False)
+    assert columns(table)["name"].collation_name is None
+    # on SQLite portable_expression removes nothing
+    copy = reflect(info, posts.dialect, same_database=False)
+    assert columns(copy)["double"].generated == ("length(title) * 2", True)
+    assert [o.expression for o in operations(copy, "check")] == ["price >= 0"]
+    assert operations(copy, "index")[2].columns == [Expression("lower(title)")]
 
 
-def test_reflect_chiave_primaria_composta_e_nominata() -> None:
+def test_reflect_composite_and_named_primary_key() -> None:
     info = TableInfo(
-        "righe",
+        "lines",
         [ColumnInfo("a", "INTEGER", nullable=False), ColumnInfo("b", "INTEGER", nullable=False)],
         primary=["a", "b"],
-        primary_name="righe_chiave",
+        primary_name="lines_key",
     )
-    (primaria,) = operazioni(reflect(info, ignorante()), "primary")
-    assert (primaria.columns, primaria.name) == (["a", "b"], "righe_chiave")
-    info.primary_name = "righe_pkey"  # il nome di default non si ripete
-    (primaria,) = operazioni(reflect(info, ignorante()), "primary")
-    assert primaria.name is None
+    (primary,) = operations(reflect(info, unaware()), "primary")
+    assert (primary.columns, primary.name) == (["a", "b"], "lines_key")
+    info.primary_name = "lines_pkey"  # the default name isn't repeated
+    (primary,) = operations(reflect(info, unaware()), "primary")
+    assert primary.name is None
 
 
-def test_reflect_chiave_primaria_su_una_colonna_non_incrementale() -> None:
-    info = TableInfo("zii", [ColumnInfo("codice", "TEXT", nullable=False)], primary=["codice"])
-    table = reflect(info, ignorante())
-    (primaria,) = operazioni(table, "primary")
-    assert primaria.columns == ["codice"] and primaria.name is None
-    assert not colonne(table)["codice"].is_nullable
+def test_reflect_primary_key_on_a_non_incrementing_column() -> None:
+    info = TableInfo("uncles", [ColumnInfo("code", "TEXT", nullable=False)], primary=["code"])
+    table = reflect(info, unaware())
+    (primary,) = operations(table, "primary")
+    assert primary.columns == ["code"] and primary.name is None
+    assert not columns(table)["code"].is_nullable
 
 
-def test_reflect_indici_unici_chiavi_nominate_e_commenti() -> None:
+def test_reflect_unique_indexes_named_keys_and_comments() -> None:
     info = TableInfo(
-        "figli",
+        "children",
         [
             ColumnInfo("x", "TEXT"),
-            ColumnInfo("y", "TEXT", comment="la y"),
-            ColumnInfo("padre", "INTEGER"),
+            ColumnInfo("y", "TEXT", comment="the y"),
+            ColumnInfo("parent", "INTEGER"),
         ],
         indexes=[
             IndexInfo("", ["x", "y"], unique=True),
-            IndexInfo("figli_x_unique", ["x"], unique=True),
-            IndexInfo("figli_y_cercata", ["y"], algorithm="hash"),
+            IndexInfo("children_x_unique", ["x"], unique=True),
+            IndexInfo("children_y_searched", ["y"], algorithm="hash"),
         ],
         foreign_keys=[
-            ForeignKeyInfo("figli_al_padre", ["padre"], "padri", ["id"], on_update="cascade"),
+            ForeignKeyInfo("children_to_parent", ["parent"], "parents", ["id"], on_update="cascade"),
         ],
         checks=[
             CheckInfo(None, "x <> y"),
-            CheckInfo("figli_x_check", "x IN (1, 2)"),  # sembra un enum, ma non è di stringhe
+            CheckInfo("children_x_check", "x IN (1, 2)"),  # looks like an enum, but not of strings
         ],
-        comment="i figli",
+        comment="the children",
     )
-    table = reflect(info, ignorante())
-    assert table.table_comment == "i figli"
-    c = colonne(table)
-    assert c["y"].comment_text == "la y" and c["x"].comment_text is None
+    table = reflect(info, unaware())
+    assert table.table_comment == "the children"
+    c = columns(table)
+    assert c["y"].comment_text == "the y" and c["x"].comment_text is None
     assert c["x"].type == "custom" and c["x"].params == {"sql_type": "TEXT"}
-    assert [(o.name, o.columns) for o in operazioni(table, "unique")] == [
-        ("figli_x_y_unique", ["x", "y"]),
-        ("figli_x_unique", ["x"]),
+    assert [(o.name, o.columns) for o in operations(table, "unique")] == [
+        ("children_x_y_unique", ["x", "y"]),
+        ("children_x_unique", ["x"]),
     ]
-    (indice,) = operazioni(table, "index")
-    assert (indice.name, indice.algorithm) == ("figli_y_cercata", "hash")
-    (chiave,) = operazioni(table, "foreign")
-    assert chiave.foreign.name == "figli_al_padre" and chiave.foreign.update_action == "cascade"
-    assert chiave.foreign.delete_action is None
-    assert [(o.name, o.expression) for o in operazioni(table, "check")] == [
-        ("figli_check_1", "x <> y"),
-        ("figli_x_check", "x IN (1, 2)"),
+    (index,) = operations(table, "index")
+    assert (index.name, index.algorithm) == ("children_y_searched", "hash")
+    (key,) = operations(table, "foreign")
+    assert key.foreign.name == "children_to_parent" and key.foreign.update_action == "cascade"
+    assert key.foreign.delete_action is None
+    assert [(o.name, o.expression) for o in operations(table, "check")] == [
+        ("children_check_1", "x <> y"),
+        ("children_x_check", "x IN (1, 2)"),
     ]
 
 
-def test_reflect_increments_su_postgres_non_ha_default_ne_nullable(pg: FintoPostgres) -> None:
+def test_reflect_increments_on_postgres_has_no_default_or_nullable(pg: FakePostgres) -> None:
     info = TableInfo(
-        "stati",
+        "statuses",
         [ColumnInfo("id", "integer", nullable=False, default="nextval('x')", auto_increment=True)],
         primary=["id"],
     )
     table = reflect(info, PostgresDialect(pg, pg))
-    colonna = colonne(table)["id"]
-    assert colonna.type == "increments" and colonna.auto_increment and not colonna.has_default
-    assert operazioni(table, "primary") == []
+    column = columns(table)["id"]
+    assert column.type == "increments" and column.auto_increment and not column.has_default
+    assert operations(table, "primary") == []
 
 
-def test_read_tables(articoli: Schema) -> None:
-    dialetto = articoli.dialect
-    assert list(read_tables(dialetto)) == ["articoli", "righe", "teams"]
-    assert list(read_tables(dialetto, skip="righe")) == ["articoli", "teams"]
-    lette = read_tables(dialetto, ["TEAMS", "righe"])
-    assert list(lette) == ["teams", "righe"]
-    assert lette["teams"] == articoli.inspect("teams")
+def test_read_tables(posts: Schema) -> None:
+    dialect = posts.dialect
+    assert list(read_tables(dialect)) == ["lines", "posts", "teams"]
+    assert list(read_tables(dialect, skip="lines")) == ["posts", "teams"]
+    read = read_tables(dialect, ["TEAMS", "lines"])
+    assert list(read) == ["teams", "lines"]
+    assert read["teams"] == posts.inspect("teams")
 
 
-def test_read_tables_tabella_mancante(articoli: Schema) -> None:
-    with pytest.raises(MigrationError, match="La tabella 'clienti' non esiste."):
-        read_tables(articoli.dialect, ["teams", "clienti"])
+def test_read_tables_missing_table(posts: Schema) -> None:
+    with pytest.raises(MigrationError, match="The table 'customers' doesn't exist."):
+        read_tables(posts.dialect, ["teams", "customers"])
 
 
-def test_read_tables_senza_tabelle(schema: Schema, db: Registro) -> None:
-    with pytest.raises(MigrationError, match="Nessuna tabella nel database."):
+def test_read_tables_without_tables(schema: Schema, db: Recorder) -> None:
+    with pytest.raises(MigrationError, match="There are no tables in the database."):
         read_tables(schema.dialect)
     with schema.create("migrations") as table:
         table.id()
-    with pytest.raises(MigrationError, match="Nessuna tabella"):
+    with pytest.raises(MigrationError, match="There are no tables"):
         read_tables(schema.dialect, skip="migrations")
 
 
-def test_portable_toglie_i_cast_di_postgres(pg: FintoPostgres) -> None:
+def test_portable_removes_postgres_casts(pg: FakePostgres) -> None:
     info = TableInfo(
-        "articoli",
+        "posts",
         [
-            ColumnInfo("titolo", "text", default="'bozza'::character varying"),
-            ColumnInfo("lungo", "integer", generated=("length((titolo)::text)", True)),
-            ColumnInfo("chiave", "text", default="lower(('A'::character varying)::text)"),
-            ColumnInfo("nota", "text"),
+            ColumnInfo("title", "text", default="'draft'::character varying"),
+            ColumnInfo("size", "integer", generated=("length((title)::text)", True)),
+            ColumnInfo("key", "text", default="lower(('A'::character varying)::text)"),
+            ColumnInfo("note", "text"),
         ],
         indexes=[
-            IndexInfo("i1", [Expression("lower((titolo)::text)"), "nota"], where="(nota)::text <> ''::text"),
-            IndexInfo("i2", ["nota"]),
+            IndexInfo("i1", [Expression("lower((title)::text)"), "note"], where="(note)::text <> ''::text"),
+            IndexInfo("i2", ["note"]),
         ],
-        checks=[CheckInfo("c", "(titolo)::text <> 'x::text'::text")],
+        checks=[CheckInfo("c", "(title)::text <> 'x::text'::text")],
     )
-    copia = portable(info, PostgresDialect(pg, pg))
-    assert copia.column("titolo").default == "'bozza'::character varying"  # un letterale: resta
-    assert copia.column("lungo").generated == ("length((titolo))", True)
-    assert copia.column("chiave").default == "lower(('A'))"
-    assert copia.column("nota").default is None
-    assert copia.indexes[0].columns == [Expression("lower((titolo))"), "nota"]
-    assert copia.indexes[0].where == "(nota) <> ''"
-    assert copia.indexes[1].where is None
-    assert copia.checks[0].expression == "(titolo) <> 'x::text'"
-    # l'originale non cambia
-    assert info.column("lungo").generated == ("length((titolo)::text)", True)
-    assert info.checks[0].expression == "(titolo)::text <> 'x::text'::text"
+    copy = portable(info, PostgresDialect(pg, pg))
+    assert copy.column("title").default == "'draft'::character varying"  # a literal: it stays
+    assert copy.column("size").generated == ("length((title))", True)
+    assert copy.column("key").default == "lower(('A'))"
+    assert copy.column("note").default is None
+    assert copy.indexes[0].columns == [Expression("lower((title))"), "note"]
+    assert copy.indexes[0].where == "(note) <> ''"
+    assert copy.indexes[1].where is None
+    assert copy.checks[0].expression == "(title) <> 'x::text'"
+    # the original doesn't change
+    assert info.column("size").generated == ("length((title)::text)", True)
+    assert info.checks[0].expression == "(title)::text <> 'x::text'::text"
 
 
 @pytest.mark.parametrize(
-    ("default", "kind", "atteso"),
+    ("default", "kind", "expected"),
     [
         ("CURRENT_TIMESTAMP", "datetime", Expression("CURRENT_TIMESTAMP")),
         ("current_timestamp(3)", "datetime", Expression("CURRENT_TIMESTAMP")),
@@ -289,56 +287,56 @@ def test_portable_toglie_i_cast_di_postgres(pg: FintoPostgres) -> None:
         ("'f'", "boolean", False),
         ("true", "boolean", True),
         ("false", "boolean", False),
-        ("'si'", "boolean", "si"),
+        ("'yes'", "boolean", "yes"),
         ("2", "decimal", Decimal("2")),
         ("1.5", "decimal", Decimal("1.5")),
         ("'x'", "decimal", "x"),
         ("1", "integer", 1),
-        ("'bozza'::character varying", "string", "bozza"),
+        ("'draft'::character varying", "string", "draft"),
         ("NULL", "string", None),
     ],
 )
-def test_default_value(default: str, kind: str, atteso: Any) -> None:
-    valore = default_value(ColumnInfo("c", "?", default=default), kind)
-    assert valore == atteso
-    assert type(valore) is type(atteso)
+def test_default_value(default: str, kind: str, expected: Any) -> None:
+    value = default_value(ColumnInfo("c", "?", default=default), kind)
+    assert value == expected
+    assert type(value) is type(expected)
 
 
-def test_enum_columns_solo_con_il_vincolo_dello_schema_builder() -> None:
+def test_enum_columns_only_with_the_schema_builder_constraint() -> None:
     info = TableInfo(
-        "articoli",
-        [ColumnInfo("stato", "text"), ColumnInfo("tipo", "text"), ColumnInfo("voto", "integer")],
+        "posts",
+        [ColumnInfo("status", "text"), ColumnInfo("kind", "text"), ColumnInfo("score", "integer")],
         checks=[
-            CheckInfo("articoli_stato_check", "\"stato\" IN ('bozza', 'pubblicato')"),
-            CheckInfo("altro_nome", "tipo IN ('a', 'b')"),
-            CheckInfo("articoli_voto_check", "voto >= 0"),
+            CheckInfo("posts_status_check", "\"status\" IN ('draft', 'published')"),
+            CheckInfo("other_name", "kind IN ('a', 'b')"),
+            CheckInfo("posts_score_check", "score >= 0"),
         ],
     )
-    assert enum_columns(info) == {"stato": ["bozza", "pubblicato"]}
+    assert enum_columns(info) == {"status": ["draft", "published"]}
 
 
 @pytest.mark.parametrize(
-    ("espressione", "atteso"),
+    ("expression", "expected"),
     [
-        ("\"stato\" IN ('bozza', 'pubblicato')", ["bozza", "pubblicato"]),
-        ("stato IN ('a')", ["a"]),
-        ("\"stato\" in ('l''altro', 'b')", ["l'altro", "b"]),
+        ("\"status\" IN ('draft', 'published')", ["draft", "published"]),
+        ("status IN ('a')", ["a"]),
+        ("\"status\" in ('it''s', 'b')", ["it's", "b"]),
         (
-            "((stato)::text = ANY ((ARRAY['a'::character varying, 'b'::character varying])::text[]))",
+            "((status)::text = ANY ((ARRAY['a'::character varying, 'b'::character varying])::text[]))",
             ["a", "b"],
         ),
-        ("(stato = ANY (ARRAY['x'::text, 'y'::text]))", ["x", "y"]),
-        ('"stato" IN (1, 2)', None),
-        ("stato >= 'a'", None),
-        ("altra IN ('a', 'b')", None),
+        ("(status = ANY (ARRAY['x'::text, 'y'::text]))", ["x", "y"]),
+        ('"status" IN (1, 2)', None),
+        ("status >= 'a'", None),
+        ("another IN ('a', 'b')", None),
     ],
 )
-def test_enum_values(espressione: str, atteso: list[str] | None) -> None:
-    assert enum_values(espressione, "stato") == atteso
+def test_enum_values(expression: str, expected: list[str] | None) -> None:
+    assert enum_values(expression, "status") == expected
 
 
 @pytest.mark.parametrize(
-    ("default", "atteso"),
+    ("default", "expected"),
     [
         ("12345678901234567.89", Decimal("12345678901234567.89")),
         ("1.50", Decimal("1.50")),
@@ -347,5 +345,5 @@ def test_enum_values(espressione: str, atteso: list[str] | None) -> None:
         ("'abc'", "abc"),
     ],
 )
-def test_il_default_di_un_decimal_non_perde_cifre(default: str, atteso: object) -> None:
-    assert default_value(ColumnInfo("p", "NUMERIC(20, 2)", default=default), "decimal") == atteso
+def test_a_decimal_default_does_not_lose_digits(default: str, expected: object) -> None:
+    assert default_value(ColumnInfo("p", "NUMERIC(20, 2)", default=default), "decimal") == expected

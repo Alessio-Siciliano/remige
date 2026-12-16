@@ -74,8 +74,8 @@ The provider of each enabled module creates its service when the application sta
 first request:
 
 ```text
-ConfigError: DATABASE_URL=postgresql://user@localhost/db richiede il pacchetto 'psycopg':
-installalo con `pip install "remige[postgres]"`.
+ConfigError: DATABASE_URL=postgresql://user@localhost/db needs the 'psycopg' package:
+install it with `pip install "remige[postgres]"`.
 ```
 
 Database connections, on the other hand, are only opened when needed.

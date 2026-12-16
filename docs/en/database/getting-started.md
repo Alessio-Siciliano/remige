@@ -227,7 +227,7 @@ except UniqueViolation as error:
 
 ```text
 subscribers ('email',)
-Valore già presente in subscribers.email.
+Duplicate value in subscribers.email.
 ```
 
 The error says **where**, as far as the database tells:

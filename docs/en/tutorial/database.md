@@ -20,11 +20,11 @@ on your computer, in the tests and in production. Create it with:
 
 ```text
 $ remige make:migration create_subscribers_table
-Creata: database/migrations/2026_12_14_090000_create_subscribers_table.py
+Created: database/migrations/2026_12_14_090000_create_subscribers_table.py
 ```
 
-("Creata" means "Created": Remige's messages are in Italian.) The name of your file starts with
-the date and time you run the command: it keeps the migrations in order.
+The name of your file starts with the date and time you run the command: it keeps the migrations
+in order.
 
 The file is already set up to create the `subscribers` table. Add the three highlighted
 columns:
@@ -62,12 +62,12 @@ class CreateSubscribersTable(Migration):
 
 ```text
 $ remige migrate
-Eseguita: 2026_12_14_090000_create_subscribers_table
+Migrated: 2026_12_14_090000_create_subscribers_table
 ```
 
-("Eseguita" means "Ran".) The table is now in `database.sqlite3`. To see it with your own eyes
-you can use any SQLite viewer, such as [DB Browser for SQLite](https://sqlitebrowser.org/), or
-the `sqlite3` command if you have it:
+The table is now in `database.sqlite3`. To see it with your own eyes you can use any SQLite
+viewer, such as [DB Browser for SQLite](https://sqlitebrowser.org/), or the `sqlite3` command if
+you have it:
 
 ```bash
 sqlite3 database.sqlite3 ".schema subscribers"

@@ -1,22 +1,22 @@
-"""I comandi ``db:export`` e ``db:import``: schema e dati in SQL (un file o uno per tabella), e ritorno.
+"""The ``db:export`` and ``db:import`` commands: schema and data as SQL (one file or one per table), and back.
 
-Due cartelle, per non mischiare i file: ``db:export`` scrive in ``database/exports``
-(``EXPORTS_PATH``), ``db:import`` legge da ``database/imports`` (``IMPORTS_PATH``).
+Two folders, so the files don't get mixed up: ``db:export`` writes to ``database/exports``
+(``EXPORTS_PATH``), ``db:import`` reads from ``database/imports`` (``IMPORTS_PATH``).
 
 .. code-block:: text
 
-    remige db:export                                    # database/exports/export_<data>_<ora>.sql
+    remige db:export                                    # database/exports/export_<date>_<time>.sql
     remige db:export backup.sql                         # database/exports/backup.sql
-    remige db:export prod.sql --dialect postgresql      # SQL per PostgreSQL, da SQLite
-    remige db:export dati.sql --data-only --table stati # solo le righe di una tabella
-    remige db:export --per-table                        # database/exports/export_<data>_<ora>/
-    remige db:export ./backup.sql                       # con ./ o assoluto: il percorso com'è
-    remige db:export -                                  # sullo schermo
-    remige db:import                                    # tutti i .sql di database/imports
-    remige db:import catalogo                           # tutti i .sql di database/imports/catalogo
-    remige db:import clienti.sql [--dialect sqlite] [--force]   # database/imports/clienti.sql
+    remige db:export prod.sql --dialect postgresql      # SQL for PostgreSQL, from SQLite
+    remige db:export data.sql --data-only --table states   # only the rows of one table
+    remige db:export --per-table                        # database/exports/export_<date>_<time>/
+    remige db:export ./backup.sql                       # with ./ or absolute: the path as it is
+    remige db:export -                                  # on the screen
+    remige db:import                                    # every .sql in database/imports
+    remige db:import catalog                            # every .sql in database/imports/catalog
+    remige db:import customers.sql [--dialect sqlite] [--force]   # database/imports/customers.sql
 
-Vedi :mod:`remige.modules.database.data`.
+See :mod:`remige.modules.database.data`.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ from ..schema import Schema
 
 
 class DataCommand(Command):
-    """Base di ``db:export`` e ``db:import``: la connessione e ``--dialect``."""
+    """Base of ``db:export`` and ``db:import``: the connection and ``--dialect``."""
 
     def __init__(self, db: Connection, database: Database, config: Config) -> None:
         self.db = db
@@ -50,7 +50,7 @@ class DataCommand(Command):
 
 class DbExportCommand(DataCommand):
     name = "db:export"
-    help = "Scrive schema e dati in SQL (un file, o uno per tabella), per questo database o per un altro"
+    help = "Write schema and data as SQL (one file, or one per table), for this database or another one"
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
@@ -58,37 +58,40 @@ class DbExportCommand(DataCommand):
             "file",
             nargs="?",
             help=(
-                "file in EXPORTS_PATH (cartella con --per-table); - = schermo; default export_<data>_<ora>"
+                "file in EXPORTS_PATH (a folder with --per-table); - = screen; default export_<date>_<time>"
             ),
         )
-        cls.add_dialect_option(parser, "il database per cui scrivere l'SQL (default: questo)")
+        cls.add_dialect_option(parser, "the database to write the SQL for (default: this one)")
         parser.add_argument(
             "--table",
             action="append",
             dest="tables",
-            metavar="TABELLA",
-            help="solo questa tabella (si può ripetere)",
+            metavar="TABLE",
+            help="only this table (can be repeated)",
         )
         parser.add_argument(
             "--per-table",
             action="store_true",
-            help="un file per tabella (001_teams.sql, ...) in una cartella",
+            help="one file per table (001_teams.sql, ...) in a folder",
         )
         only = parser.add_mutually_exclusive_group()
-        only.add_argument("--schema-only", action="store_true", help="solo le tabelle, senza righe")
+        only.add_argument("--schema-only", action="store_true", help="only the tables, without rows")
         only.add_argument(
-            "--data-only", action="store_true", help="solo le righe (per un database già migrato)"
+            "--data-only", action="store_true", help="only the rows (for a database already migrated)"
         )
 
     def handle(self, args: argparse.Namespace) -> int:
         if args.per_table and args.file == "-":
-            print("--per-table scrive una cartella: non va con - (lo schermo).", file=sys.stderr)
+            print(
+                "Error: --per-table writes a folder, so it can't be used with - (the screen).",
+                file=sys.stderr,
+            )
             return 1
         exporter = DataExporter(
             self.db, self.database.scheme, self.config.get_str("MIGRATIONS_TABLE", "migrations")
         )
         if args.dialect:
-            Schema.dialect_class(args.dialect)  # un nome sbagliato si ferma qui, prima di scrivere
+            Schema.dialect_class(args.dialect)  # a wrong name stops here, before writing
         options = {
             "dialect": args.dialect,
             "tables": args.tables,
@@ -99,7 +102,7 @@ class DbExportCommand(DataCommand):
             named = args.file is not None
             folder = self.files.export_path_of(args.file) if named else self.files.export_file(folder=True)
             written = self.files.write_folder(folder, exporter.export_files(**options))
-            print(f"Esportato: {folder} ({_files(len(written))})", file=sys.stderr)
+            print(f"Exported: {folder} ({_files(len(written))})", file=sys.stderr)
             return 0
         lines = exporter.export(**options)
         if args.file == "-":
@@ -108,44 +111,44 @@ class DbExportCommand(DataCommand):
             return 0
         file = self.files.export_path_of(args.file) if args.file else self.files.export_file()
         self.files.write(file, lines)
-        print(f"Esportato: {file}", file=sys.stderr)
+        print(f"Exported: {file}", file=sys.stderr)
         return 0
 
 
 class DbImportCommand(DataCommand):
     name = "db:import"
-    help = "Esegue i file SQL della cartella degli import (o una sottocartella, o un file) in una transazione"
+    help = "Run the SQL files of the imports folder (or a subfolder, or one file) in one transaction"
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "file",
             nargs="?",
-            help="un file .sql o una cartella, in IMPORTS_PATH (default: tutta IMPORTS_PATH)",
+            help="a .sql file or a folder, in IMPORTS_PATH (default: all of IMPORTS_PATH)",
         )
-        cls.add_dialect_option(parser, "per quale database è scritto il file (default: la sua intestazione)")
-        parser.add_argument("--force", action="store_true", help="non chiedere conferma in produzione")
+        cls.add_dialect_option(parser, "the database the file is written for (default: its header)")
+        parser.add_argument("--force", action="store_true", help="don't ask for confirmation in production")
 
     def handle(self, args: argparse.Namespace) -> int:
         try:
             files = self.files.to_import(args.file)
         except DataTransferError as exc:
-            print(exc, file=sys.stderr)
+            print(f"Error: {exc}", file=sys.stderr)
             return 1
         if not args.force and not production_confirmed(self.config):
-            print("Comando annullato.")
+            print("Command cancelled.")
             return 1
         path = self.files.import_path if args.file is None else self.files.import_path_of(args.file)
         scripts = [(file.name, file.read_text(encoding="utf-8")) for file in files]
         count = DataImporter(self.db, self.database.scheme).run_scripts(scripts, args.dialect, path.name)
-        statements = f"{count} {'istruzione' if count == 1 else 'istruzioni'}"
+        statements = f"{count} {'statement' if count == 1 else 'statements'}"
         detail = f"{_files(len(files))}, {statements}" if path.is_dir() else statements
-        print(f"Importato: {path} ({detail})")
+        print(f"Imported: {path} ({detail})")
         return 0
 
 
 def _files(count: int) -> str:
-    return f"{count} file"  # "file" è uguale al singolare e al plurale
+    return f"{count} {'file' if count == 1 else 'files'}"
 
 
 DATA_COMMANDS: tuple[type[Command], ...] = (DbExportCommand, DbImportCommand)
