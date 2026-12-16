@@ -32,6 +32,15 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   invece di `in sospeso`. L'argomento di `make:migration` e `make:seeder` si chiama `name`.
   `make:migration` non riconosce più i nomi italiani `crea_tabella_<tabella>`: usa
   `create_<tabella>_table`.
+- Il modulo mail parla inglese
+  ([#88](https://github.com/Alessio-Siciliano/remige/issues/88)): errori di `Message`, degli
+  indirizzi e dei trasporti, `MailError`, le asserzioni del `FakeMailer`, le righe del log e
+  `mail:test`. Esempi: `Email "Welcome": sent with smtp (smtp.example.com:587) in 120 ms, 1 recipient` invece di
+  `Email "Welcome": inviata con smtp (smtp.example.com:587) in 120 ms, 1 destinatario`; con `MAIL_DRIVER=log`
+  `Email (not sent, MAIL_DRIVER=log)` con `From:`, `To:`, `Subject:` invece di
+  `Email (non inviata, MAIL_DRIVER=log)` con `Da:`, `A:`, `Oggetto:`. Nelle risposte del server
+  gli indirizzi dei destinatari diventano `<recipient>` invece di `<destinatario>`.
+  L'argomento di `mail:test` si chiama `address` invece di `indirizzo`.
 
 ### Cambiato
 - `remige new` e i comandi `make:*` scrivono file in inglese: commenti, docstring, nomi dei test

@@ -1,4 +1,4 @@
-"""Il job delle email in coda: :class:`SendMail`, creato da ``mailer.queue()``."""
+"""The job of queued emails: :class:`SendMail`, created by ``mailer.queue()``."""
 
 from __future__ import annotations
 
@@ -12,10 +12,10 @@ from .message import Message
 
 @dataclass
 class SendMail(Job):
-    """Invia un'email dal worker. Fino a 3 tentativi, dopo 1, 5 e 15 minuti.
+    """Sends an email from the worker. Up to 3 tries, after 1, 5 and 15 minutes.
 
-    Un errore definitivo (un ``5xx`` del server, un allegato che non c'è più) non viene
-    riprovato: l'email passa subito tra i job falliti (``remige queue:failed``).
+    A permanent error (a ``5xx`` from the server, an attachment that is gone) is not
+    retried: the email goes straight to the failed jobs (``remige queue:failed``).
     """
 
     message: Message

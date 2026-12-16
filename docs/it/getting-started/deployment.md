@@ -26,7 +26,7 @@ Controlla che:
 
 - `APP_ENV=production`, così i comandi pericolosi chiedono conferma (sotto);
 - `MAIL_DRIVER=smtp`: con `log` le email finiscono nel log e non partono. Dopo il deploy,
-  `remige mail:test tu@example.com` prova un invio vero;
+  `remige mail:test you@example.com` prova un invio vero;
 - `STORAGE_ROOT` sia una cartella che sopravvive ai deploy (un volume, non la cartella del
   codice);
 - il log vada dove qualcuno lo legge. Qui, su un server senza container: sul terminale, e

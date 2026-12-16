@@ -100,10 +100,10 @@ Subscribe with the `curl` of chapter 4. The API answers at once, and the email a
 ```text
 2026-12-14 13:26:40,012 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.
 2026-12-14 13:26:48,293 DEBUG    remige.queue: Job SendMail "Confirm your subscription": in corso
-2026-12-14 13:26:48,301 INFO     Newsletter: Email (non inviata, MAIL_DRIVER=log)
-  Da:         Newsletter <newsletter@example.com>
-  A:          ada@example.com
-  Oggetto:    Confirm your subscription
+2026-12-14 13:26:48,301 INFO     Newsletter: Email (not sent, MAIL_DRIVER=log)
+  From:       Newsletter <newsletter@example.com>
+  To:         ada@example.com
+  Subject:    Confirm your subscription
   ...
 2026-12-14 13:26:48,301 INFO     remige.queue: Job SendMail "Confirm your subscription": fatto in 8 ms
 ```

@@ -493,7 +493,7 @@ self.mailer.send_many([Message(to=c.email, subject="What's new in March", html=h
 
 With SMTP it uses **one connection**: for 200 emails, one connection and one TLS handshake
 instead of 200. If an email fails, the earlier ones have already left: the `MailError` says how
-many (`... (inviate 37 di 200 prima dell'errore)`, "37 of 200 sent before the error"). For
+many (`... (37 of 200 sent before the error)`). For
 hundreds of emails in production, one `queue()` each is better: every email gets its own
 attempts.
 
@@ -514,26 +514,26 @@ Two exceptions, for two different moments:
 
 | Exception | When | Examples |
 |---|---|---|
-| `InvalidMessage` | you create a wrong email, or an attachment can no longer be found | `'ada' non è un indirizzo email: manca la @...`, `L'oggetto non può andare a capo` |
+| `InvalidMessage` | you create a wrong email, or an attachment can no longer be found | `'ada' is not an email address: the @ or one of the two parts is missing.`, `The subject cannot contain line breaks: ...` |
 | `MailError` | sending fails | the server doesn't answer, refuses the credentials, the sender or all recipients |
 
 `MailError` has `temporary`, which says whether retrying later may work:
 
 | Situation | `temporary` | Message (example) |
 |---|---|---|
-| server unreachable, timeout, connection closed | `True` | `smtp (smtp.example.com:587): nessuna risposta entro 10 s.` |
-| the server answers `4xx` (busy, too many emails) | `True` | `smtp (...): il server ha risposto 451 riprova più tardi.` |
-| wrong credentials | `False` | `smtp (...): utente e password rifiutati (535 ...). Controlla MAIL_USERNAME e MAIL_PASSWORD.` |
-| sender not allowed | `False` | `smtp (...): mittente noreply@x.it rifiutato (553 ...). ... controlla MAIL_FROM.` |
-| all recipients refused with `5xx` | `False` | `smtp (...): tutti e 2 i destinatari rifiutati (550 5.1.1 <destinatario>: Recipient address rejected). Gli indirizzi sono in MailError.refused.` |
-| invalid TLS certificate, wrong port and encryption | `False` | `smtp (...): errore TLS (...). Porta 465: MAIL_SSL=true; porta 587: ...` |
+| server unreachable, timeout, connection closed | `True` | `smtp (smtp.example.com:587): no reply within 10 s.` |
+| the server answers `4xx` (busy, too many emails) | `True` | `smtp (...): the server replied 451 try again later.` |
+| wrong credentials | `False` | `smtp (...): username and password refused (535 ...). Check MAIL_USERNAME and MAIL_PASSWORD.` |
+| sender not allowed | `False` | `smtp (...): sender noreply@shop.com refused (553 ...). ... check MAIL_FROM.` |
+| all recipients refused with `5xx` | `False` | `smtp (...): all 2 recipients were refused (550 5.1.1 <recipient>: Recipient address rejected). The addresses are in MailError.refused.` |
+| invalid TLS certificate, wrong port and encryption | `False` | `smtp (...): TLS error (...). Port 465: MAIL_SSL=true; port 587: ...` |
 
-Remige's messages are in Italian; they name the setting to check.
+The messages name the setting to check.
 
 The `MailError` message never contains the recipients' addresses, because it ends up in the log
 (written by the worker, the `remige` command, or your code): they are personal data. The
 server's reply stays, with its code and reason, but every address you were sending to becomes
-`<destinatario>` ("recipient"). Your sender and the server's name stay: you need them to
+`<recipient>`. Your sender and the server's name stay: you need them to
 understand the error. If the server refuses all recipients, the addresses are in `refused`
 (empty for the other errors):
 
@@ -570,19 +570,19 @@ The mailer writes to the [log](logging.md), in the `remige.mail` logger, one lin
 `Email "<subject>": <status>`:
 
 ```text
-INFO     remige.mail: Email "Confirm your subscription": inviata con smtp (smtp.example.com:587) in 120 ms, 1 destinatario
-INFO     remige.mail: Email "Confirm your subscription": salvata in storage/mail/20261215-103000-123456-confirm-your-subscription.eml (MAIL_DRIVER=file, non inviata)
-INFO     remige.mail: Email "Offers": fermata da un listener di MailSending, non inviata
-WARNING  remige.mail: Email "Invoice": invio con smtp (smtp.example.com:587) non riuscito, provo il successivo: timeout
-ERROR    remige.mail: Email "Invoice": 1 destinatario rifiutato dal server (gli indirizzi sono in MailSent.refused)
+INFO     remige.mail: Email "Confirm your subscription": sent with smtp (smtp.example.com:587) in 120 ms, 1 recipient
+INFO     remige.mail: Email "Confirm your subscription": saved to storage/mail/20261215-103000-123456-confirm-your-subscription.eml (MAIL_DRIVER=file, not sent)
+INFO     remige.mail: Email "Offers": stopped by a MailSending listener, not sent
+WARNING  remige.mail: Email "Invoice": sending with smtp (smtp.example.com:587) failed, trying the next one: timeout
+ERROR    remige.mail: Email "Invoice": 1 recipient refused by the server (the addresses are in MailSent.refused)
 ```
 
 | Line | Level |
 |---|---|
-| sent with SMTP ("inviata con") | `INFO` |
-| saved to a file ("salvata in", `MAIL_DRIVER=file`), stopped by a listener ("fermata da un listener") | `INFO` |
-| a [failover](#failover-a-backup-server) server fails, the next one is tried ("non riuscito, provo il successivo") | `WARNING`: if the next one succeeds, the email leaves; if none does, `MailError` comes (below) |
-| some recipients refused ("destinatario rifiutato", "destinatari rifiutati") | `ERROR`: for them the email doesn't leave |
+| sent with SMTP | `INFO` |
+| saved to a file (`MAIL_DRIVER=file`), stopped by a listener | `INFO` |
+| a [failover](#failover-a-backup-server) server fails, the next one is tried | `WARNING`: if the next one succeeds, the email leaves; if none does, `MailError` comes (below) |
+| some recipients refused | `ERROR`: for them the email doesn't leave |
 
 "Sent" and "refused" say how many recipients, not who: addresses are personal data, and logs
 are kept for a long time and often end up in external services. To find an email, the subject
@@ -623,12 +623,12 @@ Sends nothing: it logs who, what and which attachments, then the text, in the ap
 ([always on](logging.md#always-on)):
 
 ```text
-INFO     shop: Email (non inviata, MAIL_DRIVER=log)
-  Da:         Shop <noreply@shop.com>
-  A:          Ada Lovelace <ada@example.com>
-  Oggetto:    Your March invoice
-  Allegato:   invoice-march.pdf (application/pdf, 48 KB)
-  HTML:       sì, 1840 caratteri
+INFO     shop: Email (not sent, MAIL_DRIVER=log)
+  From:       Shop <noreply@shop.com>
+  To:         Ada Lovelace <ada@example.com>
+  Subject:    Your March invoice
+  Attachment: invoice-march.pdf (application/pdf, 48 KB)
+  HTML:       yes, 1840 characters
   Message-ID: <4f0c9e2b8a1d4c7e9f3a6b5d2c1e0f9a@shop.com>
 
 Hi Ada, it's in your account (https://shop.com/i/7).
@@ -789,7 +789,7 @@ message (`InvalidMessage`) doesn't move on to the next one, since it would be th
 succeeds, `MailError` reports the errors of all of them, each with the name of its server:
 
 ```text
-Nessun trasporto ha inviato l'email. smtp (email-smtp.eu-west-1.amazonaws.com:587): nessuna risposta entro 10 s.; backup (smtp.postmarkapp.com:587): il server ha risposto 421 riprova più tardi.
+No transport sent the email. smtp (email-smtp.eu-west-1.amazonaws.com:587): no reply within 10 s.; backup (smtp.postmarkapp.com:587): the server replied 421 try again later.
 ```
 
 With `send_many`, if the first server fails, the following emails go straight to the backup,
@@ -869,12 +869,11 @@ print(mailer.send(Message(to="dont-write-me@example.com", subject="Offers", text
 ```text
 sent: [STAGING] Welcome!
 recorded: True, refused: []
-INFO     remige.mail: Email "Offers": fermata da un listener di MailSending, non inviata
+INFO     remige.mail: Email "Offers": stopped by a MailSending listener, not sent
 None
 ```
 
-The blocked email leaves a line in the log ("stopped by a MailSending listener: not sent"), and
-`send` returns `None`.
+The blocked email leaves a line in the log, and `send` returns `None`.
 
 Listeners go in a provider's `listen` dictionary, like any event. Changing or stopping the email
 works with listeners run right away: a `queued` one gets a copy, too late. With `send_async`,
@@ -886,17 +885,17 @@ After configuring SMTP, or after a deploy, the first check:
 
 ```text
 $ remige mail:test you@example.com
-Invio a you@example.com con smtp (smtp.example.com:587)...
-2026-12-15 10:30:00,412 INFO     remige.mail: Email "Email di prova da Shop": inviata con smtp (smtp.example.com:587) in 230 ms, 1 destinatario
-Inviata. Se non arriva, guarda anche nello spam.
+Sending to you@example.com with smtp (smtp.example.com:587)...
+2026-12-15 10:30:00,412 INFO     remige.mail: Email "Test email from Shop": sent with smtp (smtp.example.com:587) in 230 ms, 1 recipient
+Sent. If it does not arrive, check the spam folder too.
 Message-ID: <4f0c9e2b8a1d4c7e9f3a6b5d2c1e0f9a@shop.com>
 ```
 
 It sends **right away**, without the queue, an email with the application name, the environment
 and the transport used. `--subject` changes the subject. With `MAIL_DRIVER=log` or `file` it
-says so ("non è partita davvero", it didn't really leave), and with `MAIL_TO_OVERRIDE` it says
+says so ("it did not really leave"), and with `MAIL_TO_OVERRIDE` it says
 where it went. If sending fails it writes the `MailError` to the
-log (`Command mail:test failed: smtp (...): utente e password rifiutati...`) and exits with
+log (`Command mail:test failed: smtp (...): username and password refused...`) and exits with
 code `1`.
 
 For continuous checking, the SMTP server can join the [Health](health.md#mail) checks with
@@ -957,7 +956,7 @@ test_sign_up()
 `FakeMailer` emails are **prepared** like real ones (default sender, `message_id`, text from the
 HTML), so the test sees what the recipient would see; attachments from files and Storage aren't
 read. When a check fails, the message lists the emails there are:
-`Un'email inviata a bob@example.com con oggetto 'Hi': nessuna. Ci sono: 'Welcome!' a ada@example.com.`
+`Expected an email sent to bob@example.com with subject 'Hi': found none. There are: 'Welcome!' to ada@example.com.`
 See also [Testing an application](../testing/index.md).
 
 ## Provider HTTP APIs

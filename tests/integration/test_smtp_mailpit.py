@@ -1,7 +1,7 @@
-"""La mail contro un server SMTP vero: Mailpit, che riceve le email e le mostra con un'API.
+"""Mail against a real SMTP server: Mailpit, which receives the emails and shows them through an API.
 
-Servono ``REMIGE_TEST_MAILPIT_SMTP`` (``host:porta`` dell'SMTP) e ``REMIGE_TEST_MAILPIT_API``
-(l'indirizzo dell'API web)::
+They need ``REMIGE_TEST_MAILPIT_SMTP`` (the SMTP ``host:port``) and ``REMIGE_TEST_MAILPIT_API``
+(the address of the web API)::
 
     docker run -d --name remige-mailpit -p 51025:1025 -p 58025:8025 \\
         -e MP_SMTP_AUTH_ACCEPT_ANY=1 -e MP_SMTP_AUTH_ALLOW_INSECURE=1 \\
@@ -9,8 +9,8 @@ Servono ``REMIGE_TEST_MAILPIT_SMTP`` (``host:porta`` dell'SMTP) e ``REMIGE_TEST_
     REMIGE_TEST_MAILPIT_SMTP=localhost:51025 REMIGE_TEST_MAILPIT_API=http://localhost:58025 \\
         pytest -m integration tests/integration/test_smtp_mailpit.py
 
-Verificano quello che il server finto dei test unitari non può: che un server vero accetti le
-email di Remige e le legga come le leggerà un programma di posta.
+They check what the fake server of the unit tests cannot: that a real server accepts Remige's
+emails and reads them the way a mail program will.
 """
 
 from __future__ import annotations
@@ -58,14 +58,14 @@ class Mailpit:
         result: dict[str, Any] = self.get(f"message/{message_id}")
         return result
 
-    def mailer(self, **impostazioni: str) -> Mailer:
+    def mailer(self, **settings: str) -> Mailer:
         config = {
             "MAIL_DRIVER": "smtp",
             "MAIL_HOST": self.host,
             "MAIL_PORT": str(self.port),
             "MAIL_STARTTLS": "false",
-            "MAIL_FROM": "Négozio <noreply@negozio.it>",
-            **impostazioni,
+            "MAIL_FROM": "Shöp <noreply@shop.com>",
+            **settings,
         }
         return Application(providers=[MailProvider], config=Config(config)).resolve(Mailer)
 
@@ -74,85 +74,85 @@ class Mailpit:
 def mailpit() -> Mailpit:
     smtp, api = os.environ.get("REMIGE_TEST_MAILPIT_SMTP"), os.environ.get("REMIGE_TEST_MAILPIT_API")
     if not smtp or not api:
-        pytest.skip("REMIGE_TEST_MAILPIT_SMTP e REMIGE_TEST_MAILPIT_API non impostate")
+        pytest.skip("REMIGE_TEST_MAILPIT_SMTP and REMIGE_TEST_MAILPIT_API are not set")
     server = Mailpit(smtp, api)
     server.clear()
     return server
 
 
-def test_un_email_completa_arriva_intera(mailpit: Mailpit) -> None:
-    inviata = mailpit.mailer().send(
+def test_a_complete_email_arrives_whole(mailpit: Mailpit) -> None:
+    sent = mailpit.mailer().send(
         Message(
             to=["Ada Lovelace <ada@example.com>", "mario@caffè.it"],
             cc='"Rossi, Mario" <m@example.com>',
-            bcc="segreto@example.com",
-            reply_to="aiuto@negozio.it",
-            subject="La tua fattura è pronta",
+            bcc="secret@example.com",
+            reply_to="help@shop.com",
+            subject="Your invoice is ready – 100 €",
             html=(
-                '<h1>Ciao Ada</h1><p>Ecco la <a href="https://negozio.it/f/7">fattura</a>.</p>'
-                '<img src="cid:logo" alt="Negozio">'
+                '<h1>Hi Ada</h1><p>Here is your <a href="https://shop.com/i/7">invoice</a>.</p>'
+                '<img src="cid:logo" alt="Shop">'
             ),
             attachments=[
-                Attachment("fattura marzo.pdf", b"%PDF-1.7 finto"),
+                Attachment("invoice march.pdf", b"%PDF-1.7 fake"),
                 Attachment.inline("logo", PNG),
-                Attachment("invito.ics", ICS),
-                Attachment("note.txt", "già pagata".encode()),
+                Attachment("invite.ics", ICS),
+                Attachment("notes.txt", "already paid – 100 €".encode()),
             ],
-            headers={"X-Campagna": "fatture"},
-            unsubscribe=["https://negozio.it/disiscriviti?t=1", "mailto:disiscrivi@negozio.it"],
+            headers={"X-Campaign": "invoices"},
+            unsubscribe=["https://shop.com/unsubscribe?t=1", "mailto:unsubscribe@shop.com"],
         )
     )
-    assert inviata is not None
-    [ricevuta] = mailpit.messages()
-    riassunto = mailpit.summary(ricevuta["ID"])
-    assert riassunto["MessageID"] == str(inviata.message_id).strip("<>")
-    assert [a["Address"] for a in riassunto["To"]] == ["ada@example.com", "mario@xn--caff-8oa.it"]
-    assert [a["Address"] for a in riassunto["Bcc"]] == ["segreto@example.com"]  # solo nella busta
-    assert riassunto["From"] == {"Name": "Négozio", "Address": "noreply@negozio.it"}
-    assert riassunto["Subject"] == "La tua fattura è pronta"
+    assert sent is not None
+    [received] = mailpit.messages()
+    summary = mailpit.summary(received["ID"])
+    assert summary["MessageID"] == str(sent.message_id).strip("<>")
+    assert [a["Address"] for a in summary["To"]] == ["ada@example.com", "mario@xn--caff-8oa.it"]
+    assert [a["Address"] for a in summary["Bcc"]] == ["secret@example.com"]  # only in the envelope
+    assert summary["From"] == {"Name": "Shöp", "Address": "noreply@shop.com"}
+    assert summary["Subject"] == "Your invoice is ready – 100 €"
     assert (
-        riassunto["Text"].replace("\r\n", "\n").strip()
-        == "Ciao Ada\n\nEcco la fattura (https://negozio.it/f/7).\n\nNegozio"
+        summary["Text"].replace("\r\n", "\n").strip()
+        == "Hi Ada\n\nHere is your invoice (https://shop.com/i/7).\n\nShop"
     )
-    assert [(a["FileName"], a["ContentType"]) for a in riassunto["Inline"]] == [("logo", "image/png")]
-    assert [(a["FileName"], a["ContentType"]) for a in riassunto["Attachments"]] == [
-        ("fattura marzo.pdf", "application/pdf"),
-        ("invito.ics", "text/calendar"),
-        ("note.txt", "text/plain"),
+    assert [(a["FileName"], a["ContentType"]) for a in summary["Inline"]] == [("logo", "image/png")]
+    assert [(a["FileName"], a["ContentType"]) for a in summary["Attachments"]] == [
+        ("invoice march.pdf", "application/pdf"),
+        ("invite.ics", "text/calendar"),
+        ("notes.txt", "text/plain"),
     ]
 
-    mime = mailpit.raw(ricevuta["ID"])  # (in cima Mailpit aggiunge un Bcc suo, per mostrarlo)
+    mime = mailpit.raw(received["ID"])  # (at the top Mailpit adds a Bcc of its own, to show it)
     assert mime["Cc"] == '"Rossi, Mario" <m@example.com>'
-    assert mime["Reply-To"] == "aiuto@negozio.it"
-    assert mime["X-Campagna"] == "fatture"
+    assert mime["Reply-To"] == "help@shop.com"
+    assert mime["X-Campaign"] == "invoices"
     assert mime["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
     assert mime["Date"]
-    parti = {part.get_filename(): part for part in mime.walk() if part.get_filename()}
-    assert parti["invito.ics"].get_param("method") == "REQUEST"
-    assert parti["note.txt"].get_content() == "già pagata"
+    parts = {part.get_filename(): part for part in mime.walk() if part.get_filename()}
+    assert parts["invite.ics"].get_param("method") == "REQUEST"
+    assert parts["notes.txt"].get_content() == "already paid – 100 €"
 
 
-def test_send_many_e_login(mailpit: Mailpit) -> None:
-    mailer = mailpit.mailer(MAIL_USERNAME="io", MAIL_PASSWORD="segreta", MAIL_INSECURE_LOGIN="true")
-    mailer.send_many([Message(to="ada@example.com", subject=f"N. {n}", text="ciao") for n in range(3)])
+def test_send_many_and_login(mailpit: Mailpit) -> None:
+    mailer = mailpit.mailer(MAIL_USERNAME="me", MAIL_PASSWORD="secret", MAIL_INSECURE_LOGIN="true")
+    mailer.send_many([Message(to="ada@example.com", subject=f"N. {n}", text="hi") for n in range(3)])
     assert sorted(m["Subject"] for m in mailpit.messages()) == ["N. 0", "N. 1", "N. 2"]
 
 
-def test_starttls_con_un_certificato_non_valido(mailpit: Mailpit) -> None:
-    mailer = mailpit.mailer(MAIL_STARTTLS="true")  # il certificato di Mailpit è autofirmato
-    with pytest.raises(MailError, match="il certificato TLS del server non è valido") as errore:
+def test_starttls_with_an_invalid_certificate(mailpit: Mailpit) -> None:
+    mailer = mailpit.mailer(MAIL_STARTTLS="true")  # Mailpit's certificate is self-signed
+    with pytest.raises(MailError, match="the server's TLS certificate is not valid") as error:
         mailer.send(Message(to="ada@example.com", subject="x", text="x"))
-    assert errore.value.temporary is False
+    assert error.value.temporary is False
     assert mailpit.messages() == []
 
 
-def test_keepalive_con_un_server_vero(mailpit: Mailpit) -> None:
+def test_keepalive_with_a_real_server(mailpit: Mailpit) -> None:
     mailer = mailpit.mailer(MAIL_KEEPALIVE="30")
-    for numero in range(3):
-        mailer.send(Message(to="ada@example.com", subject=f"Keepalive {numero}", text="Ciao"))
+    for number in range(3):
+        mailer.send(Message(to="ada@example.com", subject=f"Keepalive {number}", text="Hi"))
     smtp = mailer.transport
     assert isinstance(smtp, SmtpTransport)
-    assert smtp._kept is not None  # ancora aperta, pronta per la prossima
+    assert smtp._kept is not None  # still open, ready for the next one
     mailer.close()
     assert smtp._kept is None
     assert sorted(m["Subject"] for m in mailpit.messages()) == ["Keepalive 0", "Keepalive 1", "Keepalive 2"]

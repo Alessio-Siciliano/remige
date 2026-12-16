@@ -41,10 +41,10 @@ with `remige new` or started with `uvicorn main:api`. The emails of `MAIL_DRIVER
 example, are written in the terminal:
 
 ```text
-2026-12-15 10:00:00,001 INFO     shop: Email (non inviata, MAIL_DRIVER=log)
-  Da:         noreply@shop.com
-  A:          ada@example.com
-  Oggetto:    Welcome!
+2026-12-15 10:00:00,001 INFO     shop: Email (not sent, MAIL_DRIVER=log)
+  From:       noreply@shop.com
+  To:         ada@example.com
+  Subject:    Welcome!
 ```
 
 The terminal is only the starting point: with `LOG_CHANNELS` the log can also, or instead, go

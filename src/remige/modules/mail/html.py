@@ -1,9 +1,8 @@
-"""Il testo semplice di un'email HTML: :func:`html_to_text`.
+"""The plain text of an HTML email: :func:`html_to_text`.
 
-Un'email con solo l'HTML è valida, ma la parte di testo serve ancora: la usano le anteprime
-delle notifiche, i lettori di schermo, i programmi di posta solo testo, e alcuni filtri antispam
-penalizzano le email senza. Quando un :class:`Message` ha solo ``html``, il testo viene ricavato
-da qui.
+An email with only HTML is valid, but the text part is still needed: notification previews,
+screen readers and text-only mail programs use it, and some spam filters penalize emails without
+it. When a :class:`Message` has only ``html``, the text is derived from here.
 """
 
 from __future__ import annotations
@@ -11,9 +10,9 @@ from __future__ import annotations
 import re
 from html.parser import HTMLParser
 
-#: i tag il cui contenuto non è testo da leggere.
+#: the tags whose content is not text to read.
 _HIDDEN = {"head", "script", "style", "title", "template", "noscript"}
-#: i tag che separano paragrafi: una riga vuota prima e dopo.
+#: the tags that separate paragraphs: a blank line before and after.
 _PARAGRAPH = {
     "p",
     "h1",
@@ -30,7 +29,7 @@ _PARAGRAPH = {
     "address",
     "figure",
 }
-#: i tag che vanno a capo.
+#: the tags that start a new line.
 _LINE = {
     "div",
     "section",
@@ -46,18 +45,18 @@ _LINE = {
     "dt",
     "dd",
 }
-_BREAK = "\x00"  # una riga vuota (se non c'è già)
-_SOFT = "\x03"  # a capo (se la riga non è già vuota)
+_BREAK = "\x00"  # a blank line (if there isn't one already)
+_SOFT = "\x03"  # a line break (if the line isn't already empty)
 
 
 def html_to_text(html: str) -> str:
-    """Il testo leggibile di ``html``: senza tag, con i link scritti per intero.
+    """The readable text of ``html``: without tags, with links written out in full.
 
-    - paragrafi e titoli separati da una riga vuota, ``<br>`` va a capo;
-    - ``<a href="https://...">Apri</a>`` diventa ``Apri (https://...)``;
-    - gli elenchi diventano righe con ``-`` (o ``1.``, ``2.`` per ``<ol>``);
-    - le immagini lasciano il loro ``alt``, gli script e gli stili spariscono;
-    - ``<pre>`` mantiene gli spazi; le entità (``&amp;``, ``&egrave;``) diventano caratteri.
+    - paragraphs and headings separated by a blank line, ``<br>`` starts a new line;
+    - ``<a href="https://...">Open</a>`` becomes ``Open (https://...)``;
+    - lists become lines with ``-`` (or ``1.``, ``2.`` for ``<ol>``);
+    - images leave their ``alt``, scripts and styles disappear;
+    - ``<pre>`` keeps the spaces; entities (``&amp;``, ``&egrave;``) become characters.
     """
     parser = _TextParser()
     parser.feed(html)
@@ -71,8 +70,8 @@ class _TextParser(HTMLParser):
         self.parts: list[str] = []
         self.hidden = 0
         self.pre = 0
-        self.links: list[tuple[str | None, int]] = []  # href e posizione del testo del link
-        self.lists: list[int | None] = []  # None: <ul>; un numero: il prossimo di <ol>
+        self.links: list[tuple[str | None, int]] = []  # href and position of the link text
+        self.lists: list[int | None] = []  # None: <ul>; a number: the next one of <ol>
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = dict(attrs)
@@ -140,7 +139,7 @@ class _TextParser(HTMLParser):
         if self.pre:
             self.parts.append(
                 data.replace("\n", "\x01").replace(" ", "\x02")
-            )  # spazi e a capo di <pre> restano
+            )  # spaces and line breaks of <pre> stay
         else:
             self.parts.append(re.sub(r"\s+", " ", data))
 
@@ -160,7 +159,7 @@ class _TextParser(HTMLParser):
 
 
 def _trim(out: list[str]) -> None:
-    """Toglie gli spazi in fondo al testo raccolto finora."""
+    """Remove the trailing spaces from the text collected so far."""
     while out:
         last = out[-1].rstrip(" \t")
         if last:
@@ -187,7 +186,7 @@ def _start(value: str | None) -> int:
 
 
 def _link(href: str | None) -> str:
-    """L'indirizzo da scrivere accanto al testo di un link (niente per ``#ancore`` e ``javascript:``)."""
+    """The address to write next to the text of a link (nothing for ``#anchors`` and ``javascript:``)."""
     href = (href or "").strip()
     if not href or href.startswith("#") or href.lower().startswith("javascript:"):
         return ""

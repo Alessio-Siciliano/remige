@@ -1,4 +1,4 @@
-"""Per i test: :class:`FakeMailer`, che tiene le email invece di inviarle."""
+"""For tests: :class:`FakeMailer`, which keeps the emails instead of sending them."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from .transport import Transport
 
 @dataclass(frozen=True)
 class QueuedMail:
-    """Un'email messa in coda con :meth:`FakeMailer.queue`."""
+    """An email queued with :meth:`FakeMailer.queue`."""
 
     message: Message
     delay: float = 0
@@ -22,26 +22,26 @@ class QueuedMail:
 
 
 class _Nowhere(Transport):
-    def send(self, message: Message) -> None:  # pragma: no cover - FakeMailer non lo usa
-        raise AssertionError("FakeMailer non usa un trasporto.")
+    def send(self, message: Message) -> None:  # pragma: no cover - FakeMailer does not use it
+        raise AssertionError("FakeMailer does not use a transport.")
 
 
 class FakeMailer(Mailer):
-    """Un Mailer per i test: niente invii, le email restano in :attr:`sent` e :attr:`queued`.
+    """A Mailer for tests: nothing is sent, the emails stay in :attr:`sent` and :attr:`queued`.
 
     ::
 
-        def test_benvenuto(app: Application) -> None:
+        def test_welcome(app: Application) -> None:
             mailer = FakeMailer()
             app.instance(Mailer, mailer)
 
-            app.resolve(Registrazione).registra("ada@example.com")
+            app.resolve(Registration).register("ada@example.com")
 
-            [email] = mailer.assert_sent(to="ada@example.com", subject="Benvenuta!")
-            assert "Ciao Ada" in email.text
+            [email] = mailer.assert_sent(to="ada@example.com", subject="Welcome!")
+            assert "Hi Ada" in email.text
 
-    Le email sono già **preparate** come quelle vere: mittente predefinito, ``message_id``,
-    testo ricavato dall'HTML. Gli allegati da file o Storage non vengono letti.
+    The emails are already **prepared** like the real ones: default sender, ``message_id``,
+    text derived from the HTML. Attachments from files or the Storage are not read.
     """
 
     def __init__(
@@ -52,9 +52,9 @@ class FakeMailer(Mailer):
         to_override: Addresses = None,
     ) -> None:
         super().__init__(_Nowhere(), sender=sender, reply_to=reply_to, to_override=to_override)
-        #: le email inviate, in ordine.
+        #: the emails sent, in order.
         self.sent: list[Message] = []
-        #: le email messe in coda, in ordine.
+        #: the emails queued, in order.
         self.queued: list[QueuedMail] = []
 
     def send(self, message: Message) -> Message:
@@ -79,10 +79,10 @@ class FakeMailer(Mailer):
     ) -> Message:
         return self.queue(message, delay=delay, queue=queue)
 
-    # -- verifiche --------------------------------------------------------------------------
+    # -- assertions -------------------------------------------------------------------------
 
     def sent_to(self, address: str) -> list[Message]:
-        """Le email inviate a ``address`` (in ``to``, ``cc`` o ``bcc``)."""
+        """The emails sent to ``address`` (in ``to``, ``cc`` or ``bcc``)."""
         return [message for message in self.sent if _has(message, address)]
 
     def assert_sent(
@@ -93,21 +93,21 @@ class FakeMailer(Mailer):
         where: Callable[[Message], bool] | None = None,
         times: int | None = None,
     ) -> list[Message]:
-        """Controlla che sia partita almeno un'email così (o esattamente ``times``) e le restituisce.
+        """Check that at least one such email was sent (or exactly ``times``) and return them.
 
         Args:
-            to: un destinatario (in ``to``, ``cc`` o ``bcc``).
-            subject: l'oggetto esatto.
-            where: una condizione tua, es. ``lambda m: "fattura.pdf" in [a.filename for a in m.attachments]``.
-            times: quante devono essere, esattamente.
+            to: a recipient (in ``to``, ``cc`` or ``bcc``).
+            subject: the exact subject.
+            where: your condition, e.g. ``lambda m: "invoice.pdf" in [a.filename for a in m.attachments]``.
+            times: exactly how many there must be.
         """
-        return _check(self.sent, "inviata", to, subject, where, times)
+        return _check(self.sent, "sent", to, subject, where, times)
 
     def assert_nothing_sent(self) -> None:
-        """Controlla che non sia partita nessuna email."""
+        """Check that no email was sent."""
         if self.sent:
             raise AssertionError(
-                f"Nessuna email doveva partire, ne sono partite {len(self.sent)}: {_list(self.sent)}."
+                f"No email should have been sent, but {len(self.sent)} were: {_list(self.sent)}."
             )
 
     def assert_queued(
@@ -118,15 +118,15 @@ class FakeMailer(Mailer):
         where: Callable[[Message], bool] | None = None,
         times: int | None = None,
     ) -> list[Message]:
-        """Come :meth:`assert_sent`, per le email messe in coda con ``queue()``."""
-        return _check([item.message for item in self.queued], "messa in coda", to, subject, where, times)
+        """Like :meth:`assert_sent`, for the emails queued with ``queue()``."""
+        return _check([item.message for item in self.queued], "queued", to, subject, where, times)
 
     def assert_nothing_queued(self) -> None:
-        """Controlla che nessuna email sia stata messa in coda."""
+        """Check that no email was queued."""
         if self.queued:
             messages = [item.message for item in self.queued]
             raise AssertionError(
-                f"Nessuna email doveva andare in coda, ce ne sono {len(messages)}: {_list(messages)}."
+                f"No email should have been queued, but {len(messages)} were: {_list(messages)}."
             )
 
 
@@ -155,17 +155,17 @@ def _check(
     wanted = " ".join(
         part
         for part in (
-            f"a {to}" if to else "",
-            f"con oggetto '{subject}'" if subject is not None else "",
-            "che rispetta la condizione" if where else "",
+            f"to {to}" if to else "",
+            f"with subject '{subject}'" if subject is not None else "",
+            "matching the condition" if where else "",
         )
         if part
     )
-    expected = f"{times} email" if times is not None else "Un'email"
-    got = f"ne ho trovate {len(found)}" if times is not None else "nessuna"
-    seen = _list(messages) if messages else "nessuna email"
-    raise AssertionError(f"{expected} {verb} {wanted}: {got}. Ci sono: {seen}.".replace("  ", " "))
+    expected = f"{times} email(s)" if times is not None else "an email"
+    got = f"found {len(found)}" if times is not None else "found none"
+    seen = _list(messages) if messages else "no emails"
+    raise AssertionError(f"Expected {expected} {verb} {wanted}: {got}. There are: {seen}.".replace("  ", " "))
 
 
 def _list(messages: list[Message]) -> str:
-    return "; ".join(f"'{message.subject}' a {', '.join(message.recipients)}" for message in messages)
+    return "; ".join(f"'{message.subject}' to {', '.join(message.recipients)}" for message in messages)

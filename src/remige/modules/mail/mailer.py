@@ -1,4 +1,4 @@
-"""Il servizio :class:`Mailer` e gli eventi :class:`MailSending` e :class:`MailSent`."""
+"""The :class:`Mailer` service and the :class:`MailSending` and :class:`MailSent` events."""
 
 from __future__ import annotations
 
@@ -24,26 +24,26 @@ logger = logging.getLogger("remige.mail")
 
 @dataclass
 class MailSending:
-    """Evento: un'email sta per partire (con ``EventsProvider`` attivo).
+    """Event: an email is about to leave (with ``EventsProvider`` on).
 
-    Un listener può **cambiarla** (``evento.message = replace(evento.message, ...)``) o
-    **fermarla** (``evento.cancel()``). Vale per i listener eseguiti subito: uno ``queued`` riceve
-    una copia, troppo tardi per cambiare qualcosa.
+    A listener can **change** it (``event.message = replace(event.message, ...)``) or
+    **stop** it (``event.cancel()``). This holds for listeners run right away: a ``queued`` one
+    gets a copy, too late to change anything.
     """
 
     message: Message
     cancelled: bool = False
 
     def cancel(self) -> None:
-        """Non inviare quest'email: ``send()`` restituisce ``None``."""
+        """Do not send this email: ``send()`` returns ``None``."""
         self.cancelled = True
 
 
 @dataclass(frozen=True)
 class MailSent:
-    """Evento: un'email è partita (con ``EventsProvider`` attivo).
+    """Event: an email has left (with ``EventsProvider`` on).
 
-    ``refused`` sono i destinatari che il server ha rifiutato mentre accettava gli altri.
+    ``refused`` are the recipients the server refused while accepting the others.
     """
 
     message: Message
@@ -51,34 +51,34 @@ class MailSent:
 
 
 class Mailer:
-    """Invia le email: chiedilo nel costruttore di un servizio.
+    """Sends emails: ask for it in a service's constructor.
 
     ::
 
-        class Fatture:
+        class Invoices:
             def __init__(self, mailer: Mailer) -> None:
                 self.mailer = mailer
 
-            def invia(self, cliente: Cliente, pdf: bytes) -> None:
+            def send(self, customer: Customer, pdf: bytes) -> None:
                 self.mailer.queue(
                     Message(
-                        to=cliente.email,
-                        subject="La tua fattura",
-                        html="<p>Ciao, in allegato la fattura.</p>",
-                        attachments=[Attachment("fattura.pdf", pdf)],
+                        to=customer.email,
+                        subject="Your invoice",
+                        html="<p>Hi, your invoice is attached.</p>",
+                        attachments=[Attachment("invoice.pdf", pdf)],
                     )
                 )
 
-    Come parte l'email lo decide il trasporto (``MAIL_DRIVER``): il servizio non lo sa.
+    How the email leaves is up to the transport (``MAIL_DRIVER``): the service does not know.
 
     Args:
-        transport: chi consegna le email (:class:`Transport`).
-        sender: il mittente quando il messaggio non lo dice (``MAIL_FROM``).
-        reply_to: a chi rispondere quando il messaggio non lo dice (``MAIL_REPLY_TO``).
-        to_override: se c'è, **tutte** le email vanno solo a questi indirizzi (``MAIL_TO_OVERRIDE``):
-            per staging e collaudo, senza scrivere ai clienti veri.
-        queue: la coda dei job delle email (``MAIL_QUEUE``; default: quella di ``QUEUE_NAME``).
-        app: l'applicazione, per gli eventi, la coda e gli allegati dello Storage.
+        transport: who delivers the emails (:class:`Transport`).
+        sender: the sender when the message does not say (``MAIL_FROM``).
+        reply_to: who to reply to when the message does not say (``MAIL_REPLY_TO``).
+        to_override: if set, **all** emails go only to these addresses (``MAIL_TO_OVERRIDE``):
+            for staging and testing, without writing to real customers.
+        queue: the queue of the email jobs (``MAIL_QUEUE``; default: the one in ``QUEUE_NAME``).
+        app: the application, for events, the queue and Storage attachments.
     """
 
     def __init__(
@@ -98,32 +98,32 @@ class Mailer:
         self.queue_name = queue
         self.app = app
 
-    # -- inviare ----------------------------------------------------------------------------
+    # -- sending -------------------------------------------------------------------------------
 
     def send(self, message: Message) -> Message | None:
-        """Invia subito ``message`` e restituisce l'email così com'è partita (con ``message_id``).
+        """Sends ``message`` right away and returns the email as it left (with ``message_id``).
 
-        Restituisce ``None`` se un listener di :class:`MailSending` l'ha fermata.
+        Returns ``None`` if a :class:`MailSending` listener stopped it.
 
         Raises:
-            MailError: se l'invio non riesce.
-            InvalidMessage: se un allegato non si trova più.
+            MailError: if sending fails.
+            InvalidMessage: if an attachment can no longer be found.
         """
         sent = self._send_all([message])
         return sent[0] if sent else None
 
     def send_many(self, messages: Sequence[Message]) -> list[Message]:
-        """Invia più email con **una connessione sola** (con SMTP: un solo handshake TLS).
+        """Sends several emails over **a single connection** (with SMTP: a single TLS handshake).
 
-        Restituisce quelle partite. Se una non riesce, le precedenti sono già partite: il
-        :class:`MailError` dice quante.
+        Returns those that left. If one fails, the previous ones have already left: the
+        :class:`MailError` says how many.
         """
         return self._send_all(list(messages))
 
     async def send_async(self, message: Message) -> Message | None:
-        """Come :meth:`send`, da codice ``async``: l'invio gira in un thread, senza fermare il loop.
+        """Like :meth:`send`, from ``async`` code: sending runs in a thread, without blocking the loop.
 
-        I listener ``async`` di :class:`MailSending` e :class:`MailSent` vengono attesi.
+        ``async`` listeners of :class:`MailSending` and :class:`MailSent` are awaited.
         """
         prepared = self.prepare(message)
         events = self._events()
@@ -144,20 +144,20 @@ class Mailer:
             await events.dispatch_async(MailSent(prepared, refused))
         return prepared
 
-    # -- in coda ----------------------------------------------------------------------------
+    # -- queued --------------------------------------------------------------------------------
 
     def queue(self, message: Message, *, delay: float | timedelta = 0, queue: str | None = None) -> Message:
-        """Mette ``message`` in coda: la invia ``remige queue:work``, con fino a 3 tentativi.
+        """Queues ``message``: ``remige queue:work`` sends it, with up to 3 tries.
 
-        La richiesta web non aspetta il server di posta, e un server giù non fa perdere l'email:
-        il worker riprova dopo 1, 5 e 15 minuti. Un errore definitivo (indirizzo inesistente,
-        mittente rifiutato) non viene riprovato. Dentro una transazione, parte dopo il commit.
+        The web request does not wait for the mail server, and a server that is down does not lose
+        the email: the worker retries after 1, 5 and 15 minutes. A permanent error (address that does
+        not exist, sender refused) is not retried. Inside a transaction, it leaves after the commit.
 
-        Restituisce l'email con il suo ``message_id``, già deciso: resta uguale nei tentativi.
+        Returns the email with its ``message_id``, already decided: it stays the same across tries.
 
         Args:
-            delay: aspetta prima di inviarla (secondi o ``timedelta``).
-            queue: la coda, se diversa da ``MAIL_QUEUE``.
+            delay: wait before sending it (seconds or ``timedelta``).
+            queue: the queue, if different from ``MAIL_QUEUE``.
         """
         prepared = self.prepare(message, override=False)
         self._queue().push(self._job(prepared), delay=delay, queue=queue or self.queue_name)
@@ -166,25 +166,25 @@ class Mailer:
     async def queue_async(
         self, message: Message, *, delay: float | timedelta = 0, queue: str | None = None
     ) -> Message:
-        """Come :meth:`queue`, da codice ``async``."""
+        """Like :meth:`queue`, from ``async`` code."""
         prepared = self.prepare(message, override=False)
         await self._queue().push_async(self._job(prepared), delay=delay, queue=queue or self.queue_name)
         return prepared
 
-    # -- preparare --------------------------------------------------------------------------
+    # -- preparing -----------------------------------------------------------------------------
 
     def close(self) -> None:
-        """Chiude il trasporto (es. la connessione SMTP tenuta aperta da ``MAIL_KEEPALIVE``).
+        """Closes the transport (e.g. the SMTP connection kept open by ``MAIL_KEEPALIVE``).
 
-        Lo chiama ``app.shutdown()``, come per gli altri singleton.
+        ``app.shutdown()`` calls it, as for the other singletons.
         """
         self.transport.close()
 
     def prepare(self, message: Message, *, override: bool = True) -> Message:
-        """L'email completa: mittente e ``reply_to`` predefiniti, ``message_id``, e
-        ``MAIL_TO_OVERRIDE`` se c'è. È quella che vedono i listener e i test."""
+        """The complete email: default sender and ``reply_to``, ``message_id``, and
+        ``MAIL_TO_OVERRIDE`` if set. It is what listeners and tests see."""
         if not isinstance(message, Message):
-            raise TypeError(f"Il Mailer invia un Message, non {type(message).__name__}.")
+            raise TypeError(f"The Mailer sends a Message, not {type(message).__name__}.")
         sender = message.sender or self.sender
         changes: dict[str, Any] = {"sender": sender}
         if not message.reply_to and self.reply_to:
@@ -193,13 +193,13 @@ class Mailer:
             changes["message_id"] = new_message_id(sender.domain if isinstance(sender, Address) else None)
         if override and self.to_override:
             headers = dict(message.headers)
-            headers["X-Remige-Original-To"] = _join(message.to) or "(nessuno)"
+            headers["X-Remige-Original-To"] = _join(message.to) or "(none)"
             if message.cc:
                 headers["X-Remige-Original-Cc"] = _join(message.cc)
             changes.update(to=self.to_override, cc=(), bcc=(), headers=headers)
         return replace(message, **changes)
 
-    # -- interni ----------------------------------------------------------------------------
+    # -- internals -----------------------------------------------------------------------------
 
     def _send_all(self, messages: list[Message]) -> list[Message]:
         events = self._events()
@@ -227,7 +227,7 @@ class Mailer:
         except MailError as exc:
             if sent:
                 raise MailError(
-                    f"{exc} (inviate {len(sent)} di {len(ready)} prima dell'errore)",
+                    f"{exc} ({len(sent)} of {len(ready)} sent before the error)",
                     temporary=exc.temporary,
                     refused=exc.refused,
                 ) from exc
@@ -241,12 +241,12 @@ class Mailer:
         )
         refused = tuple(deliver(loaded) or ())
         if refused:
-            # ERROR: per loro l'email non parte, e nessuna eccezione lo dice (gli altri l'hanno avuta).
-            # Quanti, non chi: gli indirizzi sono dati personali; li ha l'evento MailSent
+            # ERROR: the email does not reach them, and no exception says so (the others got it).
+            # How many, not who: addresses are personal data; the MailSent event has them
             logger.error(
-                'Email "%s": %s dal server (gli indirizzi sono in MailSent.refused)',
+                'Email "%s": %s by the server (the addresses are in MailSent.refused)',
                 message.subject,
-                "1 destinatario rifiutato" if len(refused) == 1 else f"{len(refused)} destinatari rifiutati",
+                "1 recipient refused" if len(refused) == 1 else f"{len(refused)} recipients refused",
                 extra={
                     "event.name": "remige.mail.refused",
                     "remige.mail.subject": message.subject,
@@ -264,14 +264,16 @@ class Mailer:
             from .._activation import inactive
 
             raise ConfigError(
-                inactive(self.app, "storage", "Attachment.from_storage() legge l'allegato dallo Storage")
+                inactive(
+                    self.app, "storage", "Attachment.from_storage() reads the attachment from the Storage"
+                )
             )
         return self.app.resolve(Storage).get
 
     def _events(self) -> Any:
-        """Il servizio degli eventi, se ``EventsProvider`` è attivo (altrimenti ``None``)."""
+        """The events service, if ``EventsProvider`` is on (otherwise ``None``)."""
         if self.app is None or "remige.modules.events.events" not in sys.modules:
-            return None  # se il modulo non è mai stato importato, EventsProvider non c'è
+            return None  # never imported: EventsProvider is not there
         from ..events.events import Events
 
         return self.app.resolve(Events) if self.app.container.is_registered(Events) else None
@@ -279,14 +281,14 @@ class Mailer:
     def _queue(self) -> Any:
         if self.app is None:
             raise ConfigError(
-                "mailer.queue() vuole il Mailer dell'applicazione (MailProvider), con QueueProvider attivo."
+                "mailer.queue() needs the application's Mailer (MailProvider), with QueueProvider on."
             )
         from ..queue.queues import Queue
 
         if not self.app.container.is_registered(Queue):
             from .._activation import inactive
 
-            raise ConfigError(inactive(self.app, "queue", "mailer.queue() mette l'email in coda"))
+            raise ConfigError(inactive(self.app, "queue", "mailer.queue() puts the email in the queue"))
         return self.app.resolve(Queue)
 
     @staticmethod
@@ -302,7 +304,7 @@ def _join(addresses: object) -> str:
 
 def _cancelled(message: Message) -> None:
     logger.info(
-        'Email "%s": fermata da un listener di MailSending, non inviata',
+        'Email "%s": stopped by a MailSending listener, not sent',
         message.subject,
         extra={"event.name": "remige.mail.cancelled", "remige.mail.subject": message.subject},
     )

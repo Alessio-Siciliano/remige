@@ -1,4 +1,4 @@
-"""Il testo semplice ricavato dall'HTML."""
+"""The plain text derived from the HTML."""
 
 from __future__ import annotations
 
@@ -8,39 +8,39 @@ from remige.modules.mail import html_to_text
 
 
 @pytest.mark.parametrize(
-    ("html", "testo"),
+    ("html", "text"),
     [
-        ("<p>Ciao</p><p>Ada</p>", "Ciao\n\nAda"),
-        ("<h1>Titolo</h1>Testo", "Titolo\n\nTesto"),
-        ("riga<br>sotto<br/>ancora", "riga\nsotto\nancora"),
-        ("<p>  tanti   spazi\n e a capo  </p>", "tanti spazi e a capo"),
-        ("<ul><li>uno</li><li>due</li></ul>", "- uno\n- due"),
-        ("<ol><li>uno</li><li>due</li></ol>", "1. uno\n2. due"),
-        ('<ol start="4"><li>quattro</li></ol>', "4. quattro"),
-        ('<ol start="x"><li>uno</li></ol>', "1. uno"),
+        ("<p>Hi</p><p>Ada</p>", "Hi\n\nAda"),
+        ("<h1>Title</h1>Text", "Title\n\nText"),
+        ("line<br>below<br/>again", "line\nbelow\nagain"),
+        ("<p>  many   spaces\n and line breaks  </p>", "many spaces and line breaks"),
+        ("<ul><li>one</li><li>two</li></ul>", "- one\n- two"),
+        ("<ol><li>one</li><li>two</li></ol>", "1. one\n2. two"),
+        ('<ol start="4"><li>four</li></ol>', "4. four"),
+        ('<ol start="x"><li>one</li></ol>', "1. one"),
         ("<ul><li>a<ol><li>b</li></ol></li></ul>", "- a\n\n1. b"),
-        ('<a href="https://x.it/f">la fattura</a>', "la fattura (https://x.it/f)"),
-        ('<a href="https://x.it">https://x.it</a>', "https://x.it"),
-        ('<a href="mailto:ada@x.it?subject=Ciao">ada@x.it</a>', "ada@x.it"),
-        ('<a href="mailto:ada@x.it">scrivici</a>', "scrivici (ada@x.it)"),
-        ('<a href="#sopra">torna su</a>', "torna su"),
-        ('<a href="javascript:void(0)">clic</a>', "clic"),
-        ('<a href="https://x.it"><img src="logo.png"></a>', "https://x.it"),
-        ("<a>senza href</a>", "senza href"),
-        ('<img src="cid:logo" alt="Negozio"> e <img src="pixel.gif">', "Negozio e"),
-        ("<style>p { color: red }</style><script>alert(1)</script><p>visibile</p>", "visibile"),
-        ("<head><title>Titolo</title></head><body>corpo</body>", "corpo"),
+        ('<a href="https://x.com/i">the invoice</a>', "the invoice (https://x.com/i)"),
+        ('<a href="https://x.com">https://x.com</a>', "https://x.com"),
+        ('<a href="mailto:ada@x.com?subject=Hi">ada@x.com</a>', "ada@x.com"),
+        ('<a href="mailto:ada@x.com">write to us</a>', "write to us (ada@x.com)"),
+        ('<a href="#top">back to top</a>', "back to top"),
+        ('<a href="javascript:void(0)">click</a>', "click"),
+        ('<a href="https://x.com"><img src="logo.png"></a>', "https://x.com"),
+        ("<a>without href</a>", "without href"),
+        ('<img src="cid:logo" alt="Shop"> and <img src="pixel.gif">', "Shop and"),
+        ("<style>p { color: red }</style><script>alert(1)</script><p>visible</p>", "visible"),
+        ("<head><title>Title</title></head><body>body</body>", "body"),
         ("<pre>  a\n    b</pre>", "  a\n    b"),
-        ("Tom &amp; Jerry &egrave; &lt;bello&gt;&nbsp;!", "Tom & Jerry è <bello> !"),
-        ("<p>sopra</p><hr><p>sotto</p>", "sopra\n\n-----\n\nsotto"),
-        ("<table><tr><td>Totale</td><td>12 €</td></tr></table>", "Totale\n12 €"),
-        ("<div>uno</div><div>due</div>", "uno\ndue"),
+        ("Tom &amp; Jerry &egrave; &lt;nice&gt;&nbsp;!", "Tom & Jerry è <nice> !"),
+        ("<p>above</p><hr><p>below</p>", "above\n\n-----\n\nbelow"),
+        ("<table><tr><td>Total</td><td>12 €</td></tr></table>", "Total\n12 €"),
+        ("<div>one</div><div>two</div>", "one\ntwo"),
         ("<br/><p></p>", ""),
-        ("<head><meta charset='utf-8'><b>nascosto</b></head>visibile", "visibile"),
-        ("<noscript/>dopo", "dopo"),
+        ("<head><meta charset='utf-8'><b>hidden</b></head>visible", "visible"),
+        ("<noscript/>after", "after"),
         ("<div>a</div> <div>b</div> <p>c</p>", "a\nb\n\nc"),
         ("</ul></p></a>", ""),
     ],
 )
-def test_html_to_text(html: str, testo: str) -> None:
-    assert html_to_text(html) == testo
+def test_html_to_text(html: str, text: str) -> None:
+    assert html_to_text(html) == text

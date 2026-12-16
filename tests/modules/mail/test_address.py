@@ -1,4 +1,4 @@
-"""Gli indirizzi: Address e parse_addresses."""
+"""The addresses: Address and parse_addresses."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from remige.modules.mail import Address, InvalidMessage
 from remige.modules.mail.address import parse_addresses
 
 
-def test_un_indirizzo_semplice_e_con_il_nome() -> None:
+def test_a_plain_address_and_one_with_a_name() -> None:
     assert Address("ada@example.com") == Address("ada@example.com", "")
     ada = Address("  ada@example.com ", " Ada Lovelace ")
     assert (ada.email, ada.name, str(ada)) == (
@@ -16,64 +16,64 @@ def test_un_indirizzo_semplice_e_con_il_nome() -> None:
         "Ada Lovelace",
         "Ada Lovelace <ada@example.com>",
     )
-    assert str(Address("m@x.it", "Rossi, Mario")) == '"Rossi, Mario" <m@x.it>'
-    assert str(Address("m@x.it", 'Il "capo"')) == '"Il \\"capo\\"" <m@x.it>'
+    assert str(Address("a@x.com", "Lovelace, Ada")) == '"Lovelace, Ada" <a@x.com>'
+    assert str(Address("a@x.com", 'The "boss"')) == '"The \\"boss\\"" <a@x.com>'
 
 
-def test_il_dominio_diventa_minuscolo_e_punycode_all_invio() -> None:
+def test_the_domain_becomes_lowercase_and_punycode_when_sending() -> None:
     bob = Address("Bob@Caffè.IT")
-    assert bob.email == "Bob@caffè.it"  # la parte prima della @ resta com'è
+    assert bob.email == "Bob@caffè.it"  # the part before the @ stays as it is
     assert bob.domain == "caffè.it"
     assert bob.ascii_email == "Bob@xn--caff-8oa.it"
     assert Address("root@localhost").ascii_email == "root@localhost"
 
 
 @pytest.mark.parametrize(
-    ("email", "messaggio"),
+    ("email", "error"),
     [
-        ("", "vuoto"),
-        ("ada", "manca la @"),
-        ("@example.com", "manca la @"),
-        ("ada@", "manca la @"),
-        ("a da@example.com", "prima della @"),
-        (".ada@example.com", "prima della @"),
-        ("ada.@example.com", "prima della @"),
-        ("a..da@example.com", "prima della @"),
-        ("àda@example.com", "lettere accentate prima della @"),
-        ("ada@-example.com", "dominio"),
-        ("ada@example..com", "dominio"),
-        ("ada@example.com.", "dominio"),
-        ("ada@exa_mple.com", "dominio"),
+        ("", "Empty"),
+        ("ada", "the @ or one of the two parts is missing"),
+        ("@example.com", "the @ or one of the two parts is missing"),
+        ("ada@", "the @ or one of the two parts is missing"),
+        ("a da@example.com", "before the @"),
+        (".ada@example.com", "before the @"),
+        ("ada.@example.com", "before the @"),
+        ("a..da@example.com", "before the @"),
+        ("àda@example.com", "accented letters before the @"),
+        ("ada@-example.com", "domain"),
+        ("ada@example..com", "domain"),
+        ("ada@example.com.", "domain"),
+        ("ada@exa_mple.com", "domain"),
     ],
 )
-def test_indirizzi_non_validi(email: str, messaggio: str) -> None:
-    with pytest.raises(InvalidMessage, match=messaggio):
+def test_invalid_addresses(email: str, error: str) -> None:
+    with pytest.raises(InvalidMessage, match=error):
         Address(email)
 
 
-def test_nomi_non_validi() -> None:
-    with pytest.raises(InvalidMessage, match="andare a capo"):
-        Address("ada@example.com", "Ada\nBcc: tutti@example.com")
-    with pytest.raises(InvalidMessage, match="dev'essere un testo"):
+def test_invalid_names() -> None:
+    with pytest.raises(InvalidMessage, match="cannot contain line breaks"):
+        Address("ada@example.com", "Ada\nBcc: everyone@example.com")
+    with pytest.raises(InvalidMessage, match="must be a string"):
         Address("ada@example.com", 7)  # type: ignore[arg-type]
-    with pytest.raises(InvalidMessage, match="vuoto o non valido"):
+    with pytest.raises(InvalidMessage, match="Empty or invalid"):
         Address(None)  # type: ignore[arg-type]
 
 
-def test_un_dominio_che_idna_non_accetta() -> None:
-    with pytest.raises(InvalidMessage, match="dominio"):
+def test_a_domain_idna_does_not_accept() -> None:
+    with pytest.raises(InvalidMessage, match="domain"):
         Address("ada@" + "a" * 64 + ".com")
 
 
-def test_parse_un_solo_indirizzo() -> None:
+def test_parse_a_single_address() -> None:
     assert Address.parse("Ada <ada@example.com>") == Address("ada@example.com", "Ada")
     ada = Address("ada@example.com")
     assert Address.parse(ada) is ada
-    with pytest.raises(InvalidMessage, match="un solo indirizzo, non 2"):
+    with pytest.raises(InvalidMessage, match="Expected one address, not 2"):
         Address.parse("ada@example.com, bob@example.com")
 
 
-def test_parse_addresses_accetta_testi_liste_e_address() -> None:
+def test_parse_addresses_accepts_strings_lists_and_address() -> None:
     assert parse_addresses(None, "to") == ()
     assert parse_addresses("ada@example.com, Bob <bob@example.com>", "to") == (
         Address("ada@example.com"),
@@ -83,23 +83,23 @@ def test_parse_addresses_accetta_testi_liste_e_address() -> None:
         Address("ada@example.com"),
         Address("bob@example.com"),
     )
-    assert parse_addresses(('"Rossi, Mario" <m@x.it>',), "to") == (Address("m@x.it", "Rossi, Mario"),)
+    assert parse_addresses(('"Lovelace, Ada" <a@x.com>',), "to") == (Address("a@x.com", "Lovelace, Ada"),)
 
 
-def test_parse_addresses_errori() -> None:
-    with pytest.raises(InvalidMessage, match="un nome con la virgola va tra virgolette"):
-        parse_addresses("Rossi, Mario <m@x.it>", "to")
-    with pytest.raises(InvalidMessage, match=r"to: .* non è un indirizzo email"):
+def test_parse_addresses_errors() -> None:
+    with pytest.raises(InvalidMessage, match="put a name containing a comma in quotes"):
+        parse_addresses("Lovelace, Ada <a@x.com>", "to")
+    with pytest.raises(InvalidMessage, match=r"to: .* is not an email address"):
         parse_addresses([7], "to")  # type: ignore[list-item]
-    with pytest.raises(InvalidMessage, match="serve un indirizzo o una lista"):
+    with pytest.raises(InvalidMessage, match="expected an address or a list"):
         parse_addresses(b"ada@example.com", "to")  # type: ignore[arg-type]
-    with pytest.raises(InvalidMessage, match="serve un indirizzo o una lista"):
+    with pytest.raises(InvalidMessage, match="expected an address or a list"):
         parse_addresses(7, "to")  # type: ignore[arg-type]
-    with pytest.raises(InvalidMessage, match="andare a capo"):
-        parse_addresses("ada@example.com\r\nBcc: x@y.it", "to")
-    with pytest.raises(InvalidMessage, match="indirizzo vuoto"):
+    with pytest.raises(InvalidMessage, match="cannot contain line breaks"):
+        parse_addresses("ada@example.com\r\nBcc: x@y.com", "to")
+    with pytest.raises(InvalidMessage, match="bcc: empty address"):
         parse_addresses("  ", "bcc")
-    with pytest.raises(InvalidMessage, match="non è un indirizzo email valido"):
+    with pytest.raises(InvalidMessage, match="is not a valid email address"):
         parse_addresses("<>", "to")
-    with pytest.raises(InvalidMessage, match="manca la @"):
+    with pytest.raises(InvalidMessage, match="the @ or one of the two parts is missing"):
         parse_addresses("ada", "to")
