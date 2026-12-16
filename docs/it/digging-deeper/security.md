@@ -429,7 +429,7 @@ sono scaduti, togli `APP_PREVIOUS_KEYS` dal Secret allo stesso modo, e riavvia.
 | `current` | la chiave attuale (`APP_KEY`): con questa si firma e si cifra |
 | `previous` | le chiavi vecchie (`APP_PREVIOUS_KEYS`), in una tupla: valide solo per rileggere |
 | `all` | tutte, la attuale per prima |
-| `derive(purpose)` | le chiavi ricavate con HKDF per uno scopo, una per ogni chiave: le usano `Signer` (`"remige:firma"`) ed `Encrypter` (`"remige:cifratura"`) |
+| `derive(purpose)` | le chiavi ricavate con HKDF per uno scopo, una per ogni chiave: le usano `Signer` (`"remige:signing"`) ed `Encrypter` (`"remige:encryption"`) |
 
 Ogni chiave più corta di 32 caratteri solleva `ConfigError`.
 

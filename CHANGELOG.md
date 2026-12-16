@@ -7,6 +7,11 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 ## [Unreleased]
 
 ### ⚠️ Cambiamenti incompatibili
+- **I token firmati e i dati cifrati con le versioni precedenti non si leggono più.** `Signer` ed
+  `Encrypter` ricavano le loro chiavi da `APP_KEY` con le etichette `remige:signing` e
+  `remige:encryption` invece di `remige:firma` e `remige:cifratura`: con le stesse chiavi
+  escono chiavi derivate diverse. `APP_PREVIOUS_KEYS` non aiuta, perché l'etichetta vale per
+  tutte le chiavi. Chi aveva link firmati o valori cifrati salvati deve rigenerarli.
 - I messaggi di Remige passano all'inglese, un pezzo alla volta
   ([#12](https://github.com/Alessio-Siciliano/remige/issues/12)). Primo pezzo, il nucleo
   ([#85](https://github.com/Alessio-Siciliano/remige/issues/85)): il comando `remige` e il suo

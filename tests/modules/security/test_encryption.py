@@ -62,7 +62,7 @@ def test_different_keys_for_signing_and_encrypting() -> None:
 
 def test_the_derivation_labels_do_not_change() -> None:
     # changing them would make every signed token and every encrypted value invalid
-    assert (SIGNING_PURPOSE, ENCRYPTION_PURPOSE) == ("remige:firma", "remige:cifratura")
+    assert (SIGNING_PURPOSE, ENCRYPTION_PURPOSE) == ("remige:signing", "remige:encryption")
 
 
 def test_without_cryptography(monkeypatch: pytest.MonkeyPatch) -> None:
