@@ -209,6 +209,57 @@ storage/logs/
   day's file, without stepping on the others' toes.
 - **The folder of `LOG_FILE` is created** if it's missing, with `file` too.
 
+!!! tip "Reading the log files"
+
+    In containers the log doesn't go to a file: you read it with `docker compose logs -f web`
+    and `kubectl logs -f deployment/web`, and with systemd with `journalctl -u shop -f`. The
+    files of the `file` and `daily` channels, instead, are read with the usual tools, with
+    nothing from Remige. In the examples `$(date +%F)` is today's date, the one in the name of
+    the `daily` file.
+
+    === "Linux and macOS"
+
+        ```console
+        $ tail -n 50 storage/logs/app-$(date +%F).log         # today's last 50 lines
+        $ tail -f storage/logs/app-$(date +%F).log            # listening for new ones (Ctrl+C to quit)
+        $ cat storage/logs/app-*.log | tail -n 50             # the last 50, also from the days before
+        $ grep -A 20 ERROR storage/logs/app-2026-12-15.log    # the errors, with the 20 lines after
+        ```
+
+    === "With `LOG_FORMAT=json`"
+
+        ```console
+        $ tail -n 50 storage/logs/app-$(date +%F).log | jq -r '"\(.timestamp) \(.severity_text) \(.body)"'
+        $ tail -f storage/logs/app-$(date +%F).log | jq -r --unbuffered '"\(.timestamp) \(.severity_text) \(.body)"'
+        $ jq -c 'select(.severity_number >= 13)' storage/logs/app-*.log      # WARNING and above
+        $ jq -r 'select(.severity_text == "ERROR") | .body, (.attributes["exception.stacktrace"] // empty)' storage/logs/app-$(date +%F).log
+        $ jq -c 'select(.trace_id == "4bf92f3577b34da6a3ce929d0e0e4736")' storage/logs/app-*.log
+        ```
+
+        The first two give readable lines, the third only the problems, the fourth the errors
+        with their traceback, the last every line of
+        [a piece of work](#following-a-piece-of-work-trace_id-and-span_id).
+
+    === "Windows (PowerShell)"
+
+        ```powershell
+        PS> Get-Content "storage\logs\app-$(Get-Date -Format yyyy-MM-dd).log" -Tail 50
+        PS> Get-Content "storage\logs\app-$(Get-Date -Format yyyy-MM-dd).log" -Tail 20 -Wait
+        PS> Select-String -Path storage\logs\app-2026-12-15.log -Pattern ERROR -CaseSensitive -Context 0,20
+        PS> Get-Content storage\logs\app-2026-12-15.log | ConvertFrom-Json | Where-Object severity_number -ge 13
+        ```
+
+        `-Wait` keeps listening like `tail -f`; the last line is for `LOG_FORMAT=json`.
+
+    Three things to know:
+
+    - **`tail` counts the lines of the file**, and an error with its traceback takes more than
+      one. To see it whole, `grep -A` with a big enough number, or `LOG_FORMAT=json`, where every
+      log line is one line of the file.
+    - **`tail -f` follows the file it opened.** After midnight `daily` writes to the next day's
+      file: run the command again, and `$(date +%F)` picks up the new date.
+    - **`app-*.log` is already in time order**, because the date in the name is year-month-day.
+
 ### Which one to choose
 
 === "Development"
