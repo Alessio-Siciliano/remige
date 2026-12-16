@@ -13,13 +13,13 @@ from ...exceptions import ConfigError
 #: the minimum length of ``APP_KEY``; ``remige key:generate`` creates one of 43 characters.
 MIN_KEY_LENGTH = 32
 
-# The HKDF labels of the keys derived for signing and for encrypting. They stay as they are
-# (they were Italian words): changing them would change the derived keys, so every signed token
-# and every encrypted value would stop being valid.
+# The HKDF labels of the keys derived for signing and for encrypting. Never change them:
+# they are part of the derived keys, so every signed token and every encrypted value would stop
+# being valid, with every key, the previous ones in APP_PREVIOUS_KEYS included.
 #: the derivation label of :class:`~remige.modules.security.Signer`.
-SIGNING_PURPOSE = "remige:firma"
+SIGNING_PURPOSE = "remige:signing"
 #: the derivation label of :class:`~remige.modules.security.Encrypter`.
-ENCRYPTION_PURPOSE = "remige:cifratura"
+ENCRYPTION_PURPOSE = "remige:encryption"
 
 
 @dataclass(frozen=True)

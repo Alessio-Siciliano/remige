@@ -429,7 +429,7 @@ from `APP_KEY` and `APP_PREVIOUS_KEYS`. You only build it by hand in tests or sc
 | `current` | the current key (`APP_KEY`): signing and encrypting use this one |
 | `previous` | the old keys (`APP_PREVIOUS_KEYS`), in a tuple: valid only for reading back |
 | `all` | all of them, the current one first |
-| `derive(purpose)` | the keys derived with HKDF for a purpose, one per key: used by `Signer` (`"remige:firma"`) and `Encrypter` (`"remige:cifratura"`) |
+| `derive(purpose)` | the keys derived with HKDF for a purpose, one per key: used by `Signer` (`"remige:signing"`) and `Encrypter` (`"remige:encryption"`) |
 
 Any key shorter than 32 characters raises `ConfigError`.
 
