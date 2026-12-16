@@ -1,12 +1,12 @@
-"""L'interfaccia :class:`Cache`, il lucchetto :class:`Lock` e la codifica dei valori.
+"""The :class:`Cache` interface, the :class:`Lock` and the encoding of values.
 
-Ogni driver implementa poche operazioni di base sul **testo** (leggere, scrivere, "aggiungi se
-non c'è", incrementare, cancellare); tutto il resto (``remember``, ``many``, i lucchetti, le
-versioni async) è scritto qui una volta sola, uguale per tutti i driver.
+Each driver implements a few basic operations on **text** (read, write, "add if missing",
+increment, delete); everything else (``remember``, ``many``, the locks, the async versions) is
+written here once, the same for every driver.
 
-I valori si salvano sempre come JSON, con la stessa codifica dei job in coda: così la cache in
-memoria e quella nel database si comportano allo stesso modo, e un valore che non si può
-salvare dà errore subito, anche in sviluppo.
+Values are always stored as JSON, with the same encoding as queued jobs: so the cache in memory
+and the one in the database behave the same way, and a value that can't be stored fails right
+away, in development too.
 """
 
 from __future__ import annotations
@@ -24,81 +24,81 @@ from typing import Any
 from ...exceptions import RemigeError
 from ..queue.payload import PayloadError, UnsupportedValue, decode, encode
 
-#: la lunghezza massima di una chiave (la colonna ``key`` della tabella).
+#: the maximum length of a key (the ``key`` column of the table).
 MAX_KEY_LENGTH = 255
-#: il prefisso delle chiavi dei lucchetti.
+#: the prefix of the lock keys.
 LOCK_PREFIX = "remige:lock:"
-#: ogni quanti secondi un lucchetto occupato riprova.
+#: how often, in seconds, a busy lock tries again.
 LOCK_POLL = 0.1
 
-#: una durata: secondi, o un ``timedelta``.
+#: a duration: seconds, or a ``timedelta``.
 TTL = float | timedelta | None
 
 _MISSING: Any = object()
 
 
 class CacheError(RemigeError):
-    """La cache non risponde (es. la tabella nel database non c'è)."""
+    """The cache doesn't answer (e.g. the table in the database is missing)."""
 
 
 class CacheValueError(TypeError):
-    """Un valore che la cache non può salvare: una connessione, un client, un file aperto..."""
+    """A value the cache can't store: a connection, a client, an open file..."""
 
 
 class LockTimeout(RemigeError):
-    """Il lucchetto è rimasto occupato per tutto il tempo di attesa."""
+    """The lock stayed busy for the whole wait."""
 
 
 class Cache(ABC):
-    """La cache: valori con una scadenza, letti e scritti per chiave.
+    """The cache: values with an expiry, read and written by key.
 
     Args:
-        default_ttl: la durata quando ``ttl`` non è indicato, in secondi (``None``: per sempre).
-        clock: l'ora, in secondi; sostituibile nei test per far passare il tempo.
+        default_ttl: the duration when ``ttl`` isn't given, in seconds (``None``: forever).
+        clock: the time, in seconds; replaceable in tests to make time pass.
     """
 
-    #: la cache in memoria è letta solo da questo processo: accetta anche classi di ``__main__``.
+    #: the cache in memory is read only by this process: it accepts classes of ``__main__`` too.
     same_process = False
 
     def __init__(self, default_ttl: float | None = None, clock: Callable[[], float] = time.time) -> None:
         self.default_ttl = default_ttl
         self.clock = clock
 
-    # -- le operazioni di base, una per driver ---------------------------------------------------
-    # I valori sono già testo JSON; ``expires_at`` è l'ora di scadenza (``None``: mai).
+    # -- the basic operations, one per driver ---------------------------------------------------
+    # Values are already JSON text; ``expires_at`` is the expiry time (``None``: never).
 
     @abstractmethod
     def _read(self, keys: list[str], now: float) -> dict[str, str]:
-        """I valori non scaduti tra ``keys``: ``{chiave: testo}`` (le chiavi mancanti non ci sono)."""
+        """The values among ``keys`` that haven't expired: ``{key: text}`` (missing keys are left out)."""
 
     @abstractmethod
     def _write(self, items: dict[str, str], expires_at: float | None) -> None:
-        """Salva (o sostituisce) i valori."""
+        """Stores (or replaces) the values."""
 
     @abstractmethod
     def _add(self, key: str, text: str, expires_at: float | None, now: float) -> bool:
-        """Salva solo se la chiave non c'è (o è scaduta), in modo atomico; ``True`` se ha salvato."""
+        """Stores only if the key is missing (or expired), atomically; ``True`` if it stored."""
 
     @abstractmethod
     def _increment(self, key: str, by: int, expires_at: float | None, now: float) -> int:
-        """Aggiunge ``by``, in modo atomico; se la chiave manca (o è scaduta) parte da 0.
+        """Adds ``by``, atomically; if the key is missing (or expired) it starts from 0.
 
-        Se la chiave c'è e non contiene un intero: ``TypeError``, senza toccarla.
+        If the key is there and doesn't hold an integer: ``TypeError``, without touching it.
         """
 
     @abstractmethod
     def _delete(self, key: str, text: str | None = None) -> bool:
-        """Cancella la chiave (con ``text``: solo se il valore è quello); ``True`` se c'era."""
+        """Deletes the key (with ``text``: only if the value is that one); ``True`` if it was there."""
 
     @abstractmethod
     def _clear(self) -> None:
-        """Svuota tutto."""
+        """Empties everything."""
 
     @abstractmethod
     def _prune(self, now: float) -> int:
-        """Cancella le chiavi scadute; restituisce quante."""
+        """Deletes the expired keys; returns how many."""
 
-    # le versioni async: di default chiamano quelle normali (la cache in memoria non aspetta niente)
+    # the async versions: by default they call the normal ones (the cache in memory waits for nothing)
 
     async def _read_async(self, keys: list[str], now: float) -> dict[str, str]:
         return self._read(keys, now)
@@ -115,82 +115,82 @@ class Cache(ABC):
     async def _delete_async(self, key: str, text: str | None = None) -> bool:
         return self._delete(key, text)
 
-    # -- leggere ------------------------------------------------------------------------------
+    # -- reading ------------------------------------------------------------------------------
 
     def get(self, key: str, default: Any = None) -> Any:
-        """Il valore di ``key``, o ``default`` se manca o è scaduto. Non scrive mai niente."""
+        """The value of ``key``, or ``default`` if it's missing or expired. It never writes anything."""
         return self.many([key], default)[key]
 
     def many(self, keys: Iterable[str], default: Any = None) -> dict[str, Any]:
-        """I valori di più chiavi insieme (con il database: una query sola).
+        """The values of several keys together (with the database: a single query).
 
-        Restituisce ``{chiave: valore}`` con tutte le chiavi chieste, nell'ordine; ``default``
-        per quelle che mancano o sono scadute.
+        Returns ``{key: value}`` with every key asked for, in order; ``default`` for the ones
+        that are missing or expired.
         """
         wanted = _keys(keys)
         return self._decoded(wanted, self._read(_unique(wanted), self.clock()), default)
 
     def has(self, key: str) -> bool:
-        """``True`` se ``key`` c'è e non è scaduta."""
+        """``True`` if ``key`` is there and hasn't expired."""
         return self.get(key, _MISSING) is not _MISSING
 
-    # -- scrivere -----------------------------------------------------------------------------
+    # -- writing ------------------------------------------------------------------------------
 
     def set(self, key: str, value: Any, ttl: TTL = None) -> None:
-        """Salva ``value`` per ``ttl`` secondi (o un ``timedelta``; ``None``: ``CACHE_TTL``)."""
+        """Stores ``value`` for ``ttl`` seconds (or a ``timedelta``; ``None``: ``CACHE_TTL``)."""
         self.set_many({key: value}, ttl)
 
     def set_many(self, values: Mapping[str, Any], ttl: TTL = None) -> None:
-        """Salva più valori insieme, con la stessa durata."""
+        """Stores several values together, with the same duration."""
         items = {_key(key): self._dumps(key, value) for key, value in values.items()}
         if items:
             self._write(items, self._expires_at(ttl))
 
     def add(self, key: str, value: Any, ttl: TTL = None) -> bool:
-        """Salva ``value`` solo se ``key`` non c'è; ``True`` se l'ha salvato.
+        """Stores ``value`` only if ``key`` is missing; ``True`` if it stored it.
 
-        È atomico: se più processi (o più pod) ci provano nello stesso istante, ci riesce uno solo.
+        It's atomic: if several processes (or pods) try at the same instant, only one succeeds.
         """
         now = self.clock()
         return self._add(_key(key), self._dumps(key, value), self._expires_at(ttl, now), now)
 
     def increment(self, key: str, by: int = 1, ttl: TTL = None) -> int:
-        """Aggiunge ``by`` al numero in ``key`` e restituisce il risultato.
+        """Adds ``by`` to the number in ``key`` and returns the result.
 
-        Se ``key`` manca (o è scaduta) parte da 0 e vale ``ttl``; se c'è, la sua scadenza non
-        cambia. Atomico: due processi che incrementano insieme non perdono nessun conto.
+        If ``key`` is missing (or expired) it starts from 0 and lasts ``ttl``; if it's there, its
+        expiry doesn't change. Atomic: two processes incrementing together lose no count.
 
         Raises:
-            TypeError: se ``key`` contiene altro che un intero (un testo, un decimale, ``True``);
-                il valore resta com'è.
+            TypeError: if ``key`` holds anything but an integer (a text, a decimal, ``True``);
+                the value stays as it is.
         """
         now = self.clock()
         return self._increment(_key(key), _integer(by), self._expires_at(ttl, now), now)
 
     def decrement(self, key: str, by: int = 1, ttl: TTL = None) -> int:
-        """Come :meth:`increment`, all'indietro."""
+        """Like :meth:`increment`, backwards."""
         return self.increment(key, -_integer(by), ttl)
 
     def delete(self, key: str) -> bool:
-        """Cancella ``key``; ``True`` se c'era."""
+        """Deletes ``key``; ``True`` if it was there."""
         return self._delete(_key(key))
 
     def clear(self) -> None:
-        """Svuota tutta la cache (lucchetti compresi)."""
+        """Empties the whole cache (locks included)."""
         self._clear()
 
     def prune(self) -> int:
-        """Cancella le chiavi scadute e restituisce quante (``remige cache:prune``)."""
+        """Deletes the expired keys and returns how many (``remige cache:prune``)."""
         return self._prune(self.clock())
 
     # -- remember ------------------------------------------------------------------------------
 
     def remember(self, key: str, factory: Callable[[], Any], ttl: TTL = None, *, lock: bool = False) -> Any:
-        """Il valore di ``key``; se manca, lo calcola con ``factory()``, lo salva e lo restituisce.
+        """The value of ``key``; if it's missing, computes it with ``factory()``, stores it and returns it.
 
-        Con ``lock=True``, quando il valore manca lo calcola un solo processo alla volta (su
-        tutti i pod) e gli altri aspettano il risultato; se il calcolo dura più di 10 secondi,
-        chi aspetta smette di aspettare e calcola anche lui.
+        With ``lock=True``, when the value is missing only one process at a time computes it
+        (across every pod) and the others wait for the result; if the computation takes more than
+        10 seconds, the ones waiting stop waiting and compute it too.
         """
         value = self.get(key, _MISSING)
         if value is not _MISSING:
@@ -201,69 +201,69 @@ class Cache(ABC):
         if not guard.acquire():
             return self._store(key, factory(), ttl)
         try:
-            value = self.get(key, _MISSING)  # intanto l'ha calcolato un altro
+            value = self.get(key, _MISSING)  # someone else computed it meanwhile
             return self._store(key, factory(), ttl) if value is _MISSING else value
         finally:
             guard.release()
 
-    # -- lucchetti -----------------------------------------------------------------------------
+    # -- locks ---------------------------------------------------------------------------------
 
     def lock(self, name: str, seconds: float = 10, wait: float = 10) -> Lock:
-        """Un lucchetto condiviso: un solo processo alla volta, su tutti i pod.
+        """A shared lock: one process at a time, across every pod.
 
         Args:
-            name: il nome del lucchetto.
-            seconds: dopo quanti secondi si libera da solo, se chi lo tiene si ferma senza
-                liberarlo (un pod spento a metà).
-            wait: quanti secondi aspettare che si liberi, con ``with``; poi :class:`LockTimeout`.
+            name: the name of the lock.
+            seconds: after how many seconds it releases itself, if its holder stops without
+                releasing it (a pod shut down halfway).
+            wait: how many seconds to wait for it to be free, with ``with``; then :class:`LockTimeout`.
         """
         return Lock(self, name, seconds, wait)
 
     def lock_async(self, name: str, seconds: float = 10, wait: float = 10) -> Lock:
-        """Come :meth:`lock`, da usare con ``async with``."""
+        """Like :meth:`lock`, to use with ``async with``."""
         return Lock(self, name, seconds, wait)
 
-    # -- le versioni async ---------------------------------------------------------------------
+    # -- the async versions --------------------------------------------------------------------
 
     async def get_async(self, key: str, default: Any = None) -> Any:
-        """Come :meth:`get`."""
+        """Like :meth:`get`."""
         return (await self.many_async([key], default))[key]
 
     async def many_async(self, keys: Iterable[str], default: Any = None) -> dict[str, Any]:
-        """Come :meth:`many`."""
+        """Like :meth:`many`."""
         wanted = _keys(keys)
         return self._decoded(wanted, await self._read_async(_unique(wanted), self.clock()), default)
 
     async def has_async(self, key: str) -> bool:
-        """Come :meth:`has`."""
+        """Like :meth:`has`."""
         return await self.get_async(key, _MISSING) is not _MISSING
 
     async def set_async(self, key: str, value: Any, ttl: TTL = None) -> None:
-        """Come :meth:`set`."""
+        """Like :meth:`set`."""
         await self.set_many_async({key: value}, ttl)
 
     async def set_many_async(self, values: Mapping[str, Any], ttl: TTL = None) -> None:
-        """Come :meth:`set_many`."""
+        """Like :meth:`set_many`."""
         items = {_key(key): self._dumps(key, value) for key, value in values.items()}
         if items:
             await self._write_async(items, self._expires_at(ttl))
 
     async def add_async(self, key: str, value: Any, ttl: TTL = None) -> bool:
-        """Come :meth:`add`."""
+        """Like :meth:`add`."""
         now = self.clock()
         return await self._add_async(_key(key), self._dumps(key, value), self._expires_at(ttl, now), now)
 
     async def increment_async(self, key: str, by: int = 1, ttl: TTL = None) -> int:
-        """Come :meth:`increment`."""
+        """Like :meth:`increment`."""
         now = self.clock()
         return await self._increment_async(_key(key), _integer(by), self._expires_at(ttl, now), now)
 
     async def decrement_async(self, key: str, by: int = 1, ttl: TTL = None) -> int:
-        """Come :meth:`decrement`."""
+        """Like :meth:`decrement`."""
         return await self.increment_async(key, -_integer(by), ttl)
 
     async def delete_async(self, key: str) -> bool:
-        """Come :meth:`delete`."""
+        """Like :meth:`delete`."""
         return await self._delete_async(_key(key))
 
     async def remember_async(
@@ -274,7 +274,7 @@ class Cache(ABC):
         *,
         lock: bool = False,
     ) -> Any:
-        """Come :meth:`remember`, con una ``factory`` ``async``."""
+        """Like :meth:`remember`, with an ``async`` ``factory``."""
         value = await self.get_async(key, _MISSING)
         if value is not _MISSING:
             return value
@@ -289,10 +289,10 @@ class Cache(ABC):
         finally:
             await guard.release_async()
 
-    # -- interni --------------------------------------------------------------------------------
+    # -- internals ------------------------------------------------------------------------------
 
     def _store(self, key: str, value: Any, ttl: TTL) -> Any:
-        """Salva il valore calcolato da ``remember`` e restituisce la sua copia, come farà ``get``."""
+        """Stores the value computed by ``remember`` and returns its copy, as ``get`` will."""
         text = self._dumps(key, value)
         self._write({_key(key): text}, self._expires_at(ttl))
         return _loads(text)
@@ -314,11 +314,11 @@ class Cache(ABC):
             data = encode(value, f"cache[{key!r}]", self.same_process)
         except UnsupportedValue as exc:
             raise CacheValueError(
-                f"La cache non può salvare {exc.where}: un valore di tipo {exc.kind}. Salva dati "
-                "(testi, numeri, date, liste, dizionari, dataclass), non connessioni, client o file."
+                f"The cache can't store {exc.where}: a value of type {exc.kind}. Store data "
+                "(texts, numbers, dates, lists, dicts, dataclasses), not connections, clients or files."
             ) from None
         except PayloadError as exc:
-            raise CacheValueError(f"La cache non può salvare il valore di {key!r}: {exc}") from None
+            raise CacheValueError(f"The cache can't store the value of {key!r}: {exc}") from None
         return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
 
     @staticmethod
@@ -326,16 +326,16 @@ class Cache(ABC):
         return {key: _loads(found[key]) if key in found else default for key in keys}
 
 
-#: quanto tiene il lucchetto ``remember(..., lock=True)``, e quanto aspetta chi lo trova occupato.
+#: how long ``remember(..., lock=True)`` holds the lock, and how long whoever finds it busy waits.
 REMEMBER_LOCK_SECONDS = 10.0
 
 
 class Lock:
-    """Un lucchetto condiviso, creato da :meth:`Cache.lock`.
+    """A shared lock, created by :meth:`Cache.lock`.
 
-    È una chiave della cache (``remige:lock:<nome>``) che contiene un codice casuale di chi l'ha
-    preso: prenderlo è un :meth:`Cache.add`, quindi ci riesce uno solo; liberarlo cancella la
-    chiave solo se il codice è ancora il suo. Si libera da solo dopo ``seconds`` secondi.
+    It's a cache key (``remige:lock:<name>``) holding a random code of whoever took it: taking it
+    is a :meth:`Cache.add`, so only one succeeds; releasing it deletes the key only if the code is
+    still its own. It releases itself after ``seconds`` seconds.
     """
 
     def __init__(self, cache: Cache, name: str, seconds: float, wait: float) -> None:
@@ -344,15 +344,15 @@ class Lock:
         self.key = _key(f"{LOCK_PREFIX}{name}")
         self.seconds = seconds
         self.wait = wait
-        #: il codice di chi lo tiene: solo lui può liberarlo.
+        #: the code of its holder: only the holder can release it.
         self.owner = uuid.uuid4().hex
         self._text = json.dumps(self.owner)
         self.acquired = False
 
     def acquire(self, wait: float | None = None) -> bool:
-        """Prova a prenderlo, aspettando al massimo ``wait`` secondi (default: quelli del lucchetto).
+        """Tries to take it, waiting at most ``wait`` seconds (default: the lock's own).
 
-        ``wait=0`` prova una volta sola. ``True`` se l'ha preso.
+        ``wait=0`` tries only once. ``True`` if it took it.
         """
         deadline = time.monotonic() + (self.wait if wait is None else wait)
         while True:
@@ -366,12 +366,12 @@ class Lock:
             time.sleep(min(LOCK_POLL, remaining))
 
     def release(self) -> bool:
-        """Lo libera, se è ancora suo; ``False`` se nel frattempo era scaduto (e magari preso da altri)."""
+        """Releases it, if it's still its own; ``False`` if it expired meanwhile (maybe taken by others)."""
         self.acquired = False
         return self.cache._delete(self.key, self._text)
 
     async def acquire_async(self, wait: float | None = None) -> bool:
-        """Come :meth:`acquire`, senza bloccare il ciclo di eventi mentre aspetta."""
+        """Like :meth:`acquire`, without blocking the event loop while it waits."""
         deadline = time.monotonic() + (self.wait if wait is None else wait)
         while True:
             now = self.cache.clock()
@@ -384,7 +384,7 @@ class Lock:
             await asyncio.sleep(min(LOCK_POLL, remaining))
 
     async def release_async(self) -> bool:
-        """Come :meth:`release`."""
+        """Like :meth:`release`."""
         self.acquired = False
         return await self.cache._delete_async(self.key, self._text)
 
@@ -409,20 +409,20 @@ class Lock:
         await self.release_async()
 
     def _timeout_message(self) -> str:
-        return f"Il lucchetto '{self.name}' è rimasto occupato per {self.wait:g} s."
+        return f"The lock '{self.name}' stayed busy for {self.wait:g} s."
 
 
 def _key(key: str) -> str:
     if not isinstance(key, str) or not key:
-        raise ValueError(f"Una chiave della cache è un testo non vuoto, non {key!r}.")
+        raise ValueError(f"A cache key is a non-empty string, not {key!r}.")
     if len(key) > MAX_KEY_LENGTH:
-        raise ValueError(f"Chiave della cache troppo lunga ({len(key)} caratteri, massimo {MAX_KEY_LENGTH}).")
+        raise ValueError(f"Cache key too long ({len(key)} characters, at most {MAX_KEY_LENGTH}).")
     return key
 
 
 def _keys(keys: Iterable[str]) -> list[str]:
     if isinstance(keys, str):
-        raise TypeError("many() vuole una lista di chiavi: many(['a', 'b']), non many('a').")
+        raise TypeError("many() wants a list of keys: many(['a', 'b']), not many('a').")
     return [_key(key) for key in keys]
 
 
@@ -432,7 +432,7 @@ def _unique(keys: list[str]) -> list[str]:
 
 def _integer(by: int) -> int:
     if isinstance(by, bool) or not isinstance(by, int):
-        raise TypeError(f"increment() aggiunge un intero, non {by!r}.")
+        raise TypeError(f"increment() adds an integer, not {by!r}.")
     return by
 
 

@@ -229,8 +229,8 @@ in the list, besides `CacheProvider`: without it, `Application(...)` stops right
 
     ```console
     $ remige cache:table
-    Creato: database/migrations/2026_12_12_090000_create_cache_table.py
-    Ora: remige migrate
+    Created: database/migrations/2026_12_12_090000_create_cache_table.py
+    Next: remige migrate
     $ remige migrate
     Migrated: 2026_12_12_090000_create_cache_table
     ```
@@ -263,7 +263,7 @@ database (each with its own table: `shop_cache`, `blog_cache`).
 !!! warning "Changing it later"
 
     If the table already exists and you change `CACHE_TABLE`, the application looks for the new
-    table, which isn't there: every operation raises `CacheError` ("does the table exist? Create
+    table, which isn't there: every operation raises `CacheError` ("Does the table exist? Create
     it with: remige cache:table"). Run `remige cache:table` and `remige migrate` again to create
     it; you can drop the old one with a migration of your own. The values don't move over, but
     it's a cache: they get recomputed.
@@ -479,8 +479,8 @@ dicts with non-string keys (`{1: "one"}`). The error comes right away, in `set`,
 spot:
 
 ```text
-CacheValueError: La cache non può salvare cache['client']: un valore di tipo Client. Salva dati
-(testi, numeri, date, liste, dizionari, dataclass), non connessioni, client o file.
+CacheValueError: The cache can't store cache['client']: a value of type Client. Store data
+(texts, numbers, dates, lists, dicts, dataclasses), not connections, clients or files.
 ```
 
 With `CACHE_DRIVER=database` a dataclass or an enum must live in an importable module
@@ -566,11 +566,11 @@ again from 1.
 
 Use `increment` on keys created by `increment` or saved with an integer (`set("n", 41)`). On
 anything else (a string, even `"41"`, a decimal number, `True`) every driver raises the same
-`TypeError` ("the key 'name' doesn't contain an integer"), and the value stays as it is:
+`TypeError`, and the value stays as it is:
 
 ```python
 cache.set("name", "Anna")
-cache.increment("name")  # TypeError: increment(): la chiave 'name' non contiene un intero.
+cache.increment("name")  # TypeError: increment(): the key 'name' doesn't hold an integer.
 cache.get("name")        # "Anna"
 ```
 
@@ -812,10 +812,10 @@ everything else. It's a cache: if you empty it you lose nothing, it gets recompu
 
 ```console
 $ remige cache:prune
-Chiavi scadute cancellate: 318.
+Deleted 318 expired keys.
 
 $ remige cache:clear
-Cache svuotata.
+Cache emptied.
 ```
 
 In production (`APP_ENV=production`) `cache:clear` asks for confirmation; in an automated deploy,

@@ -1,3 +1,5 @@
+"""Encrypter: encrypts and decrypts with AES-GCM, with key rotation."""
+
 from __future__ import annotations
 
 import builtins
@@ -7,62 +9,70 @@ import pytest
 
 from remige.exceptions import ConfigError
 from remige.modules.security import DecryptionError, Encrypter, Keys
+from remige.modules.security.keys import ENCRYPTION_PURPOSE, SIGNING_PURPOSE
 
-CHIAVE = "k" * 40
-ALTRA = "a" * 40
+KEY = "k" * 40
+OTHER = "a" * 40
 
-encrypter = Encrypter(Keys(CHIAVE))
-
-
-def test_cifra_e_decifra() -> None:
-    cifrato = encrypter.encrypt("sk_live_123 è segreto")
-    assert "sk_live" not in cifrato
-    assert encrypter.decrypt(cifrato) == "sk_live_123 è segreto"
+encrypter = Encrypter(Keys(KEY))
 
 
-def test_ogni_volta_diverso() -> None:
-    assert encrypter.encrypt("uguale") != encrypter.encrypt("uguale")
+def test_encrypts_and_decrypts() -> None:
+    encrypted = encrypter.encrypt("sk_live_123 is secret: café €")
+    assert "sk_live" not in encrypted
+    assert encrypter.decrypt(encrypted) == "sk_live_123 is secret: café €"
 
 
-def test_dati_json() -> None:
-    dati = {"token": "abc", "scade": 1800000000}
-    assert encrypter.decrypt_json(encrypter.encrypt_json(dati)) == dati
+def test_different_every_time() -> None:
+    assert encrypter.encrypt("same") != encrypter.encrypt("same")
 
 
-def test_modificato() -> None:
-    cifrato = encrypter.encrypt("segreto")
-    cambiato = cifrato[:-2] + ("AA" if not cifrato.endswith("AA") else "BB")
-    with pytest.raises(DecryptionError, match="Impossibile decifrare"):
-        encrypter.decrypt(cambiato)
+def test_json_data() -> None:
+    data = {"token": "abc", "expires": 1800000000}
+    assert encrypter.decrypt_json(encrypter.encrypt_json(data)) == data
 
 
-@pytest.mark.parametrize("testo", ["", "corto", "non base64 è", "a"])
-def test_non_valido(testo: str) -> None:
-    with pytest.raises(DecryptionError, match="Testo cifrato non valido"):
-        encrypter.decrypt(testo)
+def test_changed() -> None:
+    encrypted = encrypter.encrypt("secret")
+    changed = encrypted[:-2] + ("AA" if not encrypted.endswith("AA") else "BB")
+    with pytest.raises(
+        DecryptionError, match="Can't decrypt: the data was changed, or encrypted with another key."
+    ):
+        encrypter.decrypt(changed)
 
 
-def test_rotazione_della_chiave() -> None:
-    vecchio = Encrypter(Keys(ALTRA)).encrypt("segreto")
-    nuovo = Encrypter(Keys(CHIAVE, previous=(ALTRA,)))
-    assert nuovo.decrypt(vecchio) == "segreto"
+@pytest.mark.parametrize("text", ["", "short", "not base64 ✗", "a"])
+def test_invalid(text: str) -> None:
+    with pytest.raises(DecryptionError, match="Invalid encrypted text."):
+        encrypter.decrypt(text)
+
+
+def test_key_rotation() -> None:
+    old = Encrypter(Keys(OTHER)).encrypt("secret")
+    new = Encrypter(Keys(KEY, previous=(OTHER,)))
+    assert new.decrypt(old) == "secret"
     with pytest.raises(DecryptionError):
-        encrypter.decrypt(vecchio)
+        encrypter.decrypt(old)
 
 
-def test_chiavi_diverse_per_firmare_e_cifrare() -> None:
-    keys = Keys(CHIAVE)
-    assert keys.derive("remige:firma") != keys.derive("remige:cifratura")
+def test_different_keys_for_signing_and_encrypting() -> None:
+    keys = Keys(KEY)
+    assert keys.derive(SIGNING_PURPOSE) != keys.derive(ENCRYPTION_PURPOSE)
 
 
-def test_senza_cryptography(monkeypatch: pytest.MonkeyPatch) -> None:
-    importa = builtins.__import__
+def test_the_derivation_labels_do_not_change() -> None:
+    # changing them would make every signed token and every encrypted value invalid
+    assert (SIGNING_PURPOSE, ENCRYPTION_PURPOSE) == ("remige:firma", "remige:cifratura")
 
-    def senza(name: str, *args: Any, **kwargs: Any) -> Any:
+
+def test_without_cryptography(monkeypatch: pytest.MonkeyPatch) -> None:
+    real_import = builtins.__import__
+
+    def without(name: str, *args: Any, **kwargs: Any) -> Any:
         if name.startswith("cryptography"):
             raise ImportError(name)
-        return importa(name, *args, **kwargs)
+        return real_import(name, *args, **kwargs)
 
-    monkeypatch.setattr(builtins, "__import__", senza)
-    with pytest.raises(ConfigError, match=r'Encrypter usa cryptography: pip install "remige\[crypto\]"\.'):
-        Encrypter(Keys(CHIAVE))
+    monkeypatch.setattr(builtins, "__import__", without)
+    with pytest.raises(ConfigError, match=r'Encrypter needs cryptography: pip install "remige\[crypto\]"\.'):
+        Encrypter(Keys(KEY))

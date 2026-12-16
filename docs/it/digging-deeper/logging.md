@@ -7,12 +7,12 @@ impostazioni, e puoi chiederlo nel costruttore come qualsiasi servizio, senza at
 import logging
 
 
-class Ordini:
+class Orders:
     def __init__(self, log: logging.Logger) -> None:
         self.log = log
 
-    def conferma(self, ordine_id: int) -> None:
-        self.log.info("Ordine %d confermato", ordine_id)
+    def confirm(self, order_id: int) -> None:
+        self.log.info("Order %d confirmed", order_id)
 ```
 
 | Chiedi | Scope | Provider |
@@ -24,7 +24,7 @@ segnaposto `%s` e `%d` (meglio delle f-string: il testo si compone solo se la ri
 scritta).
 
 ```text
-2026-12-11 09:15:02,114 INFO     negozio: Ordine 42 confermato
+2026-12-11 09:15:02,114 INFO     shop: Order 42 confirmed
 ```
 
 ## Sempre acceso
@@ -41,10 +41,10 @@ creato con `remige new` o avviato con `uvicorn main:api`. Le email di `MAIL_DRIV
 esempio, si scrivono nel terminale:
 
 ```text
-2026-12-15 10:00:00,001 INFO     negozio: Email (not sent, MAIL_DRIVER=log)
-  From:       noreply@negozio.it
+2026-12-15 10:00:00,001 INFO     shop: Email (not sent, MAIL_DRIVER=log)
+  From:       noreply@shop.com
   To:         ada@example.com
-  Subject:    Benvenuta!
+  Subject:    Welcome!
 ```
 
 Il terminale è solo il punto di partenza: con `LOG_CHANNELS` il log può andare anche, o
@@ -66,7 +66,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(messa
 ```
 
 ```text
-INFO [negozio] Ordine 42 confermato
+INFO [shop] Order 42 confirmed
 ```
 
 Succede lo stesso con un `dictConfig` sul logger radice, con una libreria che lo configura per
@@ -75,7 +75,7 @@ te, e con pytest (vedi [Nei test](#nei-test)).
 Per dare invece ai servizi un logger tuo, registralo come qualsiasi servizio:
 
 ```python
-app.instance(logging.Logger, logging.getLogger("negozio.ordini"))
+app.instance(logging.Logger, logging.getLogger("shop.orders"))
 ```
 
 ## Impostazioni
@@ -90,7 +90,7 @@ app.instance(logging.Logger, logging.getLogger("negozio.ordini"))
 | `LOG_FORMAT` | `text` | `text`, `json`, oppure un formato tuo ([il formato](#il-formato-testo-o-json)) |
 
 Valgono per il logger dell'applicazione e per quello di Remige. Un `LOG_LEVEL` sbagliato ferma
-l'avvio: `LOG_LEVEL 'VERBOSE' non valido. Ammessi: DEBUG, INFO, WARNING, ERROR, CRITICAL.`
+l'avvio: `Invalid LOG_LEVEL 'VERBOSE'. Allowed: DEBUG, INFO, WARNING, ERROR, CRITICAL.`
 
 Senza `LOG_LEVEL` il livello segue `APP_ENV`; se imposti `LOG_LEVEL`, vince sempre lui:
 
@@ -212,7 +212,7 @@ storage/logs/
 !!! tip "Leggere i file di log"
 
     Nei container il log non va in un file: lo leggi con `docker compose logs -f web` e
-    `kubectl logs -f deployment/web`, e con systemd con `journalctl -u negozio -f`. I file dei
+    `kubectl logs -f deployment/web`, e con systemd con `journalctl -u shop -f`. I file dei
     canali `file` e `daily` invece si leggono con gli strumenti di sempre, senza niente di
     Remige. Negli esempi `$(date +%F)` è la data di oggi, quella nel nome del file di `daily`.
 
@@ -282,14 +282,14 @@ storage/logs/
     ```
 
     Anche qui il terminale: systemd lo raccoglie nel journal, e lo leggi con
-    `journalctl -u negozio`.
+    `journalctl -u shop`.
 
 === "Server senza container"
 
     ```ini
     APP_ENV=production
     LOG_CHANNELS=console,daily:WARNING
-    LOG_FILE=/var/log/negozio/app.log
+    LOG_FILE=/var/log/shop/app.log
     LOG_RETENTION_DAYS=30
     ```
 
@@ -302,12 +302,12 @@ sbagliato:
 
 | Nel `.env` | Errore |
 |---|---|
-| `LOG_CHANNELS=cosole` | `LOG_CHANNELS: canale 'cosole' non valido. Ammessi: console, file, daily, null.` |
-| `LOG_CHANNELS=console,daily:AVVISO` | `LOG_CHANNELS: livello 'AVVISO' non valido per daily. Ammessi: DEBUG, INFO, WARNING, ERROR, CRITICAL.` |
-| `LOG_CHANNELS=daily`, senza `LOG_FILE` | `LOG_CHANNELS contiene daily: serve LOG_FILE, il file in cui scrivere (es. LOG_FILE=storage/logs/app.log).` |
-| `LOG_CHANNELS=console,console:ERROR` | `LOG_CHANNELS: il canale console compare due volte.` |
-| `LOG_CHANNELS=null,console` | `LOG_CHANNELS: null spegne il log, non va insieme ad altri canali.` |
-| `LOG_RETENTION_DAYS=0` | `LOG_RETENTION_DAYS deve essere almeno 1 (il file di oggi).` |
+| `LOG_CHANNELS=cosole` | `LOG_CHANNELS: invalid channel 'cosole'. Allowed: console, file, daily, null.` |
+| `LOG_CHANNELS=console,daily:NOTICE` | `LOG_CHANNELS: invalid level 'NOTICE' for daily. Allowed: DEBUG, INFO, WARNING, ERROR, CRITICAL.` |
+| `LOG_CHANNELS=daily`, senza `LOG_FILE` | `LOG_CHANNELS contains daily: set LOG_FILE, the file to write to (e.g. LOG_FILE=storage/logs/app.log).` |
+| `LOG_CHANNELS=console,console:ERROR` | `LOG_CHANNELS: the channel console appears twice.` |
+| `LOG_CHANNELS=null,console` | `LOG_CHANNELS: null turns the log off, it can't go with other channels.` |
+| `LOG_RETENTION_DAYS=0` | `LOG_RETENTION_DAYS must be at least 1 (today's file).` |
 
 Maiuscole e spazi non contano: `Console, daily:warning` va bene. Un'impostazione `LOG_` vuota
 (`LOG_LEVEL=`, `LOG_FILE=`) vale come non scritta: usa il suo default. Anche i nomi brevi di Python
@@ -351,7 +351,7 @@ Una riga di log è una riga JSON. Qui è "aperta" per leggerla meglio:
     "exception.stacktrace": "Traceback (most recent call last):\n  ..."
   },
   "resource": {
-    "service.name": "negozio",
+    "service.name": "shop",
     "deployment.environment.name": "production",
     "process.pid": 4211
   },
@@ -456,7 +456,7 @@ in un altro processo, scrive le sue. Con 50 iscrizioni al minuto quelle righe si
 le altre. Per tenerle insieme, ogni riga in JSON ha due campi in più:
 
 ```json
-{"body": "Iscrizione di un nuovo utente", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "00f067aa0ba902b7", ...}
+{"body": "New user subscribed", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "00f067aa0ba902b7", ...}
 {"body": "Job SendMail: running", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "b7ad6b7169203331", ...}
 {"body": "Job SendMail: failed (attempt 1 of 3, 5012 ms), retrying in 60 s: timeout", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "b7ad6b7169203331", ...}
 {"body": "Job SendMail: running", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "e1c2d3f405a6b7c8", ...}
@@ -497,7 +497,7 @@ password, sono due richieste, quindi due `trace_id`. Per vedere tutto quello che
 aggiungi tu il suo identificativo con [`extra`](#i-tuoi-campi-extra) e filtra per quello:
 
 ```python
-self.log.info("Password cambiata", extra={"user_id": utente.id})
+self.log.info("Password changed", extra={"user_id": user.id})
 ```
 
 **`traceparent`.** È l'intestazione HTTP dello standard
@@ -536,21 +536,21 @@ from fastapi.responses import JSONResponse
 from remige import current_trace_id
 
 
-@api.exception_handler(PagamentoRifiutato)
-async def pagamento_rifiutato(request: Request, exc: PagamentoRifiutato) -> JSONResponse:
+@api.exception_handler(PaymentRefused)
+async def payment_refused(request: Request, exc: PaymentRefused) -> JSONResponse:
     return JSONResponse(
-        {"errore": "Il pagamento non è andato a buon fine.", "codice": current_trace_id()},
+        {"error": "The payment didn't go through.", "code": current_trace_id()},
         status_code=402,
     )
 ```
 
 ```json
-{"errore": "Il pagamento non è andato a buon fine.", "codice": "4bf92f3577b34da6a3ce929d0e0e4736"}
+{"error": "The payment didn't go through.", "code": "4bf92f3577b34da6a3ce929d0e0e4736"}
 ```
 
 - Funziona negli endpoint, nei servizi che chiamano, nei job, nelle attività e nei comandi.
 - Fuori da un'unità di lavoro (uno script, l'avvio) restituisce `None`.
-- Funziona nei gestori delle **tue** eccezioni (`@api.exception_handler(PagamentoRifiutato)`),
+- Funziona nei gestori delle **tue** eccezioni (`@api.exception_handler(PaymentRefused)`),
   ma **non** in quello generico degli errori 500 (`@api.exception_handler(Exception)`): FastAPI e
   Starlette lo eseguono fuori da tutti i middleware, quando la richiesta di Remige è già finita, e
   lì `current_trace_id()` è `None`.
@@ -566,8 +566,8 @@ da te** (`threading.Thread`, `ThreadPoolExecutor`) invece parte senza: le sue ri
 import contextvars
 import threading
 
-contesto = contextvars.copy_context()
-threading.Thread(target=contesto.run, args=(importa_file, percorso)).start()
+context = contextvars.copy_context()
+threading.Thread(target=context.run, args=(import_file, path)).start()
 ```
 
 Due richieste che girano insieme non si mescolano mai: ognuna ha il suo trace, anche nello
@@ -578,16 +578,16 @@ stesso processo.
 Con `extra`, il parametro di `logging`, aggiungi alla riga i dati che servono a ritrovarla:
 
 ```python
-class Ordini:
+class Orders:
     def __init__(self, log: logging.Logger) -> None:
         self.log = log
 
-    def conferma(self, ordine_id: int, totale: float) -> None:
-        self.log.info("Ordine confermato", extra={"order_id": ordine_id, "total": totale})
+    def confirm(self, order_id: int, total: float) -> None:
+        self.log.info("Order confirmed", extra={"order_id": order_id, "total": total})
 ```
 
 ```json
-{"timestamp": "...", "severity_text": "INFO", "body": "Ordine confermato", "attributes": {"logger": "negozio", ..., "order_id": 42, "total": 99.9}, "resource": {...}}
+{"timestamp": "...", "severity_text": "INFO", "body": "Order confirmed", "attributes": {"logger": "shop", ..., "order_id": 42, "total": 99.9}, "resource": {...}}
 ```
 
 Nello strumento cerchi `order_id = 42` e trovi tutte le righe di quell'ordine, senza cercare nel
@@ -617,11 +617,11 @@ volta sola:
     `attributes_remige_job_name`).
 
     ```text
-    {app="negozio"} | json | attributes_event_name="remige.job.done" and attributes_remige_job_duration_ms > 2000
+    {app="shop"} | json | attributes_event_name="remige.job.done" and attributes_remige_job_duration_ms > 2000
     ```
 
     I job finiti in più di 2 secondi. Con `| line_format "{{.body}}"` vedi solo il messaggio.
-    Tutta la storia di un'iscrizione: `{app="negozio"} | json | trace_id="4bf92f3577b34da6a3ce929d0e0e4736"`.
+    Tutta la storia di un'iscrizione: `{app="shop"} | json | trace_id="4bf92f3577b34da6a3ce929d0e0e4736"`.
 
 === "Datadog"
 
@@ -673,7 +673,7 @@ Un formato che non è `text`, `json` o un formato di `logging` con almeno un cam
 ferma l'avvio. Così un errore di battitura non riempie il log di righe tutte uguali:
 
 ```text
-LOG_FORMAT 'jsn' non valido. Ammessi: text, json, oppure un formato di logging (es. %(levelname)s %(message)s).
+Invalid LOG_FORMAT 'jsn'. Allowed: text, json, or a logging format (e.g. %(levelname)s %(message)s).
 ```
 
 `text` e `json` si possono scrivere anche in maiuscolo.
@@ -697,9 +697,9 @@ Dentro un `except`, `log.exception(...)` aggiunge il traceback:
 
 ```python
 try:
-    self.pagamenti.addebita(cliente, importo)
-except PagamentoRifiutato:
-    self.log.exception("Pagamento rifiutato per %s", cliente)
+    self.payments.charge(customer, amount)
+except PaymentDeclined:
+    self.log.exception("Payment declined for %s", customer)
     return False
 ```
 
@@ -759,22 +759,22 @@ error, `Error: ...`: `remige` lanciato fuori da un progetto, o un `.env` che non
 
 ### Uno script, un thread
 
-In un tuo programma (`python manda.py`), un errore che nessuno gestisce ferma il programma.
+In un tuo programma (`python send.py`), un errore che nessuno gestisce ferma il programma.
 Python stamperebbe il traceback nudo sullo standard error; con un'`Application` creata, finisce
 nel log:
 
 ```text
-$ python manda.py
-2026-12-15 12:40:02,118 CRITICAL remige: Errore non gestito, il programma si ferma: smtp (smtp.example.com:587): timeout
+$ python send.py
+2026-12-15 12:40:02,118 CRITICAL remige: Unhandled error, the program stops: smtp (smtp.example.com:587): timeout
 Traceback (most recent call last):
-  File "manda.py", line 12, in <module>
+  File "send.py", line 12, in <module>
     mailer.send(email)
   ...
 remige.modules.mail.errors.MailError: smtp (smtp.example.com:587): timeout
 ```
 
 `CRITICAL` perché il programma si ferma. Un thread che muore per un errore è `ERROR`
-(`Errore non gestito nel thread "nome": ...`): il resto del programma continua.
+(`Unhandled error in thread "name": ...`): il resto del programma continua.
 
 Funziona con i ganci di Python per gli errori non gestiti, `sys.excepthook` e
 `threading.excepthook`, che Remige imposta quando nasce l'`Application`:
@@ -793,8 +793,8 @@ vede tutte, quelle dell'applicazione e quelle di Remige:
 import pytest
 
 
-def test_conferma_scrive_nel_log(app: Application, caplog: pytest.LogCaptureFixture) -> None:
+def test_confirm_writes_to_the_log(app: Application, caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level("INFO"), app.scope():
-        app.resolve(Ordini).conferma(42)
-    assert "Ordine 42 confermato" in caplog.text
+        app.resolve(Orders).confirm(42)
+    assert "Order 42 confirmed" in caplog.text
 ```

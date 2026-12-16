@@ -1,4 +1,4 @@
-""":class:`Events`: chi lancia un evento e chi lo ascolta, senza conoscersi."""
+""":class:`Events`: who dispatches an event and who listens to it, without knowing each other."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from ...application import Application  # a runtime: il container lo legge dal costruttore
+from ...application import Application  # at runtime: the container reads it from the constructor
 from ...container import get_active_scope
 from ...exceptions import AsyncResourceError, NoActiveScopeError
 from .._classpath import class_path, load_class
@@ -16,29 +16,29 @@ from ..queue.job import Job, backoff_delay
 if TYPE_CHECKING:
     from ...container import Scope
 
-#: un listener: una classe con ``handle(evento)`` (creata dal container) o una funzione.
+#: a listener: a class with ``handle(event)`` (created by the container) or a function.
 Listener = type[Any] | Callable[[Any], Any]
 
 
 class Events:
-    """Il servizio degli eventi: ``listen`` collega, ``dispatch`` lancia.
+    """The events service: ``listen`` binds, ``dispatch`` fires.
 
     ::
 
-        events.listen(UtenteRegistrato, InviaMailDiBenvenuto)
-        events.dispatch(UtenteRegistrato(utente_id=7, email="ada@example.com"))
+        events.listen(UserRegistered, SendWelcomeEmail)
+        events.dispatch(UserRegistered(user_id=7, email="ada@example.com"))
 
-    Un **listener** è una classe con un metodo ``handle(evento)``, creata dal container al
-    momento dell'evento nello scope corrente (riceve le stesse istanze ``scoped`` di chi ha
-    lanciato l'evento), oppure una semplice funzione. Attributi di classe facoltativi:
+    A **listener** is a class with a ``handle(event)`` method, created by the container when
+    the event happens, in the current scope (it gets the same ``scoped`` instances as the code
+    that dispatched the event), or a plain function. Optional class attributes:
 
-    - ``after_commit = True``: dentro un metodo ``@transactional`` parte solo dopo il commit,
-      e con il rollback non parte;
-    - ``queued = True``: non gira subito ma in coda, con ``remige queue:work`` (``tries``,
-      ``backoff`` e ``queue`` come per i job).
+    - ``after_commit = True``: inside a ``@transactional`` method it runs only after the commit,
+      and with a rollback it doesn't run;
+    - ``queued = True``: it doesn't run right away but on the queue, with ``remige queue:work``
+      (``tries``, ``backoff`` and ``queue`` as for jobs).
 
-    I collegamenti si scrivono di solito nel dizionario ``listen`` di un provider: li
-    raccoglie :class:`EventsProvider`.
+    The bindings are usually written in the ``listen`` dictionary of a provider:
+    :class:`EventsProvider` collects them.
     """
 
     def __init__(self, app: Application) -> None:
@@ -46,28 +46,28 @@ class Events:
         self._listeners: dict[type[Any], list[Listener]] = {}
         self._read_providers: set[int] = set()
 
-    # -- collegare ------------------------------------------------------------------------
+    # -- binding --------------------------------------------------------------------------
 
     def listen(self, event: type[Any], listener: Listener) -> None:
-        """Collega ``listener`` a ``event`` (e alle sue sottoclassi)."""
+        """Bind ``listener`` to ``event`` (and to its subclasses)."""
         if not isinstance(event, type):
-            raise TypeError(f"listen(): il primo argomento è la classe dell'evento, non {event!r}.")
+            raise TypeError(f"listen(): the first argument is the event class, not {event!r}.")
         if isinstance(listener, type):
             if not callable(getattr(listener, "handle", None)):
-                raise TypeError(f"Il listener {listener.__qualname__} deve avere un metodo handle(evento).")
+                raise TypeError(f"The listener {listener.__qualname__} must have a handle(event) method.")
         elif not callable(listener):
-            raise TypeError(f"Un listener è una classe con handle() o una funzione, non {listener!r}.")
+            raise TypeError(f"A listener is a class with handle() or a function, not {listener!r}.")
         bucket = self._listeners.setdefault(event, [])
         if listener not in bucket:
             bucket.append(listener)
 
     def listeners(self) -> dict[type[Any], list[Listener]]:
-        """Tutti i collegamenti, evento per evento (li mostra ``remige event:list``)."""
+        """All the bindings, event by event (``remige event:list`` shows them)."""
         self._read_new_providers()
         return {event: list(listeners) for event, listeners in self._listeners.items()}
 
     def listeners_for(self, event: type[Any]) -> list[Listener]:
-        """I listener di un evento: i suoi e quelli delle classi da cui deriva, nell'ordine."""
+        """The listeners of an event: its own and those of the classes it derives from, in order."""
         self._read_new_providers()
         found: list[Listener] = []
         for cls in event.__mro__:
@@ -76,25 +76,25 @@ class Events:
                     found.append(listener)
         return found
 
-    # -- lanciare ---------------------------------------------------------------------------
+    # -- dispatching ----------------------------------------------------------------------
 
     def dispatch(self, event: object) -> None:
-        """Lancia ``event``: esegue subito i suoi listener, uno dopo l'altro.
+        """Dispatch ``event``: run its listeners right away, one after the other.
 
-        Un'eccezione in un listener arriva a chi ha lanciato l'evento (dentro
-        ``@transactional``: rollback). Un listener ``async def handle`` vuole
+        An exception in a listener reaches the code that dispatched the event (inside
+        ``@transactional``: rollback). A listener with ``async def handle`` needs
         :meth:`dispatch_async`.
         """
         for listener in self.listeners_for(type(event)):
             if _is_async(listener) and not _flag(listener, "queued"):
                 raise AsyncResourceError(
-                    f"Il listener {_name(listener)} è async: lancia l'evento con "
+                    f"The listener {_name(listener)} is async: dispatch the event with "
                     "`await events.dispatch_async(...)`."
                 )
             self._deliver(listener, event)
 
     async def dispatch_async(self, event: object) -> None:
-        """Come :meth:`dispatch`, da codice ``async``: i listener ``async`` vengono attesi."""
+        """Like :meth:`dispatch`, from ``async`` code: the ``async`` listeners are awaited."""
         for listener in self.listeners_for(type(event)):
             outcome = self._deliver(listener, event)
             if inspect.isawaitable(outcome):
@@ -113,18 +113,18 @@ class Events:
         from ..queue import Queue
 
         if not isinstance(listener, type):
-            raise TypeError("Solo un listener a classe può andare in coda (queued = True), non una funzione.")
+            raise TypeError("Only a class listener can go on the queue (queued = True), not a function.")
         if not self.app.container.is_registered(Queue):
             from .._activation import inactive
 
-            raise TypeError(inactive(self.app, "queue", f"Il listener {_name(listener)} ha queued = True"))
+            raise TypeError(inactive(self.app, "queue", f"The listener {_name(listener)} has queued = True"))
         queue = self.app.resolve(Queue)
         queue.push(CallQueuedListener(class_path(listener, queue.same_process), event))
 
-    # -- i dizionari `listen` dei provider ----------------------------------------------------
+    # -- the `listen` dictionaries of the providers ---------------------------------------
 
     def _read_new_providers(self) -> None:
-        """Raccoglie il dizionario ``listen`` dei provider registrati (anche dopo l'avvio)."""
+        """Collect the ``listen`` dictionary of the registered providers (also after startup)."""
         for provider in self.app.providers:
             if id(provider) in self._read_providers:
                 continue
@@ -134,8 +134,7 @@ class Events:
                 continue
             if not isinstance(mapping, dict):
                 raise TypeError(
-                    f"{type(provider).__qualname__}.listen dev'essere un dizionario "
-                    "{Evento: [Listener, ...]}."
+                    f"{type(provider).__qualname__}.listen must be a dictionary {{Event: [Listener, ...]}}."
                 )
             for event, listeners in mapping.items():
                 for listener in listeners if isinstance(listeners, list | tuple) else [listeners]:
@@ -144,7 +143,7 @@ class Events:
 
 @dataclass
 class CallQueuedListener(Job):
-    """Il job di un listener con ``queued = True``: in coda vanno il listener e l'evento."""
+    """The job of a listener with ``queued = True``: the listener and the event go on the queue."""
 
     listener: str
     event: Any
@@ -171,7 +170,7 @@ class CallQueuedListener(Job):
         return inspect.iscoroutinefunction(getattr(self.listener_class(), "failed", None))
 
     def failed(self, error: BaseException) -> Any:
-        """``failed(evento, errore)`` del listener, se ce l'ha (il worker lo chiama in uno scope)."""
+        """The listener's ``failed(event, error)``, if it has one (the worker calls it in a scope)."""
         cls = self.listener_class()
         if not callable(getattr(cls, "failed", None)):
             return None
@@ -209,7 +208,7 @@ def _name(listener: Listener) -> str:
 
 
 def iter_listener_names(listeners: list[Listener]) -> Iterator[str]:
-    """I nomi dei listener per ``event:list``, con i loro attributi."""
+    """The names of the listeners for ``event:list``, with their attributes."""
     for listener in listeners:
         flags = [flag for flag in ("after_commit", "queued") if _flag(listener, flag)]
         suffix = f"   ({', '.join(flags)})" if flags else ""

@@ -1,4 +1,4 @@
-"""Health, Result e Report: registrare i controlli, eseguirli insieme, tempi massimi ed errori."""
+"""Health, Result and Report: registering the checks, running them together, time limits and errors."""
 
 from __future__ import annotations
 
@@ -11,151 +11,151 @@ from remige import Application, Config, ConfigError, HealthProvider, ServiceProv
 from remige.modules.health import FAIL, OK, WARN, CheckResult, Health, Report, Result
 
 
-class Saluti:
-    """Un servizio qualsiasi, da chiedere nei controlli."""
+class Greetings:
+    """Any service, to ask for in the checks."""
 
-    nome = "Ada"
+    name = "Ada"
 
 
-class ControlloConServizio:
-    def __init__(self, saluti: Saluti) -> None:
-        self.saluti = saluti
+class CheckWithService:
+    def __init__(self, greetings: Greetings) -> None:
+        self.greetings = greetings
 
     def check(self) -> Result:
-        return Result.ok(f"c'è {self.saluti.nome}")
+        return Result.ok(f"{self.greetings.name} is here")
 
 
-class ControlloAsync:
-    async def check(self, saluti: Saluti) -> Result:
-        return Result.warn(f"async, {saluti.nome}")
+class AsyncCheck:
+    async def check(self, greetings: Greetings) -> Result:
+        return Result.warn(f"async, {greetings.name}")
 
 
-def controllo_funzione(saluti: Saluti) -> Result:
-    return Result.ok(saluti.nome)
+def function_check(greetings: Greetings) -> Result:
+    return Result.ok(greetings.name)
 
 
-def nessun_esito() -> None:
+def no_result() -> None:
     return None
 
 
-def esito_sbagliato() -> str:
-    return "tutto bene"
+def wrong_result() -> str:
+    return "all good"
 
 
-def esplode() -> Result:
-    raise ConnectionError("connessione rifiutata\nseconda riga")
+def explodes() -> Result:
+    raise ConnectionError("connection refused\nsecond line")
 
 
-def esplode_muto() -> Result:
+def explodes_silently() -> Result:
     raise TimeoutError
 
 
 def health(timeout: float = 5.0) -> Health:
     app = Application()
-    app.singleton(Saluti)
+    app.singleton(Greetings)
     return Health(app, timeout=timeout)
 
 
-def esiti(report: Report) -> dict[str, tuple[str, str]]:
+def results(report: Report) -> dict[str, tuple[str, str]]:
     return {check.name: (check.status, check.detail) for check in report.checks}
 
 
 def test_result() -> None:
     assert Result.ok() == Result(OK, "")
-    assert Result.warn("piano") == Result(WARN, "piano")
-    assert Result.fail("giù") == Result(FAIL, "giù")
+    assert Result.warn("slow") == Result(WARN, "slow")
+    assert Result.fail("down") == Result(FAIL, "down")
 
 
-def test_classi_funzioni_async_ed_errori() -> None:
-    controlli = health()
-    controlli.check("classe", ControlloConServizio)
-    controlli.check("async", ControlloAsync)
-    controlli.check("funzione", controllo_funzione, critical=True)
-    controlli.check("niente", nessun_esito)
-    controlli.check("sbagliato", esito_sbagliato)
-    controlli.check("eccezione", esplode)
-    controlli.check("muto", esplode_muto)
-    assert esiti(controlli.run()) == {
-        "classe": (OK, "c'è Ada"),
+def test_classes_functions_async_and_errors() -> None:
+    checks = health()
+    checks.check("class", CheckWithService)
+    checks.check("async", AsyncCheck)
+    checks.check("function", function_check, critical=True)
+    checks.check("nothing", no_result)
+    checks.check("wrong", wrong_result)
+    checks.check("exception", explodes)
+    checks.check("silent", explodes_silently)
+    assert results(checks.run()) == {
+        "class": (OK, "Ada is here"),
         "async": (WARN, "async, Ada"),
-        "funzione": (OK, "Ada"),
-        "niente": (OK, ""),  # None vale ok
-        "sbagliato": (FAIL, "il controllo ha restituito 'tutto bene': deve restituire un Result"),
-        "eccezione": (FAIL, "ConnectionError: connessione rifiutata"),
-        "muto": (FAIL, "TimeoutError"),
+        "function": (OK, "Ada"),
+        "nothing": (OK, ""),  # None counts as ok
+        "wrong": (FAIL, "the check returned 'all good': it must return a Result"),
+        "exception": (FAIL, "ConnectionError: connection refused"),
+        "silent": (FAIL, "TimeoutError"),
     }
 
 
-def test_registrare_male() -> None:
-    controlli = health().check("uno", nessun_esito)
-    with pytest.raises(ValueError, match="Il controllo 'uno' c'è già"):
-        controlli.check("uno", nessun_esito)
-    with pytest.raises(TypeError, match="Saluti deve avere un metodo check"):
-        controlli.check("due", Saluti)
-    with pytest.raises(TypeError, match="vuole una classe con check\\(\\) o una funzione"):
-        controlli.check("tre", "non chiamabile")  # type: ignore[arg-type]
+def test_registering_wrong() -> None:
+    checks = health().check("one", no_result)
+    with pytest.raises(ValueError, match="The check 'one' already exists: choose another name."):
+        checks.check("one", no_result)
+    with pytest.raises(TypeError, match="Greetings must have a check\\(\\) method"):
+        checks.check("two", Greetings)
+    with pytest.raises(TypeError, match="wants a class with check\\(\\) or a function"):
+        checks.check("three", "not callable")  # type: ignore[arg-type]
 
 
-def test_tutti_insieme_con_un_tempo_massimo() -> None:
-    via = threading.Event()
+def test_all_together_with_a_time_limit() -> None:
+    go = threading.Event()
 
-    def lento() -> Result:
-        via.wait(5)
+    def slow() -> Result:
+        go.wait(5)
         return Result.ok()
 
-    def un_po_lento() -> Result:
+    def a_bit_slow() -> Result:
         time.sleep(0.05)
         return Result.ok()
 
-    controlli = health(timeout=0.2)
-    controlli.check("bloccato", lento)
-    for numero in range(5):
-        controlli.check(f"lento-{numero}", un_po_lento)
-    inizio = time.monotonic()
-    report = controlli.run()
-    via.set()
-    assert time.monotonic() - inizio < 0.6  # insieme: non 0.2 + 5 x 0.05
-    bloccato = report.checks[0]
-    assert (bloccato.status, bloccato.detail) == (FAIL, "nessuna risposta in 0.2 s")
-    assert bloccato.duration_ms >= 200
+    checks = health(timeout=0.2)
+    checks.check("stuck", slow)
+    for number in range(5):
+        checks.check(f"slow-{number}", a_bit_slow)
+    start = time.monotonic()
+    report = checks.run()
+    go.set()
+    assert time.monotonic() - start < 0.6  # together: not 0.2 + 5 x 0.05
+    stuck = report.checks[0]
+    assert (stuck.status, stuck.detail) == (FAIL, "no answer in 0.2 s")
+    assert stuck.duration_ms >= 200
     assert all(check.status == OK for check in report.checks[1:])
 
 
-def test_il_tempo_massimo_di_un_controllo() -> None:
-    via = threading.Event()
-    controlli = health(timeout=5).check("pigro", lambda: via.wait(5), timeout=0.05)
-    assert controlli.checks["pigro"].timeout == 0.05
-    assert esiti(controlli.run()) == {"pigro": (FAIL, "nessuna risposta in 0.05 s")}
-    via.set()
+def test_the_time_limit_of_a_check() -> None:
+    go = threading.Event()
+    checks = health(timeout=5).check("lazy", lambda: go.wait(5), timeout=0.05)
+    assert checks.checks["lazy"].timeout == 0.05
+    assert results(checks.run()) == {"lazy": (FAIL, "no answer in 0.05 s")}
+    go.set()
 
 
-def test_only_e_solo_i_critici() -> None:
-    controlli = health()
-    controlli.check("database", nessun_esito, critical=True)
-    controlli.check("cache", nessun_esito)
-    controlli.check("coda", nessun_esito)
-    assert [c.name for c in controlli.run(["coda", "database"]).checks] == ["database", "coda"]
-    assert [c.name for c in controlli.run(critical_only=True).checks] == ["database"]
-    with pytest.raises(ValueError, match="Controlli sconosciuti: disco. Ci sono: database, cache, coda."):
-        controlli.run(["disco"])
-    with pytest.raises(ValueError, match="Ci sono: nessuno."):
-        health().run(["disco"])
+def test_only_and_only_the_critical_ones() -> None:
+    checks = health()
+    checks.check("database", no_result, critical=True)
+    checks.check("cache", no_result)
+    checks.check("queue", no_result)
+    assert [c.name for c in checks.run(["queue", "database"]).checks] == ["database", "queue"]
+    assert [c.name for c in checks.run(critical_only=True).checks] == ["database"]
+    with pytest.raises(ValueError, match="Unknown checks: disk. The checks are: database, cache, queue."):
+        checks.run(["disk"])
+    with pytest.raises(ValueError, match="The checks are: none."):
+        health().run(["disk"])
 
 
-def test_il_report() -> None:
-    def report(*stati: tuple[str, bool]) -> Report:
+def test_the_report() -> None:
+    def report(*statuses: tuple[str, bool]) -> Report:
         return Report(
-            [CheckResult(f"c{n}", stato, "", 1, critico) for n, (stato, critico) in enumerate(stati)]
+            [CheckResult(f"c{n}", status, "", 1, critical) for n, (status, critical) in enumerate(statuses)]
         )
 
     assert (report().status, report().ready) == (OK, True)
     assert (report((OK, True), (WARN, False)).status, report((WARN, True)).ready) == (WARN, True)
-    non_critico = report((OK, True), (FAIL, False), (WARN, False))
-    assert (non_critico.status, non_critico.ready) == (FAIL, True)
-    assert non_critico.named(FAIL) == ["c1"] and non_critico.named(WARN) == ["c2"]
+    non_critical = report((OK, True), (FAIL, False), (WARN, False))
+    assert (non_critical.status, non_critical.ready) == (FAIL, True)
+    assert non_critical.named(FAIL) == ["c1"] and non_critical.named(WARN) == ["c2"]
     assert (report((FAIL, True)).status, report((FAIL, True)).ready) == (FAIL, False)
-    assert non_critico.to_dict(details=False) == {"status": FAIL}
-    assert non_critico.to_dict()["checks"]["c1"] == {
+    assert non_critical.to_dict(details=False) == {"status": FAIL}
+    assert non_critical.to_dict()["checks"]["c1"] == {
         "status": FAIL,
         "detail": "",
         "duration_ms": 1,
@@ -164,32 +164,32 @@ def test_il_report() -> None:
 
 
 def test_drain() -> None:
-    controlli = health()
-    assert not controlli.draining
-    controlli.drain()
-    assert controlli.draining
+    checks = health()
+    assert not checks.draining
+    checks.drain()
+    assert checks.draining
 
 
-class ControlliMiei(ServiceProvider):
+class MyChecks(ServiceProvider):
     def register(self) -> None:
-        self.app.singleton(Saluti)
+        self.app.singleton(Greetings)
 
     def health(self, health: Health) -> None:
-        health.check("saluti", ControlloConServizio, critical=True, timeout=1)
+        health.check("greetings", CheckWithService, critical=True, timeout=1)
 
 
-def test_il_provider_raccoglie_i_controlli_dei_provider() -> None:
-    app = Application(providers=[HealthProvider, ControlliMiei], config=Config({"HEALTH_TIMEOUT": "2.5"}))
-    controlli = app.resolve(Health)
-    assert app.resolve(Health) is controlli
-    assert controlli.timeout == 2.5
-    assert list(controlli.checks) == ["saluti"]  # nessun modulo di Remige: nessun controllo suo
-    assert esiti(controlli.run()) == {"saluti": (OK, "c'è Ada")}
+def test_the_provider_collects_the_checks_of_the_providers() -> None:
+    app = Application(providers=[HealthProvider, MyChecks], config=Config({"HEALTH_TIMEOUT": "2.5"}))
+    checks = app.resolve(Health)
+    assert app.resolve(Health) is checks
+    assert checks.timeout == 2.5
+    assert list(checks.checks) == ["greetings"]  # no Remige module: none of its checks
+    assert results(checks.run()) == {"greetings": (OK, "Ada is here")}
     assert "health" in app.console.commands
 
 
 @pytest.mark.parametrize(
-    ("impostazione", "valore", "errore"),
+    ("setting", "value", "error"),
     [
         ("HEALTH_TIMEOUT", "x", "'HEALTH_TIMEOUT' must be a number, not 'x'."),
         ("HEALTH_QUEUE_MAX_WAIT", "5m", "'HEALTH_QUEUE_MAX_WAIT' must be an integer, not '5m'."),
@@ -198,12 +198,12 @@ def test_il_provider_raccoglie_i_controlli_dei_provider() -> None:
             "x",
             "'HEALTH_SCHEDULE_MAX_DELAY' must be an integer, not 'x'.",
         ),
-        ("HEALTH_MAIL", "forse", "'HEALTH_MAIL' must be true or false (true/false, 1/0), not 'forse'."),
+        ("HEALTH_MAIL", "maybe", "'HEALTH_MAIL' must be true or false (true/false, 1/0), not 'maybe'."),
     ],
 )
-def test_un_impostazione_sbagliata_ferma_l_avvio(impostazione: str, valore: str, errore: str) -> None:
-    # all'avvio, come gli altri moduli: non al primo controllo di salute, magari in produzione.
-    # Anche se il controllo che la usa non c'è (qui niente coda né scheduler)
-    with pytest.raises(ConfigError) as eccezione:
-        Application(providers=[HealthProvider], config=Config({impostazione: valore}))
-    assert str(eccezione.value) == errore
+def test_a_wrong_setting_stops_the_startup(setting: str, value: str, error: str) -> None:
+    # at startup, like the other modules: not at the first health check, maybe in production.
+    # Even if the check that uses it isn't there (here no queue and no scheduler)
+    with pytest.raises(ConfigError) as exc_info:
+        Application(providers=[HealthProvider], config=Config({setting: value}))
+    assert str(exc_info.value) == error

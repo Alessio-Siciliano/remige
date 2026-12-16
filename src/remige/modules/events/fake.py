@@ -1,4 +1,4 @@
-""":class:`FakeEvents`: per i test, registra gli eventi lanciati senza eseguire i listener."""
+""":class:`FakeEvents`: for tests, records the dispatched events without running the listeners."""
 
 from __future__ import annotations
 
@@ -9,23 +9,23 @@ from .events import Events
 
 
 class FakeEvents(Events):
-    """Registra gli eventi in :attr:`dispatched` invece di eseguire i listener.
+    """Records the events in :attr:`dispatched` instead of running the listeners.
 
     ::
 
         with app.override(Events, FakeEvents()) as events, app.scope():
-            app.resolve(RegistrazioneService).registra("Ada", "ada@example.com")
+            app.resolve(SignupService).register("Ada", "ada@example.com")
 
-        events.assert_dispatched(UtenteRegistrato, lambda e: e.email == "ada@example.com")
+        events.assert_dispatched(UserRegistered, lambda e: e.email == "ada@example.com")
 
-    Niente mail vere, niente job in coda: si verifica solo *che* l'evento sia partito. I
-    listener si provano a parte, creandoli e chiamando ``handle()``.
+    No real emails, no jobs on the queue: you only check *that* the event was dispatched.
+    The listeners are tested on their own, by creating them and calling ``handle()``.
     """
 
     def __init__(self) -> None:
         self._listeners = {}
         self._read_providers = set()
-        #: gli eventi lanciati, in ordine.
+        #: the dispatched events, in order.
         self.dispatched: list[object] = []
 
     def listeners_for(self, event: type[Any]) -> list[Any]:
@@ -41,25 +41,25 @@ class FakeEvents(Events):
         self.dispatched.append(event)
 
     def events[E](self, event_class: type[E]) -> list[E]:
-        """Gli eventi di quella classe (o delle sue sottoclassi) lanciati."""
+        """The dispatched events of that class (or of its subclasses)."""
         return [event for event in self.dispatched if isinstance(event, event_class)]
 
     def assert_dispatched[E](self, event_class: type[E], where: Callable[[E], bool] | None = None) -> None:
-        """Almeno un evento di quella classe (che rispetta ``where``) è stato lanciato."""
+        """At least one event of that class (matching ``where``) was dispatched."""
         if not any(where is None or where(event) for event in self.events(event_class)):
-            condition = " con la condizione data" if where is not None else ""
-            raise AssertionError(f"Nessun evento {event_class.__qualname__} lanciato{condition}.")
+            condition = " matching the given condition" if where is not None else ""
+            raise AssertionError(f"No {event_class.__qualname__} event dispatched{condition}.")
 
     def assert_dispatched_times(self, event_class: type[Any], times: int) -> None:
         count = len(self.events(event_class))
         if count != times:
-            raise AssertionError(f"{event_class.__qualname__} lanciato {count} volte invece di {times}.")
+            raise AssertionError(f"Expected {times} {event_class.__qualname__} events, dispatched {count}.")
 
     def assert_not_dispatched(self, event_class: type[Any]) -> None:
         if self.events(event_class):
-            raise AssertionError(f"{event_class.__qualname__} è stato lanciato.")
+            raise AssertionError(f"{event_class.__qualname__} was dispatched.")
 
     def assert_nothing_dispatched(self) -> None:
         if self.dispatched:
             names = ", ".join(type(event).__qualname__ for event in self.dispatched)
-            raise AssertionError(f"Nessun evento doveva partire; invece: {names}.")
+            raise AssertionError(f"No event was expected; dispatched instead: {names}.")

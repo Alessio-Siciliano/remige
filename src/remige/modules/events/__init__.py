@@ -1,34 +1,34 @@
-"""Eventi e listener: "è successa una cosa" separato da "cosa ne consegue".
+"""Events and listeners: "something happened" kept apart from "what follows from it".
 
-Un **evento** è una classe con i dati di quello che è successo; un **listener** è una
-classe con ``handle(evento)`` che reagisce. Chi lancia l'evento non conosce i listener::
+An **event** is a class with the data of what happened; a **listener** is a class with
+``handle(event)`` that reacts. Whoever dispatches the event doesn't know the listeners::
 
     @dataclass(frozen=True)
-    class UtenteRegistrato:
-        utente_id: int
+    class UserRegistered:
+        user_id: int
         email: str
 
-    class InviaMailDiBenvenuto:
+    class SendWelcomeEmail:
         def __init__(self, mailer: Mailer) -> None:
             self.mailer = mailer
 
-        def handle(self, evento: UtenteRegistrato) -> None:
+        def handle(self, event: UserRegistered) -> None:
             ...
 
-    class EventiProvider(ServiceProvider):
-        listen = {UtenteRegistrato: [InviaMailDiBenvenuto]}
+    class AppProvider(ServiceProvider):
+        listen = {UserRegistered: [SendWelcomeEmail]}
 
-    events.dispatch(UtenteRegistrato(utente_id=7, email="ada@example.com"))
+    events.dispatch(UserRegistered(user_id=7, email="ada@example.com"))
 
-Il pacchetto:
+The package:
 
-- ``events.py``: :class:`Events` (il servizio) e :class:`CallQueuedListener` (il job dei
-  listener con ``queued = True``);
-- ``fake.py``: :class:`FakeEvents`, per i test;
+- ``events.py``: :class:`Events` (the service) and :class:`CallQueuedListener` (the job of
+  the listeners with ``queued = True``);
+- ``fake.py``: :class:`FakeEvents`, for tests;
 - ``commands.py``: ``event:list``, ``make:event``, ``make:listener``.
 
-Impostazioni: ``EVENTS_PATH`` e ``LISTENERS_PATH``, le cartelle di ``make:event`` e
-``make:listener`` (default ``app/events`` e ``app/listeners``).
+Settings: ``EVENTS_PATH`` and ``LISTENERS_PATH``, the folders of ``make:event`` and
+``make:listener`` (default ``app/events`` and ``app/listeners``).
 """
 
 from __future__ import annotations
@@ -40,12 +40,12 @@ from .fake import FakeEvents
 
 
 class EventsProvider(ServiceProvider):
-    """Registra :class:`Events` (singleton) e i comandi ``event:list``, ``make:event``, ``make:listener``.
+    """Registers :class:`Events` (singleton) and the event commands (:data:`EVENT_COMMANDS`).
 
-    I collegamenti stanno nel dizionario ``listen`` dei provider dell'applicazione::
+    The bindings live in the ``listen`` dictionary of the application's providers::
 
-        class EventiProvider(ServiceProvider):
-            listen = {UtenteRegistrato: [InviaMailDiBenvenuto, AggiornaStatistiche]}
+        class AppProvider(ServiceProvider):
+            listen = {UserRegistered: [SendWelcomeEmail, UpdateStats]}
     """
 
     def register(self) -> None:
@@ -53,7 +53,7 @@ class EventsProvider(ServiceProvider):
 
     def boot(self) -> None:
         self.app.console.add(*EVENT_COMMANDS)
-        # controlla subito i dizionari `listen`: un errore ferma l'avvio, non il primo evento
+        # check the `listen` dictionaries right away: a mistake stops the startup, not the first event
         self.app.resolve(Events).listeners()
 
 

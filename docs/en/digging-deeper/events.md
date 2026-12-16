@@ -202,7 +202,7 @@ class UserRegistered:
 
 ```text
 $ remige make:event UserRegistered
-Creato: app/events/user_registered.py
+Created: app/events/user_registered.py
 ```
 
 !!! tip "Ids, not objects"
@@ -237,8 +237,8 @@ class SendWelcomeEmail:
 
 ```text
 $ remige make:listener SendWelcomeEmail --event UserRegistered
-Creato: app/listeners/send_welcome_email.py
-Collegalo nel `listen` di un provider: UserRegistered: [SendWelcomeEmail]
+Created: app/listeners/send_welcome_email.py
+Next: add it to the `listen` dictionary of a provider: UserRegistered: [SendWelcomeEmail]
 ```
 
 For a very small reaction, a plain **function** works too (no dependencies, no options):
@@ -488,8 +488,8 @@ def test_welcome_email() -> None:
 
 | Command | What it does |
 |---|---|
-| `remige make:event NOME [--path CARTELLA]` | creates the event in `EVENTS_PATH` (default `app/events`) |
-| `remige make:listener NOME [--event EVENTO] [--path CARTELLA]` | creates the listener in `LISTENERS_PATH` (default `app/listeners`); with `--event` it imports the event from `EVENTS_PATH` |
+| `remige make:event NAME [--path FOLDER]` | creates the event in `EVENTS_PATH` (default `app/events`) |
+| `remige make:listener NAME [--event EVENT] [--path FOLDER]` | creates the listener in `LISTENERS_PATH` (default `app/listeners`); with `--event` it imports the event from `EVENTS_PATH` |
 | `remige event:list` | shows every event and its listeners |
 
 The names are in `CamelCase`; the file is in `snake_case` (`SendWelcomeEmail` →

@@ -1,18 +1,18 @@
-"""I controlli dei moduli di Remige, registrati da soli quando il modulo c'è.
+"""The checks of Remige's modules, registered by themselves when the module is there.
 
 ==============  =========  ===================================================================
-Controllo       Critico    Cosa guarda
+Check           Critical   What it looks at
 ==============  =========  ===================================================================
-``database``    sì         ``SELECT 1``; avvisa se ci sono migrazioni da eseguire
-``storage``     sì         scrive e cancella un file
-``cache``       no         salva, rilegge e cancella una chiave
-``queue``       no, avvisa il job più vecchio in attesa, job bloccati a metà, job falliti
-``scheduler``   no, avvisa ogni attività è partita quando doveva, e l'ultima volta è andata
-``mail``        no         il server SMTP risponde (solo con ``HEALTH_MAIL=true``)
+``database``    yes        ``SELECT 1``; warns if there are migrations to run
+``storage``     yes        writes and deletes a file
+``cache``       no         stores, reads back and deletes a key
+``queue``       no, warns  the oldest waiting job, jobs stuck halfway, failed jobs
+``scheduler``   no, warns  every task started when it should, and last time it went well
+``mail``        no         the SMTP server answers (only with ``HEALTH_MAIL=true``)
 ==============  =========  ===================================================================
 
-Coda e scheduler non falliscono mai, avvisano: un job in ritardo non è un motivo per togliere
-un'API dal traffico.
+Queue and scheduler never fail, they warn: a late job is not a reason to take an API out of
+traffic.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 
 
 class DatabaseCheck:
-    """Il database risponde (``SELECT 1``); avvisa se ci sono migrazioni da eseguire."""
+    """The database answers (``SELECT 1``); warns if there are migrations to run."""
 
     def __init__(self, database: Database, config: Config) -> None:
         self.database = database
@@ -50,21 +50,20 @@ class DatabaseCheck:
             db.fetch_value("SELECT 1")
             try:
                 pending = Migrator(db, self.config, self.database).pending()
-            except Exception as exc:  # noqa: BLE001 - il database risponde: le migrazioni sono un avviso
-                return Result.warn(f"risponde, ma non riesco a leggere le migrazioni ({exc})")
+            except Exception as exc:  # noqa: BLE001 - the database answers: the migrations are a warning
+                return Result.warn(f"answers, but can't read the migrations ({exc})")
         finally:
             db.close()
         if pending:
             count = len(pending)
             return Result.warn(
-                f"risponde, ma {count} {'migrazione' if count == 1 else 'migrazioni'} da eseguire: "
-                "remige migrate"
+                f"answers, but {count} {'migration' if count == 1 else 'migrations'} to run: remige migrate"
             )
-        return Result.ok(f"risponde ({self.database.scheme})")
+        return Result.ok(f"answers ({self.database.scheme})")
 
 
 class StorageCheck:
-    """Lo storage scrive e cancella un file."""
+    """The storage writes and deletes a file."""
 
     def __init__(self, storage: Storage) -> None:
         self.storage = storage
@@ -74,14 +73,14 @@ class StorageCheck:
         self.storage.put(path, "ok")
         try:
             if self.storage.get(path) != b"ok":
-                return Result.fail("rilegge un file diverso da quello scritto")
+                return Result.fail("reads back a different file from the one written")
         finally:
             self.storage.delete(path)
-        return Result.ok("scrive e cancella")
+        return Result.ok("writes and deletes")
 
 
 class CacheCheck:
-    """La cache salva, rilegge e cancella una chiave."""
+    """The cache stores, reads back and deletes a key."""
 
     def __init__(self, cache: Cache) -> None:
         self.cache = cache
@@ -91,16 +90,16 @@ class CacheCheck:
         self.cache.set(key, "ok", ttl=60)
         try:
             if self.cache.get(key) != "ok":
-                return Result.fail("non restituisce il valore appena salvato")
+                return Result.fail("doesn't return the value just stored")
         finally:
             self.cache.delete(key)
-        return Result.ok("salva e rilegge")
+        return Result.ok("stores and reads back")
 
 
 class QueueCheck:
-    """La coda nel database: chi aspetta da troppo, chi è bloccato a metà, chi è fallito.
+    """The queue in the database: who's been waiting too long, who's stuck halfway, who failed.
 
-    Solo avvisi: se la coda è indietro, l'API funziona lo stesso.
+    Only warnings: if the queue is behind, the API works all the same.
     """
 
     def __init__(self, queue: DatabaseQueue, max_wait: int, clock: Callable[[], float] = time.time) -> None:
@@ -132,32 +131,33 @@ class QueueCheck:
                 (now - queue.retry_after,),
             )
             failed = db.table(queue.failed_table).count()
-        except Exception as exc:  # noqa: BLE001 - la coda avvisa, non fa fallire
-            return Result.warn(f"non riesco a leggere la coda ({exc}). Le tabelle: remige queue:table")
+        except Exception as exc:  # noqa: BLE001 - the queue warns, it doesn't fail
+            return Result.warn(f"can't read the queue ({exc}). The tables: remige queue:table")
         finally:
             db.close()
         problems = []
         if oldest is not None and now - oldest > self.max_wait:
             age, limit = _duration(now - oldest), _duration(self.max_wait)
-            problems.append(f"il job più vecchio aspetta da {age} (soglia {limit}): i worker girano?")
+            problems.append(
+                f"the oldest job has been waiting for {age} (limit {limit}): are the workers running?"
+            )
         if stuck:
             problems.append(
-                f"{stuck} {'job preso' if stuck == 1 else 'job presi'} da un worker e non "
-                f"{'finito' if stuck == 1 else 'finiti'} da più di {queue.retry_after} s: un worker "
-                "si è fermato a metà?"
+                f"{stuck} {'job' if stuck == 1 else 'jobs'} taken by a worker and not finished for more "
+                f"than {queue.retry_after} s: did a worker stop halfway?"
             )
         if failed:
-            problems.append(f"{failed} job {'fallito' if failed == 1 else 'falliti'}: remige queue:failed")
+            problems.append(f"{failed} {'job' if failed == 1 else 'jobs'} failed: remige queue:failed")
         if problems:
             return Result.warn("; ".join(problems))
-        return Result.ok(f"{waiting} in attesa, nessuno fallito")
+        return Result.ok(f"{waiting} waiting, none failed")
 
 
 class SchedulerCheck:
-    """Ogni attività è partita quando doveva, e l'ultima volta è andata bene.
+    """Every task started when it should, and last time it went well.
 
-    Guarda la tabella delle attività: per ognuna, l'ultimo orario in cui toccava a lei (più
-    ``max_delay`` secondi di tolleranza) e se lo scheduler è passato di lì. Solo avvisi.
+    Looks at the tasks table: for each one, the last time it was due (plus ``max_delay``
+    seconds of tolerance) and whether the scheduler came by. Only warnings.
     """
 
     def __init__(
@@ -187,29 +187,29 @@ class SchedulerCheck:
         for task in tasks:
             try:
                 expected = task.last_scheduled(before, self.schedule.timezone)
-            except ValueError:  # non scatta mai
+            except ValueError:  # never fires
                 continue
             state = states.get(task.key)
             expected_at = int(expected.timestamp())
             if state is None or state.created_at > expected_at:
-                continue  # nuova: è comparsa dopo l'ultima volta che toccava a lei
+                continue  # new: it appeared after the last time it was due
             if state.last_due_at is None or state.last_due_at < expected_at:
                 problems.append(
-                    f"'{task.title}' doveva partire alle {expected:%Y-%m-%d %H:%M} e lo scheduler non è "
-                    "passato: schedule:run o schedule:work girano?"
+                    f"'{task.title}' was due at {expected:%Y-%m-%d %H:%M} and the scheduler didn't come by: "
+                    "is schedule:run or schedule:work running?"
                 )
             elif state.last_status == FAILED:
-                problems.append(f"'{task.title}' è fallita l'ultima volta: {state.last_error}")
+                problems.append(f"'{task.title}' failed last time: {state.last_error}")
         if problems:
             return Result.warn("; ".join(problems))
-        return Result.ok(f"{len(tasks)} attività in orario")
+        return Result.ok(f"{len(tasks)} {'task' if len(tasks) == 1 else 'tasks'} on time")
 
 
 class MailCheck:
-    """I server SMTP rispondono (si collega e manda ``NOOP``, senza login e senza inviare niente).
+    """The SMTP servers answer (it connects and sends ``NOOP``, without logging in or sending anything).
 
-    Con ``MAIL_DRIVER=failover`` guarda tutti i server SMTP: se ne risponde almeno uno l'invio
-    funziona ancora, quindi è un avviso (``warn``), non un errore.
+    With ``MAIL_DRIVER=failover`` it looks at all the SMTP servers: if at least one answers, sending
+    still works, so it's a warning (``warn``), not an error.
     """
 
     def __init__(self, servers: SmtpTransport | Sequence[SmtpTransport]) -> None:
@@ -221,15 +221,15 @@ class MailCheck:
         for server in self.servers:
             try:
                 code, reply = server.ping()
-            except Exception as exc:  # noqa: BLE001 - con più server, uno giù non ferma gli altri
+            except Exception as exc:  # noqa: BLE001 - with more servers, one down doesn't stop the others
                 if len(self.servers) == 1:
                     raise
-                down.append(f"{server.server} non risponde ({exc})")
+                down.append(f"{server.server} doesn't answer ({exc})")
                 continue
             if code == 250:
-                answers.append(f"{server.server} risponde")
+                answers.append(f"{server.server} answers")
             else:
-                down.append(f"{server.server} risponde {code} {reply}")
+                down.append(f"{server.server} answers {code} {reply}")
         if not down:
             return Result.ok(", ".join(answers))
         if not answers:

@@ -30,7 +30,7 @@ class ScheduleRunCommand(Command):
         try:
             results = self.scheduler.run()
         except ConfigError as exc:
-            print(exc)
+            print(f"Error: {exc}")
             return 1
         if not results:
             logger.debug(
@@ -57,7 +57,7 @@ class ScheduleWorkCommand(Command):
         try:
             self.scheduler.check()
         except ConfigError as exc:
-            print(exc)
+            print(f"Error: {exc}")
             return 1
         worker = ScheduleWorker(self.scheduler)
         with health_server(self.scheduler.app, args.health_port, worker.alive, worker.stop) as stop:
@@ -171,7 +171,7 @@ class SchedulePruneCommand(Command):
         try:
             stale = store.stale(keys, now)
         except ScheduleTableError as exc:
-            print(exc)
+            print(f"Error: {exc}")
             return 1
         if not stale:
             print("Nothing to prune: every row belongs to a task that exists.")

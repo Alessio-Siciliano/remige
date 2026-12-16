@@ -1,4 +1,4 @@
-"""I controlli dei moduli di Remige: quando ci sono e cosa dicono."""
+"""The checks of Remige's modules: when they are there and what they say."""
 
 from __future__ import annotations
 
@@ -43,36 +43,35 @@ from remige.modules.storage import MemoryStorage
 
 from ..queue.sample import Greet
 
-LUNEDI_8 = datetime(2026, 12, 14, 8, 0).astimezone()
-ADESSO = int(LUNEDI_8.timestamp())
+MONDAY_8 = datetime(2026, 12, 14, 8, 0).astimezone()
 
 
-def niente() -> None:
+def nothing() -> None:
     pass
 
 
-class Attivita(ServiceProvider):
+class Tasks(ServiceProvider):
     def schedule(self, schedule: Schedule) -> None:
-        schedule.call(niente).daily_at("08:00").name("backup")
-        schedule.call(niente).hourly().name("ogni ora")
-        schedule.call(niente).cron("0 0 31 2 *").name("mai")
-        schedule.call(niente).every_minute().environments("production").name("solo in produzione")
+        schedule.call(nothing).daily_at("08:00").name("backup")
+        schedule.call(nothing).hourly().name("hourly")
+        schedule.call(nothing).cron("0 0 31 2 *").name("never")
+        schedule.call(nothing).every_minute().environments("production").name("production only")
 
 
-def crea_app(tmp_path: Path, *providers: type[ServiceProvider], **impostazioni: str) -> Application:
+def make_app(tmp_path: Path, *providers: type[ServiceProvider], **settings: str) -> Application:
     config = {
         "DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}",
-        "MIGRATIONS_PATH": str(tmp_path / "migrazioni"),
+        "MIGRATIONS_PATH": str(tmp_path / "migrations"),
         "STORAGE_DRIVER": "memory",
         "QUEUE_DRIVER": "database",
-        **impostazioni,
+        **settings,
     }
     return Application(providers=[*providers, HealthProvider], config=Config(config))
 
 
-def tutto(tmp_path: Path, **impostazioni: str) -> Application:
-    """Un'app con tutti i moduli, le tabelle e le migrazioni eseguite."""
-    app = crea_app(
+def everything(tmp_path: Path, **settings: str) -> Application:
+    """An app with all the modules, the tables and the migrations run."""
+    app = make_app(
         tmp_path,
         DatabaseProvider,
         StorageProvider,
@@ -80,120 +79,122 @@ def tutto(tmp_path: Path, **impostazioni: str) -> Application:
         QueueProvider,
         ScheduleProvider,
         MailProvider,
-        Attivita,
-        **impostazioni,
+        Tasks,
+        **settings,
     )
-    app.resolve(Scheduler).clock = lambda: LUNEDI_8
-    for comando in (["queue:table"], ["schedule:table"], ["migrate", "--force"]):
-        assert app.console.run(comando) == 0
+    app.resolve(Scheduler).clock = lambda: MONDAY_8
+    for command in (["queue:table"], ["schedule:table"], ["migrate", "--force"]):
+        assert app.console.run(command) == 0
     return app
 
 
-def esiti(app: Application) -> dict[str, tuple[str, str]]:
+def results(app: Application) -> dict[str, tuple[str, str]]:
     return {check.name: (check.status, check.detail) for check in app.resolve(Health).run().checks}
 
 
-# -- quali ci sono --------------------------------------------------------------------------------
+# -- which are there ------------------------------------------------------------------------------
 
 
-def test_i_controlli_dei_moduli_presenti(tmp_path: Path) -> None:
-    app = tutto(tmp_path)
-    controlli = app.resolve(Health).checks
-    assert list(controlli) == ["database", "storage", "cache", "queue", "scheduler"]
-    assert [nome for nome, c in controlli.items() if c.critical] == ["database", "storage"]
+def test_the_checks_of_the_modules_that_are_there(tmp_path: Path) -> None:
+    app = everything(tmp_path)
+    checks = app.resolve(Health).checks
+    assert list(checks) == ["database", "storage", "cache", "queue", "scheduler"]
+    assert [name for name, c in checks.items() if c.critical] == ["database", "storage"]
 
 
-def test_senza_moduli_nessun_controllo(tmp_path: Path) -> None:
-    app = crea_app(tmp_path, QueueProvider, ScheduleProvider, Attivita, QUEUE_DRIVER="sync")
-    assert app.resolve(Health).checks == {}  # coda sync e scheduler senza database: niente da guardare
+def test_without_modules_no_checks(tmp_path: Path) -> None:
+    app = make_app(tmp_path, QueueProvider, ScheduleProvider, Tasks, QUEUE_DRIVER="sync")
+    assert app.resolve(Health).checks == {}  # sync queue and scheduler without database: nothing to look at
 
 
-def test_lo_scheduler_senza_attivita_non_si_controlla(tmp_path: Path) -> None:
-    app = crea_app(tmp_path, DatabaseProvider, ScheduleProvider)
+def test_the_scheduler_without_tasks_is_not_checked(tmp_path: Path) -> None:
+    app = make_app(tmp_path, DatabaseProvider, ScheduleProvider)
     assert list(app.resolve(Health).checks) == ["database"]
 
 
-def test_la_mail_solo_se_chiesta_e_con_smtp(tmp_path: Path) -> None:
-    def controlli(**impostazioni: str) -> list[str]:
-        return list(crea_app(tmp_path, MailProvider, **impostazioni).resolve(Health).checks)
+def test_mail_only_if_asked_and_with_smtp(tmp_path: Path) -> None:
+    def checks(**settings: str) -> list[str]:
+        return list(make_app(tmp_path, MailProvider, **settings).resolve(Health).checks)
 
     smtp = {"MAIL_DRIVER": "smtp", "MAIL_HOST": "smtp.example.com"}
-    assert controlli(**smtp) == []
-    assert controlli(HEALTH_MAIL="true") == []  # MAIL_DRIVER=log: niente server da guardare
-    assert controlli(HEALTH_MAIL="true", **smtp) == ["mail"]
+    assert checks(**smtp) == []
+    assert checks(HEALTH_MAIL="true") == []  # MAIL_DRIVER=log: no server to look at
+    assert checks(HEALTH_MAIL="true", **smtp) == ["mail"]
     failover = {"MAIL_DRIVER": "failover", "MAIL_FAILOVER": "log,smtp", **smtp}
-    assert controlli(HEALTH_MAIL="true", **failover) == ["mail"]  # i server SMTP del failover
-    assert controlli(HEALTH_MAIL="true", MAIL_DRIVER="failover", MAIL_FAILOVER="log,file") == []
+    assert checks(HEALTH_MAIL="true", **failover) == ["mail"]  # the SMTP servers of the failover
+    assert checks(HEALTH_MAIL="true", MAIL_DRIVER="failover", MAIL_FAILOVER="log,file") == []
 
 
-def test_tutto_in_ordine(tmp_path: Path) -> None:
-    assert esiti(tutto(tmp_path)) == {
-        "database": (OK, "risponde (sqlite)"),
-        "storage": (OK, "scrive e cancella"),
-        "cache": (OK, "salva e rilegge"),
-        "queue": (OK, "0 in attesa, nessuno fallito"),
-        "scheduler": (OK, "3 attività in orario"),  # le attività appena comparse sono in orario
+def test_all_in_order(tmp_path: Path) -> None:
+    assert results(everything(tmp_path)) == {
+        "database": (OK, "answers (sqlite)"),
+        "storage": (OK, "writes and deletes"),
+        "cache": (OK, "stores and reads back"),
+        "queue": (OK, "0 waiting, none failed"),
+        "scheduler": (OK, "3 tasks on time"),  # the tasks that just appeared are on time
     }
 
 
 # -- database -------------------------------------------------------------------------------------
 
 
-def test_database_con_migrazioni_da_eseguire(tmp_path: Path) -> None:
-    app = tutto(tmp_path)
-    assert app.console.run(["make:migration", "aggiungi_ordini"]) == 0
-    assert esiti(app)["database"] == (WARN, "risponde, ma 1 migrazione da eseguire: remige migrate")
-    assert app.console.run(["make:migration", "aggiungi_clienti"]) == 0
-    assert esiti(app)["database"][1].endswith("2 migrazioni da eseguire: remige migrate")
+def test_database_with_migrations_to_run(tmp_path: Path) -> None:
+    app = everything(tmp_path)
+    assert app.console.run(["make:migration", "add_orders"]) == 0
+    assert results(app)["database"] == (WARN, "answers, but 1 migration to run: remige migrate")
+    assert app.console.run(["make:migration", "add_customers"]) == 0
+    assert results(app)["database"][1].endswith("2 migrations to run: remige migrate")
 
 
-def test_database_con_migrazioni_illeggibili(tmp_path: Path) -> None:
-    app = crea_app(tmp_path, DatabaseProvider)
-    (tmp_path / "migrazioni").mkdir()
-    (tmp_path / "migrazioni" / "nome con spazi.py").write_text("")
-    stato, dettaglio = esiti(app)["database"]
-    assert stato == WARN and dettaglio.startswith("risponde, ma non riesco a leggere le migrazioni (")
+def test_database_with_unreadable_migrations(tmp_path: Path) -> None:
+    app = make_app(tmp_path, DatabaseProvider)
+    (tmp_path / "migrations").mkdir()
+    (tmp_path / "migrations" / "name with spaces.py").write_text("")
+    status, detail = results(app)["database"]
+    assert status == WARN and detail.startswith("answers, but can't read the migrations (")
 
 
-def test_database_che_non_risponde(tmp_path: Path) -> None:
-    app = crea_app(tmp_path, DatabaseProvider, DATABASE_URL=f"sqlite:///{tmp_path / 'manca' / 'db.sqlite3'}")
-    stato, dettaglio = esiti(app)["database"]
-    assert stato == FAIL and dettaglio.startswith("OperationalError: ")
+def test_database_that_does_not_answer(tmp_path: Path) -> None:
+    app = make_app(
+        tmp_path, DatabaseProvider, DATABASE_URL=f"sqlite:///{tmp_path / 'missing' / 'db.sqlite3'}"
+    )
+    status, detail = results(app)["database"]
+    assert status == FAIL and detail.startswith("OperationalError: ")
 
 
-# -- storage e cache ------------------------------------------------------------------------------
+# -- storage and cache ----------------------------------------------------------------------------
 
 
-class StorageSbadato(MemoryStorage):
+class ScatterbrainedStorage(MemoryStorage):
     def get(self, path: str) -> bytes:
-        return b"altro"
+        return b"other"
 
 
-class CacheSmemorata(MemoryCache):
+class ForgetfulCache(MemoryCache):
     def get(self, key: str, default: Any = None) -> Any:
         return default
 
 
-def test_storage_e_cache_che_sbagliano() -> None:
-    storage = StorageSbadato()
+def test_storage_and_cache_that_get_it_wrong() -> None:
+    storage = ScatterbrainedStorage()
     assert StorageCheck(storage).check().status == FAIL
-    assert storage.files() == []  # il file di prova si cancella comunque
+    assert storage.files() == []  # the test file is deleted anyway
     assert StorageCheck(MemoryStorage()).check().status == OK
-    assert CacheCheck(CacheSmemorata()).check().detail == "non restituisce il valore appena salvato"
+    assert CacheCheck(ForgetfulCache()).check().detail == "doesn't return the value just stored"
 
 
-# -- coda -----------------------------------------------------------------------------------------
+# -- queue ----------------------------------------------------------------------------------------
 
 
-def coda(app: Application) -> DatabaseQueue:
+def database_queue(app: Application) -> DatabaseQueue:
     queue = app.resolve(Queue)
     assert isinstance(queue, DatabaseQueue)
     return queue
 
 
-def messo_in_coda(queue: DatabaseQueue, nome: str) -> int:
-    """Mette in coda un job e restituisce quando è diventato disponibile (secondi Unix)."""
-    queue.push(Greet(nome))
+def queued(queue: DatabaseQueue, name: str) -> int:
+    """Queues a job and returns when it became available (Unix seconds)."""
+    queue.push(Greet(name))
     db = queue.database.connect()
     try:
         return int(db.fetch_value("SELECT MAX(available_at) FROM jobs"))
@@ -201,202 +202,213 @@ def messo_in_coda(queue: DatabaseQueue, nome: str) -> int:
         db.close()
 
 
-def test_coda_in_ritardo_bloccata_e_con_falliti(tmp_path: Path) -> None:
-    app = tutto(tmp_path)
-    queue = coda(app)
-    adesso = messo_in_coda(queue, "Ada")
-    queue.push(Greet("Alan"), delay=3600)  # non ancora disponibile: non è in ritardo
-    # letto dal database: Alan può essere messo in coda un secondo dopo Ada
+def test_queue_late_stuck_and_with_failed_jobs(tmp_path: Path) -> None:
+    app = everything(tmp_path)
+    queue = database_queue(app)
+    now = queued(queue, "Ada")
+    queue.push(Greet("Alan"), delay=3600)  # not available yet: it's not late
+    # read from the database: Alan may be queued one second after Ada
     db = queue.database.connect()
     alan = int(db.fetch_value("SELECT MAX(available_at) FROM jobs"))
     db.close()
-    assert alan >= adesso + 3600
-    assert QueueCheck(queue, 300, clock=lambda: adesso).check().detail == "1 in attesa, nessuno fallito"
-    assert QueueCheck(queue, 300, clock=lambda: adesso + 301).check().status == WARN
+    assert alan >= now + 3600
+    assert QueueCheck(queue, 300, clock=lambda: now).check().detail == "1 waiting, none failed"
+    assert QueueCheck(queue, 300, clock=lambda: now + 301).check().status == WARN
 
     db = queue.database.connect()
-    preso = queue.reserve(db, ["default"], now=adesso)
-    assert preso is not None
-    queue.fail(db, preso, "giù", now=adesso)  # Ada fallisce
-    preso = queue.reserve(db, ["default"], now=alan)  # Alan, preso e mai finito
-    assert preso is not None
+    taken = queue.reserve(db, ["default"], now=now)
+    assert taken is not None
+    queue.fail(db, taken, "down", now=now)  # Ada fails
+    taken = queue.reserve(db, ["default"], now=alan)  # Alan, taken and never finished
+    assert taken is not None
     db.close()
-    risultato = QueueCheck(queue, 300, clock=lambda: alan + 91).check()
-    assert risultato.status == WARN
-    assert risultato.detail.split("; ") == [
-        "1 job preso da un worker e non finito da più di 90 s: un worker si è fermato a metà?",
-        "1 job fallito: remige queue:failed",
+    result = QueueCheck(queue, 300, clock=lambda: alan + 91).check()
+    assert result.status == WARN
+    assert result.detail.split("; ") == [
+        "1 job taken by a worker and not finished for more than 90 s: did a worker stop halfway?",
+        "1 job failed: remige queue:failed",
     ]
 
 
-def test_coda_piu_job_bloccati_e_falliti(tmp_path: Path) -> None:
-    app = tutto(tmp_path)
-    queue = coda(app)
-    adesso = max(messo_in_coda(queue, nome) for nome in ("Ada", "Alan", "Grace", "Linus"))
+def test_queue_more_stuck_and_failed_jobs(tmp_path: Path) -> None:
+    app = everything(tmp_path)
+    queue = database_queue(app)
+    now = max(queued(queue, name) for name in ("Ada", "Alan", "Grace", "Linus"))
     db = queue.database.connect()
     for _ in range(2):
-        preso = queue.reserve(db, ["default"], now=adesso)
-        assert preso is not None
-        queue.fail(db, preso, "giù")
+        taken = queue.reserve(db, ["default"], now=now)
+        assert taken is not None
+        queue.fail(db, taken, "down")
     for _ in range(2):
-        queue.reserve(db, ["default"], now=adesso)
+        queue.reserve(db, ["default"], now=now)
     db.close()
-    dettaglio = QueueCheck(queue, 300, clock=lambda: adesso + 100).check().detail
-    assert dettaglio.split("; ") == [
-        "2 job presi da un worker e non finiti da più di 90 s: un worker si è fermato a metà?",
-        "2 job falliti: remige queue:failed",
+    detail = QueueCheck(queue, 300, clock=lambda: now + 100).check().detail
+    assert detail.split("; ") == [
+        "2 jobs taken by a worker and not finished for more than 90 s: did a worker stop halfway?",
+        "2 jobs failed: remige queue:failed",
     ]
 
 
 @pytest.mark.parametrize(
-    ("secondi", "testo"),
+    ("seconds", "text"),
     [(101, "101 s"), (600, "10 min"), (3 * 3600, "3 h")],
 )
-def test_coda_quanto_aspetta(tmp_path: Path, secondi: int, testo: str) -> None:
-    app = tutto(tmp_path)
-    queue = coda(app)
-    adesso = messo_in_coda(queue, "Ada")
-    risultato = QueueCheck(queue, max_wait=100, clock=lambda: adesso + secondi).check()
-    assert risultato.detail == f"il job più vecchio aspetta da {testo} (soglia 100 s): i worker girano?"
+def test_queue_how_long_it_waits(tmp_path: Path, seconds: int, text: str) -> None:
+    app = everything(tmp_path)
+    queue = database_queue(app)
+    now = queued(queue, "Ada")
+    result = QueueCheck(queue, max_wait=100, clock=lambda: now + seconds).check()
+    assert result.detail == (
+        f"the oldest job has been waiting for {text} (limit 100 s): are the workers running?"
+    )
 
 
-def test_coda_senza_tabelle_avvisa(tmp_path: Path) -> None:
-    app = crea_app(tmp_path, DatabaseProvider, QueueProvider, HEALTH_QUEUE_MAX_WAIT="60")
-    stato, dettaglio = esiti(app)["queue"]
-    assert stato == WARN and dettaglio.endswith("Le tabelle: remige queue:table")
+def test_queue_without_tables_warns(tmp_path: Path) -> None:
+    app = make_app(tmp_path, DatabaseProvider, QueueProvider, HEALTH_QUEUE_MAX_WAIT="60")
+    status, detail = results(app)["queue"]
+    assert status == WARN and detail.endswith("The tables: remige queue:table")
 
 
 # -- scheduler ------------------------------------------------------------------------------------
 
 
-def scheduler_check(app: Application, adesso: datetime, ritardo: int = 180) -> SchedulerCheck:
+def scheduler_check(app: Application, now: datetime, delay: int = 180) -> SchedulerCheck:
     runner = app.resolve(Scheduler)
     assert runner.store is not None
-    return SchedulerCheck(runner.schedule, runner.store, ritardo, lambda: adesso)
+    return SchedulerCheck(runner.schedule, runner.store, delay, lambda: now)
 
 
-def test_scheduler_che_non_passa(tmp_path: Path) -> None:
-    app = tutto(tmp_path)
+def test_scheduler_that_does_not_come_by(tmp_path: Path) -> None:
+    app = everything(tmp_path)
     runner = app.resolve(Scheduler)
-    ieri = LUNEDI_8 - timedelta(days=1)
-    runner.run(ieri)  # le attività compaiono ieri alle 8, e il backup parte
-    assert scheduler_check(app, ieri + timedelta(minutes=5)).check().status == OK
+    yesterday = MONDAY_8 - timedelta(days=1)
+    runner.run(yesterday)  # the tasks appear yesterday at 8, and the backup starts
+    assert scheduler_check(app, yesterday + timedelta(minutes=5)).check().status == OK
 
-    # poi lo scheduler si ferma: alle 9:05 di ieri "ogni ora" non è passata
-    risultato = scheduler_check(app, ieri + timedelta(hours=1, minutes=5)).check()
-    ore_9 = (ieri + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
-    assert risultato.status == WARN
-    assert risultato.detail == (
-        f"'ogni ora' doveva partire alle {ore_9} e lo scheduler non è passato: "
-        "schedule:run o schedule:work girano?"
+    # then the scheduler stops: at 9:05 yesterday "hourly" hasn't come by
+    result = scheduler_check(app, yesterday + timedelta(hours=1, minutes=5)).check()
+    at_9 = (yesterday + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
+    assert result.status == WARN
+    assert result.detail == (
+        f"'hourly' was due at {at_9} and the scheduler didn't come by: "
+        "is schedule:run or schedule:work running?"
     )
-    # entro la tolleranza no: alle 9:02 è ancora presto per dirlo
-    assert scheduler_check(app, ieri + timedelta(hours=1, minutes=2)).check().status == OK
-    # oggi alle 8:05 mancano tutte e due
-    assert scheduler_check(app, LUNEDI_8 + timedelta(minutes=5)).check().detail.count("non è passato") == 2
+    # not within the tolerance: at 9:02 it's still too early to tell
+    assert scheduler_check(app, yesterday + timedelta(hours=1, minutes=2)).check().status == OK
+    # today at 8:05 both are missing
+    detail = scheduler_check(app, MONDAY_8 + timedelta(minutes=5)).check().detail
+    assert detail.count("didn't come by") == 2
 
 
-def test_scheduler_con_un_attivita_fallita(tmp_path: Path) -> None:
-    app = tutto(tmp_path)
+def test_scheduler_with_a_failed_task(tmp_path: Path) -> None:
+    app = everything(tmp_path)
     runner = app.resolve(Scheduler)
-    runner.run(LUNEDI_8)
+    runner.run(MONDAY_8)
     assert runner.store is not None
-    chiave = next(task.key for task in runner.schedule.tasks if task.title == "backup")
-    runner.store.finished(chiave, FAILED, 12, "disco pieno")
-    risultato = scheduler_check(app, LUNEDI_8 + timedelta(minutes=5)).check()
-    assert (risultato.status, risultato.detail) == (WARN, "'backup' è fallita l'ultima volta: disco pieno")
+    key = next(task.key for task in runner.schedule.tasks if task.title == "backup")
+    runner.store.finished(key, FAILED, 12, "disk full")
+    result = scheduler_check(app, MONDAY_8 + timedelta(minutes=5)).check()
+    assert (result.status, result.detail) == (WARN, "'backup' failed last time: disk full")
 
 
-def test_scheduler_senza_tabella(tmp_path: Path) -> None:
-    app = crea_app(tmp_path, DatabaseProvider, ScheduleProvider, Attivita)
-    stato, dettaglio = esiti(app)["scheduler"]
-    assert stato == WARN and "Create it with: remige schedule:table" in dettaglio
-
-
-def test_scheduler_con_l_orologio_vero(tmp_path: Path) -> None:
-    app = tutto(tmp_path)
+def test_scheduler_with_one_task(tmp_path: Path) -> None:
+    app = everything(tmp_path)
     runner = app.resolve(Scheduler)
     assert runner.store is not None
-    risultato = SchedulerCheck(runner.schedule, runner.store, 180).check()
-    assert risultato.status == OK
+    schedule = Schedule()
+    schedule.call(nothing).daily_at("08:00").name("backup")
+    check = SchedulerCheck(schedule, runner.store, 180, lambda: MONDAY_8)
+    assert check.check().detail == "1 task on time"
+
+
+def test_scheduler_without_table(tmp_path: Path) -> None:
+    app = make_app(tmp_path, DatabaseProvider, ScheduleProvider, Tasks)
+    status, detail = results(app)["scheduler"]
+    assert status == WARN and "Create it with: remige schedule:table" in detail
+
+
+def test_scheduler_with_the_real_clock(tmp_path: Path) -> None:
+    app = everything(tmp_path)
+    runner = app.resolve(Scheduler)
+    assert runner.store is not None
+    result = SchedulerCheck(runner.schedule, runner.store, 180).check()
+    assert result.status == OK
 
 
 # -- mail -----------------------------------------------------------------------------------------
 
 
-class SmtpFinto:
-    """Al posto di smtplib.SMTP: risponde al NOOP con il codice scelto."""
+class FakeSmtp:
+    """Instead of smtplib.SMTP: answers NOOP with the chosen code."""
 
-    codice = 250
-    aperti: list[tuple[Any, ...]] = []
+    code = 250
+    opened: list[tuple[Any, ...]] = []
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        SmtpFinto.aperti.append((type(self).__name__, *args))
+        FakeSmtp.opened.append((type(self).__name__, *args))
 
-    def __enter__(self) -> SmtpFinto:
+    def __enter__(self) -> FakeSmtp:
         return self
 
     def __exit__(self, *args: object) -> None:
         pass
 
     def noop(self) -> tuple[int, bytes]:
-        return self.codice, b"servizio non disponibile"
+        return self.code, b"service not available"
 
 
-class SmtpSslFinto(SmtpFinto):
+class FakeSmtpSsl(FakeSmtp):
     pass
 
 
 def test_mail(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(smtplib, "SMTP", SmtpFinto)
-    monkeypatch.setattr(smtplib, "SMTP_SSL", SmtpSslFinto)
-    SmtpFinto.aperti = []
+    monkeypatch.setattr(smtplib, "SMTP", FakeSmtp)
+    monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSmtpSsl)
+    FakeSmtp.opened = []
     server = SmtpTransport("smtp.example.com", 587)
-    assert MailCheck(server).check().detail == "smtp.example.com:587 risponde"
+    assert MailCheck(server).check().detail == "smtp.example.com:587 answers"
     assert MailCheck(SmtpTransport("smtp.example.com", 465, use_ssl=True)).check().status == OK
-    assert SmtpFinto.aperti == [
-        ("SmtpFinto", "smtp.example.com", 587),
-        ("SmtpSslFinto", "smtp.example.com", 465),
+    assert FakeSmtp.opened == [
+        ("FakeSmtp", "smtp.example.com", 587),
+        ("FakeSmtpSsl", "smtp.example.com", 465),
     ]
-    monkeypatch.setattr(SmtpFinto, "codice", 421)
-    risultato = MailCheck(server).check()
-    assert (risultato.status, risultato.detail) == (
+    monkeypatch.setattr(FakeSmtp, "code", 421)
+    result = MailCheck(server).check()
+    assert (result.status, result.detail) == (
         FAIL,
-        "smtp.example.com:587 risponde 421 servizio non disponibile",
+        "smtp.example.com:587 answers 421 service not available",
     )
 
 
-def test_mail_con_piu_server(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(smtplib, "SMTP", SmtpFinto)
-    primo, riserva = SmtpTransport("a.example.com"), SmtpTransport("b.example.com")
-    assert (
-        MailCheck([primo, riserva]).check().detail == "a.example.com:587 risponde, b.example.com:587 risponde"
-    )
+def test_mail_with_more_servers(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(smtplib, "SMTP", FakeSmtp)
+    first, backup = SmtpTransport("a.example.com"), SmtpTransport("b.example.com")
+    assert MailCheck([first, backup]).check().detail == "a.example.com:587 answers, b.example.com:587 answers"
 
-    def giu(self: SmtpTransport) -> tuple[int, str]:
+    def down(self: SmtpTransport) -> tuple[int, str]:
         if self.host == "a.example.com":
-            raise ConnectionRefusedError("rifiutata")
+            raise ConnectionRefusedError("refused")
         return 250, "OK"
 
-    monkeypatch.setattr(SmtpTransport, "ping", giu)
-    risultato = MailCheck([primo, riserva]).check()  # la riserva funziona: solo un avviso
-    assert (risultato.status, risultato.detail) == (
+    monkeypatch.setattr(SmtpTransport, "ping", down)
+    result = MailCheck([first, backup]).check()  # the backup works: only a warning
+    assert (result.status, result.detail) == (
         WARN,
-        "a.example.com:587 non risponde (rifiutata); b.example.com:587 risponde",
+        "a.example.com:587 doesn't answer (refused); b.example.com:587 answers",
     )
-    risultato = MailCheck([primo, primo]).check()
-    assert risultato.status == FAIL
-    with pytest.raises(ConnectionRefusedError):  # con un server solo, l'errore lo racconta Health
-        MailCheck(primo).check()
+    result = MailCheck([first, first]).check()
+    assert result.status == FAIL
+    with pytest.raises(ConnectionRefusedError):  # with a single server, Health tells the error
+        MailCheck(first).check()
 
 
-def test_database_check_da_solo(tmp_path: Path) -> None:
+def test_database_check_on_its_own(tmp_path: Path) -> None:
     database = Database(f"sqlite:///{tmp_path / 'db.sqlite3'}")
-    config = Config({"MIGRATIONS_PATH": str(tmp_path / "nessuna")})
-    assert DatabaseCheck(database, config).check().detail == "risponde (sqlite)"
+    config = Config({"MIGRATIONS_PATH": str(tmp_path / "none")})
+    assert DatabaseCheck(database, config).check().detail == "answers (sqlite)"
 
 
-def test_store_vuoto(tmp_path: Path) -> None:
-    app = tutto(tmp_path)
+def test_empty_store(tmp_path: Path) -> None:
+    app = everything(tmp_path)
     store = app.resolve(Scheduler).store
     assert isinstance(store, ScheduleStore) and store.states() == {}

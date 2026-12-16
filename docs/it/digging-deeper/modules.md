@@ -100,13 +100,13 @@ creato l'`Application`: Remige se lo ricorda (`app.defined_in`). Succede in tre 
 **1. Un servizio chiede qualcosa di un modulo spento**, nel costruttore o con `app.resolve()`:
 
 ```python
-class Cambi:
+class Rates:
     def __init__(self, cache: Cache) -> None:  # ma CacheProvider non è tra i provider
         self.cache = cache
 ```
 
 ```text
-'Cache' is required by 'Cambi', but the cache module is not active.
+'Cache' is required by 'Rates', but the cache module is not active.
 To turn it on, add CacheProvider to the application's providers, in bootstrap/app.py:
 
     from remige import CacheProvider
@@ -192,7 +192,7 @@ from remige.modules.mail import Attachment, Mailer, Message
 from remige.modules.storage import Storage
 
 
-class ExportUtenti:
+class UsersExport:
     def __init__(
         self,
         db: Connection,          # la connessione di questa richiesta
@@ -210,45 +210,45 @@ class ExportUtenti:
         self.log = log
 
     @transactional(Connection)
-    def prepara_dati(self) -> None:
+    def prepare_data(self) -> None:
         self.db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT)")
-        for nome in ("Ada", "Alan", "Grace"):
-            self.db.insert("users", {"name": nome, "email": f"{nome.lower()}@example.com"})
+        for name in ("Ada", "Alan", "Grace"):
+            self.db.insert("users", {"name": name, "email": f"{name.lower()}@example.com"})
 
-    def esporta_e_invia(self, destinatario: str) -> None:
-        utenti = self.db.fetch_all("SELECT name, email FROM users ORDER BY id")
+    def export_and_send(self, recipient: str) -> None:
+        users = self.db.fetch_all("SELECT name, email FROM users ORDER BY id")
 
-        righe = ["nome;email", *(f"{u['name']};{u['email']}" for u in utenti)]
-        self.storage.put("export/utenti.csv", "\n".join(righe))
-        self.log.info("Esportati %d utenti in export/utenti.csv", len(utenti))
+        rows = ["name;email", *(f"{u['name']};{u['email']}" for u in users)]
+        self.storage.put("export/users.csv", "\n".join(rows))
+        self.log.info("Exported %d users to export/users.csv", len(users))
 
-        zip_path = self.archiver.create("export/utenti.zip", ["export/utenti.csv"], base="export")
+        zip_path = self.archiver.create("export/users.zip", ["export/users.csv"], base="export")
 
         self.mailer.send(
             Message(
-                to=destinatario,
-                subject="Export utenti",
-                text=f"In allegato l'export di {len(utenti)} utenti.",
+                to=recipient,
+                subject="Users export",
+                text=f"Attached is the export of {len(users)} users.",
                 attachments=[Attachment.from_storage(zip_path)],  # letto dallo Storage all'invio
             )
         )
 
-    def conta_utenti(self) -> int:
+    def count_users(self) -> int:
         # la prima volta esegue la query, poi per 60 secondi risponde la cache
-        totale: int = self.cache.remember(
-            "utenti:conteggio", lambda: self.db.fetch_value("SELECT count(*) FROM users"), ttl=60
+        total: int = self.cache.remember(
+            "users:count", lambda: self.db.fetch_value("SELECT count(*) FROM users"), ttl=60
         )
-        return totale
+        return total
 
 
 # in un progetto vero le impostazioni arrivano da .env; qui niente file sul disco
 config = Config(
     {
-        "APP_NAME": "esempio",
+        "APP_NAME": "example",
         "DATABASE_URL": "sqlite:///:memory:",
         "STORAGE_DRIVER": "memory",
         "MAIL_DRIVER": "log",   # l'email finisce nel log invece di partire
-        "MAIL_FROM": "Esempio <noreply@example.com>",
+        "MAIL_FROM": "Example <noreply@example.com>",
     }
 )
 # i moduli che usa: database, storage (anche per lo zip), mail e cache; il log è sempre acceso
@@ -256,25 +256,25 @@ providers = [DatabaseProvider, StorageProvider, MailProvider, CacheProvider]
 app = Application(providers=providers, config=config)
 
 with app.scope():   # un solo scope: il database in memoria vive con la sua connessione
-    export = app.resolve(ExportUtenti)
-    export.prepara_dati()
-    export.esporta_e_invia("capo@example.com")
-    export.log.info("Conteggio utenti (dalla cache): %d", export.conta_utenti())
+    export = app.resolve(UsersExport)
+    export.prepare_data()
+    export.export_and_send("boss@example.com")
+    export.log.info("User count (from the cache): %d", export.count_users())
 
 app.shutdown()
 ```
 
 ```text
-2026-12-11 09:00:00,000 INFO     esempio: Esportati 3 utenti in export/utenti.csv
-2026-12-11 09:00:00,001 INFO     esempio: Email (not sent, MAIL_DRIVER=log)
-  From:       Esempio <noreply@example.com>
-  To:         capo@example.com
-  Subject:    Export utenti
-  Attachment: utenti.zip (application/zip, 171 B)
-  Message-ID: <15c4c404110947b99235fcabc22e3e59@example.com>
+2026-12-11 09:00:00,000 INFO     example: Exported 3 users to export/users.csv
+2026-12-11 09:00:00,001 INFO     example: Email (not sent, MAIL_DRIVER=log)
+  From:       Example <noreply@example.com>
+  To:         boss@example.com
+  Subject:    Users export
+  Attachment: users.zip (application/zip, 169 B)
+  Message-ID: <711ab21f603e41fc9029e0a2e5ae432a@example.com>
 
-In allegato l'export di 3 utenti.
-2026-12-11 09:00:00,001 INFO     esempio: Conteggio utenti (dalla cache): 3
+Attached is the export of 3 users.
+2026-12-11 09:00:00,001 INFO     example: User count (from the cache): 3
 ```
 
 Con `MAIL_DRIVER=smtp` e `STORAGE_DRIVER=local` lo stesso codice invia l'email davvero e scrive
@@ -308,19 +308,19 @@ class RedisCache(Cache):
     def _prune(self, now: float) -> int: ...
 
 
-class CacheRedisProvider(ServiceProvider):
+class RedisCacheProvider(ServiceProvider):
     def register(self) -> None:
         self.app.singleton(Cache, RedisCache)
 
 
 ENABLED_PROVIDERS = [
-    CacheRedisProvider,  # al posto di CacheProvider: registra Cache con RedisCache
+    RedisCacheProvider,  # al posto di CacheProvider: registra Cache con RedisCache
     AppProvider,
 ]
 ```
 
 Per la cache, i metodi da scrivere sono spiegati in [Cache](cache.md#un-altro-driver). I
-servizi che chiedono `Cache` non cambiano. Qui `CacheRedisProvider` prende il posto di
+servizi che chiedono `Cache` non cambiano. Qui `RedisCacheProvider` prende il posto di
 `CacheProvider`; se tieni anche `CacheProvider` (per i comandi `cache:*`), metti il tuo
 **dopo**: se due provider registrano lo stesso servizio vince l'ultimo. Vedi
 [Service provider](../architecture/providers.md#sostituire-un-servizio-di-un-altro-provider).

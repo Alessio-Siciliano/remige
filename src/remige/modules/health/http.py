@@ -1,16 +1,16 @@
-"""Le tre risposte HTTP dei controlli di salute, e un piccolo server per i worker.
+"""The three HTTP responses of the health checks, and a small server for the workers.
 
 ========  =========================================================  ===============
-Percorso  Cosa risponde                                              Per Kubernetes
+Path      What it answers                                            For Kubernetes
 ========  =========================================================  ===============
-/livez    200 se il processo è vivo; non guarda database né altro    livenessProbe
-/readyz   200 se i controlli **critici** passano, altrimenti 503      readinessProbe
-/healthz  il report completo in JSON; 503 se qualcosa è fallito      monitoraggio
+/livez    200 if the process is alive; doesn't look at the database  livenessProbe
+/readyz   200 if the **critical** checks pass, otherwise 503         readinessProbe
+/healthz  the full report in JSON; 503 if something failed           monitoring
 ========  =========================================================  ===============
 
-:class:`HealthEndpoints` decide la risposta; la usano sia ``health_app`` (in ``remige.asgi``,
-dentro la tua app web) sia :class:`HealthServer` (``queue:work`` e ``schedule:work`` con
-``--health-port``, che non hanno un server web).
+:class:`HealthEndpoints` decides the response; both ``health_app`` (in ``remige.asgi``, inside
+your web app) and :class:`HealthServer` (``queue:work`` and ``schedule:work`` with
+``--health-port``, which have no web server) use it.
 """
 
 from __future__ import annotations
@@ -29,14 +29,14 @@ ENDPOINTS = ("livez", "readyz", "healthz")
 
 
 class HealthEndpoints:
-    """Sceglie la risposta per ``/livez``, ``/readyz`` e ``/healthz``.
+    """Chooses the response for ``/livez``, ``/readyz`` and ``/healthz``.
 
     Args:
-        health: i controlli.
-        config: per ``APP_ENV`` e ``HEALTH_TOKEN``. In produzione i dettagli di ``/healthz``
-            (nomi dei servizi, errori) si vedono solo con ``Authorization: Bearer <HEALTH_TOKEN>``;
-            fuori dalla produzione sempre.
-        alive: dice se il processo è vivo (per i worker: il ciclo gira ancora). Default: sempre.
+        health: the checks.
+        config: for ``APP_ENV`` and ``HEALTH_TOKEN``. In production the details of ``/healthz``
+            (names of the services, errors) show only with ``Authorization: Bearer <HEALTH_TOKEN>``;
+            outside production always.
+        alive: tells if the process is alive (for the workers: the loop still runs). Default: always.
     """
 
     def __init__(self, health: Health, config: Config, alive: Callable[[], bool] = lambda: True) -> None:
@@ -45,22 +45,22 @@ class HealthEndpoints:
         self.alive = alive
 
     def respond(self, path: str, authorization: str | None = None) -> tuple[int, dict[str, Any]]:
-        """Lo stato HTTP e il corpo JSON per ``path``. Conta solo l'ultimo pezzo del percorso."""
+        """The HTTP status and the JSON body for ``path``. Only the last part of the path counts."""
         endpoint = path.rstrip("/").rsplit("/", 1)[-1]
         if endpoint == "livez":
             return (200, {"status": "ok"}) if self.alive() else (503, {"status": FAIL})
         if endpoint == "readyz":
             if self.health.draining or not self.alive():
-                return 503, {"status": FAIL, "detail": "in chiusura"}
+                return 503, {"status": FAIL, "detail": "shutting down"}
             report = self.health.run(critical_only=True)
             return (200 if report.ready else 503), report.to_dict(self.details(authorization))
         if endpoint == "healthz":
             report = self.health.run()
             return (503 if report.status == FAIL else 200), report.to_dict(self.details(authorization))
-        return 404, {"status": FAIL, "detail": "percorsi: /livez, /readyz, /healthz"}
+        return 404, {"status": FAIL, "detail": "paths: /livez, /readyz, /healthz"}
 
     def details(self, authorization: str | None) -> bool:
-        """Se mostrare i dettagli: fuori dalla produzione sì; in produzione solo con il token giusto."""
+        """Whether to show the details: outside production yes; in production only with the right token."""
         if self.config.get_str("APP_ENV", "local").lower() != "production":
             return True
         token = self.config.get("HEALTH_TOKEN")
@@ -70,15 +70,15 @@ class HealthEndpoints:
 
 
 def body(content: dict[str, Any]) -> bytes:
-    """Il corpo JSON di una risposta."""
+    """The JSON body of a response."""
     return json.dumps(content, ensure_ascii=False).encode()
 
 
 class HealthServer:
-    """Un server HTTP minimo, in un thread, con le tre risposte: per i processi senza un'app web.
+    """A minimal HTTP server, in a thread, with the three responses: for processes without a web app.
 
-    ``remige queue:work --health-port 8081`` lo accende accanto al worker, così Kubernetes può
-    chiedere ``/livez`` anche al pod dei worker.
+    ``remige queue:work --health-port 8081`` starts it next to the worker, so Kubernetes can ask
+    ``/livez`` of the workers' pod too.
     """
 
     def __init__(self, endpoints: HealthEndpoints, port: int, host: str = "0.0.0.0") -> None:  # noqa: S104
@@ -90,7 +90,7 @@ class HealthServer:
 
     @property
     def port(self) -> int:
-        """La porta su cui ascolta (utile con ``port=0``, che ne sceglie una libera)."""
+        """The port it listens on (useful with ``port=0``, which picks a free one)."""
         return int(self.server.server_address[1])
 
     def start(self) -> HealthServer:
@@ -105,7 +105,7 @@ class HealthServer:
 
 def _handler(endpoints: HealthEndpoints) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:  # noqa: N802 - il nome lo decide http.server
+        def do_GET(self) -> None:  # noqa: N802 - http.server decides the name
             self._answer(send_body=True)
 
         def do_HEAD(self) -> None:  # noqa: N802
@@ -123,6 +123,6 @@ def _handler(endpoints: HealthEndpoints) -> type[BaseHTTPRequestHandler]:
                 self.wfile.write(data)
 
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
-            pass  # una sonda ogni 10 secondi riempirebbe il log
+            pass  # a probe every 10 seconds would fill the log
 
     return Handler

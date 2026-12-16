@@ -1,4 +1,4 @@
-"""I comandi della cache: ``cache:table``, ``cache:clear`` e ``cache:prune``."""
+"""The cache commands: ``cache:table``, ``cache:clear`` and ``cache:prune``."""
 
 from __future__ import annotations
 
@@ -15,14 +15,14 @@ from .memory import MemoryCache
 STUBS = Path(__file__).parent / "stubs"
 
 _MEMORY = (
-    "CACHE_DRIVER=memory: la cache vive nella memoria di ogni processo dell'applicazione, "
-    "non è raggiungibile da questo comando. Si svuota da sola quando il processo si riavvia."
+    "CACHE_DRIVER=memory: the cache lives in the memory of each application process, out of "
+    "this command's reach. It empties by itself when the process restarts."
 )
 
 
 class CacheTableCommand(Command):
     name = "cache:table"
-    help = "Crea la migrazione della tabella della cache (CACHE_DRIVER=database)"
+    help = "Create the migration of the cache table (CACHE_DRIVER=database)"
 
     def __init__(self, config: Config) -> None:
         self.config = config
@@ -30,7 +30,7 @@ class CacheTableCommand(Command):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
-            "--path", metavar="CARTELLA", help="cartella delle migrazioni (default: MIGRATIONS_PATH)"
+            "--path", metavar="FOLDER", help="folder of the migrations (default: MIGRATIONS_PATH)"
         )
 
     def handle(self, args: argparse.Namespace) -> int:
@@ -42,14 +42,14 @@ class CacheTableCommand(Command):
         values = {"table": self.config.get_str("CACHE_TABLE", "cache")}
         content = re.sub(r"\{\{\s*(\w+)\s*\}\}", lambda m: values[m[1]], template)
         file = MigrationCreator(path).write("create_cache_table", content)
-        print(f"Creato: {file}")
-        print("Ora: remige migrate")
+        print(f"Created: {file}")
+        print("Next: remige migrate")
         return 0
 
 
 class CacheClearCommand(Command):
     name = "cache:clear"
-    help = "Svuota la cache (tutte le chiavi, anche quelle non scadute)"
+    help = "Empty the cache (every key, expired or not)"
 
     def __init__(self, cache: Cache, config: Config) -> None:
         self.cache = cache
@@ -57,27 +57,27 @@ class CacheClearCommand(Command):
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("--force", action="store_true", help="in produzione, non chiede conferma")
+        parser.add_argument("--force", action="store_true", help="don't ask for confirmation in production")
 
     def handle(self, args: argparse.Namespace) -> int:
         if isinstance(self.cache, MemoryCache):
             print(_MEMORY)
             return 0
         if not args.force and not production_confirmed(self.config):
-            print("Non ho cancellato niente.")
+            print("Nothing deleted.")
             return 1
         try:
             self.cache.clear()
         except CacheError as exc:
-            print(exc)
+            print(f"Error: {exc}")
             return 1
-        print("Cache svuotata.")
+        print("Cache emptied.")
         return 0
 
 
 class CachePruneCommand(Command):
     name = "cache:prune"
-    help = "Cancella dalla tabella della cache le chiavi scadute"
+    help = "Delete the expired keys from the cache table"
 
     def __init__(self, cache: Cache) -> None:
         self.cache = cache
@@ -89,9 +89,9 @@ class CachePruneCommand(Command):
         try:
             removed = self.cache.prune()
         except CacheError as exc:
-            print(exc)
+            print(f"Error: {exc}")
             return 1
-        print(f"Chiavi scadute cancellate: {removed}.")
+        print(f"Deleted {removed} expired {'key' if removed == 1 else 'keys'}.")
         return 0
 
 

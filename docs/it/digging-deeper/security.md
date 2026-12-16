@@ -112,7 +112,7 @@ la decodifica in un attimo. Remige usa la variante "per URL", senza `=` finali.
 
 ### `purpose`
 
-Lo **scopo** di un token firmato: `"reset-password"`, `"conferma-email"`, `"invito"`. Entra nella
+Lo **scopo** di un token firmato: `"reset-password"`, `"confirm-email"`, `"invite"`. Entra nella
 firma, quindi un token firmato per uno scopo non vale per un altro. Senza, un token di conferma
 email con dentro `{"id": 7}` potrebbe essere usato come token di reset della password con gli
 stessi dati.
@@ -153,11 +153,11 @@ config = Config({"DATABASE_URL": "sqlite:///:memory:", "HASH_SCRYPT_N": "1024"})
 app = Application(providers=[SecurityProvider], config=config)
 hasher = app.resolve(Hasher)
 
-salvata = hasher.hash("cavallo-batteria-graffetta")  # questa va nel database
-print(salvata[:22])
-print(hasher.verify("cavallo-batteria-graffetta", salvata))
-print(hasher.verify("Cavallo-batteria-graffetta", salvata))
-print(hasher.hash("uguale") == hasher.hash("uguale"))
+stored = hasher.hash("correct-horse-battery-staple")  # questa va nel database
+print(stored[:22])
+print(hasher.verify("correct-horse-battery-staple", stored))
+print(hasher.verify("Correct-horse-battery-staple", stored))
+print(hasher.hash("same") == hasher.hash("same"))
 ```
 
 ```text
@@ -180,24 +180,24 @@ False
 ```python
 from remige.modules.security import Hasher
 
-salvata = Hasher(n=1024).hash("cavallo-batteria-graffetta")
-_, algoritmo, parametri, sale, impronta = salvata.split("$")
-print(algoritmo)
-print(parametri)
-print(len(sale), "caratteri di sale")
-print(len(impronta), "caratteri di impronta")
-print(len(salvata), "caratteri in tutto")
+stored = Hasher(n=1024).hash("correct-horse-battery-staple")
+_, algorithm, parameters, salt, fingerprint = stored.split("$")
+print(algorithm)
+print(parameters)
+print(len(salt), "characters of salt")
+print(len(fingerprint), "characters of fingerprint")
+print(len(stored), "characters in all")
 ```
 
 ```text
 scrypt
 n=1024,r=8,p=1
-22 caratteri di sale
-43 caratteri di impronta
-89 caratteri in tutto
+22 characters of salt
+43 characters of fingerprint
+89 characters in all
 ```
 
-`$scrypt$n=1024,r=8,p=1$<sale>$<impronta>`: l'algoritmo, i parametri del costo, il sale (16 byte
+`$scrypt$n=1024,r=8,p=1$<salt>$<fingerprint>`: l'algoritmo, i parametri del costo, il sale (16 byte
 casuali, in base64) e l'impronta (32 byte, in base64). Tutto quello che serve per controllare la
 password è nella stringa stessa: anche se un giorno cambi il costo, le password salvate prima si
 controllano con i **loro** parametri. Nel database basta una colonna di testo da 100 caratteri
@@ -242,31 +242,31 @@ class AppProvider(ServiceProvider):
 Restituisce la stringa da salvare. Genera un sale nuovo a ogni chiamata, quindi il risultato
 cambia sempre. Non solleva eccezioni.
 
-### `verify(password, salvata) → bool`
+### `verify(password, stored) → bool`
 
 | Parametro | Cosa è |
 |---|---|
 | `password` | la password scritta ora, al login |
-| `salvata` | la stringa restituita da `hash` quando l'utente si è registrato, oppure `None` se l'utente non esiste |
+| `stored` | la stringa restituita da `hash` quando l'utente si è registrato, oppure `None` se l'utente non esiste |
 
 Restituisce `True` se corrispondono. Rifà il calcolo con il sale e i parametri scritti in
-`salvata`, poi confronta in tempo costante.
+`stored`, poi confronta in tempo costante.
 
-**Con `salvata=None`** calcola comunque un hash, e restituisce `False`. Sembra uno spreco, ma
+**Con `stored=None`** calcola comunque un hash, e restituisce `False`. Sembra uno spreco, ma
 senza, il login di un'email che non esiste risponderebbe in 1 ms e quello di un'email vera in
 50 ms: misurando i tempi, chiunque potrebbe scoprire quali email sono registrate. Così rispondono
 entrambi in 50 ms.
 
-**Solleva `ValueError`** se `salvata` non è una stringa prodotta da `hash` (per esempio un hash
+**Solleva `ValueError`** se `stored` non è una stringa prodotta da `hash` (per esempio un hash
 bcrypt importato da un altro sistema, o una password salvata in chiaro per errore), o se ha
 parametri assurdi (un costo enorme che bloccherebbe il server). Non è una password sbagliata: è un
 dato sbagliato nel database, e va corretto.
 
-### `needs_rehash(salvata) → bool`
+### `needs_rehash(stored) → bool`
 
 | Parametro | Cosa è |
 |---|---|
-| `salvata` | un hash salvato |
+| `stored` | un hash salvato |
 
 `True` se è stato calcolato con parametri diversi da quelli attuali di questo `Hasher`. Succede
 quando alzi `HASH_SCRYPT_N`: le password salvate prima restano col costo vecchio. Il momento
@@ -280,21 +280,21 @@ from remige.modules.database import Connection
 from remige.modules.security import Hasher
 
 
-class Account:
+class Accounts:
     def __init__(self, db: Connection, hasher: Hasher) -> None:
         self.db = db
         self.hasher = hasher
 
-    def registra(self, email: str, password: str) -> None:
-        self.db.insert("utenti", {"email": email, "password": self.hasher.hash(password)})
+    def register(self, email: str, password: str) -> None:
+        self.db.insert("users", {"email": email, "password": self.hasher.hash(password)})
 
     def login(self, email: str, password: str) -> bool:
-        utente = self.db.table("utenti").where("email", email).first()
-        salvata = utente["password"] if utente else None  # (1)!
-        if not self.hasher.verify(password, salvata):
+        user = self.db.table("users").where("email", email).first()
+        stored = user["password"] if user else None  # (1)!
+        if not self.hasher.verify(password, stored):
             return False
-        if self.hasher.needs_rehash(salvata):  # (2)!
-            self.db.table("utenti").where("id", utente["id"]).update({"password": self.hasher.hash(password)})
+        if self.hasher.needs_rehash(stored):  # (2)!
+            self.db.table("users").where("id", user["id"]).update({"password": self.hasher.hash(password)})
         return True
 ```
 
@@ -315,7 +315,7 @@ Senza `APP_KEY` l'applicazione parte lo stesso (non tutti firmano o cifrano), e 
 `Signer` o `Encrypter` dà l'errore:
 
 ```text
-Manca APP_KEY, la chiave per firmare e cifrare: creala con remige key:generate (o impostala nelle variabili d'ambiente).
+APP_KEY is missing, the key for signing and encrypting: create it with remige key:generate (or set it in the environment variables).
 ```
 
 ### `remige key:generate`
@@ -326,7 +326,7 @@ l'ha già.
 
 ```text
 $ remige key:generate
-Chiave creata e salvata in .env (APP_KEY).
+Key created and saved in .env (APP_KEY).
 ```
 
 | Opzione | Cosa fa | Quando |
@@ -343,7 +343,7 @@ non verrebbe usata.
 
 ```text
 $ remige key:generate
-APP_KEY c'è già in .env: cambiarla invalida i link firmati e rende illeggibili i dati cifrati. Usa --rotate per tenere valida la vecchia in lettura, o --force per sostituirla.
+Error: APP_KEY is already in .env: changing it invalidates the signed links and makes the encrypted data unreadable. Use --rotate to keep the old one valid for reading, or --force to replace it.
 $ remige key:generate --show
 APP_KEY=hJ3kQ9zV1m0yT8rX2pL5wN7cB4dF6gA0sE2uI9oK1jM
 ```
@@ -367,9 +367,9 @@ giusto per un valore segreto è un **Secret**.
 ```text
 $ remige key:generate --show
 APP_KEY=hJ3kQ9zV1m0yT8rX2pL5wN7cB4dF6gA0sE2uI9oK1jM
-$ kubectl create secret generic negozio-chiavi \
+$ kubectl create secret generic shop-keys \
     --from-literal=APP_KEY=hJ3kQ9zV1m0yT8rX2pL5wN7cB4dF6gA0sE2uI9oK1jM
-secret/negozio-chiavi created
+secret/shop-keys created
 ```
 
 **2. Passala al container** nel Deployment, con `secretKeyRef`: il valore non compare nello
@@ -378,16 +378,16 @@ YAML, quindi lo YAML può stare nel repository.
 ```yaml title="web.yaml (un pezzo)"
 containers:
   - name: web
-    image: europe-docker.pkg.dev/mio-progetto/app/negozio:1.4.0
+    image: europe-docker.pkg.dev/my-project/app/shop:1.4.0
     env:
       - name: APP_ENV
         value: production
       - name: APP_KEY
         valueFrom:
-          secretKeyRef: {name: negozio-chiavi, key: APP_KEY}
+          secretKeyRef: {name: shop-keys, key: APP_KEY}
       - name: APP_PREVIOUS_KEYS          # facoltativa: c'è solo durante un cambio di chiave
         valueFrom:
-          secretKeyRef: {name: negozio-chiavi, key: APP_PREVIOUS_KEYS, optional: true}
+          secretKeyRef: {name: shop-keys, key: APP_PREVIOUS_KEYS, optional: true}
 ```
 
 Metti le stesse righe nel Deployment del worker e dello scheduler: **tutti** i processi devono
@@ -400,12 +400,12 @@ d'ambiente si leggono solo all'avvio del container, quindi un Secret cambiato no
 
 ```text
 $ remige key:generate --show
-APP_KEY=Zq81nVt...la-nuova
-$ kubectl create secret generic negozio-chiavi \
-    --from-literal=APP_KEY=Zq81nVt...la-nuova \
-    --from-literal=APP_PREVIOUS_KEYS=hJ3kQ9zV...la-vecchia \
+APP_KEY=Zq81nVt...the-new-one
+$ kubectl create secret generic shop-keys \
+    --from-literal=APP_KEY=Zq81nVt...the-new-one \
+    --from-literal=APP_PREVIOUS_KEYS=hJ3kQ9zV...the-old-one \
     --dry-run=client -o yaml | kubectl apply -f -
-$ kubectl rollout restart deployment/negozio-web deployment/negozio-worker
+$ kubectl rollout restart deployment/shop-web deployment/shop-worker
 ```
 
 Durante il riavvio convivono pod con la chiave vecchia e pod con quella nuova: va bene, perché
@@ -429,7 +429,7 @@ sono scaduti, togli `APP_PREVIOUS_KEYS` dal Secret allo stesso modo, e riavvia.
 | `current` | la chiave attuale (`APP_KEY`): con questa si firma e si cifra |
 | `previous` | le chiavi vecchie (`APP_PREVIOUS_KEYS`), in una tupla: valide solo per rileggere |
 | `all` | tutte, la attuale per prima |
-| `derive(scopo)` | le chiavi ricavate con HKDF per uno scopo, una per ogni chiave: le usano `Signer` (`"remige:firma"`) ed `Encrypter` (`"remige:cifratura"`) |
+| `derive(purpose)` | le chiavi ricavate con HKDF per uno scopo, una per ogni chiave: le usano `Signer` (`"remige:firma"`) ed `Encrypter` (`"remige:cifratura"`) |
 
 Ogni chiave più corta di 32 caratteri solleva `ConfigError`.
 
@@ -442,27 +442,27 @@ Ogni chiave più corta di 32 caratteri solleva `ConfigError`.
 from remige import Application, Config, SecurityProvider
 from remige.modules.security import BadSignature, Signer
 
-config = Config({"DATABASE_URL": "sqlite:///:memory:", "APP_KEY": "chiave-di-prova-lunga-almeno-32-caratteri"})
+config = Config({"DATABASE_URL": "sqlite:///:memory:", "APP_KEY": "a-test-key-at-least-32-characters-long"})
 app = Application(providers=[SecurityProvider], config=config)
 signer = app.resolve(Signer)
 
-token = signer.dumps({"utente": 7}, purpose="reset-password", expires_in=3600)
+token = signer.dumps({"user": 7}, purpose="reset-password", expires_in=3600)
 print(signer.loads(token, purpose="reset-password"))
 
-for falso, purpose in [
+for fake, purpose in [
     ("f" + token[1:], "reset-password"),  # modificato: una lettera diversa
-    (token, "conferma-email"),  # giusto, ma per un'altra cosa
+    (token, "confirm-email"),  # giusto, ma per un'altra cosa
 ]:
     try:
-        signer.loads(falso, purpose=purpose)
-    except BadSignature as errore:
-        print("rifiutato:", errore)
+        signer.loads(fake, purpose=purpose)
+    except BadSignature as error:
+        print("rejected:", error)
 ```
 
 ```text
-{'utente': 7}
-rifiutato: Firma non valida.
-rifiutato: Firma non valida.
+{'user': 7}
+rejected: Invalid signature.
+rejected: Invalid signature.
 ```
 
 `dumps` firma i dati, `loads` li rilegge e controlla la firma. Un token modificato anche di una
@@ -476,18 +476,18 @@ import base64
 
 from remige.modules.security import Keys, Signer
 
-signer = Signer(Keys("chiave-di-prova-lunga-almeno-32-caratteri"), clock=lambda: 1_800_000_000)
-token = signer.dumps({"utente": 7}, purpose="reset-password", expires_in=3600)
-contenuto, scadenza, firma = token.split(".")
-print(base64.urlsafe_b64decode(contenuto + "=="))
-print(scadenza)
-print(len(firma), "caratteri di firma")
+signer = Signer(Keys("a-test-key-at-least-32-characters-long"), clock=lambda: 1_800_000_000)
+token = signer.dumps({"user": 7}, purpose="reset-password", expires_in=3600)
+content, expiry, signature = token.split(".")
+print(base64.urlsafe_b64decode(content + "=="))
+print(expiry)
+print(len(signature), "characters of signature")
 ```
 
 ```text
-b'{"utente":7}'
+b'{"user":7}'
 1800003600
-43 caratteri di firma
+43 characters of signature
 ```
 
 Tre parti separate da punti:
@@ -515,20 +515,20 @@ Di solito lo chiedi nel costruttore e lo crea `SecurityProvider` (serve `APP_KEY
 
 | Metodo | Firma o rilegge | Cosa |
 |---|---|---|
-| `sign(testo, *, purpose, expires_in=None) → str` | firma | un testo (`str`) |
+| `sign(text, *, purpose, expires_in=None) → str` | firma | un testo (`str`) |
 | `unsign(token, *, purpose) → str` | rilegge | il testo firmato con `sign` |
-| `dumps(dati, *, purpose, expires_in=None) → str` | firma | dati JSON: dizionari, liste, numeri, testi, `True`/`False`/`None` |
+| `dumps(data, *, purpose, expires_in=None) → str` | firma | dati JSON: dizionari, liste, numeri, testi, `True`/`False`/`None` |
 | `loads(token, *, purpose) → Any` | rilegge | i dati firmati con `dumps` |
 
 `dumps` e `loads` sono `sign` e `unsign` con in più la conversione in JSON: usa `dumps` quando
-hai più di un valore (`{"id": 7, "ruolo": "admin"}`), `sign` per un testo solo (un'email, un id
-di sessione). Date, `Decimal` e oggetti tuoi non sono JSON: convertili prima (`data.isoformat()`).
+hai più di un valore (`{"id": 7, "role": "admin"}`), `sign` per un testo solo (un'email, un id
+di sessione). Date, `Decimal` e oggetti tuoi non sono JSON: convertili prima (`date.isoformat()`).
 
 I parametri:
 
 | Parametro | Cosa è |
 |---|---|
-| `testo` / `dati` | cosa firmare |
+| `text` / `data` | cosa firmare |
 | `token` | la stringa restituita da `sign` o `dumps` |
 | `purpose` | **obbligatorio**, solo per nome: lo scopo del token. Un testo qualsiasi non vuoto, uguale quando firmi e quando rileggi. Un `purpose` vuoto solleva `ValueError` |
 | `expires_in` | tra quanto scade: secondi (`3600`) o un `timedelta` (`timedelta(hours=1)`). `None` (il default): non scade mai. Un valore negativo crea un token già scaduto |
@@ -537,8 +537,8 @@ I parametri:
 
 | Eccezione | Quando |
 |---|---|
-| `SignatureExpired` | la firma è giusta, ma la scadenza è passata (`Token scaduto.`) |
-| `BadSignature` | il token è stato modificato, è falso, è malformato, è firmato con una chiave che non c'è più, o lo scopo è un altro (`Firma non valida.` o `Token non valido.`) |
+| `SignatureExpired` | la firma è giusta, ma la scadenza è passata (`Token expired.`) |
+| `BadSignature` | il token è stato modificato, è falso, è malformato, è firmato con una chiave che non c'è più, o lo scopo è un altro (`Invalid signature.` o `Invalid token.`) |
 
 `SignatureExpired` è un caso particolare di `BadSignature`: un solo `except BadSignature` le
 prende tutte e due. Ne servono due solo se vuoi rispondere in modo diverso:
@@ -550,23 +550,23 @@ from remige.modules.mail import Mailer, Message
 from remige.modules.security import BadSignature, Signer, SignatureExpired
 
 
-class ResetPassword:
+class PasswordReset:
     def __init__(self, signer: Signer, mailer: Mailer) -> None:
         self.signer = signer
         self.mailer = mailer
 
-    def manda_link(self, utente_id: int, email: str) -> None:
-        token = self.signer.dumps({"id": utente_id}, purpose="reset-password", expires_in=timedelta(hours=1))
-        link = f"https://negozio.example.com/reset?token={token}"
-        self.mailer.send(Message(to=email, subject="Nuova password", text=f"Scegli la nuova password: {link}"))
+    def send_link(self, user_id: int, email: str) -> None:
+        token = self.signer.dumps({"id": user_id}, purpose="reset-password", expires_in=timedelta(hours=1))
+        link = f"https://shop.example.com/reset?token={token}"
+        self.mailer.send(Message(to=email, subject="New password", text=f"Choose your new password: {link}"))
 
-    def utente_del_link(self, token: str) -> int | str:
+    def user_from_link(self, token: str) -> int | str:
         try:
             return self.signer.loads(token, purpose="reset-password")["id"]
         except SignatureExpired:  # prima il caso particolare
-            return "Il link è scaduto: chiedine un altro."
+            return "The link has expired: ask for a new one."
         except BadSignature:
-            return "Il link non è valido."
+            return "The link isn't valid."
 ```
 
 Entrambe derivano anche da `ValueError`: un errore nel token è un valore sbagliato arrivato da
@@ -585,38 +585,38 @@ from remige import Application, Config, SecurityProvider
 from remige.modules.security import Hasher, Signer
 
 config = Config(
-    {"DATABASE_URL": "sqlite:///:memory:", "APP_KEY": "chiave-di-prova-lunga-almeno-32-caratteri", "HASH_SCRYPT_N": "1024"}
+    {"DATABASE_URL": "sqlite:///:memory:", "APP_KEY": "a-test-key-at-least-32-characters-long", "HASH_SCRYPT_N": "1024"}
 )
 app = Application(providers=[SecurityProvider], config=config)
 hasher, signer = app.resolve(Hasher), app.resolve(Signer)
-utente = {"id": 7, "password": hasher.hash("vecchia")}
+user = {"id": 7, "password": hasher.hash("old")}
 
 
-def link_di_reset() -> str:
-    impronta = utente["password"][-10:]  # cambia quando cambia la password
-    return signer.dumps({"id": utente["id"], "impronta": impronta}, purpose="reset-password", expires_in=3600)
+def reset_link() -> str:
+    fingerprint = user["password"][-10:]  # cambia quando cambia la password
+    return signer.dumps({"id": user["id"], "fingerprint": fingerprint}, purpose="reset-password", expires_in=3600)
 
 
-def reset(token: str, nuova: str) -> str:
-    dati = signer.loads(token, purpose="reset-password")
-    if dati["impronta"] != utente["password"][-10:]:
-        return "link già usato"
-    utente["password"] = hasher.hash(nuova)
-    return "password cambiata"
+def reset(token: str, new: str) -> str:
+    data = signer.loads(token, purpose="reset-password")
+    if data["fingerprint"] != user["password"][-10:]:
+        return "link already used"
+    user["password"] = hasher.hash(new)
+    return "password changed"
 
 
-token = link_di_reset()
-print(reset(token, "nuova"))
-print(reset(token, "un'altra ancora"))
+token = reset_link()
+print(reset(token, "new"))
+print(reset(token, "yet another"))
 ```
 
 ```text
-password cambiata
-link già usato
+password changed
+link already used
 ```
 
 Per una conferma email lo stesso trucco funziona con lo stato dell'utente: il token contiene
-`"confermato": false`, e dopo la conferma non corrisponde più.
+`"confirmed": false`, e dopo la conferma non corrisponde più.
 
 ### Un cookie firmato
 
@@ -624,15 +624,15 @@ Anche un cookie si può falsificare, perché lo scrive il browser. Firmato, il s
 di ogni modifica:
 
 ```python
-def cookie_preferenze(self, preferenze: dict[str, str]) -> str:
-    return self.signer.dumps(preferenze, purpose="cookie-preferenze")
+def preferences_cookie(self, preferences: dict[str, str]) -> str:
+    return self.signer.dumps(preferences, purpose="preferences-cookie")
 
 
-def leggi_preferenze(self, cookie: str | None) -> dict[str, str]:
+def read_preferences(self, cookie: str | None) -> dict[str, str]:
     if cookie is None:
         return {}
     try:
-        return self.signer.loads(cookie, purpose="cookie-preferenze")
+        return self.signer.loads(cookie, purpose="preferences-cookie")
     except BadSignature:
         return {}  # modificato a mano: si riparte dai default
 ```
@@ -652,7 +652,7 @@ Python non ha un cifrario (e scriverne uno a mano non è mai una buona idea):
 pip install "remige[crypto]"
 ```
 
-Senza, chiedere `Encrypter` dà l'errore `Encrypter usa cryptography: pip install "remige[crypto]".`
+Senza, chiedere `Encrypter` dà l'errore `Encrypter needs cryptography: pip install "remige[crypto]".`
 
 ### Il primo esempio
 
@@ -661,26 +661,26 @@ Senza, chiedere `Encrypter` dà l'errore `Encrypter usa cryptography: pip instal
 from remige import Application, Config, SecurityProvider
 from remige.modules.security import DecryptionError, Encrypter
 
-config = Config({"DATABASE_URL": "sqlite:///:memory:", "APP_KEY": "chiave-di-prova-lunga-almeno-32-caratteri"})
+config = Config({"DATABASE_URL": "sqlite:///:memory:", "APP_KEY": "a-test-key-at-least-32-characters-long"})
 app = Application(providers=[SecurityProvider], config=config)
 encrypter = app.resolve(Encrypter)
 
-cifrato = encrypter.encrypt("sk_live_51H8xyz")  # questo va nel database
-print("sk_live" in cifrato)
-print(encrypter.decrypt(cifrato))
-print(encrypter.decrypt_json(encrypter.encrypt_json({"iban": "IT60X0542811101000000123456"})))
+encrypted = encrypter.encrypt("sk_live_51H8xyz")  # questo va nel database
+print("sk_live" in encrypted)
+print(encrypter.decrypt(encrypted))
+print(encrypter.decrypt_json(encrypter.encrypt_json({"iban": "GB33BUKB20201555555555"})))
 
 try:
-    encrypter.decrypt(cifrato[:-4] + "AAAA")
-except DecryptionError as errore:
-    print("rifiutato:", errore)
+    encrypter.decrypt(encrypted[:-4] + "AAAA")
+except DecryptionError as error:
+    print("rejected:", error)
 ```
 
 ```text
 False
 sk_live_51H8xyz
-{'iban': 'IT60X0542811101000000123456'}
-rifiutato: Impossibile decifrare: dato modificato, o cifrato con un'altra chiave.
+{'iban': 'GB33BUKB20201555555555'}
+rejected: Can't decrypt: the data was changed, or encrypted with another key.
 ```
 
 ### Com'è fatto un dato cifrato
@@ -691,15 +691,15 @@ import base64
 
 from remige.modules.security import Encrypter, Keys
 
-encrypter = Encrypter(Keys("chiave-di-prova-lunga-almeno-32-caratteri"))
-cifrato = encrypter.encrypt("ciao")
-byte = base64.urlsafe_b64decode(cifrato + "=" * (-len(cifrato) % 4))
-print(len(byte), "byte: 12 di nonce + 4 di testo + 16 di controllo")
-print(encrypter.encrypt("ciao") == cifrato)
+encrypter = Encrypter(Keys("a-test-key-at-least-32-characters-long"))
+encrypted = encrypter.encrypt("test")
+data = base64.urlsafe_b64decode(encrypted + "=" * (-len(encrypted) % 4))
+print(len(data), "bytes: 12 of nonce + 4 of text + 16 of check")
+print(encrypter.encrypt("test") == encrypted)
 ```
 
 ```text
-32 byte: 12 di nonce + 4 di testo + 16 di controllo
+32 bytes: 12 of nonce + 4 of text + 16 of check
 False
 ```
 
@@ -725,18 +725,18 @@ Se `cryptography` non è installato, la costruzione solleva `ConfigError`.
 
 | Metodo | Cosa fa |
 |---|---|
-| `encrypt(testo) → str` | cifra un testo (`str`); il risultato cambia a ogni chiamata |
-| `decrypt(cifrato) → str` | il testo originale |
-| `encrypt_json(dati) → str` | come `encrypt`, per dati JSON (dizionari, liste, numeri, testi) |
-| `decrypt_json(cifrato) → Any` | come `decrypt`, per i dati di `encrypt_json` |
+| `encrypt(text) → str` | cifra un testo (`str`); il risultato cambia a ogni chiamata |
+| `decrypt(encrypted) → str` | il testo originale |
+| `encrypt_json(data) → str` | come `encrypt`, per dati JSON (dizionari, liste, numeri, testi) |
+| `decrypt_json(encrypted) → Any` | come `decrypt`, per i dati di `encrypt_json` |
 
 `decrypt` e `decrypt_json` sollevano **`DecryptionError`** (che deriva anche da `ValueError`)
 se il dato:
 
-- non è base64 valido, o è troppo corto per essere un dato cifrato (`Testo cifrato non valido.`);
+- non è base64 valido, o è troppo corto per essere un dato cifrato (`Invalid encrypted text.`);
 - è stato modificato, anche di un solo carattere;
 - è stato cifrato con una chiave che non è né `APP_KEY` né in `APP_PREVIOUS_KEYS`
-  (`Impossibile decifrare: dato modificato, o cifrato con un'altra chiave.`).
+  (`Can't decrypt: the data was changed, or encrypted with another key.`).
 
 ### Un esempio completo
 
@@ -745,17 +745,17 @@ from remige.modules.database import Connection
 from remige.modules.security import Encrypter
 
 
-class TokenDiTerzi:
+class ThirdPartyTokens:
     def __init__(self, db: Connection, encrypter: Encrypter) -> None:
         self.db = db
         self.encrypter = encrypter
 
-    def salva(self, utente_id: int, token_stripe: str) -> None:
-        self.db.insert("integrazioni", {"utente_id": utente_id, "token": self.encrypter.encrypt(token_stripe)})
+    def save(self, user_id: int, stripe_token: str) -> None:
+        self.db.insert("integrations", {"user_id": user_id, "token": self.encrypter.encrypt(stripe_token)})
 
-    def leggi(self, utente_id: int) -> str:
-        riga = self.db.table("integrazioni").where("utente_id", utente_id).first()
-        return self.encrypter.decrypt(riga["token"])
+    def read(self, user_id: int) -> str:
+        row = self.db.table("integrations").where("user_id", user_id).first()
+        return self.encrypter.decrypt(row["token"])
 ```
 
 !!! info "Un dato cifrato non si cerca"
@@ -772,13 +772,13 @@ per abitudine, ogni tanto. Ci sono due modi.
 
 ```text
 $ remige key:generate --rotate
-Chiave nuova in APP_KEY; la vecchia è in APP_PREVIOUS_KEYS.
-Toglila da lì quando i link firmati con la vecchia sono scaduti.
+New key in APP_KEY; the old one is in APP_PREVIOUS_KEYS.
+Remove it from there when the links signed with the old one have expired.
 ```
 
 ```ini title=".env"
-APP_KEY=la-chiave-nuova...
-APP_PREVIOUS_KEYS=la-chiave-vecchia...
+APP_KEY=the-new-key...
+APP_PREVIOUS_KEYS=the-old-key...
 ```
 
 Da quel momento:
@@ -796,10 +796,10 @@ Le chiavi vecchie vanno tolte, prima o poi:
   togliere la chiave, rileggili e riscrivili:
 
 ```python
-def ricifra_tutto(self) -> None:
-    for riga in self.db.fetch_all("SELECT id, token FROM integrazioni"):
-        nuovo = self.encrypter.encrypt(self.encrypter.decrypt(riga["token"]))  # legge con la vecchia, scrive con la nuova
-        self.db.table("integrazioni").where("id", riga["id"]).update({"token": nuovo})
+def reencrypt_all(self) -> None:
+    for row in self.db.fetch_all("SELECT id, token FROM integrations"):
+        new = self.encrypter.encrypt(self.encrypter.decrypt(row["token"]))  # legge con la vecchia, scrive con la nuova
+        self.db.table("integrations").where("id", row["id"]).update({"token": new})
 ```
 
 ### Subito: `--force`
@@ -849,22 +849,22 @@ un `Signer` con un orologio finto: una funzione che restituisce l'ora che decidi
 ```python
 from remige.modules.security import Keys, SignatureExpired, Signer
 
-adesso = [1_800_000_000.0]
-signer = Signer(Keys("chiave-di-prova-lunga-almeno-32-caratteri"), clock=lambda: adesso[0])
+now = [1_800_000_000.0]
+signer = Signer(Keys("a-test-key-at-least-32-characters-long"), clock=lambda: now[0])
 
-token = signer.sign("ada@example.com", purpose="conferma-email", expires_in=3600)
-adesso[0] += 3599  # 59 minuti e 59 secondi dopo
-print(signer.unsign(token, purpose="conferma-email"))
-adesso[0] += 1  # un'ora esatta dopo
+token = signer.sign("ada@example.com", purpose="confirm-email", expires_in=3600)
+now[0] += 3599  # 59 minuti e 59 secondi dopo
+print(signer.unsign(token, purpose="confirm-email"))
+now[0] += 1  # un'ora esatta dopo
 try:
-    signer.unsign(token, purpose="conferma-email")
-except SignatureExpired as errore:
-    print(errore)
+    signer.unsign(token, purpose="confirm-email")
+except SignatureExpired as error:
+    print(error)
 ```
 
 ```text
 ada@example.com
-Token scaduto.
+Token expired.
 ```
 
 ## 9. Domande frequenti
@@ -1047,20 +1047,20 @@ import time
 
 from remige.modules.security import Encrypter, Keys
 
-encrypter = Encrypter(Keys("chiave-di-prova-lunga-almeno-32-caratteri"))
+encrypter = Encrypter(Keys("a-test-key-at-least-32-characters-long"))
 
-token = encrypter.encrypt_json({"utente": 7, "codice_fiscale": "RSSMRA80A01H501U", "scade": int(time.time()) + 3600})
+token = encrypter.encrypt_json({"user": 7, "tax_code": "RSSMRA80A01H501U", "expires": int(time.time()) + 3600})
 print("RSSMRA" in token)  # il codice fiscale non si vede
 
-dati = encrypter.decrypt_json(token)
-print(dati["codice_fiscale"])
-print("valido" if dati["scade"] > time.time() else "scaduto")
+data = encrypter.decrypt_json(token)
+print(data["tax_code"])
+print("valid" if data["expires"] > time.time() else "expired")
 ```
 
 ```text
 False
 RSSMRA80A01H501U
-valido
+valid
 ```
 
 Non è un JWT: un altro sistema non saprebbe leggerlo. Per i token che restano tuoi è proprio
@@ -1121,27 +1121,27 @@ from pathlib import Path
 import jwt
 
 
-def jwt_della_app(app_id: str, chiave_privata: str) -> str:
-    adesso = int(time.time())
-    dati = {"iss": app_id, "iat": adesso - 60, "exp": adesso + 540}  # (1)!
-    return jwt.encode(dati, chiave_privata, algorithm="RS256")
+def app_jwt(app_id: str, private_key: str) -> str:
+    now = int(time.time())
+    data = {"iss": app_id, "iat": now - 60, "exp": now + 540}  # (1)!
+    return jwt.encode(data, private_key, algorithm="RS256")
 
 
-def token_di_installazione(app_id: str, installation_id: int, chiave_privata: str) -> str:
-    richiesta = urllib.request.Request(
+def installation_token(app_id: str, installation_id: int, private_key: str) -> str:
+    request = urllib.request.Request(
         f"https://api.github.com/app/installations/{installation_id}/access_tokens",
         method="POST",
         headers={
-            "Authorization": f"Bearer {jwt_della_app(app_id, chiave_privata)}",
+            "Authorization": f"Bearer {app_jwt(app_id, private_key)}",
             "Accept": "application/vnd.github+json",
         },
     )
-    with urllib.request.urlopen(richiesta) as risposta:
-        return json.load(risposta)["token"]
+    with urllib.request.urlopen(request) as response:
+        return json.load(response)["token"]
 
 
-chiave = Path("github-app.private-key.pem").read_text()  # (2)!
-token = token_di_installazione("123456", 7891011, chiave)
+key = Path("github-app.private-key.pem").read_text()  # (2)!
+token = installation_token("123456", 7891011, key)
 ```
 
 1.  `iat` un minuto nel passato, per tollerare un orologio del server un po' avanti rispetto a
@@ -1155,21 +1155,21 @@ token = token_di_installazione("123456", 7891011, chiave)
 import jwt
 
 
-def utente_dal_token(token: str, chiave_pubblica: str) -> str:
+def user_from_token(token: str, public_key: str) -> str:
     try:
-        dati = jwt.decode(
+        data = jwt.decode(
             token,
-            chiave_pubblica,
+            public_key,
             algorithms=["RS256"],  # mai letti dal token: solo quelli che ti aspetti
-            audience="https://api.negozio.example.com",
+            audience="https://api.shop.example.com",
             options={"require": ["exp", "iat", "sub"]},
         )
     except jwt.InvalidTokenError:  # firma, scadenza, destinatario: tutti gli errori
-        raise PermissionError("Token non valido") from None
-    return dati["sub"]
+        raise PermissionError("Invalid token") from None
+    return data["sub"]
 ```
 
-Per le chiavi pubblicate in un JWKS, PyJWT ha `jwt.PyJWKClient(indirizzo)`, che le scarica e
+Per le chiavi pubblicate in un JWKS, PyJWT ha `jwt.PyJWKClient(url)`, che le scarica e
 sceglie quella del `kid` giusto.
 
 ### I JWT cifrati, con joserfc
@@ -1187,19 +1187,19 @@ from joserfc.jwe import JWERegistry
 from joserfc.jwk import RSAKey
 
 # gli unici algoritmi accettati, per cifrare e per decifrare
-REGISTRO = JWERegistry(algorithms=["RSA-OAEP-256", "A256GCM"])
+REGISTRY = JWERegistry(algorithms=["RSA-OAEP-256", "A256GCM"])
 
 
-def cifra_per(chiave_pubblica_pem: str, claims: dict[str, object]) -> str:
-    """Chi manda cifra con la chiave PUBBLICA del destinatario."""
-    chiave = RSAKey.import_key(chiave_pubblica_pem)
-    return jwt.encode({"alg": "RSA-OAEP-256", "enc": "A256GCM"}, claims, chiave, registry=REGISTRO)
+def encrypt_for(public_key_pem: str, claims: dict[str, object]) -> str:
+    """The sender encrypts with the recipient's PUBLIC key."""
+    key = RSAKey.import_key(public_key_pem)
+    return jwt.encode({"alg": "RSA-OAEP-256", "enc": "A256GCM"}, claims, key, registry=REGISTRY)
 
 
-def decifra(token: str, chiave_privata_pem: str) -> dict[str, object]:
-    """Solo il destinatario decifra, con la sua chiave PRIVATA."""
-    chiave = RSAKey.import_key(chiave_privata_pem)
-    return jwt.decode(token, chiave, registry=REGISTRO).claims
+def decrypt(token: str, private_key_pem: str) -> dict[str, object]:
+    """Only the recipient decrypts, with their PRIVATE key."""
+    key = RSAKey.import_key(private_key_pem)
+    return jwt.decode(token, key, registry=REGISTRY).claims
 ```
 
 Un JWE nasconde i claim ma, come la cifratura di `Encrypter`, non dice chi l'ha creato: chiunque

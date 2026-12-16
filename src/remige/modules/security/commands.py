@@ -1,4 +1,4 @@
-"""``remige key:generate``: crea la chiave dell'applicazione e la scrive in ``.env``."""
+"""``remige key:generate``: creates the application key and writes it in ``.env``."""
 
 from __future__ import annotations
 
@@ -15,27 +15,27 @@ PREVIOUS_LINE = re.compile(r"^APP_PREVIOUS_KEYS=(.*)$", re.MULTILINE)
 
 
 def generate_key() -> str:
-    """Una chiave nuova: 32 byte casuali, 43 caratteri sicuri in un ``.env``."""
+    """A new key: 32 random bytes, 43 characters safe in a ``.env``."""
     return secrets.token_urlsafe(32)
 
 
 class KeyGenerateCommand(Command):
     name = "key:generate"
-    help = "Crea la chiave dell'applicazione (APP_KEY) per firmare e cifrare, e la salva in .env"
+    help = "Create the application key (APP_KEY) for signing and encrypting, and save it in .env"
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         group = parser.add_mutually_exclusive_group()
-        group.add_argument("--show", action="store_true", help="la stampa soltanto, senza toccare .env")
+        group.add_argument("--show", action="store_true", help="only print it, without touching .env")
         group.add_argument(
             "--rotate",
             action="store_true",
-            help="ne crea una nuova e sposta la vecchia in APP_PREVIOUS_KEYS, ancora valida in lettura",
+            help="create a new one and move the old one to APP_PREVIOUS_KEYS, still valid for reading",
         )
         group.add_argument(
             "--force",
             action="store_true",
-            help="sostituisce la chiave che c'è: quello che usava la vecchia non vale più",
+            help="replace the existing key: whatever used the old one is no longer valid",
         )
 
     def handle(self, args: argparse.Namespace) -> int:
@@ -50,12 +50,13 @@ class KeyGenerateCommand(Command):
         old = found[1].strip() if found else ""
         if old and not (args.force or args.rotate):
             print(
-                "APP_KEY c'è già in .env: cambiarla invalida i link firmati e rende illeggibili i dati "
-                "cifrati. Usa --rotate per tenere valida la vecchia in lettura, o --force per sostituirla."
+                "Error: APP_KEY is already in .env: changing it invalidates the signed links and makes the "
+                "encrypted data unreadable. Use --rotate to keep the old one valid for reading, or --force "
+                "to replace it."
             )
             return 1
         if args.rotate and not old:
-            print("Non c'è una APP_KEY in .env da ruotare: lancia remige key:generate.")
+            print("Error: there's no APP_KEY in .env to rotate: run remige key:generate.")
             return 1
 
         if args.rotate:
@@ -64,17 +65,17 @@ class KeyGenerateCommand(Command):
         env.write_text(text, encoding="utf-8")
 
         if args.rotate:
-            print("Chiave nuova in APP_KEY; la vecchia è in APP_PREVIOUS_KEYS.")
-            print("Toglila da lì quando i link firmati con la vecchia sono scaduti.")
+            print("New key in APP_KEY; the old one is in APP_PREVIOUS_KEYS.")
+            print("Remove it from there when the links signed with the old one have expired.")
         elif old:
             print(
-                "Chiave sostituita in .env (APP_KEY): i link firmati e i dati cifrati con la vecchia "
-                "non valgono più."
+                "Key replaced in .env (APP_KEY): the links signed and the data encrypted with the old one "
+                "are no longer valid."
             )
         else:
-            print("Chiave creata e salvata in .env (APP_KEY).")
+            print("Key created and saved in .env (APP_KEY).")
         if "APP_KEY" in os.environ:
-            print("Attenzione: la variabile d'ambiente APP_KEY ha la precedenza su .env.")
+            print("Warning: the APP_KEY environment variable takes precedence over .env.")
         return 0
 
 

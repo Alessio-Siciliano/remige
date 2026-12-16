@@ -159,13 +159,13 @@ Nient'altro da scrivere: Remige controlla da solo i moduli accesi.
 
 ```text
 $ remige health
-database   ok            16 ms  risponde (sqlite)
-storage    ok            16 ms  scrive e cancella
-cache      ok            34 ms  salva e rilegge
-queue      ok            33 ms  0 in attesa, nessuno fallito
-scheduler  ok            32 ms  2 attività in orario
+database   ok            16 ms  answers (sqlite)
+storage    ok            16 ms  writes and deletes
+cache      ok            34 ms  stores and reads back
+queue      ok            33 ms  0 waiting, none failed
+scheduler  ok            32 ms  2 tasks on time
 
-Stato: tutto ok
+Status: all ok
 ```
 
 Le due attività dello scheduler sono il riepilogo e `cache:prune`.
@@ -178,9 +178,9 @@ Le due attività dello scheduler sono il riepilogo e `cache:prune`.
 | `queue` | email in attesa da troppo, bloccate a metà, o fallite |
 | `scheduler` | ogni attività è partita quando doveva, e l'ultima volta è andata bene |
 
-Un controllo può dire `ok`, `attenzione` (funziona, ma guardaci) o `FALLITO`. Se dopo un
-aggiornamento dimentichi `remige migrate`, `database` avvisa: "risponde, ma 1 migrazione da
-eseguire: remige migrate". Se il worker è fermo, `queue` avvisa delle email in attesa.
+Un controllo può dire `ok`, `warning` (funziona, ma guardaci) o `FAILED` (fallito). Se dopo
+un aggiornamento dimentichi `remige migrate`, `database` avvisa: "answers, but 1 migration to
+run: remige migrate". Se il worker è fermo, `queue` avvisa delle email in attesa.
 
 `remige health` esce con codice 1 solo quando l'applicazione **non può lavorare**: il database o
 lo storage sono falliti. Così uno script di deploy può usarlo come un sì o un no.
@@ -287,7 +287,7 @@ Con l'API accesa:
 $ curl http://127.0.0.1:8000/health/livez
 {"status": "ok"}
 $ curl http://127.0.0.1:8000/health/readyz
-{"status": "ok", "checks": {"database": {"status": "ok", "detail": "risponde (sqlite)", "duration_ms": 6, "critical": true}, "storage": {"status": "ok", "detail": "scrive e cancella", "duration_ms": 5, "critical": true}}}
+{"status": "ok", "checks": {"database": {"status": "ok", "detail": "answers (sqlite)", "duration_ms": 6, "critical": true}, "storage": {"status": "ok", "detail": "writes and deletes", "duration_ms": 5, "critical": true}}}
 ```
 
 In produzione (`APP_ENV=production`) le risposte mostrano solo `{"status": "ok"}` o `fail`: il

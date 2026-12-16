@@ -70,8 +70,8 @@ I valori stanno in una tabella, e `remige cache:table` scrive la sua migrazione:
 
 ```text
 $ remige cache:table
-Creato: database/migrations/2026_12_14_120000_create_cache_table.py
-Ora: remige migrate
+Created: database/migrations/2026_12_14_120000_create_cache_table.py
+Next: remige migrate
 ```
 
 Il file è pronto, non c'è niente da aggiungere:
@@ -232,8 +232,8 @@ listener in più.
 
 ```text
 $ remige make:listener ForgetSubscriberCount --event SubscriptionConfirmed
-Creato: app/listeners/forget_subscriber_count.py
-Collegalo nel `listen` di un provider: SubscriptionConfirmed: [ForgetSubscriberCount]
+Created: app/listeners/forget_subscriber_count.py
+Next: add it to the `listen` dictionary of a provider: SubscriptionConfirmed: [ForgetSubscriberCount]
 ```
 
 <!-- test: file app/listeners/forget_subscriber_count.py -->
