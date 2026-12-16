@@ -31,7 +31,6 @@ from remige import (
     StorageProvider,
 )
 from remige.modules import _activation
-from remige.modules.archive import ZipArchiver
 from remige.modules.cache import Cache, MemoryCache
 from remige.modules.database import Connection
 from remige.modules.health import Health, Result
@@ -68,7 +67,6 @@ def test_providers_turn_on_the_modules() -> None:
         assert app.resolve(Connection).fetch_value("SELECT 1") == 1
     assert isinstance(app.resolve(Mailer).transport, LogTransport)
     assert isinstance(app.resolve(Storage), MemoryStorage)
-    assert app.resolve(ZipArchiver).storage is app.resolve(Storage)
     assert isinstance(app.resolve(Cache), MemoryCache)
     assert app.resolve(logging.Logger).name == "t"
     assert "cache:clear" in app.console.commands

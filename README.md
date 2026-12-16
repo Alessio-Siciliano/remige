@@ -84,7 +84,7 @@ print(app.resolve(Welcome).greeting.text())           # -> Hello from Remige!
 - 🛡️ **Errors instead of bugs.** Circular dependencies and `app_singleton` services capturing a
   `scoped` connection are rejected with a clear message; misconfiguration stops the app at
   startup, not at the first request.
-- 🔋 **Batteries included.** Database with migrations, mail, storage, zip, cache and log, ready
+- 🔋 **Batteries included.** Database with migrations, mail, storage, cache and log, ready
   to use, configured from `.env`, each replaceable with your own implementation.
 - ⚡ **Async-ready.** Async drivers, `async def` commands, ASGI middleware.
 
@@ -232,7 +232,7 @@ This guarantee is covered by a dedicated test: [`tests/container/test_scope.py`]
 
 ## Built-in modules
 
-Remige ships with database, mail, storage, zip archives, cache, log, events, queues, a
+Remige ships with database, mail, storage, cache, log, events, queues, a
 scheduler, security and health checks, using only the standard library. **None of them is on by
 itself**: a module is enabled by adding its provider to the application's providers (in a
 project created with `remige new`, the `ENABLED_PROVIDERS` list in `bootstrap/app.py`), and
@@ -263,7 +263,6 @@ app = Application(providers=[DatabaseProvider, MailProvider])
 | `remige.modules.database` | `Connection` | SQL databases: SQLite, PostgreSQL with the `postgres` extra (`DATABASE_URL`) |
 | `remige.modules.mail` | `Mailer` | SMTP with failover, log, `.eml` files (`MAIL_DRIVER`): text and HTML, cc/bcc, attachments with the right MIME type, inline images, one-click unsubscribe, queued sending with retries only for temporary errors, `MailSending`/`MailSent` events, `mail:test`; `FakeMailer` for tests |
 | `remige.modules.storage` | `Storage` | disk, memory (`STORAGE_DRIVER`) |
-| `remige.modules.archive` | `ZipArchiver` | zip files in storage, protected against *zip slip* and *zip bombs* |
 | `remige.modules.cache` | `Cache` | in memory or in a database table shared by every pod (`CACHE_DRIVER`, `CACHE_TTL`, `CACHE_TABLE`): `many`, `remember`, atomic `add`/`increment`, locks, async; `cache:table`, `cache:clear`, `cache:prune` |
 | `remige.modules.log` | `logging.Logger`, always on | standard output or file (`LOG_LEVEL`, `LOG_FILE`) |
 | `remige.modules.events` | `Events` | events and listeners, also after the commit or in the queue; `FakeEvents` for tests |
@@ -552,7 +551,7 @@ with app.override(Mailer, FakeMailer()), app.scope():
 - [x] **Type-based autowiring**: dependencies resolved from constructor annotations.
 - [x] **ASGI integration**: middleware that opens a scope for every HTTP request.
 - [x] **`argparse` per command**: typed options and arguments in the CLI.
-- [x] **Built-in modules**: database, mail, storage, zip, cache, log, events, queue, scheduler.
+- [x] **Built-in modules**: database, mail, storage, cache, log, events, queue, scheduler.
 - [x] **PostgreSQL driver** as an extra: `pip install "remige[postgres]"`.
 - [x] **Migrations**, with batches, rollback, `--pretend` and `schema:dump`.
 - [x] **Seeders**: `remige db:seed`, also after `migrate --seed`.

@@ -54,7 +54,7 @@ aims to be just that for your application: no boilerplate, only what you need to
 
     ---
 
-    Database with migrations and seeders, mail, storage, zip, cache and logging, configured
+    Database with migrations and seeders, mail, storage, cache and logging, configured
     from `.env` and swappable.
 
     [:octicons-arrow-right-24: Built-in modules](digging-deeper/modules.md)

@@ -16,8 +16,8 @@ It's work for a person at a terminal, or for a script: a **command**, run with `
 
 The command reads the file from the **storage**, not with `open()`. On your computer the
 storage is the `storage/` folder of the project. In production the application runs in a
-container, where there is no file of yours on disk: there the storage can be a bucket in the
-cloud, and the same command reads the file you uploaded to it.
+container, where there is no file of yours on disk: there the storage is a folder on a volume
+([the deploy](deploy.md)), and the same command reads the file you copied into it.
 
 ## Turning on the storage
 

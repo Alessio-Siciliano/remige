@@ -1,8 +1,8 @@
-# Storage and zip archives
+# Storage
 
 Storage saves and reads the application's files (reports, uploads, exports) through a single
-interface: today on disk or in memory, tomorrow on a cloud service, without changing the code
-that uses it.
+interface: on disk or in memory, chosen by the settings, without changing the code that uses
+it.
 
 ## Enabling it
 
@@ -22,11 +22,10 @@ app = Application(providers=ENABLED_PROVIDERS)
 ```
 
 With `StorageProvider` you can ask for `Storage`, chosen by `STORAGE_DRIVER` (`local`, a
-folder on disk, or `memory`), and `ZipArchiver`, which works on the same storage and needs no
-registering. Without it, a service asking for `Storage` or `ZipArchiver` stops with a message
+folder on disk, or `memory`). Without it, a service asking for `Storage` stops with a message
 saying to add `StorageProvider`.
 
-## Storage
+## Using it
 
 ```python
 from remige.modules.storage import Storage
@@ -78,43 +77,39 @@ touching the disk: a file name chosen by a user cannot read or write outside the
 storage.get("../../etc/passwd")   # UnsafePathError
 ```
 
-## Zip archives
+## More than one instance
 
-`ZipArchiver` creates and extracts zip archives in the storage. It is a concrete class: it does
-not need to be registered, the active storage is enough.
+With `local` the files are on the disk of the machine, or of the container, running the
+application. That's fine as long as there is one. When there are more, each has its own disk,
+and a file written by one is not seen by the others. It happens when:
 
-```python
-from remige.modules.archive import ZipArchiver
-from remige.modules.storage import Storage
+- the web application and the worker of the queue run separately;
+- the same application runs in several copies (several pods on Kubernetes, several instances on
+  Cloud Run).
 
+The typical case is an email in the queue with `Attachment.from_storage(...)`: the web
+application writes the file, the worker reads it when sending
+([Mail](mail.md#attachments)). If they don't share the storage, the worker doesn't find it.
 
-class Backup:
-    def __init__(self, storage: Storage, archiver: ZipArchiver) -> None:
-        self.storage = storage
-        self.archiver = archiver
+The solution is a **shared folder**: every instance mounts the same volume, and `STORAGE_ROOT`
+points there. The code doesn't change.
 
-    def reports(self) -> str:
-        # base="reports": inside the archive "reports/january.csv" becomes "january.csv"
-        return self.archiver.create("backup/reports.zip", self.storage.files("reports"), base="reports")
-```
-
-| Method | What it does |
+| Where | The shared folder |
 |---|---|
-| `create(destination, files, base="")` | creates the zip with files from the storage; returns its path |
-| `names(archive)` | the names of the files in the archive |
-| `extract(archive, destination="", max_bytes=100 MB)` | extracts into the storage; returns the paths written |
+| Docker Compose | one named volume, mounted in every service ([tutorial](../tutorial/deploy.md#trying-it-with-docker-compose)) |
+| Kubernetes | a `PersistentVolumeClaim` with access mode `ReadWriteMany`, mounted in every pod |
+| Cloud Run | an NFS volume (e.g. Filestore), mounted in the service |
+| A server | a network folder (e.g. NFS) mounted on every machine |
 
-```python
-archiver.names("backup/reports.zip")                    # ["january.csv", "february.csv"]
-archiver.extract("backup/reports.zip", "restore")       # ["restore/january.csv", ...]
+```ini title=".env.production"
+STORAGE_DRIVER=local
+STORAGE_ROOT=/mnt/shared/storage
 ```
 
-!!! success "Safe extraction"
+!!! warning "`memory` is never shared"
 
-    `extract` is protected against the two classic zip attacks: names that escape the
-    destination folder (*zip slip*) and archives that expand without limit (*zip bomb*, beyond
-    `max_bytes`). In both cases it raises `UnsafePathError` **without writing anything**. You can
-    safely extract zips uploaded by users too.
+    `MemoryStorage` lives in the memory of a single process: another process, even on the same
+    machine, sees nothing. Use it only in tests and prototypes.
 
 ## In tests
 
@@ -134,6 +129,6 @@ def test_report(app: Application) -> None:
 
 ## Another storage
 
-For S3, Google Cloud Storage or another service implement `Storage` (`put`, `get`, `exists`,
-`delete`, `files`) and register it in place of the included one, as in
-[Included modules](modules.md#adding-an-implementation). `ZipArchiver` works with any storage.
+To keep the files somewhere else, implement `Storage` (`put`, `get`, `exists`, `delete`,
+`files`) and register it in place of the included one, as in
+[Included modules](modules.md#adding-an-implementation).

@@ -68,8 +68,7 @@ class ConfigError(RemigeError, ValueError):
 class UnsafePathError(RemigeError, ValueError):
     """A path goes outside the allowed folder (e.g. ``../../etc/passwd``).
 
-    Raised by storage for file paths, and by zip extraction for the names
-    of the files inside the archive (*zip slip* attack).
+    Raised by storage for file paths.
     """
 
 

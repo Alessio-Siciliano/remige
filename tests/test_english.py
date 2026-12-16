@@ -26,16 +26,6 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 FOLDERS = ("src", "tests", ".github/scripts")
 
-# Still in Italian until issue #16 (storage) is done: remove these lines then.
-EXCLUDED = frozenset(
-    {
-        "src/remige/modules/storage.py",
-        "src/remige/modules/archive.py",
-        "tests/modules/test_storage.py",
-        "tests/modules/test_archive.py",
-    }
-)
-
 ITALIAN_WORDS = frozenset(
     """
     il della delle degli dello dei nel nella nelle negli sul sulla dalla dalle alla alle allo
@@ -100,7 +90,7 @@ def sources() -> list[str]:
         path.relative_to(ROOT).as_posix()
         for folder in FOLDERS
         for path in sorted((ROOT / folder).rglob("*.py"))
-        if path.relative_to(ROOT).as_posix() not in EXCLUDED and path != Path(__file__).resolve()
+        if path != Path(__file__).resolve()
     ]
 
 

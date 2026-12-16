@@ -6,7 +6,6 @@ implementations and a provider that registers them based on the settings:
 - ``remige.modules.database``: ``Connection`` (``DatabaseProvider``)
 - ``remige.modules.mail``: ``Mailer`` (``MailProvider``)
 - ``remige.modules.storage``: ``Storage`` (``StorageProvider``)
-- ``remige.modules.archive``: ``ZipArchiver`` (builds itself; needs ``StorageProvider``)
 - ``remige.modules.cache``: ``Cache`` (``CacheProvider``)
 - ``remige.modules.log``: ``logging.Logger`` (always on, no provider)
 - ``remige.modules.events``: ``Events`` (``EventsProvider``)

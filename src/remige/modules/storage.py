@@ -1,26 +1,26 @@
-"""Storage: leggere e scrivere file in una cartella dell'applicazione, in sicurezza.
+"""Storage: read and write files in a folder of the application, safely.
 
-Attivalo con :class:`StorageProvider` e chiedi uno :class:`Storage` nel costruttore::
+Turn it on with :class:`StorageProvider` and ask for a :class:`Storage` in the constructor::
 
     class Report:
         def __init__(self, storage: Storage) -> None:
             self.storage = storage
 
-        def salva(self, nome: str, csv: str) -> None:
-            self.storage.put(f"report/{nome}.csv", csv)
+        def save(self, name: str, csv: str) -> None:
+            self.storage.put(f"reports/{name}.csv", csv)
 
-I percorsi sono sempre **relativi** alla cartella dello storage e scritti con ``/``.
-Un percorso che prova a uscirne (``../segreti``, ``/etc/passwd``) solleva
+Paths are always **relative** to the storage folder and written with ``/``.
+A path that tries to escape it (``../secrets``, ``/etc/passwd``) raises
 :class:`~remige.exceptions.UnsafePathError`.
 
     =================  ===================================================
-    ``STORAGE_DRIVER``   Implementazione
+    ``STORAGE_DRIVER``   Implementation
     =================  ===================================================
-    ``local``            :class:`LocalStorage`: file su disco (default)
-    ``memory``           :class:`MemoryStorage`: in memoria (test, prototipi)
+    ``local``            :class:`LocalStorage`: files on disk (default)
+    ``memory``           :class:`MemoryStorage`: in memory (tests, prototypes)
     =================  ===================================================
 
-Impostazioni: ``STORAGE_ROOT`` (default ``storage``), la cartella di ``local``.
+Settings: ``STORAGE_ROOT`` (default ``storage``), the folder of ``local``.
 """
 
 from __future__ import annotations
@@ -35,55 +35,55 @@ from ..provider import ServiceProvider
 
 
 def normalize_path(path: str) -> str:
-    """Normalizza un percorso relativo (``a/./b`` -> ``a/b``) rifiutando quelli che escono dalla radice."""
+    """Normalize a relative path (``a/./b`` -> ``a/b``), refusing those that escape the root."""
     pure = PurePosixPath(path.replace("\\", "/"))
     if pure.is_absolute() or ".." in pure.parts or (pure.parts and pure.parts[0].endswith(":")):
-        raise UnsafePathError(f"Percorso non consentito: '{path}'. Usa percorsi relativi, senza '..'.")
+        raise UnsafePathError(f"Path not allowed: '{path}'. Use relative paths, without '..'.")
     normalized = "/".join(part for part in pure.parts if part not in ("", "."))
     if not normalized:
-        raise UnsafePathError("Il percorso non può essere vuoto.")
+        raise UnsafePathError("The path can't be empty.")
     return normalized
 
 
 class Storage(ABC):
-    """Interfaccia dello storage dei file. I percorsi sono relativi e usano ``/``."""
+    """The interface of the file storage. Paths are relative and use ``/``."""
 
     @abstractmethod
     def put(self, path: str, content: bytes | str) -> None:
-        """Scrive un file (le cartelle intermedie vengono create). Il testo è salvato in UTF-8."""
+        """Write a file (the intermediate folders are created). Text is saved as UTF-8."""
 
     @abstractmethod
     def get(self, path: str) -> bytes:
-        """Legge un file. Solleva ``FileNotFoundError`` se non esiste."""
+        """Read a file. Raises ``FileNotFoundError`` if it doesn't exist."""
 
     @abstractmethod
     def exists(self, path: str) -> bool:
-        """``True`` se il file esiste."""
+        """``True`` if the file exists."""
 
     @abstractmethod
     def delete(self, path: str) -> bool:
-        """Elimina un file; ``True`` se esisteva."""
+        """Delete a file; ``True`` if it existed."""
 
     @abstractmethod
     def files(self, directory: str = "") -> list[str]:
-        """Tutti i file dentro ``directory`` (anche nelle sottocartelle), in ordine alfabetico."""
+        """All the files inside ``directory`` (subfolders included), sorted."""
 
     def get_text(self, path: str, encoding: str = "utf-8") -> str:
-        """Legge un file di testo."""
+        """Read a text file."""
         return self.get(path).decode(encoding)
 
 
 class LocalStorage(Storage):
-    """File su disco, dentro la cartella ``root``."""
+    """Files on disk, inside the ``root`` folder."""
 
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root).resolve()
 
     def path(self, path: str) -> Path:
-        """Il percorso assoluto sul disco di ``path``, verificando che resti dentro ``root``."""
+        """The absolute path on disk of ``path``, checking that it stays inside ``root``."""
         full = (self.root / normalize_path(path)).resolve()
-        if not full.is_relative_to(self.root):  # anche attraverso link simbolici
-            raise UnsafePathError(f"Percorso non consentito: '{path}' esce dalla cartella dello storage.")
+        if not full.is_relative_to(self.root):  # through symbolic links too
+            raise UnsafePathError(f"Path not allowed: '{path}' leaves the storage folder.")
         return full
 
     def put(self, path: str, content: bytes | str) -> None:
@@ -112,7 +112,7 @@ class LocalStorage(Storage):
 
 
 class MemoryStorage(Storage):
-    """File in memoria: utile nei test e nei prototipi. Sicuro tra thread."""
+    """Files in memory: useful in tests and prototypes. Thread-safe."""
 
     def __init__(self) -> None:
         self._files: dict[str, bytes] = {}
@@ -145,21 +145,21 @@ class MemoryStorage(Storage):
 
 
 class StorageProvider(ServiceProvider):
-    """Registra lo :class:`Storage` scelto da ``STORAGE_DRIVER`` (singleton)."""
+    """Registers the :class:`Storage` chosen by ``STORAGE_DRIVER`` (singleton)."""
 
     def register(self) -> None:
         self.app.singleton(Storage, storage_from_config)
 
     def boot(self) -> None:
-        # Crea subito il servizio: un'impostazione sbagliata ferma l'avvio, non la prima richiesta.
+        # Build the service now: a wrong setting stops the startup, not the first request.
         self.app.resolve(Storage)
 
 
 def storage_from_config(config: Config) -> Storage:
-    """Crea lo :class:`Storage` indicato dalle impostazioni ``STORAGE_*``."""
+    """Build the :class:`Storage` chosen by the ``STORAGE_*`` settings."""
     driver = config.get_str("STORAGE_DRIVER", "local").lower()
     if driver == "local":
         return LocalStorage(config.get_path("STORAGE_ROOT", "storage"))
     if driver == "memory":
         return MemoryStorage()
-    raise ConfigError(f"STORAGE_DRIVER '{driver}' non valido. Ammessi: local, memory.")
+    raise ConfigError(f"Invalid STORAGE_DRIVER '{driver}'. Allowed: local, memory.")

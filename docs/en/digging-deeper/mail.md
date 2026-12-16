@@ -353,8 +353,8 @@ Other details handled for you:
     A queued email is sent by the worker, which may run on another machine or in another pod.
     An `Attachment.from_path("export/march.xlsx")` may not exist there; bytes in memory
     (`Attachment("a.pdf", data)`) instead go whole into the queue table. For queued emails use
-    `Attachment.from_storage(...)`, with a shared Storage: only the path goes in the job, and
-    the worker reads the file when sending.
+    `Attachment.from_storage(...)`, with a [shared Storage](storage.md#more-than-one-instance):
+    only the path goes in the job, and the worker reads the file when sending.
 
 ### Images inside the HTML
 

@@ -54,7 +54,7 @@ per la tua applicazione: niente codice di contorno, solo quello che serve.
 
     ---
 
-    Database con migrazioni e seeder, mail, storage, zip, cache e log, configurati da `.env` e
+    Database con migrazioni e seeder, mail, storage, cache e log, configurati da `.env` e
     sostituibili.
 
     [:octicons-arrow-right-24: Moduli inclusi](digging-deeper/modules.md)
