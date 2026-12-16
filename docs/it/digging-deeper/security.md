@@ -900,7 +900,7 @@ conoscono, in ogni linguaggio: il **JWT** (*JSON Web Token*, si pronuncia "jot",
 Un JWT è fatto come un token di `Signer`: tre parti in base64, separate da punti.
 
 ```text
-eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDU0MCwiaXNzIjoiMTIzNDU2In0.<firma>
+eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDU0MCwiaXNzIjoiMTIzNDU2In0.<signature>
 ```
 
 | Parte | Decodificata | Cosa dice |
@@ -967,6 +967,7 @@ sempre, quando si dice "JWT", si intende quello firmato.
 
 Un JWE non è "un JWS con il contenuto cifrato": ha **cinque** parti invece di tre.
 
+<!-- test: translated -->
 ```text
 <intestazione>.<chiave cifrata>.<nonce>.<testo cifrato>.<controllo>
 ```

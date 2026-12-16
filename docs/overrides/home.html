@@ -1,10 +1,10 @@
 {#-
-  La homepage: la parte alta (hero) con i testi presi dal front matter di index.md
-  (uno per lingua), poi il contenuto Markdown della pagina, a tutta larghezza.
+  The home page: the top part (hero) with texts taken from the front matter of index.md
+  (one per language), then the page's Markdown content, full width.
 -#}
 {% extends "main.html" %}
 
-{#- Il titolo della scheda del browser: "Remige - slogan" invece di "Remige - Remige". -#}
+{#- The browser tab title: "Remige - tagline" instead of "Remige - Remige". -#}
 {% block htmltitle %}
   <title>{{ config.site_name }} - {{ page.meta.head_title or page.meta.hero_title }}</title>
 {% endblock %}

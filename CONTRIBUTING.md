@@ -5,8 +5,9 @@ Grazie per l'interesse! Remige è giovane: idee, issue e pull request sono benve
 ## Issue, etichette e pull request
 
 Ogni lavoro parte da una **issue**, anche quello pianificato: così il CHANGELOG, i commit e le
-pull request rimandano tutti allo stesso posto. Issue, etichette e template sono **in inglese**,
-per chiunque voglia partecipare; il codice e i commenti restano in italiano.
+pull request rimandano tutti allo stesso posto. Issue, etichette, template e descrizioni delle
+pull request sono **in inglese**, per chiunque voglia partecipare, come il codice (vedi
+[Lingua](#lingua)).
 
 | Template | Per | Etichette che mette |
 | --- | --- | --- |
@@ -39,10 +40,10 @@ approvazioni. Si unisce con un merge commit (o con lo squash per una PR piccola)
 storia tiene ogni commit; il rebase non si usa perché perderebbe le firme dei commit.
 
 ```bash
-git switch -c fix/allegati-in-coda       # un ramo per la modifica
-git push -u origin fix/allegati-in-coda
-gh pr create --fill                      # titolo e testo dal commit, con il suo "Closes #N"
-gh pr merge --merge                      # quando la CI è verde
+git switch -c fix/queued-attachments      # un ramo per la modifica
+git push -u origin fix/queued-attachments
+gh pr create --fill                       # titolo e testo dal commit, con il suo "Closes #N"
+gh pr merge --merge                       # quando la CI è verde
 git switch main && git pull
 ```
 
@@ -142,6 +143,8 @@ REMIGE_TEST_MAILPIT_SMTP=localhost:1025 REMIGE_TEST_MAILPIT_API=http://localhost
 
 La documentazione è un sito ([MkDocs](https://www.mkdocs.org/) con il tema Material), in
 italiano e in inglese: le pagine sono in `docs/it/` e `docs/en/`, con gli stessi nomi di file.
+Il testo è nella lingua della pagina, il codice e l'output del terminale sono gli stessi, in
+inglese, in tutte e due: cambiano solo i commenti (vedi [Lingua](#lingua)).
 
 ```bash
 mkdocs serve                 # bozza su http://127.0.0.1:8000, si aggiorna a ogni modifica
@@ -159,8 +162,22 @@ pytest tests/test_docs.py    # gli esempi di codice della documentazione
 
 - `ruff check .` per il linting e `ruff format .` per la formattazione.
 - `mypy` e `mypy --strict tests` per i tipi: il progetto è `strict`, test compresi.
-- Commenti in italiano, documentazione in italiano e inglese; messaggi di commit in stile
+- Messaggi di commit in stile
   [Conventional Commits](https://www.conventionalcommits.org/it/) (es. `feat: ...`, `fix: ...`).
+
+## Lingua
+
+Remige è **in inglese**: il codice, i messaggi e le eccezioni, le righe di log, l'`--help` dei
+comandi, le docstring, i commenti e i nomi di file, funzioni, classi e test. Remige non accetta
+input in italiano: impostazioni, argomenti e valori si scrivono in inglese.
+
+Il sito della documentazione è in italiano e in inglese, con lo stesso codice e lo stesso
+output, in inglese, nelle due lingue: nelle pagine italiane si traducono solo i commenti.
+
+Due test lo controllano: `tests/test_english.py` cerca l'italiano nel codice, e
+`tests/test_docs.py` verifica che gli esempi delle due lingue coincidano.
+
+Anche issue, etichette, template e descrizioni delle pull request sono in inglese.
 
 ## Linee guida
 

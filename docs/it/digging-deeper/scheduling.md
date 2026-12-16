@@ -228,6 +228,7 @@ schedule.call(Invoices).mondays().at("07:00")                    # anche tuesday
 
 Quando i metodi non bastano, `cron()` accetta i cinque campi classici:
 
+<!-- test: translated -->
 ```text
 ┌──────── minuto               (0-59)
 │ ┌────── ora                  (0-23)
@@ -316,6 +317,7 @@ situazioni:
 Un esempio con tutte e due. "Sincronizza ordini" parte ogni 5 minuti, su 3 server, e a volte
 dura 7 minuti:
 
+<!-- test: translated -->
 ```text
 10:00  il server 1, 2 e 3 vogliono farla partire
        → la prende per primo il server 1; il 2 e il 3 la trovano presa e la saltano
@@ -341,6 +343,7 @@ che arriva qualche secondo dopo non rifà un'attività che un altro server ha ap
     nello stesso istante: uno è indietro di qualche centinaio di millisecondi, perché è più
     carico o perché il suo orologio è un po' sfasato.
 
+    <!-- test: translated -->
     ```text
     senza la regola (lucchetto liberato a fine attività):
     10:00:00.000  il server 1 prende il lucchetto ed esegue l'attività
@@ -497,6 +500,7 @@ l'applicazione:
 
 Cosa fa `schedule:work`, minuto per minuto:
 
+<!-- test: translated -->
 ```text
 10:14:37  parte, aspetta il minuto successivo
 10:15:00  esegue le attività delle 10:15 (in background)  → torna ad aspettare

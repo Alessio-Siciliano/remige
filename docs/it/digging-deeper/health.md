@@ -588,6 +588,7 @@ vuol dire che nessuna aspetta l'altra: per qualche secondo il bilanciatore e gli
 non hanno ancora saputo niente e **continuano a mandare richieste** a un pod che, ricevuto
 `SIGTERM`, ha già smesso di accettarle. Quelle richieste falliscono.
 
+<!-- test: translated -->
 ```text
 senza preStop:
 0 s    SIGTERM: uvicorn smette di accettare richieste

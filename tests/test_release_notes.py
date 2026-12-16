@@ -1,4 +1,4 @@
-"""Le note delle release su GitHub, prese dal CHANGELOG (``.github/scripts/release_notes.py``)."""
+"""The notes of the GitHub releases, taken from the CHANGELOG (``.github/scripts/release_notes.py``)."""
 
 from __future__ import annotations
 
@@ -28,78 +28,80 @@ CHANGELOG = """\
 
 ## [Unreleased]
 
-- in lavorazione
+- work in progress
 
 ## [0.2.0] - 2027-01-10
 
-### Aggiunto
-- una cosa nuova ([#12](https://github.com/Alessio-Siciliano/remige/issues/12))
+### Added
+- something new ([#12](https://github.com/Alessio-Siciliano/remige/issues/12))
 
-### Corretto
-- un errore
+### Fixed
+- a bug
 
 ## [0.1.0] - 2026-12-01
 
-- la prima versione
+- the first version
 
 ## [0.0.1] - 2026-11-01
 """
 
 
-def test_prende_solo_la_sezione_della_versione_del_tag() -> None:
+def test_takes_only_the_section_of_the_tag_version() -> None:
     assert release_notes.release_notes(CHANGELOG, "v0.2.0") == (
-        "### Aggiunto\n"
-        "- una cosa nuova ([#12](https://github.com/Alessio-Siciliano/remige/issues/12))\n"
+        "### Added\n"
+        "- something new ([#12](https://github.com/Alessio-Siciliano/remige/issues/12))\n"
         "\n"
-        "### Corretto\n"
-        "- un errore\n"
+        "### Fixed\n"
+        "- a bug\n"
         "\n"
-        "**CHANGELOG completo**: "
+        "**Full CHANGELOG**: "
         "https://github.com/Alessio-Siciliano/remige/blob/v0.2.0/CHANGELOG.md\n"
     )
 
 
-def test_il_tag_senza_v_e_l_ultima_sezione() -> None:
-    assert release_notes.release_notes(CHANGELOG, "0.1.0").startswith("- la prima versione\n\n")
+def test_tag_without_v_and_last_section() -> None:
+    assert release_notes.release_notes(CHANGELOG, "0.1.0").startswith("- the first version\n\n")
 
 
 @pytest.mark.parametrize(
-    ("tag", "errore"),
+    ("tag", "error"),
     [
-        ("v9.9.9", "manca la sezione ## [9.9.9]"),
-        ("v0.0.1", "la sezione ## [0.0.1] è vuota"),
-        ("v0.2", "manca la sezione ## [0.2]"),  # nessun confronto per prefisso
+        ("v9.9.9", "has no ## [9.9.9] section"),
+        ("v0.0.1", "the ## [0.0.1] section of the CHANGELOG is empty"),
+        ("v0.2", "has no ## [0.2] section"),  # no prefix matching
     ],
 )
-def test_senza_note_il_rilascio_si_ferma(tag: str, errore: str) -> None:
-    with pytest.raises(release_notes.ReleaseNotesError, match=errore.replace("[", r"\[")):
+def test_without_notes_the_release_stops(tag: str, error: str) -> None:
+    with pytest.raises(release_notes.ReleaseNotesError, match=error.replace("[", r"\[")):
         release_notes.release_notes(CHANGELOG, tag)
 
 
-def test_il_changelog_vero_ha_le_note_della_versione_corrente() -> None:
+def test_the_real_changelog_has_notes_for_the_current_version() -> None:
     from remige import __version__
 
     notes = release_notes.release_notes(
         release_notes.CHANGELOG.read_text(encoding="utf-8"), f"v{__version__}"
     )
-    body = notes.split("**CHANGELOG completo**")[0].strip()
-    assert body, "la sezione della versione corrente nel CHANGELOG è vuota"
+    body = notes.split("**Full CHANGELOG**")[0].strip()
+    assert body, "the current version's section in the CHANGELOG is empty"
 
 
-def _esegui(*args: str) -> subprocess.CompletedProcess[str]:
+def _run(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, check=False)
 
 
-def test_da_riga_di_comando() -> None:
+def test_from_the_command_line() -> None:
     from remige import __version__
 
-    ok = _esegui(f"v{__version__}")
+    ok = _run(f"v{__version__}")
     assert (ok.returncode, ok.stderr) == (0, "")
     assert ok.stdout.endswith(f"/blob/v{__version__}/CHANGELOG.md\n")
 
-    manca = _esegui("v9.9.9")
-    assert (manca.returncode, manca.stdout) == (1, "")
-    assert manca.stderr == "errore: nel CHANGELOG manca la sezione ## [9.9.9]\n"
+    missing = _run("v9.9.9")
+    assert (missing.returncode, missing.stdout) == (1, "")
+    assert missing.stderr == (
+        "error: the CHANGELOG has no ## [9.9.9] section: add one before tagging the release\n"
+    )
 
-    senza_tag = _esegui()
-    assert (senza_tag.returncode, senza_tag.stderr) == (2, "uso: release_notes.py <tag>\n")
+    no_tag = _run()
+    assert (no_tag.returncode, no_tag.stderr) == (2, "usage: release_notes.py <tag>\n")

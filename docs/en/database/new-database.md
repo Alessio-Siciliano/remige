@@ -28,6 +28,7 @@ step 2); step 3 is what lets Remige read **from** MyDB.
 **In Remige** (to include the database in the framework), one folder per database, with the
 same file names as the others:
 
+<!-- test: translated -->
 ```
 src/remige/modules/database/schema/dialects/mydb/
 ├── __init__.py          exports MyDbDialect

@@ -969,6 +969,7 @@ different specifications, and almost always, when people say "JWT", they mean th
 
 A JWE isn't "a JWS with encrypted content": it has **five** parts instead of three.
 
+<!-- test: translated -->
 ```text
 <header>.<encrypted key>.<nonce>.<ciphertext>.<check>
 ```

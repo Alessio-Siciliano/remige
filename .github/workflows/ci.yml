@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  # richiamata anche dal workflow di rilascio, prima di pubblicare
+  # also called by the release workflow, before publishing
   workflow_call:
 
 permissions:
@@ -21,14 +21,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false # nessun job fa push: il token non resta in .git/config
+          persist-credentials: false # no job pushes: the token is not left in .git/config
 
-      - name: Python ${{ matrix.python-version }}, il pacchetto e le dipendenze di sviluppo
+      - name: Python ${{ matrix.python-version }}, the package and the dev dependencies
         uses: ./.github/actions/setup
         with:
           python-version: ${{ matrix.python-version }}
-          # l'extra postgres: i progetti di `remige new --postgres` e il tutorial lo usano davvero
-          # (i test unitari di Remige, invece, usano un psycopg finto)
+          # the postgres extra: projects from `remige new --postgres` and the tutorial really use it
+          # (Remige's unit tests, instead, use a fake psycopg)
           sync: --group dev --extra postgres
 
       - name: Lint (ruff)
@@ -36,16 +36,16 @@ jobs:
           ruff check .
           ruff format --check src tests .github/scripts
 
-      - name: Tipi (mypy strict)
+      - name: Types (mypy strict)
         run: |
           mypy
           mypy --strict tests .github/scripts
 
-      - name: Test con copertura (pytest), compresi gli esempi della documentazione
+      - name: Tests with coverage (pytest), including the documentation examples
         run: pytest --cov --cov-report=xml --cov-report=term
 
       - name: Upload coverage reports to Codecov
-        # una volta sola, e non durante un rilascio (lì serve solo che i test passino)
+        # only once, and not during a release (there the tests only need to pass)
         if: matrix.python-version == '3.12' && !startsWith(github.ref, 'refs/tags/')
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
@@ -55,8 +55,9 @@ jobs:
           fail_ci_if_error: false
 
   integration:
-    # Test di integrazione: Remige contro un PostgreSQL e un server SMTP veri (tests/integration).
-    # I test unitari qui sopra non usano servizi veri e coprono già il 100% del codice.
+    # Integration tests: Remige against a real PostgreSQL and SMTP server (tests/integration).
+    # The unit tests above use no real services and already cover 100% of the code.
+    # This name is a required status check in the `main` ruleset: change both together.
     name: Integrazione con PostgreSQL e SMTP
     runs-on: ubuntu-latest
     permissions:
@@ -70,7 +71,7 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
       mailpit:
-        # un server SMTP per i test: riceve le email e le mostra con un'API (porta 8025)
+        # an SMTP server for the tests: it receives emails and exposes them via an API (port 8025)
         image: axllent/mailpit:v1.35
         env:
           MP_SMTP_AUTH_ACCEPT_ANY: "1"
@@ -87,39 +88,40 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false # nessun job fa push: il token non resta in .git/config
+          persist-credentials: false # no job pushes: the token is not left in .git/config
 
-      - name: Python, il pacchetto e l'extra postgres
+      - name: Python, the package and the postgres extra
         uses: ./.github/actions/setup
         with:
           python-version: "3.12"
           sync: --group dev --extra postgres
 
-      - name: Installa il client PostgreSQL 17 (pg_dump e psql, per schema:dump)
-        # deve avere almeno la versione del server: quello preinstallato su Ubuntu è più vecchio
+      - name: Install the PostgreSQL 17 client (pg_dump and psql, for schema:dump)
+        # it must be at least the server's version: the one preinstalled on Ubuntu is older
         run: |
           sudo apt-get install -y postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y postgresql-client-17
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
 
-      - name: Test di integrazione
+      - name: Integration tests
         run: pytest -m integration tests/integration
 
   docs:
-    # Il sito della documentazione (MkDocs Material, inglese e italiano): build con --strict
-    # (link e ancore interni rotti la fermano) e controllo dei link esterni.
-    # Gli esempi di codice delle pagine li esegue tests/test_docs.py, nel job "test".
-    # Parte solo se test e integrazione sono passati: se il codice è rotto, il sito non si tocca.
+    # The documentation site (MkDocs Material, English and Italian): build with --strict
+    # (broken internal links and anchors stop it) and a check of external links.
+    # The code examples in the pages are run by tests/test_docs.py, in the "test" job.
+    # Runs only if test and integration passed: if the code is broken, the site is left alone.
+    # This name is a required status check in the `main` ruleset: change both together.
     name: Documentazione
     needs: [test, integration]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false # nessun job fa push: il token non resta in .git/config
+          persist-credentials: false # no job pushes: the token is not left in .git/config
 
-      - name: Python e MkDocs
+      - name: Python and MkDocs
         uses: ./.github/actions/setup
         with:
           python-version: "3.12"
@@ -130,12 +132,12 @@ jobs:
           NO_MKDOCS_2_WARNING: "1"
         run: mkdocs build --strict
 
-      - name: Link esterni
-        # non durante un rilascio: un sito esterno irraggiungibile non deve fermare PyPI
+      - name: External links
+        # not during a release: an unreachable external site must not block PyPI
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
-          # il sito costruito: anche i link scritti nei modelli e nel tema
+          # the built site: also the links written in the templates and the theme
           args: >-
             --no-progress
             --max-retries 3
@@ -152,15 +154,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Prepara il sito per GitHub Pages
+      - name: Prepare the site for GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
 
   deploy:
-    # Pubblica il sito solo da main, dopo la build (che a sua volta aspetta test e integrazione).
-    name: Pubblica la documentazione
+    # Publishes the site only from main, after the build (which in turn waits for test and integration).
+    name: Publish the docs
     needs: docs
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -168,7 +170,7 @@ jobs:
       pages: write
       id-token: write
     concurrency:
-      # una pubblicazione alla volta, senza interrompere quella in corso
+      # one deployment at a time, without cancelling the one in progress
       group: pages
       cancel-in-progress: false
     environment:

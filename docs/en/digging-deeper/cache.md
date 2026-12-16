@@ -136,6 +136,7 @@ On Kubernetes (GKE, but it holds everywhere) the application runs in several pod
 can have several processes (`uvicorn --workers 4`). With `memory` **each process has its own
 cache**:
 
+<!-- test: translated -->
 ```text
 request 1 ──► pod A ──► A's cache: "rate" = 1.08
 request 2 ──► pod B ──► B's cache: empty, recomputes  → maybe 1.09
@@ -146,6 +147,7 @@ Two identical requests can get different answers, and deleting a key (`cache.del
 deletes it only in the process that runs that line. With `database` everyone reads and writes the
 same table:
 
+<!-- test: translated -->
 ```text
 request 1 ──► pod A ──┐
 request 2 ──► pod B ──┼──► "cache" table in the database: "rate" = 1.08

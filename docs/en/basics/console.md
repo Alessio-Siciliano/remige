@@ -15,11 +15,6 @@ the constructor, like any other service.
 >
 > The built-in commands are written the same way: they have no privileges over yours.
 
-!!! note "Messages in English"
-    All the built-in commands, their help and their messages are in English. Only the error
-    messages of the storage and archive modules are still in Italian: they will move to English
-    in a coming release. The terminal output on this page is shown exactly as Remige prints it today.
-
 ## Writing a command
 
 ```python

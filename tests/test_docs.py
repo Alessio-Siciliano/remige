@@ -6,7 +6,15 @@
 - with ``<!-- test: run and compare -->`` its output must be the ``text`` block that
   follows it;
 - the languages have the same pages, with the same code blocks: a half-translated page, or
-  an example changed in only one language, makes the test fail.
+  an example changed in only one language, makes the test fail;
+- the code is the same in every language, only the comments are translated: ``python``
+  blocks must give the same syntax tree once docstrings are left out (or, if they don't
+  parse, the same lines without ``#`` comments); ``sql`` blocks the same lines without
+  ``--`` comments; ``text``, shell and configuration blocks (``bash``, ``console``, ``ini``,
+  ``yaml``, ...) the same lines without ``#`` comments (a ``#`` at the start of a line or
+  after a space); every other block (``json``, ``jinja``) the same text. A block preceded by
+  ``<!-- test: translated -->`` is an illustration whose words are translated (a timeline, a
+  legend, a tree with notes): its text is not compared.
 """
 
 from __future__ import annotations
@@ -24,7 +32,33 @@ import pytest
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 LANGUAGES = ("en", "it")
 FENCE = re.compile(r"^(?P<indent> *)```(?P<lang>[\w-]*)[^\n]*$")
-MARKER = re.compile(r"<!-- test: (run(?: and compare)?) -->")
+MARKER = re.compile(r"<!-- test: (run(?: and compare)?|translated) -->")
+# Comments, ignored when comparing languages: only at the start of a line or after a space.
+HASH_COMMENT = re.compile(r"(?:^|\s)#(?:\s.*)?$")
+SQL_COMMENT = re.compile(r"(?:^|\s)--(?:\s.*)?$")
+COMMENT = {
+    **dict.fromkeys(
+        (
+            "",
+            "text",
+            "bash",
+            "sh",
+            "shell",
+            "console",
+            "powershell",
+            "ini",
+            "dotenv",
+            "toml",
+            "yaml",
+            "dockerfile",
+        ),
+        HASH_COMMENT,
+    ),
+    "python": HASH_COMMENT,  # only for the blocks that are not valid Python
+    "sql": SQL_COMMENT,
+}
+# Still with Italian code until issue #16 (storage) is done: compare it again then.
+NOT_COMPARED = frozenset({Path("digging-deeper/storage.md")})
 
 
 @dataclass
@@ -33,7 +67,7 @@ class Block:
     line: int
     lang: str
     code: str
-    marker: str | None  # "run", "run and compare" or None
+    marker: str | None  # "run", "run and compare", "translated" or None
 
     @property
     def name(self) -> str:
@@ -73,7 +107,7 @@ def pages(language: str) -> list[Path]:
 
 ALL_BLOCKS = [block for language in LANGUAGES for page in pages(language) for block in blocks(page)]
 PYTHON = [block for block in ALL_BLOCKS if block.lang == "python"]
-RUNNABLE = [block for block in PYTHON if block.marker]
+RUNNABLE = [block for block in PYTHON if block.marker in ("run", "run and compare")]
 
 
 def test_there_are_examples() -> None:
@@ -126,3 +160,60 @@ def test_translations_have_the_same_examples(page: Path) -> None:
         translated = DOCS / language / page.relative_to(DOCS / LANGUAGES[0])
         if translated.exists():  # if it is missing, test_the_languages_have_the_same_pages says so
             assert shape(translated) == reference, f"{translated}: blocks differ from {page}"
+
+
+def _without_docstrings(tree: ast.Module) -> ast.Module:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+            first = node.body[0] if node.body else None
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
+                if isinstance(first.value.value, str):
+                    node.body = node.body[1:] or [ast.Pass()]
+    return tree
+
+
+def _comments_removed(code: str, comment: re.Pattern[str]) -> list[str]:
+    lines = (comment.sub("", line).rstrip() for line in code.splitlines())
+    return [line for line in lines if line.strip()]
+
+
+def comparable(block: Block) -> tuple[str, list[str]]:
+    """What must be the same in every language, and the lines to show when it is not."""
+    if block.marker == "translated":
+        return "", []
+    if block.lang == "python":
+        try:
+            tree = _without_docstrings(ast.parse(block.code))
+        except SyntaxError:
+            pass
+        else:
+            return ast.dump(tree), ast.unparse(tree).splitlines()
+    comment = COMMENT.get(block.lang)
+    lines = _comments_removed(block.code, comment) if comment else block.code.strip().splitlines()
+    lines = [line.rstrip() for line in lines]
+    return "\n".join(lines), lines
+
+
+def _first_difference(lines: list[str], other: list[str]) -> str:
+    for left, right in zip(lines, other, strict=False):
+        if left != right:
+            return f"  {left.strip()}\n  {right.strip()}"
+    return f"  {len(lines)} lines against {len(other)}"
+
+
+@pytest.mark.parametrize("page", pages(LANGUAGES[0]), ids=lambda page: str(page.relative_to(DOCS)))
+def test_translations_have_the_same_code(page: Path) -> None:
+    if page.relative_to(DOCS / LANGUAGES[0]) in NOT_COMPARED:
+        pytest.skip("its examples are still in Italian until issue #16")
+    for language in LANGUAGES[1:]:
+        translated = DOCS / language / page.relative_to(DOCS / LANGUAGES[0])
+        if not translated.exists():
+            continue  # test_the_languages_have_the_same_pages says so
+        different = []
+        for block, other in zip(blocks(page), blocks(translated), strict=False):
+            (code, lines), (other_code, other_lines) = comparable(block), comparable(other)
+            if code != other_code:
+                different.append(f"{block.name} and {other.name}:\n{_first_difference(lines, other_lines)}")
+        assert not different, "the code differs between languages (translate only the comments):\n" + (
+            "\n".join(different)
+        )

@@ -136,6 +136,7 @@ stanno i valori.
 Su Kubernetes (GKE, ma vale ovunque) l'applicazione gira in più pod, e ogni pod può avere più
 processi (`uvicorn --workers 4`). Con `memory` **ogni processo ha la sua cache**:
 
+<!-- test: translated -->
 ```text
 richiesta 1 ──► pod A ──► cache di A: "rate" = 1.08
 richiesta 2 ──► pod B ──► cache di B: vuota, ricalcola  → magari 1.09
@@ -146,6 +147,7 @@ Due richieste uguali possono avere risposte diverse, e cancellare una chiave
 (`cache.delete("rate")`) la cancella solo nel processo che esegue quella riga. Con `database`
 tutti leggono e scrivono la stessa tabella:
 
+<!-- test: translated -->
 ```text
 richiesta 1 ──► pod A ──┐
 richiesta 2 ──► pod B ──┼──► tabella "cache" nel database: "rate" = 1.08

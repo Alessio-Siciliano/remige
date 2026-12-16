@@ -60,6 +60,7 @@ dove si usano: `migrations/test_pretend.py`, `migrations/test_schema_dump.py`,
 
 ## 2. La struttura delle cartelle
 
+<!-- test: translated -->
 ```
 src/remige/modules/database/
 ├── __init__.py              le classi pubbliche: from remige.modules.database import ...
@@ -129,6 +130,7 @@ anche nei seeder e nel tuo codice.
 
 Nel tuo progetto le cartelle corrispondenti sono:
 
+<!-- test: translated -->
 ```
 my_project/
 ├── database/
@@ -160,6 +162,7 @@ L'idea è separare il **cosa** dal **come**:
 classe base è **`Dialect`**: `PostgresDialect` e `SQLiteDialect` sono sue sottoclassi, e
 ciascuna traduce la stessa `Table` nel proprio SQL.
 
+<!-- test: translated -->
 ```
   with schema.create("users") as table:     ┌──────────────────────┐
       table.string("email").unique()        │        Table          │  una sola, uguale per tutti
@@ -540,6 +543,7 @@ Lo schema builder va da Python a SQL. `db:export`, `schema:import` e `make:seede
 fanno il contrario: partono da tabelle che esistono già. I pezzi sono tre, e ognuno sta dove
 dice la convenzione dei nomi.
 
+<!-- test: translated -->
 ```
 il database                       schema/dialects/<db>/inspection.py
     │  Dialect.inspect("posts")     legge il catalogo (PRAGMA, pg_catalog)

@@ -1,11 +1,11 @@
-# Il sito della documentazione di Remige: https://alessio-siciliano.github.io/remige/
+# Remige's documentation site: https://alessio-siciliano.github.io/remige/
 #
-#   uv sync --group docs     (oppure, con pip 25.1 o successivo: pip install --group docs)
-#   mkdocs serve            # bozza su http://127.0.0.1:8000, si aggiorna a ogni modifica
-#   mkdocs build --strict   # come la CI: si ferma su link rotti e pagine fuori dal menu
+#   uv sync --group docs     (or, with pip 25.1 or later: pip install --group docs)
+#   mkdocs serve            # preview on http://127.0.0.1:8000, reloads on every change
+#   mkdocs build --strict   # like the CI: stops on broken links and pages missing from the nav
 #
-# Le pagine sono in docs/<lingua>/ (en, it), con gli stessi nomi di file nelle due lingue.
-# L'inglese è la lingua predefinita (alla radice del sito), l'italiano è sotto /it/.
+# Pages live in docs/<language>/ (en, it), with the same file names in both languages.
+# English is the default language (at the site root), Italian is under /it/.
 
 site_name: Remige
 site_url: https://alessio-siciliano.github.io/remige/
