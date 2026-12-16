@@ -6,6 +6,14 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+## [0.1.0a11] - 2026-12-16
+
+Un rilascio piccolo, di pulizia dopo il log. Le impostazioni `HEALTH_*` e `APP_PREVIOUS_KEYS`
+si controllano all'avvio, così un `.env` sbagliato si scopre prima del deploy; con il failover
+il nome del server non compare più due volte negli errori. La guida spiega come controllare la
+configurazione prima del deploy e come leggere i file di log con `tail`, `grep`, `jq` e
+PowerShell. Due test instabili sono stati corretti.
+
 ### Cambiato
 - Le impostazioni `HEALTH_*` (`HEALTH_TIMEOUT`, `HEALTH_QUEUE_MAX_WAIT`,
   `HEALTH_SCHEDULE_MAX_DELAY`, `HEALTH_MAIL`) si controllano all'avvio, come quelle degli altri
