@@ -1,12 +1,12 @@
-"""Lo :class:`Schedule`: l'elenco delle attività, ognuna con il suo orario.
+"""The :class:`Schedule`: the list of the tasks, each with its schedule.
 
-Le attività si scrivono nel metodo ``schedule()`` di un provider::
+Tasks are written in the ``schedule()`` method of a provider::
 
     class AppProvider(ServiceProvider):
         def schedule(self, schedule: Schedule) -> None:
             schedule.command("db:export backup.sql").daily_at("02:00")
-            schedule.call(PulisciSessioni).every_fifteen_minutes()
-            schedule.job(MandaReport(mese="corrente")).weekly_on("monday", "08:00")
+            schedule.call(ClearSessions).every_fifteen_minutes()
+            schedule.job(SendReport(month="current")).weekly_on("monday", "08:00")
 """
 
 from __future__ import annotations
@@ -42,16 +42,16 @@ DAY_NAMES = {
 
 
 class Task(ABC):
-    """Un'attività dello scheduler: **cosa** fare (comando, classe, job) e **quando**.
+    """A scheduler task: **what** to do (command, class, job) and **when**.
 
-    Senza un metodo di frequenza l'attività gira ogni minuto. I metodi restituiscono
-    l'attività stessa, quindi si scrivono uno dopo l'altro::
+    Without a frequency method the task runs every minute. The methods return the task
+    itself, so they're written one after the other::
 
         schedule.command("cache:clear").weekdays().at("07:30").environments("production")
     """
 
     def __init__(self, description: str, identity: str | None = None) -> None:
-        #: cosa fa l'attività, generato dal suo bersaglio (es. ``db:export backup.sql``).
+        #: what the task does, generated from its target (e.g. ``db:export backup.sql``).
         self.description = description
         self._identity = identity or description
         self._fields = ["*", "*", "*", "*", "*"]
@@ -60,19 +60,19 @@ class Task(ABC):
         self._environments: tuple[str, ...] = ()
         self._between: tuple[time, time] | None = None
         self._conditions: list[Callable[[], bool]] = []
-        #: minuti dopo i quali il lucchetto di :meth:`without_overlapping` scade (0: non lo usa).
+        #: minutes after which the lock of :meth:`without_overlapping` expires (0: not used).
         self.overlap_minutes = 0
 
-    # -- cosa ---------------------------------------------------------------------------------
+    # -- what ---------------------------------------------------------------------------------
 
     @abstractmethod
     def run(self, app: Application) -> None:
-        """Esegue l'attività; un errore è un'eccezione."""
+        """Runs the task; an error is an exception."""
 
-    # -- quando: le frequenze -------------------------------------------------------------------
+    # -- when: the frequencies -----------------------------------------------------------------
 
     def cron(self, expression: str) -> Self:
-        """Un'espressione cron completa: ``cron("*/10 8-18 * * 1-5")``."""
+        """A full cron expression: ``cron("*/10 8-18 * * 1-5")``."""
         self._fields = Cron.parse(expression).expression.split()
         return self
 
@@ -95,13 +95,13 @@ class Task(ABC):
         return self._set(minute="*/30")
 
     def hourly(self) -> Self:
-        """All'inizio di ogni ora."""
+        """At the start of every hour."""
         return self._set(minute="0")
 
     def hourly_at(self, minute: int) -> Self:
-        """Ogni ora, a quel minuto: ``hourly_at(15)`` → 00:15, 01:15, ..."""
+        """Every hour, at that minute: ``hourly_at(15)`` → 00:15, 01:15, ..."""
         if not 0 <= minute <= 59:
-            raise ValueError(f"hourly_at(): il minuto va da 0 a 59, non {minute}.")
+            raise ValueError(f"hourly_at(): the minute goes from 0 to 59, not {minute}.")
         return self._set(minute=str(minute))
 
     def every_two_hours(self) -> Self:
@@ -111,62 +111,62 @@ class Task(ABC):
         return self._set(minute="0", hour="*/6")
 
     def daily(self) -> Self:
-        """Ogni giorno a mezzanotte."""
+        """Every day at midnight."""
         return self._set(minute="0", hour="0")
 
     def daily_at(self, at: str) -> Self:
-        """Ogni giorno a quell'ora: ``daily_at("02:30")`` (con ``weekdays()``: i giorni feriali)."""
+        """Every day at that time: ``daily_at("02:30")`` (with ``weekdays()``: the working days)."""
         return self.at(at)
 
     def at(self, at: str) -> Self:
-        """L'ora, per i giorni scelti con gli altri metodi: ``mondays().at("08:00")``."""
+        """The time, for the days chosen with the other methods: ``mondays().at("08:00")``."""
         hour, minute = _clock(at, "at()")
         return self._set(minute=str(minute), hour=str(hour))
 
     def twice_daily(self, first: int = 1, second: int = 13) -> Self:
-        """Due volte al giorno, all'inizio di quelle ore (default 01:00 e 13:00)."""
+        """Twice a day, at the start of those hours (default 01:00 and 13:00)."""
         for hour in (first, second):
             if not 0 <= hour <= 23:
-                raise ValueError(f"twice_daily(): l'ora va da 0 a 23, non {hour}.")
+                raise ValueError(f"twice_daily(): the hour goes from 0 to 23, not {hour}.")
         return self._set(minute="0", hour=f"{first},{second}")
 
     def weekly(self) -> Self:
-        """Ogni domenica a mezzanotte."""
+        """Every Sunday at midnight."""
         return self._set(minute="0", hour="0", day="*", weekday="0")
 
     def weekly_on(self, day: str | int, at: str = "00:00") -> Self:
-        """Ogni settimana, quel giorno e a quell'ora: ``weekly_on("monday", "08:00")``."""
+        """Every week, on that day and at that time: ``weekly_on("monday", "08:00")``."""
         return self.days(day).at(at)
 
     def monthly(self) -> Self:
-        """Il primo del mese a mezzanotte."""
+        """The first of the month at midnight."""
         return self._set(minute="0", hour="0", day="1", weekday="*")
 
     def monthly_on(self, day: int = 1, at: str = "00:00") -> Self:
-        """Ogni mese, quel giorno e a quell'ora: ``monthly_on(15, "03:00")``."""
+        """Every month, on that day and at that time: ``monthly_on(15, "03:00")``."""
         if not 1 <= day <= 31:
-            raise ValueError(f"monthly_on(): il giorno va da 1 a 31, non {day}.")
+            raise ValueError(f"monthly_on(): the day goes from 1 to 31, not {day}.")
         return self._set(day=str(day), weekday="*").at(at)
 
     def yearly(self) -> Self:
-        """Il primo gennaio a mezzanotte."""
+        """January 1 at midnight."""
         return self._set(minute="0", hour="0", day="1", month="1", weekday="*")
 
-    # -- quando: i giorni della settimana ---------------------------------------------------
+    # -- when: the days of the week -------------------------------------------------------
 
     def days(self, *days: str | int) -> Self:
-        """Solo quei giorni della settimana: ``days("monday", "thursday")`` (0 o 7 = domenica)."""
+        """Only those days of the week: ``days("monday", "thursday")`` (0 or 7 = Sunday)."""
         if not days:
-            raise ValueError("days(): indica almeno un giorno.")
+            raise ValueError("days(): give at least one day.")
         numbers = sorted({_weekday(day) for day in days})
         return self._set(weekday=",".join(map(str, numbers)))
 
     def weekdays(self) -> Self:
-        """Dal lunedì al venerdì."""
+        """From Monday to Friday."""
         return self._set(weekday="1-5")
 
     def weekends(self) -> Self:
-        """Sabato e domenica."""
+        """Saturday and Sunday."""
         return self._set(weekday="0,6")
 
     def mondays(self) -> Self:
@@ -190,75 +190,75 @@ class Task(ABC):
     def sundays(self) -> Self:
         return self.days(0)
 
-    # -- condizioni e opzioni ---------------------------------------------------------------
+    # -- conditions and options -------------------------------------------------------------
 
     def between(self, start: str, end: str) -> Self:
-        """Solo tra queste ore, estremi compresi: ``between("08:00", "18:00")``.
+        """Only between these times, both included: ``between("08:00", "18:00")``.
 
-        Con ``start`` dopo ``end`` la fascia passa la mezzanotte: ``between("22:00", "06:00")``.
+        With ``start`` after ``end`` the window crosses midnight: ``between("22:00", "06:00")``.
         """
         self._between = (time(*_clock(start, "between()")), time(*_clock(end, "between()")))
         return self
 
     def when(self, condition: Callable[[], bool]) -> Self:
-        """Solo se ``condition()`` restituisce ``True`` (chiamata solo quando è l'ora)."""
+        """Only if ``condition()`` returns ``True`` (called only when it's time)."""
         self._conditions.append(condition)
         return self
 
     def environments(self, *names: str) -> Self:
-        """Solo in questi ambienti (``APP_ENV``): ``environments("production")``."""
+        """Only in these environments (``APP_ENV``): ``environments("production")``."""
         self._environments = names
         return self
 
     def timezone(self, zone: str | tzinfo) -> Self:
-        """Il fuso orario degli orari di questa attività: ``timezone("Europe/Rome")``.
+        """The time zone of the times of this task: ``timezone("Europe/Rome")``.
 
-        Senza, vale ``SCHEDULE_TIMEZONE`` o, se non c'è, l'ora del server.
+        Without it, ``SCHEDULE_TIMEZONE`` applies or, if it's not set, the server's time.
         """
         self._timezone = _zone(zone)
         return self
 
     def name(self, title: str) -> Self:
-        """Il nome mostrato nell'output e in ``schedule:list``: ``name("backup notturno")``."""
+        """The name shown in the output and in ``schedule:list``: ``name("nightly backup")``."""
         self._title = title
         return self
 
     def without_overlapping(self, expires_after: int = 1440) -> Self:
-        """Mai due volte insieme, nemmeno su server diversi. **Vuole il database.**
+        """Never twice at the same time, not even on different servers. **Needs the database.**
 
-        Non parte se il giro precedente è ancora in corso, qui o su un altro server; e in ogni
-        minuto parte su un server solo (finita, l'attività tiene il lucchetto fino alla fine del
-        minuto).
+        It doesn't start if the previous run is still going, here or on another server; and in
+        each minute it starts on one server only (once finished, the task keeps the lock until
+        the end of the minute).
 
         Args:
-            expires_after: minuti dopo i quali il lucchetto scade comunque, se il processo
-                che lo teneva si è fermato senza liberarlo (default 1440, un giorno).
+            expires_after: minutes after which the lock expires anyway, if the process that
+                held it stopped without releasing it (default 1440, one day).
         """
         if expires_after < 1:
-            raise ValueError("without_overlapping(): expires_after è almeno 1 minuto.")
+            raise ValueError("without_overlapping(): expires_after is at least 1 minute.")
         self.overlap_minutes = expires_after
         return self
 
-    # -- letti dallo scheduler --------------------------------------------------------------
+    # -- read by the scheduler --------------------------------------------------------------
 
     @property
     def title(self) -> str:
-        """Il nome mostrato: quello di :meth:`name`, o la descrizione."""
+        """The name shown: the one of :meth:`name`, or the description."""
         return self._title or self.description
 
     @property
     def expression(self) -> str:
-        """L'espressione cron dell'attività, es. ``0 2 * * *``."""
+        """The cron expression of the task, e.g. ``0 2 * * *``."""
         return " ".join(self._fields)
 
     @property
     def needs_locks(self) -> bool:
-        """``True`` se usa :meth:`without_overlapping` (cioè il database)."""
+        """``True`` if it uses :meth:`without_overlapping` (that is, the database)."""
         return bool(self.overlap_minutes)
 
     @property
     def key(self) -> str:
-        """Un nome stabile per i lucchetti, uguale su ogni server: cosa fa e quando."""
+        """A stable name for the locks, the same on every server: what it does and when."""
         return hashlib.sha256(f"{self._identity}|{self.expression}".encode()).hexdigest()[:24]
 
     @property
@@ -266,51 +266,51 @@ class Task(ABC):
         return self._timezone
 
     def is_due(self, now: datetime, environment: str = "local", default_zone: tzinfo | None = None) -> bool:
-        """``True`` se l'attività deve partire nel minuto di ``now``."""
+        """``True`` if the task must start in the minute of ``now``."""
         return self.is_scheduled(now, environment, default_zone) and self.conditions_met(now, default_zone)
 
     def runs_in(self, environment: str) -> bool:
-        """``True`` se l'attività vale in questo ambiente (vedi :meth:`environments`)."""
+        """``True`` if the task applies in this environment (see :meth:`environments`)."""
         return not self._environments or environment in self._environments
 
     def is_scheduled(
         self, now: datetime, environment: str = "local", default_zone: tzinfo | None = None
     ) -> bool:
-        """``True`` se nel minuto di ``now`` tocca a lei, prima di guardare ``between`` e ``when``."""
+        """``True`` if it's due in the minute of ``now``, before looking at ``between`` and ``when``."""
         if not self.runs_in(environment):
             return False
         return Cron.parse(self.expression).matches(_in_zone(now, self._timezone or default_zone))
 
     def conditions_met(self, now: datetime, default_zone: tzinfo | None = None) -> bool:
-        """``True`` se ``between`` e le condizioni di ``when`` le permettono di partire adesso."""
+        """``True`` if ``between`` and the conditions of ``when`` let it start now."""
         local = _in_zone(now, self._timezone or default_zone)
         if self._between is not None and not _inside(local.time(), *self._between):
             return False
         return all(condition() for condition in self._conditions)
 
     def last_scheduled(self, before: datetime, default_zone: tzinfo | None = None) -> datetime:
-        """L'ultimo minuto, fino a ``before`` compreso, in cui toccava a lei (senza ``between`` e ``when``).
+        """The last minute, up to ``before`` included, in which it was due (without ``between`` and ``when``).
 
         Raises:
-            ValueError: se non scatta mai.
+            ValueError: if it never fires.
         """
         return Cron.parse(self.expression).last_before(_in_zone(before, self._timezone or default_zone))
 
     def next_run(self, now: datetime, default_zone: tzinfo | None = None) -> datetime:
-        """Il prossimo minuto in cui partirà (senza contare ``between`` e ``when``)."""
+        """The next minute in which it will start (not counting ``between`` and ``when``)."""
         return Cron.parse(self.expression).next_after(_in_zone(now, self._timezone or default_zone))
 
     def options(self) -> list[str]:
-        """Le opzioni attive, per ``schedule:list``."""
+        """The active options, for ``schedule:list``."""
         found = []
         if self._timezone is not None:
             found.append(str(self._timezone))
         if self._between is not None:
-            found.append(f"tra le {self._between[0]:%H:%M} e le {self._between[1]:%H:%M}")
+            found.append(f"between {self._between[0]:%H:%M} and {self._between[1]:%H:%M}")
         if self._environments:
-            found.append("solo " + ", ".join(self._environments))
+            found.append("only " + ", ".join(self._environments))
         if self._conditions:
-            found.append("con condizione")
+            found.append("with condition")
         if self.overlap_minutes:
             found.append("without_overlapping")
         return found
@@ -319,44 +319,44 @@ class Task(ABC):
         names = ("minute", "hour", "day", "month", "weekday")
         for name, value in fields.items():
             self._fields[names.index(name)] = value
-        Cron.parse(self.expression)  # un valore sbagliato è un errore subito, non a runtime
+        Cron.parse(self.expression)  # a wrong value is an error right away, not at runtime
         return self
 
 
 class CommandTask(Task):
-    """Un comando ``remige``, con i suoi argomenti: ``schedule.command("db:export backup.sql")``."""
+    """A ``remige`` command, with its arguments: ``schedule.command("db:export backup.sql")``."""
 
     def __init__(self, line: str) -> None:
         self.argv = shlex.split(line)
         if not self.argv:
-            raise ValueError("schedule.command(): indica il comando, es. 'db:export backup.sql'.")
+            raise ValueError("schedule.command(): give the command, e.g. 'db:export backup.sql'.")
         super().__init__(" ".join(self.argv))
 
     def run(self, app: Application) -> None:
         if self.argv[0] not in app.console.commands:
-            raise LookupError(f"Il comando '{self.argv[0]}' non esiste (vedi: remige --help).")
+            raise LookupError(f"The command '{self.argv[0]}' doesn't exist (see: remige --help).")
         code = app.console.run(list(self.argv))
         if code != 0:
-            raise RuntimeError(f"il comando è uscito con codice {code}")
+            raise RuntimeError(f"the command exited with code {code}")
 
 
 class CallTask(Task):
-    """Una classe con ``handle()`` (creata dal container) o una funzione.
+    """A class with ``handle()`` (created by the container) or a function.
 
-    Le dipendenze si chiedono come parametri di ``handle`` (o della funzione), come nei job;
-    quelle di una classe anche nel costruttore. Gira in uno scope suo; può essere ``async``.
+    Dependencies are asked for as parameters of ``handle`` (or of the function), as in jobs;
+    those of a class in the constructor too. It runs in its own scope; it can be ``async``.
     """
 
     def __init__(self, target: type[Any] | Callable[..., Any]) -> None:
         if isinstance(target, type):
             if not callable(getattr(target, "handle", None)):
-                raise TypeError(f"schedule.call(): {target.__qualname__} deve avere un metodo handle().")
+                raise TypeError(f"schedule.call(): {target.__qualname__} must have a handle() method.")
         elif not callable(target):
-            raise TypeError(f"schedule.call() vuole una classe con handle() o una funzione, non {target!r}.")
+            raise TypeError(f"schedule.call() needs a class with handle() or a function, not {target!r}.")
         self.target = target
         name = getattr(target, "__qualname__", repr(target))
         module = getattr(target, "__module__", "")
-        # nell'output il nome breve (senza "funzione.<locals>."), nei lucchetti quello completo
+        # the short name in the output (without "function.<locals>."), the full one in the locks
         super().__init__(name.rsplit("<locals>.", 1)[-1], f"{module}.{name}")
 
     def run(self, app: Application) -> None:
@@ -382,10 +382,10 @@ class CallTask(Task):
 
 
 class JobTask(Task):
-    """Un job, messo in coda all'orario: ``schedule.job(MandaReport(mese="corrente"))``.
+    """A job, queued at the scheduled time: ``schedule.job(SendReport(month="current"))``.
 
-    Lo esegue il worker (``remige queue:work``), con i suoi tentativi; con ``QUEUE_DRIVER=sync``
-    parte subito. Serve ``QueueProvider``.
+    The worker runs it (``remige queue:work``), with its attempts; with ``QUEUE_DRIVER=sync``
+    it starts at once. It needs ``QueueProvider``.
     """
 
     job: Job
@@ -394,7 +394,7 @@ class JobTask(Task):
     def __init__(self, job: Job, queue: str | None = None) -> None:
         if not isinstance(job, Job) or not dataclasses.is_dataclass(job):
             raise TypeError(
-                f"schedule.job(): {type(job).__qualname__} non è un job (una @dataclass sottoclasse di Job)."
+                f"schedule.job(): {type(job).__qualname__} is not a job (a @dataclass subclass of Job)."
             )
         self.job = job
         self.queue = queue
@@ -406,39 +406,39 @@ class JobTask(Task):
         if not app.container.is_registered(Queue):
             from .._activation import inactive
 
-            raise LookupError(inactive(app, "queue", "schedule.job() mette il job in coda"))
+            raise LookupError(inactive(app, "queue", "schedule.job() queues the job"))
         app.run_in_context(_push, app.resolve(Queue), self.job, self.queue)
 
 
 class Schedule:
-    """L'elenco delle attività. Si riempie nel metodo ``schedule()`` dei provider.
+    """The list of the tasks. It's filled in the ``schedule()`` method of the providers.
 
-    Si può chiedere nel costruttore, anche nei test, per sapere cosa parte e quando::
+    You can ask for it in the constructor, in tests too, to know what starts and when::
 
-        schedule.due(datetime(2026, 12, 14, 8, 0))   # le attività di lunedì alle 8:00
+        schedule.due(datetime(2026, 12, 14, 8, 0))   # the tasks of Monday at 8:00
     """
 
     def __init__(self, environment: str = "local", timezone: str | tzinfo | None = None) -> None:
-        #: l'ambiente (``APP_ENV``), per :meth:`Task.environments`.
+        #: the environment (``APP_ENV``), for :meth:`Task.environments`.
         self.environment = environment
-        #: il fuso degli orari (``SCHEDULE_TIMEZONE``); ``None``: l'ora del server.
+        #: the time zone of the times (``SCHEDULE_TIMEZONE``); ``None``: the server's time.
         self.timezone: tzinfo | None = _zone(timezone) if timezone is not None else None
         self.tasks: list[Task] = []
 
     def command(self, line: str) -> CommandTask:
-        """Un comando ``remige`` con i suoi argomenti: ``command("db:export backup.sql")``."""
+        """A ``remige`` command with its arguments: ``command("db:export backup.sql")``."""
         return self._add(CommandTask(line))
 
     def call(self, target: type[Any] | Callable[..., Any]) -> CallTask:
-        """Una classe con ``handle()`` o una funzione: ``call(PulisciSessioni)``."""
+        """A class with ``handle()`` or a function: ``call(ClearSessions)``."""
         return self._add(CallTask(target))
 
     def job(self, job: Job, *, queue: str | None = None) -> JobTask:
-        """Un job da mettere in coda: ``job(MandaReport(mese="corrente"))``."""
+        """A job to queue: ``job(SendReport(month="current"))``."""
         return self._add(JobTask(job, queue))
 
     def due(self, now: datetime) -> list[Task]:
-        """Le attività che partono nel minuto di ``now``, nell'ordine in cui sono scritte."""
+        """The tasks that start in the minute of ``now``, in the order they're written."""
         return [task for task in self.tasks if task.is_due(now, self.environment, self.timezone)]
 
     def _add[T: Task](self, task: T) -> T:
@@ -454,20 +454,20 @@ def _clock(text: str, where: str) -> tuple[int, int]:
     """``"08:30"`` → ``(8, 30)``."""
     hour, colon, minute = text.partition(":")
     if not (colon and hour.isdigit() and minute.isdigit() and len(minute) == 2):
-        raise ValueError(f"{where}: l'ora si scrive HH:MM, es. '08:30', non '{text}'.")
+        raise ValueError(f"{where}: write the time as HH:MM, e.g. '08:30', not '{text}'.")
     if not (0 <= int(hour) <= 23 and 0 <= int(minute) <= 59):
-        raise ValueError(f"{where}: '{text}' non è un'ora valida.")
+        raise ValueError(f"{where}: '{text}' is not a valid time.")
     return int(hour), int(minute)
 
 
 def _weekday(day: str | int) -> int:
     if isinstance(day, int):
         if not 0 <= day <= 7:
-            raise ValueError(f"Il giorno della settimana va da 0 a 7 (0 e 7: domenica), non {day}.")
+            raise ValueError(f"The day of the week goes from 0 to 7 (0 and 7: Sunday), not {day}.")
         return day % 7
     number = DAY_NAMES.get(day.strip().lower())
     if number is None:
-        raise ValueError(f"Giorno '{day}' sconosciuto: scrivilo in inglese, es. 'monday' o 'mon'.")
+        raise ValueError(f"Unknown day '{day}': write it as e.g. 'monday' or 'mon'.")
     return number
 
 
@@ -478,13 +478,13 @@ def _zone(zone: str | tzinfo) -> tzinfo:
         return ZoneInfo(zone)
     except (ZoneInfoNotFoundError, ValueError) as exc:
         raise ValueError(
-            f"Fuso orario '{zone}' sconosciuto: si scrive come 'Europe/Rome' o 'UTC' "
-            "(se il sistema non ha i fusi: pip install tzdata)."
+            f"Unknown time zone '{zone}': write it as 'Europe/Rome' or 'UTC' "
+            "(if the system has no time zones: pip install tzdata)."
         ) from exc
 
 
 def _in_zone(now: datetime, zone: tzinfo | None) -> datetime:
-    """``now`` nel fuso ``zone``; senza fuso, l'ora del server."""
+    """``now`` in the ``zone`` time zone; without a zone, the server's time."""
     if zone is None:
         return now if now.tzinfo is None else now.astimezone()
     return now.astimezone(zone)
@@ -493,4 +493,4 @@ def _in_zone(now: datetime, zone: tzinfo | None) -> datetime:
 def _inside(moment: time, start: time, end: time) -> bool:
     if start <= end:
         return start <= moment <= end
-    return moment >= start or moment <= end  # la fascia passa la mezzanotte
+    return moment >= start or moment <= end  # the window crosses midnight

@@ -1,4 +1,4 @@
-"""Le attività dello scheduler: frequenze, condizioni, opzioni e cosa eseguono."""
+"""The scheduler tasks: frequencies, conditions, options and what they run."""
 
 from __future__ import annotations
 
@@ -14,27 +14,27 @@ from remige import Application, Command, Config, QueueProvider
 from remige.modules.queue import FakeQueue, Queue
 from remige.modules.schedule import CallTask, CommandTask, JobTask, Schedule
 
-from ..queue.sample import LOG, Saluta
+from ..queue.sample import LOG, Greet
 
-LUNEDI_8 = datetime(2026, 12, 14, 8, 0)  # lunedì 14 dicembre 2026, alle 8:00
+MONDAY_8 = datetime(2026, 12, 14, 8, 0)  # Monday, December 14, 2026, at 8:00
 
 
 @pytest.fixture(autouse=True)
-def _log_vuoto() -> Iterator[None]:
+def _empty_log() -> Iterator[None]:
     LOG.clear()
     yield
     LOG.clear()
 
 
-def attivita() -> CallTask:
+def a_task() -> CallTask:
     return Schedule().call(lambda: None)
 
 
-# -- frequenze --------------------------------------------------------------------------------
+# -- frequencies -----------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
-    ("imposta", "espressione"),
+    ("setter", "expression"),
     [
         (lambda t: t, "* * * * *"),
         (lambda t: t.every_minute(), "* * * * *"),
@@ -71,76 +71,76 @@ def attivita() -> CallTask:
         (lambda t: t.sundays(), "* * * * 0"),
     ],
 )
-def test_frequenze(imposta: object, espressione: str) -> None:
-    task = attivita()
-    assert imposta(task) is task  # type: ignore[operator]
-    assert task.expression == espressione
+def test_frequencies(setter: object, expression: str) -> None:
+    task = a_task()
+    assert setter(task) is task  # type: ignore[operator]
+    assert task.expression == expression
 
 
 @pytest.mark.parametrize(
-    ("sbaglia", "messaggio"),
+    ("mistake", "message"),
     [
-        (lambda t: t.hourly_at(60), "il minuto va da 0 a 59"),
+        (lambda t: t.hourly_at(60), "the minute goes from 0 to 59"),
         (lambda t: t.daily_at("8"), "HH:MM"),
         (lambda t: t.daily_at("8:5"), "HH:MM"),
-        (lambda t: t.at("25:00"), "non è un'ora valida"),
-        (lambda t: t.twice_daily(1, 24), "l'ora va da 0 a 23"),
-        (lambda t: t.monthly_on(32), "il giorno va da 1 a 31"),
-        (lambda t: t.days(), "almeno un giorno"),
-        (lambda t: t.days(8), "da 0 a 7"),
-        (lambda t: t.days("lunedì"), "scrivilo in inglese"),
-        (lambda t: t.cron("ogni giorno"), "servono 5 campi"),
+        (lambda t: t.at("25:00"), "is not a valid time"),
+        (lambda t: t.twice_daily(1, 24), "the hour goes from 0 to 23"),
+        (lambda t: t.monthly_on(32), "the day goes from 1 to 31"),
+        (lambda t: t.days(), "at least one day"),
+        (lambda t: t.days(8), "from 0 to 7"),
+        (lambda t: t.days("someday"), "Unknown day 'someday'"),
+        (lambda t: t.cron("every day"), "it needs 5 fields"),
         (lambda t: t.between("8", "18:00"), "HH:MM"),
-        (lambda t: t.timezone("Europa/Roma"), "Fuso orario 'Europa/Roma' sconosciuto"),
-        (lambda t: t.without_overlapping(0), "almeno 1 minuto"),
+        (lambda t: t.timezone("Europa/Roma"), "Unknown time zone 'Europa/Roma'"),
+        (lambda t: t.without_overlapping(0), "at least 1 minute"),
     ],
 )
-def test_errori_subito(sbaglia: object, messaggio: str) -> None:
-    with pytest.raises(ValueError, match=messaggio):
-        sbaglia(attivita())  # type: ignore[operator]
+def test_errors_right_away(mistake: object, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        mistake(a_task())  # type: ignore[operator]
 
 
-# -- quando parte -----------------------------------------------------------------------------
+# -- when it starts --------------------------------------------------------------------------
 
 
 def test_is_due() -> None:
-    task = attivita().daily_at("08:00")
-    assert task.is_due(LUNEDI_8)
-    assert task.is_due(LUNEDI_8.replace(second=40))
-    assert not task.is_due(LUNEDI_8.replace(minute=1))
+    task = a_task().daily_at("08:00")
+    assert task.is_due(MONDAY_8)
+    assert task.is_due(MONDAY_8.replace(second=40))
+    assert not task.is_due(MONDAY_8.replace(minute=1))
 
 
-def test_between_anche_a_cavallo_della_mezzanotte() -> None:
-    giorno = attivita().hourly().between("08:00", "18:00")
-    assert giorno.is_due(LUNEDI_8) and giorno.is_due(LUNEDI_8.replace(hour=18))
-    assert not giorno.is_due(LUNEDI_8.replace(hour=7)) and not giorno.is_due(LUNEDI_8.replace(hour=19))
-    notte = attivita().hourly().between("22:00", "06:00")
-    assert notte.is_due(LUNEDI_8.replace(hour=23)) and notte.is_due(LUNEDI_8.replace(hour=3))
-    assert not notte.is_due(LUNEDI_8)
+def test_between_also_across_midnight() -> None:
+    day = a_task().hourly().between("08:00", "18:00")
+    assert day.is_due(MONDAY_8) and day.is_due(MONDAY_8.replace(hour=18))
+    assert not day.is_due(MONDAY_8.replace(hour=7)) and not day.is_due(MONDAY_8.replace(hour=19))
+    night = a_task().hourly().between("22:00", "06:00")
+    assert night.is_due(MONDAY_8.replace(hour=23)) and night.is_due(MONDAY_8.replace(hour=3))
+    assert not night.is_due(MONDAY_8)
 
 
-def test_when_chiamata_solo_quando_e_l_ora() -> None:
-    chiamate: list[int] = []
+def test_when_called_only_when_it_is_time() -> None:
+    calls: list[int] = []
 
-    def condizione() -> bool:
-        chiamate.append(1)
-        return len(chiamate) > 1
+    def condition() -> bool:
+        calls.append(1)
+        return len(calls) > 1
 
-    task = attivita().daily_at("08:00").when(condizione)
-    assert not task.is_due(LUNEDI_8.replace(hour=9)) and chiamate == []
-    assert not task.is_due(LUNEDI_8)
-    assert task.is_due(LUNEDI_8)
+    task = a_task().daily_at("08:00").when(condition)
+    assert not task.is_due(MONDAY_8.replace(hour=9)) and calls == []
+    assert not task.is_due(MONDAY_8)
+    assert task.is_due(MONDAY_8)
 
 
 def test_environments() -> None:
-    task = attivita().environments("production", "staging")
-    assert task.is_due(LUNEDI_8, "production") and task.is_due(LUNEDI_8, "staging")
-    assert not task.is_due(LUNEDI_8, "local")
+    task = a_task().environments("production", "staging")
+    assert task.is_due(MONDAY_8, "production") and task.is_due(MONDAY_8, "staging")
+    assert not task.is_due(MONDAY_8, "local")
 
 
 @pytest.fixture
 def server_in_utc(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Il server con l'ora UTC (la variabile TZ del sistema), come nei container."""
+    """The server on UTC time (the system TZ variable), as in containers."""
     monkeypatch.setenv("TZ", "UTC")
     time.tzset()
     yield
@@ -149,163 +149,163 @@ def server_in_utc(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 @pytest.mark.usefixtures("server_in_utc")
-def test_fuso_dell_attivita_e_quello_predefinito() -> None:
-    otto_a_roma = datetime(2026, 12, 14, 7, 0, tzinfo=UTC)  # d'inverno Roma è UTC+1
-    task = attivita().daily_at("08:00")
-    assert not task.is_due(otto_a_roma)  # senza fuso: l'ora del server, qui UTC
-    assert task.is_due(otto_a_roma.replace(hour=8))
-    assert task.is_due(otto_a_roma, default_zone=ZoneInfo("Europe/Rome"))
-    assert attivita().daily_at("08:00").timezone("Europe/Rome").is_due(otto_a_roma)
-    fisso = timezone(timedelta(hours=1))
-    assert attivita().daily_at("08:00").timezone(fisso).zone is fisso
+def test_time_zone_of_the_task_and_the_default_one() -> None:
+    eight_in_rome = datetime(2026, 12, 14, 7, 0, tzinfo=UTC)  # in winter Rome is UTC+1
+    task = a_task().daily_at("08:00")
+    assert not task.is_due(eight_in_rome)  # without a zone: the server's time, here UTC
+    assert task.is_due(eight_in_rome.replace(hour=8))
+    assert task.is_due(eight_in_rome, default_zone=ZoneInfo("Europe/Rome"))
+    assert a_task().daily_at("08:00").timezone("Europe/Rome").is_due(eight_in_rome)
+    fixed = timezone(timedelta(hours=1))
+    assert a_task().daily_at("08:00").timezone(fixed).zone is fixed
 
 
 def test_next_run() -> None:
-    task = attivita().weekly_on("monday", "08:00")
-    assert task.next_run(datetime(2026, 12, 11, 10, 0)) == LUNEDI_8
-    adesso = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
-    prossima = attivita().daily_at("08:00").next_run(adesso, ZoneInfo("Europe/Rome"))
-    assert prossima == datetime(2026, 12, 12, 8, 0, tzinfo=ZoneInfo("Europe/Rome"))
+    task = a_task().weekly_on("monday", "08:00")
+    assert task.next_run(datetime(2026, 12, 11, 10, 0)) == MONDAY_8
+    now = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
+    upcoming = a_task().daily_at("08:00").next_run(now, ZoneInfo("Europe/Rome"))
+    assert upcoming == datetime(2026, 12, 12, 8, 0, tzinfo=ZoneInfo("Europe/Rome"))
 
 
 def test_last_scheduled() -> None:
-    assert attivita().daily_at("08:00").last_scheduled(LUNEDI_8 + timedelta(hours=3)) == LUNEDI_8
-    adesso = datetime(2026, 12, 14, 7, 30, tzinfo=UTC)  # le 8:30 a Roma
-    ultima = attivita().daily_at("08:00").timezone("Europe/Rome").last_scheduled(adesso)
-    assert ultima == datetime(2026, 12, 14, 8, 0, tzinfo=ZoneInfo("Europe/Rome"))
+    assert a_task().daily_at("08:00").last_scheduled(MONDAY_8 + timedelta(hours=3)) == MONDAY_8
+    now = datetime(2026, 12, 14, 7, 30, tzinfo=UTC)  # 8:30 in Rome
+    last = a_task().daily_at("08:00").timezone("Europe/Rome").last_scheduled(now)
+    assert last == datetime(2026, 12, 14, 8, 0, tzinfo=ZoneInfo("Europe/Rome"))
 
 
-def test_nome_opzioni_e_chiave() -> None:
+def test_name_options_and_key() -> None:
     task = Schedule().command("db:export backup.sql").daily_at("02:00")
     assert task.title == task.description == "db:export backup.sql"
     assert task.options() == [] and not task.needs_locks
-    chiave = task.key
-    task.name("backup notturno").timezone("Europe/Rome").between("01:00", "03:00")
+    key = task.key
+    task.name("nightly backup").timezone("Europe/Rome").between("01:00", "03:00")
     task.environments("production").when(lambda: True).without_overlapping()
-    assert task.title == "backup notturno"
-    assert task.key == chiave  # il nome non cambia la chiave dei lucchetti
+    assert task.title == "nightly backup"
+    assert task.key == key  # the name doesn't change the key of the locks
     assert task.options() == [
         "Europe/Rome",
-        "tra le 01:00 e le 03:00",
-        "solo production",
-        "con condizione",
+        "between 01:00 and 03:00",
+        "only production",
+        "with condition",
         "without_overlapping",
     ]
     assert task.needs_locks and task.overlap_minutes == 1440
-    assert Schedule().command("db:export backup.sql").hourly().key != chiave  # orario diverso
+    assert Schedule().command("db:export backup.sql").hourly().key != key  # different schedule
 
 
-def test_schedule_due_nell_ordine_e_con_ambiente_e_fuso() -> None:
+def test_schedule_due_in_order_and_with_environment_and_time_zone() -> None:
     schedule = Schedule(environment="production", timezone="Europe/Rome")
-    primo = schedule.call(lambda: None).daily_at("08:00")
+    first = schedule.call(lambda: None).daily_at("08:00")
     schedule.call(lambda: None).daily_at("09:00")
-    terzo = schedule.call(lambda: None).every_minute().environments("production")
+    third = schedule.call(lambda: None).every_minute().environments("production")
     schedule.call(lambda: None).every_minute().environments("local")
-    assert schedule.due(datetime(2026, 12, 14, 7, 0, tzinfo=UTC)) == [primo, terzo]
+    assert schedule.due(datetime(2026, 12, 14, 7, 0, tzinfo=UTC)) == [first, third]
     assert isinstance(schedule.timezone, ZoneInfo)
     assert Schedule().timezone is None and Schedule().environment == "local"
 
 
-# -- cosa esegue ------------------------------------------------------------------------------
+# -- what it runs ----------------------------------------------------------------------------
 
 
-class Esci(Command):
-    name = "prova:esci"
+class Exit(Command):
+    name = "test:exit"
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("codice", type=int)
+        parser.add_argument("code", type=int)
 
     def handle(self, args: argparse.Namespace) -> int:
-        LOG.append(f"esco con {args.codice}")
-        return int(args.codice)
+        LOG.append(f"exiting with {args.code}")
+        return int(args.code)
 
 
-def test_comando() -> None:
+def test_command() -> None:
     app = Application()
-    app.console.add(Esci)
-    task = Schedule().command("prova:esci  0")
-    assert task.argv == ["prova:esci", "0"] and task.description == "prova:esci 0"
+    app.console.add(Exit)
+    task = Schedule().command("test:exit  0")
+    assert task.argv == ["test:exit", "0"] and task.description == "test:exit 0"
     task.run(app)
-    with pytest.raises(RuntimeError, match="uscito con codice 3"):
-        Schedule().command("prova:esci 3").run(app)
-    with pytest.raises(LookupError, match="'non:esiste' non esiste"):
-        Schedule().command("non:esiste").run(app)
-    assert LOG == ["esco con 0", "esco con 3"]
-    with pytest.raises(ValueError, match="indica il comando"):
+    with pytest.raises(RuntimeError, match="exited with code 3"):
+        Schedule().command("test:exit 3").run(app)
+    with pytest.raises(LookupError, match="'no:such' doesn't exist"):
+        Schedule().command("no:such").run(app)
+    assert LOG == ["exiting with 0", "exiting with 3"]
+    with pytest.raises(ValueError, match="give the command"):
         Schedule().command("  ")
 
 
-class Contatore:
+class Counter:
     def __init__(self) -> None:
-        self.volte = 0
+        self.times = 0
 
 
-class PulisciSessioni:
-    def __init__(self, contatore: Contatore) -> None:
-        self.contatore = contatore
+class ClearSessions:
+    def __init__(self, counter: Counter) -> None:
+        self.counter = counter
 
     def handle(self, config: Config) -> None:
-        self.contatore.volte += 1
-        LOG.append(f"pulite ({config.get('APP_NAME')})")
+        self.counter.times += 1
+        LOG.append(f"cleared ({config.get('APP_NAME')})")
 
 
-class PulisciAsync:
-    async def handle(self, contatore: Contatore) -> None:
-        contatore.volte += 10
-        LOG.append("pulite async")
+class ClearAsync:
+    async def handle(self, counter: Counter) -> None:
+        counter.times += 10
+        LOG.append("cleared async")
 
 
-def funzione(contatore: Contatore) -> None:
-    contatore.volte += 100
+def function(counter: Counter) -> None:
+    counter.times += 100
 
 
-async def funzione_async() -> None:
-    LOG.append("funzione async")
+async def function_async() -> None:
+    LOG.append("function async")
 
 
-def test_call_con_classi_e_funzioni() -> None:
-    app = Application(config=Config({"APP_NAME": "prova"}))
-    app.singleton(Contatore)
+def test_call_with_classes_and_functions() -> None:
+    app = Application(config=Config({"APP_NAME": "test"}))
+    app.singleton(Counter)
     schedule = Schedule()
-    for target in (PulisciSessioni, PulisciAsync, funzione, funzione_async):
+    for target in (ClearSessions, ClearAsync, function, function_async):
         schedule.call(target).run(app)
-    assert app.resolve(Contatore).volte == 111
-    assert LOG == ["pulite (prova)", "pulite async", "funzione async"]
+    assert app.resolve(Counter).times == 111
+    assert LOG == ["cleared (test)", "cleared async", "function async"]
     assert [task.description for task in schedule.tasks] == [
-        "PulisciSessioni",
-        "PulisciAsync",
-        "funzione",
-        "funzione_async",
+        "ClearSessions",
+        "ClearAsync",
+        "function",
+        "function_async",
     ]
 
 
-def test_call_sbagliate() -> None:
-    with pytest.raises(TypeError, match="deve avere un metodo handle"):
-        Schedule().call(Contatore)
-    with pytest.raises(TypeError, match="classe con handle\\(\\) o una funzione"):
+def test_wrong_calls() -> None:
+    with pytest.raises(TypeError, match="must have a handle\\(\\) method"):
+        Schedule().call(Counter)
+    with pytest.raises(TypeError, match="class with handle\\(\\) or a function"):
         Schedule().call(42)  # type: ignore[arg-type]
 
 
-def test_job_in_coda() -> None:
+def test_queued_job() -> None:
     app = Application(providers=[QueueProvider])
-    task = Schedule().job(Saluta("Ada"), queue="mail")
-    assert isinstance(task, JobTask) and task.description == "Saluta"
-    with app.override(Queue, FakeQueue()) as coda:
+    task = Schedule().job(Greet("Ada"), queue="mail")
+    assert isinstance(task, JobTask) and task.description == "Greet"
+    with app.override(Queue, FakeQueue()) as queue:
         task.run(app)
         task.run(app)
-    coda.assert_pushed_times(Saluta, 2)
-    coda.assert_pushed(Saluta, lambda job: job.nome == "Ada", queue="mail")
+    queue.assert_pushed_times(Greet, 2)
+    queue.assert_pushed(Greet, lambda job: job.name == "Ada", queue="mail")
 
 
-def test_job_senza_coda_o_che_non_e_un_job() -> None:
+def test_job_without_queue_or_not_a_job() -> None:
     with pytest.raises(LookupError, match="add QueueProvider"):
-        Schedule().job(Saluta("Ada")).run(Application())
-    with pytest.raises(TypeError, match="non è un job"):
+        Schedule().job(Greet("Ada")).run(Application())
+    with pytest.raises(TypeError, match="is not a job"):
         Schedule().job(object())  # type: ignore[arg-type]
 
 
-def test_i_tipi_delle_attivita() -> None:
+def test_the_task_types() -> None:
     schedule = Schedule()
-    assert isinstance(schedule.command("prova:esci 0"), CommandTask)
-    assert isinstance(schedule.call(funzione), CallTask)
+    assert isinstance(schedule.command("test:exit 0"), CommandTask)
+    assert isinstance(schedule.call(function), CallTask)

@@ -1,4 +1,4 @@
-"""I comandi della coda: ``queue:work``, ``queue:table``, ``queue:failed``, ``make:job``, ..."""
+"""The queue commands: ``queue:work``, ``queue:table``, ``queue:failed``, ``make:job``, ..."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ STUBS = Path(__file__).parent / "stubs"
 
 
 class _DatabaseQueueCommand(Command):
-    """Un comando che vuole la coda nel database (``QUEUE_DRIVER=database``)."""
+    """A command that needs the queue in the database (``QUEUE_DRIVER=database``)."""
 
     def __init__(self, queue: Queue) -> None:
         self.queue = queue
@@ -33,19 +33,19 @@ class _DatabaseQueueCommand(Command):
     def handle(self, args: argparse.Namespace) -> int:
         if not isinstance(self.queue, DatabaseQueue):
             print(
-                f"`{self.name}` serve con la coda nel database: imposta QUEUE_DRIVER=database "
-                f"(ora la coda è {type(self.queue).__name__})."
+                f"Error: `{self.name}` needs the queue in the database: set QUEUE_DRIVER=database "
+                f"(the queue is now {type(self.queue).__name__})."
             )
             return 1
         return self.run(self.queue, args)
 
     def run(self, queue: DatabaseQueue, args: argparse.Namespace) -> int:
-        raise NotImplementedError(f"{type(self).__name__} deve implementare run().")
+        raise NotImplementedError(f"{type(self).__name__} must implement run().")
 
 
 class QueueWorkCommand(_DatabaseQueueCommand):
     name = "queue:work"
-    help = "Esegue i job in coda, uno dopo l'altro, finché non lo fermi"
+    help = "Run the queued jobs one at a time, until you stop it"
 
     def __init__(self, queue: Queue, app: Application) -> None:
         super().__init__(queue)
@@ -55,17 +55,21 @@ class QueueWorkCommand(_DatabaseQueueCommand):
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "--queue",
-            metavar="CODE",
-            help="le code da servire, in ordine di priorità, separate da virgole (default: QUEUE_NAME)",
+            metavar="QUEUES",
+            help="the queues to serve, by priority, separated by commas (default: QUEUE_NAME)",
         )
         parser.add_argument(
-            "--sleep", type=float, default=3.0, metavar="SECONDI", help="attesa a coda vuota (default 3)"
+            "--sleep",
+            type=float,
+            default=3.0,
+            metavar="SECONDS",
+            help="seconds to wait when the queue is empty (default 3)",
         )
-        parser.add_argument("--once", action="store_true", help="esegue un solo job ed esce")
-        parser.add_argument("--stop-when-empty", action="store_true", help="esce quando la coda è vuota")
-        parser.add_argument("--max-jobs", type=int, default=0, metavar="N", help="esce dopo N job")
+        parser.add_argument("--once", action="store_true", help="run a single job and exit")
+        parser.add_argument("--stop-when-empty", action="store_true", help="exit when the queue is empty")
+        parser.add_argument("--max-jobs", type=int, default=0, metavar="N", help="exit after N jobs")
         parser.add_argument(
-            "--max-time", type=float, default=0, metavar="SECONDI", help="esce dopo questi secondi"
+            "--max-time", type=float, default=0, metavar="SECONDS", help="exit after these seconds"
         )
         add_health_port(parser)
 
@@ -82,27 +86,27 @@ class QueueWorkCommand(_DatabaseQueueCommand):
         with health_server(self.app, args.health_port, worker.alive, worker.stop) as stop:
             _on_stop_signals(stop, say=_said(logger, "remige.worker.stopping"))
             logger.info(
-                "Worker avviato sulle code: %s. Ctrl+C per fermarlo.",
+                "Worker started on the queues: %s. Ctrl+C to stop it.",
                 ", ".join(names),
                 extra={"event.name": "remige.worker.started", "remige.worker.queues": names},
             )
             processed = worker.run(options)
         logger.info(
-            "Worker fermato: %s job %s.",
+            "Worker stopped: %s %s run.",
             processed,
-            "eseguito" if processed == 1 else "eseguiti",
+            "job" if processed == 1 else "jobs",
             extra={"event.name": "remige.worker.stopped", "remige.worker.processed": processed},
         )
         return 0
 
 
 def add_health_port(parser: argparse.ArgumentParser) -> None:
-    """L'opzione ``--health-port``, comune a ``queue:work`` e ``schedule:work``."""
+    """The ``--health-port`` option, shared by ``queue:work`` and ``schedule:work``."""
     parser.add_argument(
         "--health-port",
         type=int,
-        metavar="PORTA",
-        help="risponde a /livez, /readyz e /healthz su questa porta (per le sonde di Kubernetes)",
+        metavar="PORT",
+        help="answer /livez, /readyz and /healthz on this port (for Kubernetes probes)",
     )
 
 
@@ -110,10 +114,10 @@ def add_health_port(parser: argparse.ArgumentParser) -> None:
 def health_server(
     app: Application, port: int | None, alive: Callable[[], bool], stop: Callable[[], None]
 ) -> Iterator[Callable[[], None]]:
-    """Con ``port``, accende il server dei controlli di salute per la durata del blocco.
+    """With ``port``, turns on the health check server for the duration of the block.
 
-    Restituisce la funzione da chiamare all'arresto: chiama ``stop`` e, da lì, ``/readyz``
-    risponde 503.
+    Returns the function to call on shutdown: it calls ``stop`` and, from then on, ``/readyz``
+    answers 503.
     """
     if port is None:
         yield stop
@@ -122,7 +126,7 @@ def health_server(
 
     server = start_health_server(app, port, alive)
     logging.getLogger("remige.health").info(
-        "Controlli di salute su :%s (/livez, /readyz, /healthz).",
+        "Health checks on :%s (/livez, /readyz, /healthz).",
         server.port,
         extra={"event.name": "remige.health.listening", "remige.health.port": server.port},
     )
@@ -138,18 +142,18 @@ def health_server(
 
 
 def _said(log: logging.Logger, event: str) -> Callable[[str], None]:
-    """Una funzione che scrive un messaggio a ``INFO`` con il suo ``event.name``: per ``say``."""
+    """A function that writes a message at ``INFO`` with its ``event.name``: for ``say``."""
     return lambda message: log.info(message, extra={"event.name": event})
 
 
 def _on_stop_signals(
     stop: Any,
-    message: str = "Arresto richiesto: finisco il job in corso.",
+    message: str = "Stop requested: finishing the current job.",
     say: Callable[[str], None] = print,
 ) -> None:
-    """SIGTERM (Docker, Kubernetes, systemd) e SIGINT (Ctrl+C): finisce il lavoro in corso ed esce.
+    """SIGTERM (Docker, Kubernetes, systemd) and SIGINT (Ctrl+C): finish the current work and exit.
 
-    ``say`` scrive ``message``: il worker lo passa al suo logger.
+    ``say`` writes ``message``: the worker passes it to its logger.
     """
 
     def handler(signum: int, frame: FrameType | None) -> None:
@@ -159,13 +163,13 @@ def _on_stop_signals(
     for name in ("SIGTERM", "SIGINT"):
         try:
             signal.signal(getattr(signal, name), handler)
-        except ValueError:  # non nel thread principale (es. nei test): nessun gestore
+        except ValueError:  # not in the main thread (e.g. in tests): no handler
             return
 
 
 class QueueTableCommand(Command):
     name = "queue:table"
-    help = "Crea la migrazione delle tabelle della coda (jobs e failed_jobs)"
+    help = "Create the migration of the jobs and failed_jobs tables"
 
     def __init__(self, config: Config) -> None:
         self.config = config
@@ -173,7 +177,7 @@ class QueueTableCommand(Command):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
-            "--path", metavar="CARTELLA", help="cartella delle migrazioni (default: MIGRATIONS_PATH)"
+            "--path", metavar="FOLDER", help="folder of the migrations (default: MIGRATIONS_PATH)"
         )
 
     def handle(self, args: argparse.Namespace) -> int:
@@ -189,14 +193,14 @@ class QueueTableCommand(Command):
         }
         content = re.sub(r"\{\{\s*(\w+)\s*\}\}", lambda m: values[m[1]], template)
         file = MigrationCreator(path).write("create_jobs_table", content)
-        print(f"Creato: {file}")
-        print("Ora: remige migrate")
+        print(f"Created: {file}")
+        print("Next: remige migrate")
         return 0
 
 
 class QueueFailedCommand(_DatabaseQueueCommand):
     name = "queue:failed"
-    help = "Elenca i job falliti"
+    help = "List the failed jobs"
 
     def run(self, queue: DatabaseQueue, args: argparse.Namespace) -> int:
         db = queue.database.connect()
@@ -205,25 +209,27 @@ class QueueFailedCommand(_DatabaseQueueCommand):
         finally:
             db.close()
         if not failed:
-            print("Nessun job fallito.")
+            print("No failed jobs.")
             return 0
         for job in failed:
             when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(job.failed_at))
             reason = job.exception.strip().splitlines()[-1] if job.exception.strip() else ""
             print(f"#{job.id:<5} {when}  {job.queue:<10} {job.name}")
             print(f"       {reason}")
-        count = f"{len(failed)} job " + ("fallito" if len(failed) == 1 else "falliti")
-        print(f"\n{count}. Per riprovarli: remige queue:retry <id> (o: all)")
+        count = f"{len(failed)} failed " + ("job" if len(failed) == 1 else "jobs")
+        print(f"\n{count}. To retry them: remige queue:retry <id> (or: all)")
         return 0
 
 
 class QueueRetryCommand(_DatabaseQueueCommand):
     name = "queue:retry"
-    help = "Rimette in coda i job falliti indicati (o tutti)"
+    help = "Put the given failed jobs (or all) back on the queue"
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("ids", nargs="+", metavar="ID", help="gli id di queue:failed, o 'all' per tutti")
+        parser.add_argument(
+            "ids", nargs="+", metavar="ID", help="the ids from queue:failed, or 'all' for all of them"
+        )
 
     def run(self, queue: DatabaseQueue, args: argparse.Namespace) -> int:
         if "all" in args.ids:
@@ -232,24 +238,24 @@ class QueueRetryCommand(_DatabaseQueueCommand):
             try:
                 ids = [int(value) for value in args.ids]
             except ValueError:
-                print("Gli id sono numeri (quelli di `remige queue:failed`), oppure 'all'.")
+                print("Error: the ids are numbers (the ones from `remige queue:failed`), or 'all'.")
                 return 2
         db = queue.database.connect()
         try:
             count = queue.retry(db, ids)
         finally:
             db.close()
-        print(f"Rimessi in coda: {count}.")
+        print(f"Put back on the queue: {count}.")
         return 0
 
 
 class QueueForgetCommand(_DatabaseQueueCommand):
     name = "queue:forget"
-    help = "Elimina un job fallito"
+    help = "Delete a failed job"
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("id", type=int, help="l'id di queue:failed")
+        parser.add_argument("id", type=int, help="the id from queue:failed")
 
     def run(self, queue: DatabaseQueue, args: argparse.Namespace) -> int:
         db = queue.database.connect()
@@ -257,13 +263,13 @@ class QueueForgetCommand(_DatabaseQueueCommand):
             deleted = queue.forget(db, args.id)
         finally:
             db.close()
-        print(f"Eliminato il job fallito #{args.id}." if deleted else f"Nessun job fallito #{args.id}.")
+        print(f"Deleted the failed job #{args.id}." if deleted else f"No failed job #{args.id}.")
         return 0 if deleted else 1
 
 
 class QueueFlushCommand(_DatabaseQueueCommand):
     name = "queue:flush"
-    help = "Elimina tutti i job falliti"
+    help = "Delete all the failed jobs"
 
     def run(self, queue: DatabaseQueue, args: argparse.Namespace) -> int:
         db = queue.database.connect()
@@ -271,36 +277,36 @@ class QueueFlushCommand(_DatabaseQueueCommand):
             count = queue.flush(db)
         finally:
             db.close()
-        print(f"Eliminati {count} job falliti.")
+        print(f"Deleted {count} failed " + ("job." if count == 1 else "jobs."))
         return 0
 
 
 class MakeJobCommand(Command):
     name = "make:job"
-    help = "Crea il file di un nuovo job"
+    help = "Create the file of a new job"
 
     def __init__(self, config: Config) -> None:
         self.config = config
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("nome", help="il nome della classe, es. InviaReport")
-        parser.add_argument("--path", metavar="CARTELLA", help="cartella dei job (default: JOBS_PATH)")
+        parser.add_argument("name", help="the name of the class, e.g. SendReport")
+        parser.add_argument("--path", metavar="FOLDER", help="folder of the jobs (default: JOBS_PATH)")
 
     def handle(self, args: argparse.Namespace) -> int:
         folder = Path(args.path) if args.path else self.config.get_path("JOBS_PATH", "app/jobs")
         try:
             file = make_class_file(
-                folder, args.nome, STUBS / "job.stub", {}, "job", self.config.get_path("STUBS_PATH", "stubs")
+                folder, args.name, STUBS / "job.stub", {}, "job", self.config.get_path("STUBS_PATH", "stubs")
             )
         except ValueError as exc:
-            print(exc)
+            print(f"Error: {exc}")
             return 1
-        print(f"Creato: {file}")
+        print(f"Created: {file}")
         return 0
 
 
-#: i comandi della coda, registrati da :class:`QueueProvider`.
+#: the queue commands, registered by :class:`QueueProvider`.
 QUEUE_COMMANDS: tuple[type[Command], ...] = (
     QueueWorkCommand,
     QueueTableCommand,

@@ -9,7 +9,7 @@ questo" e risponde subito; un processo a parte, il **worker**, prende il lavoro 
 riprovando se qualcosa va storto.
 
 ```python
-queue.push(MandaFattura(ordine_id=7))   # un millisecondo: la fattura parte in background
+queue.push(SendInvoice(order_id=7))   # un millisecondo: la fattura parte in background
 ```
 
 ## Attivarlo
@@ -39,7 +39,7 @@ anche `DatabaseProvider`: senza, l'avvio si ferma e lo dice.
 | Parola | Cos'è |
 |---|---|
 | **job** ("lavoro") | un lavoro da fare più tardi: una dataclass con i **dati** (i campi) e il **codice** (`handle()`) |
-| **coda** (*queue*) | l'elenco dei job in attesa. Possono essercene più d'una, con un nome: `default`, `mail`, `report`... |
+| **coda** (*queue*) | l'elenco dei job in attesa. Possono essercene più d'una, con un nome: `default`, `emails`, `reports`... |
 | **push** ("spingere") | mettere un job in coda: `queue.push(job)` |
 | **worker** ("lavoratore") | il processo che prende i job dalla coda, uno alla volta, e li esegue: `remige queue:work` |
 | **driver** | dove sta la coda: `sync` (niente coda, il job parte subito) o `database` (una tabella) |
@@ -72,38 +72,38 @@ from remige.modules.queue import Job, Queue
 
 class Mailer:  # (1)!
     def send(self, to: str, text: str) -> None:
-        print(f"  [mail a {to}] {text}")
+        print(f"  [email to {to}] {text}")
 
 
 @dataclass
-class MandaFattura(Job):  # (2)!
-    ordine_id: int
+class SendInvoice(Job):  # (2)!
+    order_id: int
     email: str
 
     tries = 3  # (3)!
     backoff = [10, 60]
 
     def handle(self, mailer: Mailer) -> None:  # (4)!
-        mailer.send(self.email, f"ecco la fattura dell'ordine {self.ordine_id}")
+        mailer.send(self.email, f"here is the invoice for order {self.order_id}")
 
 
 @dataclass(frozen=True)
-class UtenteRegistrato:
+class UserRegistered:
     email: str
 
 
-class MandaBenvenuto:
+class SendWelcome:
     queued = True  # (5)!
 
     def __init__(self, mailer: Mailer) -> None:
         self.mailer = mailer
 
-    def handle(self, evento: UtenteRegistrato) -> None:
-        self.mailer.send(evento.email, "benvenuto!")
+    def handle(self, event: UserRegistered) -> None:
+        self.mailer.send(event.email, "welcome!")
 
 
 class AppProvider(ServiceProvider):
-    listen = {UtenteRegistrato: [MandaBenvenuto]}
+    listen = {UserRegistered: [SendWelcome]}
 
     def register(self) -> None:
         self.app.singleton(Mailer)
@@ -116,11 +116,11 @@ app = Application(
 
 with app.scope():
     queue = app.resolve(Queue)
-    print("push del job:")
-    queue.push(MandaFattura(ordine_id=7, email="ada@example.com"))
-    print("dispatch dell'evento:")
-    app.resolve(Events).dispatch(UtenteRegistrato("bruno@example.com"))
-    print("fatto")
+    print("push the job:")
+    queue.push(SendInvoice(order_id=7, email="ada@example.com"))
+    print("dispatch the event:")
+    app.resolve(Events).dispatch(UserRegistered("bob@example.com"))
+    print("done")
 ```
 
 1.  Un finto servizio di posta, così l'esempio stampa invece di spedire.
@@ -135,11 +135,11 @@ with app.scope():
 6.  In un progetto vero è `QUEUE_DRIVER=sync` nel `.env`; `sync` è anche il default.
 
 ```text
-push del job:
-  [mail a ada@example.com] ecco la fattura dell'ordine 7
-dispatch dell'evento:
-  [mail a bruno@example.com] benvenuto!
-fatto
+push the job:
+  [email to ada@example.com] here is the invoice for order 7
+dispatch the event:
+  [email to bob@example.com] welcome!
+done
 ```
 
 ## In produzione: la coda nel database
@@ -149,25 +149,25 @@ il modulo database (`DatabaseProvider`) e quattro passi, da fare una volta sola:
 
 ```text
 $ remige queue:table                       # 1. la migrazione delle tabelle jobs e failed_jobs
-Creato: database/migrations/2026_12_11_172901_create_jobs_table.py
-Ora: remige migrate
+Created: database/migrations/2026_12_11_172901_create_jobs_table.py
+Next: remige migrate
 $ remige migrate                           # 2. crea le tabelle
 Migrated: 2026_12_11_172901_create_jobs_table
 $ echo "QUEUE_DRIVER=database" >> .env     # 3. accende la coda vera
 $ remige queue:work                        # 4. avvia il worker (e lo lascia acceso)
-2026-12-11 17:29:01,204 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.
+2026-12-11 17:29:01,204 INFO     remige.queue: Worker started on the queues: default. Ctrl+C to stop it.
 ```
 
 Da qui in poi `push` scrive una riga in `jobs` e torna. Il worker, in un altro terminale (o in
 un altro container), esegue i job e li scrive nel log, nel logger `remige.queue`:
 
 ```text
-2026-12-11 17:29:11,018 DEBUG    remige.queue: Job MandaFattura: in corso
-2026-12-11 17:29:11,034 INFO     remige.queue: Job MandaFattura: fatto in 16 ms
-2026-12-11 17:29:11,035 DEBUG    remige.queue: Job MandaFattura: in corso
-2026-12-11 17:29:11,035 WARNING  remige.queue: Job MandaFattura: fallito (tentativo 1 di 3, 0 ms), riprovo tra 30 s: SMTP timeout
-2026-12-11 17:29:11,036 DEBUG    remige.queue: Job MandaMailDiBenvenuto (UtenteRegistrato): in corso
-2026-12-11 17:29:11,045 INFO     remige.queue: Job MandaMailDiBenvenuto (UtenteRegistrato): fatto in 9 ms
+2026-12-11 17:29:11,018 DEBUG    remige.queue: Job SendInvoice: running
+2026-12-11 17:29:11,034 INFO     remige.queue: Job SendInvoice: done in 16 ms
+2026-12-11 17:29:11,035 DEBUG    remige.queue: Job SendInvoice: running
+2026-12-11 17:29:11,035 WARNING  remige.queue: Job SendInvoice: failed (attempt 1 of 3, 0 ms), retrying in 30 s: SMTP timeout
+2026-12-11 17:29:11,036 DEBUG    remige.queue: Job SendWelcomeEmail (UserRegistered): running
+2026-12-11 17:29:11,045 INFO     remige.queue: Job SendWelcomeEmail (UserRegistered): done in 9 ms
 ```
 
 Ogni job è una riga `DEBUG` quando parte, una `INFO` quando è fatto, un `WARNING` se fallisce
@@ -182,13 +182,13 @@ Il tuo codice non cambia tra `sync` e `database`: cambia solo l'impostazione.
 `remige make:job` crea il file in `app/jobs/` (impostazione `JOBS_PATH`):
 
 ```text
-$ remige make:job MandaFattura
-Creato: app/jobs/manda_fattura.py
+$ remige make:job SendInvoice
+Created: app/jobs/send_invoice.py
 ```
 
 Un job è una **dataclass** che eredita da `Job`, con un metodo `handle()`:
 
-```python title="app/jobs/manda_fattura.py"
+```python title="app/jobs/send_invoice.py"
 from dataclasses import dataclass
 
 from remige.modules.database import Connection
@@ -197,18 +197,18 @@ from remige.modules.queue import Job
 
 
 @dataclass
-class MandaFattura(Job):
-    ordine_id: int                     # (1)!
-    copia_all_amministrazione: bool = False
+class SendInvoice(Job):
+    order_id: int                      # (1)!
+    copy_to_accounting: bool = False
 
     tries = 3                          # (2)!
     backoff = 60
 
     def handle(self, db: Connection, mailer: Mailer) -> None:  # (3)!
-        ordine = db.table("orders").find(self.ordine_id)
-        if ordine is None:
+        order = db.table("orders").find(self.order_id)
+        if order is None:
             return                     # l'ordine è stato cancellato nel frattempo: niente da fare
-        mailer.send(Message(to=ordine["email"], subject="La tua fattura", text="..."))
+        mailer.send(Message(to=order["email"], subject="Your invoice", text="..."))
 ```
 
 1.  **Dati**: campi annotati, salvati in coda. Vanno bene anche campi con un valore di default.
@@ -240,17 +240,17 @@ from datetime import timedelta
 from remige.modules.queue import Queue
 
 
-class Cassa:
+class Checkout:
     def __init__(self, db: Connection, queue: Queue) -> None:
         self.db = db
         self.queue = queue
 
     @transactional(Connection)
-    def paga(self, ordine_id: int) -> None:
-        self.db.table("orders").where("id", ordine_id).update({"status": "paid"})
-        self.queue.push(MandaFattura(ordine_id=ordine_id))                              # appena possibile
-        self.queue.push(ChiediRecensione(ordine_id=ordine_id), delay=timedelta(days=3)) # tra 3 giorni
-        self.queue.push(AggiornaReport(mese="2026-12"), queue="report")                 # su un'altra coda
+    def pay(self, order_id: int) -> None:
+        self.db.table("orders").where("id", order_id).update({"status": "paid"})
+        self.queue.push(SendInvoice(order_id=order_id))                         # appena possibile
+        self.queue.push(AskForReview(order_id=order_id), delay=timedelta(days=3)) # tra 3 giorni
+        self.queue.push(UpdateReports(month="2026-12"), queue="reports")       # su un'altra coda
 ```
 
 | Argomento | Cosa fa |
@@ -259,7 +259,7 @@ class Cassa:
 | `delay=` | secondi (o un `timedelta`) prima che il job possa partire; `sync` lo ignora |
 | `queue=` | il nome della coda; senza, l'attributo `queue` del job, o `QUEUE_NAME` (`default`) |
 
-**Dentro una transazione il job va in coda dopo il commit.** Nell'esempio sopra, se `paga()`
+**Dentro una transazione il job va in coda dopo il commit.** Nell'esempio sopra, se `pay()`
 finisce con un rollback, nessuna fattura va in coda: il worker non troverebbe l'ordine pagato.
 Fuori da una transazione va in coda subito.
 
@@ -276,11 +276,11 @@ dove fai il push, non nel worker.
 | Ammessi | Esempi |
 |---|---|
 | `None`, `bool`, `int`, `float`, `str` | `42`, `"ada@example.com"` |
-| `list`, `tuple`, `dict` con chiavi `str` | `[1, 2, 3]`, `{"lingua": "it"}` |
+| `list`, `tuple`, `dict` con chiavi `str` | `[1, 2, 3]`, `{"lang": "en"}` |
 | `datetime`, `date`, `time`, `timedelta` | `date(2026, 12, 1)` |
 | `Decimal`, `UUID`, `bytes` | `Decimal("19.90")` |
-| un `Enum` | `Stato.PAGATO` |
-| un'altra dataclass, con questi tipi | `Indirizzo(citta="Torino", cap="10100")` |
+| un `Enum` | `Status.PAID` |
+| un'altra dataclass, con questi tipi | `Address(city="Turin", zip="10100")` |
 
 | Non ammessi | Perché |
 |---|---|
@@ -290,12 +290,12 @@ dove fai il push, non nel worker.
 
 !!! tip "Passa gli id, non le righe"
 
-    `MandaFattura(ordine_id=7)`, non `MandaFattura(ordine=ordine_dict)`. Il job legge l'ordine
+    `SendInvoice(order_id=7)`, non `SendInvoice(order=order_dict)`. Il job legge l'ordine
     quando parte, quindi vede i dati **come sono allora**, non com'erano un minuto (o tre
     giorni) prima.
 
 La classe del job dev'essere in un modulo che il worker può importare
-(`app/jobs/manda_fattura.py`), non in `__main__` né dentro una funzione: il worker è un altro
+(`app/jobs/send_invoice.py`), non in `__main__` né dentro una funzione: il worker è un altro
 processo, e ritrova la classe per nome. (`sync` e il finto dei test girano nello stesso
 processo, quindi accettano anche classi dello script che stai lanciando, come l'esempio in cima
 alla pagina.)
@@ -310,43 +310,43 @@ alla pagina.)
 
 ```python
 @dataclass
-class ChiamaApiPartner(Job):
-    ordine_id: int
+class CallPartnerApi(Job):
+    order_id: int
 
     tries = 5
     backoff = [10, 60, 300]   # 10 s, 1 min, poi 5 min tra gli altri
-    queue = "partner"
+    queue = "partners"
 
-    def handle(self, client: ClientPartner) -> None:
-        client.notifica(self.ordine_id)       # un'eccezione = un tentativo fallito
+    def handle(self, client: PartnerClient) -> None:
+        client.notify(self.order_id)          # un'eccezione = un tentativo fallito
 
-    def failed(self, errore: BaseException) -> None:
-        print(f"ordine {self.ordine_id}: il partner non ha mai risposto ({errore})")
+    def failed(self, error: BaseException) -> None:
+        print(f"order {self.order_id}: the partner never answered ({error})")
 ```
 
-`failed(errore)` viene chiamato **una volta**, dopo l'ultimo tentativo, con l'ultima eccezione:
+`failed(error)` viene chiamato **una volta**, dopo l'ultimo tentativo, con l'ultima eccezione:
 il posto per avvisare qualcuno, o segnare l'ordine. Può essere `async def`. Il job finisce poi
 tra i [job falliti](#6-job-falliti).
 
 **Non tutti gli errori meritano un altro tentativo.** Un server che non risponde può tornare tra
-un minuto; un dato sbagliato sarà sbagliato anche tra un'ora. `should_retry(errore)` lo decide:
+un minuto; un dato sbagliato sarà sbagliato anche tra un'ora. `should_retry(error)` lo decide:
 se restituisce `False` il job non viene riprovato, anche se ha ancora tentativi, e va subito a
 `failed()` e tra i job falliti. Di default restituisce sempre `True`.
 
 ```python
 @dataclass
-class ChiamaApiPartner(Job):
-    ordine_id: int
+class CallPartnerApi(Job):
+    order_id: int
 
     tries = 5
     backoff = [10, 60, 300]
 
-    def handle(self, client: ClientPartner) -> None:
-        client.notifica(self.ordine_id)
+    def handle(self, client: PartnerClient) -> None:
+        client.notify(self.order_id)
 
-    def should_retry(self, errore: BaseException) -> bool:
+    def should_retry(self, error: BaseException) -> bool:
         # 4xx: la richiesta è sbagliata, riprovare non serve; rete e 5xx: forse tra poco va
-        return not (isinstance(errore, ErrorePartner) and 400 <= errore.status < 500)
+        return not (isinstance(error, PartnerError) and 400 <= error.status < 500)
 ```
 
 Il job delle email in coda (`SendMail`, di `mailer.queue()`) lo usa così: riprova un server giù,
@@ -355,13 +355,13 @@ non un indirizzo inesistente (vedi [Mail](mail.md#gli-errori)).
 ## 5. Il worker: `queue:work`
 
 ```text
-remige queue:work [--queue CODE] [--sleep SECONDI] [--once] [--stop-when-empty]
-                  [--max-jobs N] [--max-time SECONDI] [--health-port PORTA]
+remige queue:work [--queue QUEUES] [--sleep SECONDS] [--once] [--stop-when-empty]
+                  [--max-jobs N] [--max-time SECONDS] [--health-port PORT]
 ```
 
 | Opzione | Cosa fa |
 |---|---|
-| `--queue mail,default` | le code da servire, **in ordine di priorità**: un job in `mail` passa sempre prima di uno in `default` (default: `QUEUE_NAME`) |
+| `--queue emails,default` | le code da servire, **in ordine di priorità**: un job in `emails` passa sempre prima di uno in `default` (default: `QUEUE_NAME`) |
 | `--sleep 3` | i secondi di attesa a coda vuota, prima di guardare di nuovo |
 | `--once` | esegue un job ed esce |
 | `--stop-when-empty` | esce quando non c'è più niente da fare (comodo negli script e in CI) |
@@ -378,8 +378,8 @@ systemd) il worker **finisce il job in corso**, poi esce:
 
 ```text
 ^C
-2026-12-11 18:02:40,512 INFO     remige.queue: Arresto richiesto: finisco il job in corso.
-2026-12-11 18:02:40,530 INFO     remige.queue: Worker fermato: 12 job eseguiti.
+2026-12-11 18:02:40,512 INFO     remige.queue: Stop requested: finishing the current job.
+2026-12-11 18:02:40,530 INFO     remige.queue: Worker stopped: 12 jobs run.
 ```
 
 **Nel log in JSON.** Con [`LOG_FORMAT=json`](logging.md#il-formato-testo-o-json) ogni riga
@@ -388,13 +388,13 @@ del worker porta anche i suoi campi: `event.name` (`remige.job.done`, `remige.jo
 in millisecondi.
 
 ```json
-{"severity_text": "INFO", "body": "Job MandaFattura: fatto in 16 ms",
- "attributes": {..., "event.name": "remige.job.done", "remige.job.name": "MandaFattura",
+{"severity_text": "INFO", "body": "Job SendInvoice: done in 16 ms",
+ "attributes": {..., "event.name": "remige.job.done", "remige.job.name": "SendInvoice",
    "remige.job.id": 42, "remige.job.queue": "default", "remige.job.attempt": 1,
    "remige.job.duration_ms": 16}}
 ```
 
-Così in Grafana o Datadog trovi "i job `MandaFattura` falliti oggi" o "il tempo medio di ogni
+Così in Grafana o Datadog trovi "i job `SendInvoice` falliti oggi" o "il tempo medio di ogni
 job" senza leggere il testo. Tutti i campi sono nella [tabella del log](logging.md#i-campi-di-remige).
 
 Un job si porta dietro il [`trace_id`](logging.md#seguire-un-lavoro-trace_id-e-span_id) di chi
@@ -417,10 +417,10 @@ perde niente:
 
 ```text
 $ remige queue:failed
-#1     2026-12-11 17:29:17  default    MandaFattura
-       ConnectionError: il servizio di fatturazione non risponde
+#1     2026-12-11 17:29:17  default    SendInvoice
+       ConnectionError: the invoicing service is not answering
 
-1 job fallito. Per riprovarli: remige queue:retry <id> (o: all)
+1 failed job. To retry them: remige queue:retry <id> (or: all)
 ```
 
 | Comando | Cosa fa |
@@ -467,7 +467,7 @@ volta sola, all'avvio).
         env_file: .env
       worker:
         build: .                                   # la stessa immagine del server web
-        command: remige queue:work --queue mail,default
+        command: remige queue:work --queue emails,default
         env_file: .env
         restart: unless-stopped
         stop_grace_period: 2m                      # il tempo per finire il job in corso
@@ -491,10 +491,10 @@ volta sola, all'avvio).
           terminationGracePeriodSeconds: 120       # il tempo per finire il job in corso
           containers:
             - name: worker
-              image: registry.example.com/mio-progetto:1.4.0
+              image: registry.example.com/my-project:1.4.0
               command: ["remige", "queue:work", "--max-time", "3600", "--health-port", "8081"]
               envFrom:
-                - secretRef: {name: mio-progetto-env}
+                - secretRef: {name: my-project-env}
               livenessProbe:                         # il ciclo gira ancora?
                 httpGet: {path: /livez, port: 8081}
                 periodSeconds: 30
@@ -502,15 +502,15 @@ volta sola, all'avvio).
 
 === "systemd"
 
-    ```ini title="/etc/systemd/system/mio-progetto-worker.service"
+    ```ini title="/etc/systemd/system/my-project-worker.service"
     [Unit]
-    Description=worker della coda di mio-progetto
+    Description=my-project queue worker
     After=network.target postgresql.service
 
     [Service]
-    WorkingDirectory=/srv/mio-progetto
-    EnvironmentFile=/srv/mio-progetto/.env
-    ExecStart=/srv/mio-progetto/.venv/bin/remige queue:work
+    WorkingDirectory=/srv/my-project
+    EnvironmentFile=/srv/my-project/.env
+    ExecStart=/srv/my-project/.venv/bin/remige queue:work
     Restart=always
     TimeoutStopSec=120
 
@@ -537,17 +537,17 @@ job giusto, con i dati giusti.
 from remige.modules.queue import FakeQueue, Queue
 
 
-def test_il_pagamento_mette_in_coda_la_fattura(app: Application) -> None:
+def test_payment_queues_the_invoice(app: Application) -> None:
     queue = FakeQueue()
     with app.override(Queue, queue), app.scope():
-        app.resolve(Cassa).paga(ordine_id=7)
+        app.resolve(Checkout).pay(order_id=7)
 
-    queue.assert_pushed(MandaFattura)
-    queue.assert_pushed(MandaFattura, lambda job: job.ordine_id == 7)
-    queue.assert_pushed(AggiornaReport, queue="report")
-    queue.assert_pushed_times(MandaFattura, 1)
-    queue.assert_not_pushed(RimborsaOrdine)
-    assert queue.jobs(MandaFattura)[0].ordine_id == 7
+    queue.assert_pushed(SendInvoice)
+    queue.assert_pushed(SendInvoice, lambda job: job.order_id == 7)
+    queue.assert_pushed(UpdateReports, queue="reports")
+    queue.assert_pushed_times(SendInvoice, 1)
+    queue.assert_not_pushed(RefundOrder)
+    assert queue.jobs(SendInvoice)[0].order_id == 7
 ```
 
 | Metodo | Controlla che |
@@ -565,10 +565,10 @@ dati si possano salvare.
 Il job in sé si testa chiamando `handle()` con dipendenze finte:
 
 ```python
-def test_manda_fattura(db: Connection) -> None:
+def test_send_invoice(db: Connection) -> None:
     db.table("orders").insert({"id": 7, "email": "ada@example.com"})
     mailer = FakeMailer()
-    MandaFattura(ordine_id=7).handle(db, mailer)
+    SendInvoice(order_id=7).handle(db, mailer)
     assert mailer.sent_to("ada@example.com")
 ```
 
@@ -587,8 +587,8 @@ def test_manda_fattura(db: Connection) -> None:
 
 | Comando | Cosa fa |
 |---|---|
-| `remige make:job NOME [--path CARTELLA]` | crea un job in `JOBS_PATH` |
-| `remige queue:table [--path CARTELLA]` | crea la migrazione delle tabelle `jobs` e `failed_jobs` |
+| `remige make:job NAME [--path FOLDER]` | crea un job in `JOBS_PATH` |
+| `remige queue:table [--path FOLDER]` | crea la migrazione delle tabelle `jobs` e `failed_jobs` |
 | `remige queue:work [opzioni]` | avvia il worker ([opzioni](#5-il-worker-queuework)) |
 | `remige queue:failed` | elenca i job falliti |
 | `remige queue:retry ID... \| all` | rimette in coda i job falliti |

@@ -22,11 +22,11 @@ The queue lives in the database, in two tables. `remige queue:table` writes thei
 
 ```text
 $ remige queue:table
-Creato: database/migrations/2026_12_14_100000_create_jobs_table.py
-Ora: remige migrate
+Created: database/migrations/2026_12_14_100000_create_jobs_table.py
+Next: remige migrate
 ```
 
-("Creato" means "Created", "Ora" means "Now".) The file is ready, there is nothing to add:
+The file is ready, there is nothing to add:
 
 <!-- test: file database/migrations/2026_12_14_100000_create_jobs_table.py -->
 ```python title="database/migrations/2026_12_14_100000_create_jobs_table.py"
@@ -98,18 +98,17 @@ Subscribe with the `curl` of chapter 4. The API answers at once, and the email a
 **worker's** terminal, no longer in the API's:
 
 ```text
-2026-12-14 13:26:40,012 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.
-2026-12-14 13:26:48,293 DEBUG    remige.queue: Job SendMail "Confirm your subscription": in corso
+2026-12-14 13:26:40,012 INFO     remige.queue: Worker started on the queues: default. Ctrl+C to stop it.
+2026-12-14 13:26:48,293 DEBUG    remige.queue: Job SendMail "Confirm your subscription": running
 2026-12-14 13:26:48,301 INFO     Newsletter: Email (not sent, MAIL_DRIVER=log)
   From:       Newsletter <newsletter@example.com>
   To:         ada@example.com
   Subject:    Confirm your subscription
   ...
-2026-12-14 13:26:48,301 INFO     remige.queue: Job SendMail "Confirm your subscription": fatto in 8 ms
+2026-12-14 13:26:48,301 INFO     remige.queue: Job SendMail "Confirm your subscription": done in 8 ms
 ```
 
-("Worker avviato" means "Worker started", "in corso" "running", "fatto" "done".) The
-`DEBUG` lines, one when the job starts and one when it's done, appear on your computer; in
+The `DEBUG` lines, one when the job starts and one when it's done, appear on your computer; in
 production the log starts from `INFO`, and only the email and the problems remain.
 
 Try stopping the worker with `Ctrl+C` and subscribing again: the API still answers, and the

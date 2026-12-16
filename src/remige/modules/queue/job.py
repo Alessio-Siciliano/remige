@@ -1,4 +1,4 @@
-"""Il :class:`Job`: un lavoro da fare in background, con i suoi dati e il codice che lo esegue."""
+"""The :class:`Job`: work to do in the background, with its data and the code that runs it."""
 
 from __future__ import annotations
 
@@ -12,35 +12,35 @@ if TYPE_CHECKING:
 
 
 class Job:
-    """Un lavoro da fare in background: una dataclass con i dati e un metodo ``handle()``.
+    """Work to do in the background: a dataclass with the data and a ``handle()`` method.
 
-    I **dati** sono i campi della dataclass, salvati in coda come JSON: tipi semplici
-    (id, testi, numeri, date). Le **dipendenze** (servizi, connessioni) si chiedono come
-    parametri di ``handle()``: il worker le risolve nello scope del job, come il container
-    fa con i costruttori::
+    The **data** are the fields of the dataclass, saved on the queue as JSON: simple types
+    (ids, strings, numbers, dates). The **dependencies** (services, connections) are asked for
+    as parameters of ``handle()``: the worker resolves them in the job's scope, like the
+    container does with constructors::
 
         @dataclass
-        class InviaReport(Job):
-            utente_id: int
-            mese: str
+        class SendReport(Job):
+            user_id: int
+            month: str
 
-            tries = 3        # fino a 3 tentativi
-            backoff = 60     # un minuto tra un tentativo e l'altro
+            tries = 3        # up to 3 attempts
+            backoff = 60     # one minute between one attempt and the next
 
             def handle(self, db: Connection, mailer: Mailer) -> None:
-                utente = db.table("users").find(self.utente_id)
+                user = db.table("users").find(self.user_id)
                 ...
 
             def failed(self, error: BaseException) -> None:
-                ...          # tutti i tentativi sono falliti: avvisa qualcuno
+                ...          # all the attempts failed: tell someone
 
-    Si mette in coda con ``queue.push(InviaReport(utente_id=7, mese="2026-11"))``.
+    You put it on the queue with ``queue.push(SendReport(user_id=7, month="2026-11"))``.
 
-    Attributi di classe (senza annotazione di tipo, altrimenti diventano campi):
-        tries: quante volte provarlo prima di darlo per fallito (default 1).
-        backoff: i secondi di attesa prima di riprovare; una lista per tentativo
-            (``[10, 60, 300]``: l'ultimo vale per i successivi).
-        queue: il nome della coda (default: ``QUEUE_NAME``, cioè ``default``).
+    Class attributes (without a type annotation, otherwise they become fields):
+        tries: how many times to try it before marking it as failed (default 1).
+        backoff: the seconds to wait before trying again; a list for each attempt
+            (``[10, 60, 300]``: the last one holds for the following ones).
+        queue: the name of the queue (default: ``QUEUE_NAME``, that is ``default``).
     """
 
     tries: ClassVar[int] = 1
@@ -48,63 +48,63 @@ class Job:
     queue: ClassVar[str | None] = None
 
     def failed(self, error: BaseException) -> Any:
-        """Chiamato quando tutti i tentativi sono falliti. Ridefiniscilo (anche ``async def``) per reagire."""
+        """Called when all the attempts have failed. Override it (``async def`` too) to react."""
         return None
 
     def should_retry(self, error: BaseException) -> bool:
-        """``False`` per un errore che riprovare non risolve: il job fallisce subito, senza altri tentativi.
+        """``False`` for an error that trying again won't fix: the job fails at once, with no more attempts.
 
-        Di default ogni errore si riprova (finché restano ``tries``). Ridefiniscilo, per esempio,
-        per non insistere con un dato sbagliato::
+        By default every error is tried again (while ``tries`` are left). Override it, for example,
+        not to insist on bad data::
 
             def should_retry(self, error: BaseException) -> bool:
                 return not isinstance(error, ValueError)
         """
         return True
 
-    # -- usati dalla coda e dal worker ------------------------------------------------------
+    # -- used by the queue and the worker ---------------------------------------------------
 
     def max_tries(self) -> int:
-        """Quante volte provarlo, almeno una."""
+        """How many times to try it, at least once."""
         return max(1, int(self.tries))
 
     def retry_delay(self, attempt: int) -> int:
-        """I secondi di attesa dopo il tentativo numero ``attempt`` (da 1) fallito."""
+        """The seconds to wait after the failed attempt number ``attempt`` (from 1)."""
         return backoff_delay(self.backoff, attempt)
 
     def queue_name(self) -> str | None:
         return self.queue
 
     def handler(self) -> Callable[..., Any]:
-        """Il metodo che esegue il job: ``handle``."""
+        """The method that runs the job: ``handle``."""
         handle = getattr(self, "handle", None)
         if not callable(handle):
-            raise TypeError(f"Il job {type(self).__qualname__} deve avere un metodo handle().")
+            raise TypeError(f"The job {type(self).__qualname__} must have a handle() method.")
         return typing.cast(Callable[..., Any], handle)
 
     def failed_is_async(self) -> bool:
-        """``True`` se ``failed`` è ``async def``."""
+        """``True`` if ``failed`` is ``async def``."""
         return inspect.iscoroutinefunction(self.failed)
 
     def is_async(self) -> bool:
-        """``True`` se ``handle`` è ``async def``: il worker lo esegue con ``await``."""
+        """``True`` if ``handle`` is ``async def``: the worker runs it with ``await``."""
         return inspect.iscoroutinefunction(self.handler())
 
     def call(self, scope: Scope) -> Any:
-        """Esegue ``handle`` con le dipendenze risolte in ``scope``.
+        """Runs ``handle`` with the dependencies resolved in ``scope``.
 
-        Con un ``handle`` ``async def`` restituisce la coroutine, da attendere.
+        With an ``async def`` ``handle`` it returns the coroutine, to await.
         """
         handle = self.handler()
         return handle(**dependencies(handle, scope))
 
     def description(self) -> str:
-        """Il nome del job nell'output del worker e in ``queue:failed``."""
+        """The name of the job in the worker's output and in ``queue:failed``."""
         return type(self).__qualname__
 
 
 def backoff_delay(backoff: int | Sequence[int], attempt: int) -> int:
-    """Il ``backoff`` per il tentativo ``attempt``: un numero, o una lista (l'ultimo vale poi sempre)."""
+    """The ``backoff`` for the attempt ``attempt``: a number, or a list (the last one then always holds)."""
     if isinstance(backoff, int):
         return max(0, backoff)
     delays = list(backoff) or [0]
@@ -112,12 +112,12 @@ def backoff_delay(backoff: int | Sequence[int], attempt: int) -> int:
 
 
 def dependencies(func: Callable[..., Any], scope: Scope) -> dict[str, Any]:
-    """I parametri di ``func`` risolti dal container, dai loro tipi: ``(db: Connection)``.
+    """The parameters of ``func`` resolved by the container, from their types: ``(db: Connection)``.
 
-    Un parametro con un valore di default riceve il servizio solo se è registrato.
+    A parameter with a default value gets the service only if it's registered.
 
     Raises:
-        TypeError: per un parametro senza tipo e senza valore di default.
+        TypeError: for a parameter with no type and no default value.
     """
     hints = typing.get_type_hints(func)
     values: dict[str, Any] = {}
@@ -128,10 +128,10 @@ def dependencies(func: Callable[..., Any], scope: Scope) -> dict[str, Any]:
             if parameter.default is not parameter.empty:
                 continue
             raise TypeError(
-                f"{func.__qualname__}: il parametro '{name}' non ha un tipo, quindi il container "
-                "non sa cosa passargli. Scrivi il tipo, es. `db: Connection`."
+                f"{func.__qualname__}: the parameter '{name}' has no type, so the container "
+                "doesn't know what to pass to it. Write the type, e.g. `db: Connection`."
             )
         if parameter.default is not parameter.empty and not scope.app.container.is_registered(hints[name]):
-            continue  # facoltativo e non registrato: resta il default
+            continue  # optional and not registered: the default stays
         values[name] = scope.resolve(hints[name])
     return values

@@ -174,6 +174,7 @@ class SchedulerCheck:
 
     def check(self) -> Result:
         from ..schedule import ScheduleTableError
+        from ..schedule.state import FAILED
 
         now = self.clock()
         try:
@@ -197,7 +198,7 @@ class SchedulerCheck:
                     f"'{task.title}' doveva partire alle {expected:%Y-%m-%d %H:%M} e lo scheduler non è "
                     "passato: schedule:run o schedule:work girano?"
                 )
-            elif state.last_status == "fallita":
+            elif state.last_status == FAILED:
                 problems.append(f"'{task.title}' è fallita l'ultima volta: {state.last_error}")
         if problems:
             return Result.warn("; ".join(problems))

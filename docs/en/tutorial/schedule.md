@@ -174,8 +174,8 @@ The line reads as it is written:
 
 ```text
 $ remige schedule:table
-Creato: database/migrations/2026_12_14_110000_create_scheduled_tasks_table.py
-Ora: remige migrate
+Created: database/migrations/2026_12_14_110000_create_scheduled_tasks_table.py
+Next: remige migrate
 ```
 
 The file is ready, there is nothing to add:
@@ -220,13 +220,12 @@ Migrated: 2026_12_14_110000_create_scheduled_tasks_table
 
 ```text
 $ remige schedule:list
-Quando     Prossima          Attività
+Schedule   Next              Task
 0 8 * * 1  2026-12-21 08:00  SendWeeklySummary   (without_overlapping)
 ```
 
-("Quando" means "When", "Prossima" "Next", "Attività" "Task".) The time is written as a cron
-expression, `0 8 * * 1`: minute 0, hour 8, any day of the month, any month, day of the week 1,
-Monday. The next run is the one to check: here, next Monday at 8.
+The time is written as a cron expression, `0 8 * * 1`: minute 0, hour 8, any day of the month,
+any month, day of the week 1, Monday. The next run is the one to check: here, next Monday at 8.
 
 ## Three processes
 
@@ -237,16 +236,14 @@ remige schedule:work
 ```
 
 ```text
-2026-12-18 17:40:02,118 INFO     remige.schedule: Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.
+2026-12-18 17:40:02,118 INFO     remige.schedule: Scheduler started: checking the tasks at the start of every minute. Ctrl+C to stop it.
 ```
 
-("Scheduler avviato: controllo le attività all'inizio di ogni minuto" means "Scheduler
-started: I check the tasks at the start of every minute".) It stays on, and on Monday at 8 it
-writes:
+It stays on, and on Monday at 8 it writes:
 
 ```text
-2026-12-21 08:00:00,003 DEBUG    remige.schedule: Attività SendWeeklySummary: in corso
-2026-12-21 08:00:00,023 INFO     remige.schedule: Attività SendWeeklySummary: fatta in 20 ms
+2026-12-21 08:00:00,003 DEBUG    remige.schedule: Task SendWeeklySummary: running
+2026-12-21 08:00:00,023 INFO     remige.schedule: Task SendWeeklySummary: done in 20 ms
 ```
 
 The email is in the queue: the worker sends it, and with `MAIL_DRIVER=log` it appears in the

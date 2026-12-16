@@ -380,8 +380,8 @@ table, once:
 
 ```text
 $ remige schedule:table
-Creato: database/migrations/2026_12_11_175352_create_scheduled_tasks_table.py
-Ora: remige migrate
+Created: database/migrations/2026_12_11_175352_create_scheduled_tasks_table.py
+Next: remige migrate
 $ remige migrate
 Migrated: 2026_12_11_175352_create_scheduled_tasks_table
 ```
@@ -405,12 +405,12 @@ it starts, checks the time, runs the tasks of this minute, and **exits**.
 
 ```text
 $ remige schedule:run          # run at 08:00
-2026-12-14 08:00:00,004 DEBUG    remige.schedule: Attività CleanExpiredSessions: in corso
-2026-12-14 08:00:00,016 INFO     remige.schedule: Attività CleanExpiredSessions: fatta in 12 ms
-2026-12-14 08:00:00,016 DEBUG    remige.schedule: Attività send_weekly_report: in corso
-2026-12-14 08:00:00,356 INFO     remige.schedule: Attività send_weekly_report: fatta in 340 ms
+2026-12-14 08:00:00,004 DEBUG    remige.schedule: Task CleanExpiredSessions: running
+2026-12-14 08:00:00,016 INFO     remige.schedule: Task CleanExpiredSessions: done in 12 ms
+2026-12-14 08:00:00,016 DEBUG    remige.schedule: Task send_weekly_report: running
+2026-12-14 08:00:00,356 INFO     remige.schedule: Task send_weekly_report: done in 340 ms
 $ remige schedule:run          # run again at 08:01
-2026-12-14 08:01:00,003 DEBUG    remige.schedule: Nessuna attività da eseguire alle 08:01.
+2026-12-14 08:01:00,003 DEBUG    remige.schedule: No tasks to run at 08:01.
 ```
 
 So someone has to **run `schedule:run` every minute**. Who does it depends on where the
@@ -484,12 +484,12 @@ application lives:
 
     ```text
     $ remige schedule:work
-    2026-12-14 10:14:12,530 INFO     remige.schedule: Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.
-    2026-12-14 10:15:00,002 DEBUG    remige.schedule: Attività CleanExpiredSessions: in corso
-    2026-12-14 10:15:00,011 INFO     remige.schedule: Attività CleanExpiredSessions: fatta in 9 ms
+    2026-12-14 10:14:12,530 INFO     remige.schedule: Scheduler started: checking the tasks at the start of every minute. Ctrl+C to stop it.
+    2026-12-14 10:15:00,002 DEBUG    remige.schedule: Task CleanExpiredSessions: running
+    2026-12-14 10:15:00,011 INFO     remige.schedule: Task CleanExpiredSessions: done in 9 ms
     ^C
-    2026-12-14 10:15:21,804 INFO     remige.schedule: Arresto richiesto: aspetto le attività in corso.
-    2026-12-14 10:15:21,805 INFO     remige.schedule: Scheduler fermato.
+    2026-12-14 10:15:21,804 INFO     remige.schedule: Stop requested: waiting for the running tasks.
+    2026-12-14 10:15:21,805 INFO     remige.schedule: Scheduler stopped.
     ```
 
 What `schedule:work` does, minute by minute:
@@ -534,11 +534,11 @@ Ctrl+C    stops starting new minutes, waits for the tasks in progress to finish,
 
 ```text
 $ remige schedule:list
-Quando        Prossima          Attività
-0 2 * * *     2026-12-15 02:00  nightly backup   (solo production)
+Schedule      Next              Task
+0 2 * * *     2026-12-15 02:00  nightly backup   (only production)
 */15 * * * *  2026-12-14 10:30  CleanExpiredSessions
 0 8 * * 1     2026-12-21 08:00  SendWeeklyReport   (Europe/Rome)
-*/5 * * * *   2026-12-14 10:20  SyncOrders   (tra le 08:00 e le 20:00, without_overlapping)
+*/5 * * * *   2026-12-14 10:20  SyncOrders   (between 08:00 and 20:00, without_overlapping)
 ```
 
 For each task: when (as a cron expression), the next run and the options. Handy for checking
@@ -549,7 +549,7 @@ With a database, at the end of the list `schedule:list` also warns about two thi
 you removed from the code:
 
 ```text
-2 righe di attività che non esistono più: remige schedule:prune
+2 rows of tasks that no longer exist: remige schedule:prune
 ```
 
 ## 8. What it remembers: the tasks table
@@ -570,7 +570,7 @@ every run. It is used for two things:
 | `created_at` | when the scheduler saw it for the first time | 14/12 at 10:15 |
 | `last_due_at` | the last time it was due, and the scheduler came by | 15/12 at 02:00 |
 | `last_run_at` | the last time it actually started | 15/12 at 02:00 |
-| `last_status` | how it went: `in corso` (running), `fatta` (done) or `fallita` (failed) | `fatta` |
+| `last_status` | how it went: `running`, `done` or `failed` | `done` |
 | `last_duration_ms` | how long it took, in milliseconds | `48210` |
 | `last_error` | the error message, if it failed | `disk full` |
 | `locked_by`, `locked_until` | the lock: who is running it, and until when | `web-7f9c:12:a1b2c3d4` |
@@ -602,10 +602,10 @@ delete them:
 
 ```text
 $ remige schedule:prune
-Righe di attività che non esistono più:
-  0 9 * * 1      send_newsletter
+Rows of tasks that no longer exist:
   0 2 * * *      old backup
-Cancellate: 2.
+  0 9 * * 1      send_newsletter
+Deleted: 2.
 ```
 
 - It only deletes rows of tasks that are **not** in the current code, and never one with a
@@ -615,6 +615,25 @@ Cancellate: 2.
 - Remige doesn't delete them by itself: during a deployment the old and the new version run
   together for a few minutes, and deleting "the other version's" rows by itself would mean
   removing the locks of someone who is working.
+
+!!! warning "If you come from 0.1.0a11 or earlier"
+
+    Up to 0.1.0a11 the `last_status` column held Italian values: `in corso`, `fatta`,
+    `fallita`. Now they are `running`, `done` and `failed`. Nothing to migrate: every run
+    rewrites the row of its task, so each row gets the new value the next time its task runs.
+    Until then, rows written by the older version keep the old value, and
+    [`remige health`](health.md#scheduler) doesn't see an old `fallita` as a failure. To
+    update them all at once, run this SQL on the database (it works on SQLite and PostgreSQL):
+
+    ```sql
+    UPDATE scheduled_tasks SET last_status = CASE last_status
+        WHEN 'in corso' THEN 'running'
+        WHEN 'fatta' THEN 'done'
+        WHEN 'fallita' THEN 'failed'
+        ELSE last_status END;
+    ```
+
+    With a different `SCHEDULE_TABLE`, use that name instead of `scheduled_tasks`.
 
 !!! warning "If you come from 0.1.0a4"
 
@@ -642,20 +661,19 @@ Cancellate: 2.
 ## 9. Logs and errors
 
 `schedule:run` and `schedule:work` write to the [log](logging.md), in the `remige.schedule`
-logger, one line `Attività <name>: <status>` for every step:
+logger, one line `Task <name>: <status>` for every step:
 
 | Line | Level | Means |
 |---|---|---|
-| `Attività X: in corso` | `DEBUG` | it has started |
-| `Attività X: fatta in 12 ms` | `INFO` | it has finished, in that time |
-| `Attività X: fallita (40 ms): message` | `ERROR` | it raised an exception; the traceback follows |
-| `Attività X: saltata: già in corso, o già fatta in questo minuto` | `DEBUG` | `without_overlapping`: the task is running here or on another server, or another server has just done it |
-| `Nessuna attività da eseguire alle 08:01.` | `DEBUG` | `schedule:run` had nothing to do in this minute |
-| `Scheduler avviato…`, `Arresto richiesto…`, `Scheduler fermato.` | `INFO` | `schedule:work` starts, receives Ctrl+C or `SIGTERM`, exits |
+| `Task X: running` | `DEBUG` | it has started |
+| `Task X: done in 12 ms` | `INFO` | it has finished, in that time |
+| `Task X: failed (40 ms): message` | `ERROR` | it raised an exception; the traceback follows |
+| `Task X: skipped: already running, or already done this minute` | `DEBUG` | `without_overlapping`: the task is running here or on another server, or another server has just done it |
+| `No tasks to run at 08:01.` | `DEBUG` | `schedule:run` had nothing to do in this minute |
+| `Scheduler started…`, `Stop requested…`, `Scheduler stopped.` | `INFO` | `schedule:work` starts, receives Ctrl+C or `SIGTERM`, exits |
 
-("Attività" means "task"; "in corso", "fatta", "fallita", "saltata" mean "running", "done",
-"failed", "skipped".) In production the level is `INFO` ([Logging](logging.md#settings)): you
-see the start, the tasks done, the problems and the stop. The `DEBUG` lines (one "no task" a
+In production the level is `INFO` ([Logging](logging.md#settings)): you see the start, the
+tasks done, the problems and the stop. The `DEBUG` lines (one "no task" a
 minute with cron) appear in development, or with `LOG_LEVEL=DEBUG`.
 
 A missing table explains itself: in that case the `ERROR` line has no traceback.
@@ -715,7 +733,7 @@ as with any other class.
 | Command | What it does |
 |---|---|
 | `remige schedule:run` | runs the tasks of this minute and exits (to be called every minute) |
-| `remige schedule:work [--health-port PORTA]` | stays on and runs the tasks at the start of every minute (instead of cron); with `--health-port` it answers [Kubernetes probes](health.md#6-the-worker-and-the-scheduler-health-port) |
+| `remige schedule:work [--health-port PORT]` | stays on and runs the tasks at the start of every minute (instead of cron); with `--health-port` it answers [Kubernetes probes](health.md#6-the-worker-and-the-scheduler-health-port) |
 | `remige schedule:list` | lists the tasks, with their time and next run |
-| `remige schedule:table [--path CARTELLA]` | creates the migration for the tasks table |
+| `remige schedule:table [--path FOLDER]` | creates the migration for the tasks table |
 | `remige schedule:prune [--force]` | deletes the rows of tasks that are no longer in the code |

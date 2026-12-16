@@ -1,38 +1,38 @@
-"""Code e job: il lavoro lento (mail, report, chiamate ad altri servizi) fuori dalla richiesta.
+"""Queues and jobs: the slow work (emails, reports, calls to other services) outside the request.
 
-Un **job** è una dataclass con i dati del lavoro e un metodo ``handle()``::
+A **job** is a dataclass with the data of the work and a ``handle()`` method::
 
     @dataclass
-    class InviaReport(Job):
-        utente_id: int
+    class SendReport(Job):
+        user_id: int
 
         def handle(self, db: Connection, mailer: Mailer) -> None:
             ...
 
-Si mette in **coda** chiedendo :class:`Queue` nel costruttore::
+You put it on the **queue** by asking for :class:`Queue` in the constructor::
 
-    queue.push(InviaReport(utente_id=7))
-    queue.push(InviaReport(utente_id=7), delay=60)   # tra un minuto
+    queue.push(SendReport(user_id=7))
+    queue.push(SendReport(user_id=7), delay=60)   # in a minute
 
-e lo esegue un **worker**, un processo a parte: ``remige queue:work``.
+and a **worker**, a separate process, runs it: ``remige queue:work``.
 
-Impostazioni (variabili d'ambiente o ``.env``):
+Settings (environment variables or ``.env``):
 
-    ``QUEUE_DRIVER``        ``sync`` (default: esegue subito, senza worker) o ``database``
-    ``QUEUE_NAME``          la coda dei job che non ne indicano una (default ``default``)
-    ``QUEUE_TABLE``         la tabella dei job (default ``jobs``)
-    ``QUEUE_FAILED_TABLE``  la tabella dei job falliti (default ``failed_jobs``)
-    ``QUEUE_RETRY_AFTER``   secondi dopo i quali un job preso da un worker che non ha finito
-                            torna disponibile (default 90)
-    ``JOBS_PATH``           la cartella di ``make:job`` (default ``app/jobs``)
+    ``QUEUE_DRIVER``        ``sync`` (default: runs it right away, no worker) or ``database``
+    ``QUEUE_NAME``          the queue of the jobs that don't name one (default ``default``)
+    ``QUEUE_TABLE``         the jobs table (default ``jobs``)
+    ``QUEUE_FAILED_TABLE``  the failed jobs table (default ``failed_jobs``)
+    ``QUEUE_RETRY_AFTER``   seconds after which a job taken by a worker that didn't finish
+                            becomes available again (default 90)
+    ``JOBS_PATH``           the folder of ``make:job`` (default ``app/jobs``)
 
-Il pacchetto:
+The package:
 
-- ``job.py``: :class:`Job`, la classe base dei job;
-- ``queues.py``: :class:`Queue` e le implementazioni :class:`SyncQueue`, :class:`DatabaseQueue`,
-  :class:`FakeQueue` (per i test);
-- ``payload.py``: i job in coda come JSON (niente ``pickle``);
-- ``worker.py``: il :class:`Worker` di ``queue:work``;
+- ``job.py``: :class:`Job`, the base class of the jobs;
+- ``queues.py``: :class:`Queue` and its implementations :class:`SyncQueue`, :class:`DatabaseQueue`,
+  :class:`FakeQueue` (for tests);
+- ``payload.py``: the queued jobs as JSON (no ``pickle``);
+- ``worker.py``: the :class:`Worker` of ``queue:work``;
 - ``commands.py``: ``queue:work``, ``queue:table``, ``queue:failed``, ``queue:retry``,
   ``queue:forget``, ``queue:flush``, ``make:job``.
 """

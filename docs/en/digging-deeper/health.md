@@ -491,8 +491,8 @@ paths:
 
 ```text
 $ remige queue:work --health-port 8081
-2026-12-14 10:00:00,101 INFO     remige.health: Controlli di salute su :8081 (/livez, /readyz, /healthz).
-2026-12-14 10:00:00,102 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.
+2026-12-14 10:00:00,101 INFO     remige.health: Health checks on :8081 (/livez, /readyz, /healthz).
+2026-12-14 10:00:00,102 INFO     remige.queue: Worker started on the queues: default. Ctrl+C to stop it.
 ```
 
 For a worker, though, "being alive" means something precise: **its loop is still running**.
@@ -785,8 +785,8 @@ like the settings of the other modules, even if the check that uses it isn't the
 | Command | What it does |
 |---|---|
 | `remige health [--ready] [--only NOMI] [--json]` | runs the checks; exits with 1 if a critical check fails |
-| `remige queue:work --health-port PORTA` | the worker, with `/livez`, `/readyz` and `/healthz` on that port |
-| `remige schedule:work --health-port PORTA` | the scheduler, with the same paths |
+| `remige queue:work --health-port PORT` | the worker, with `/livez`, `/readyz` and `/healthz` on that port |
+| `remige schedule:work --health-port PORT` | the scheduler, with the same paths |
 
 ## What's not included
 

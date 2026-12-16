@@ -1,4 +1,4 @@
-"""Le espressioni cron: lettura, errori, quando scattano e la prossima esecuzione."""
+"""Cron expressions: parsing, errors, when they fire and the next run."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from remige.modules.schedule import Cron
 
 
 @pytest.mark.parametrize(
-    ("espressione", "minuti", "ore"),
+    ("expression", "minutes", "hours"),
     [
         ("* * * * *", set(range(60)), set(range(24))),
         ("*/15 * * * *", {0, 15, 30, 45}, set(range(24))),
@@ -19,40 +19,40 @@ from remige.modules.schedule import Cron
         ("10/20 * * * *", {10, 30, 50}, set(range(24))),
     ],
 )
-def test_minuti_e_ore(espressione: str, minuti: set[int], ore: set[int]) -> None:
-    cron = Cron.parse(espressione)
-    assert cron.minutes == minuti and cron.hours == ore
-    assert str(cron) == espressione
+def test_minutes_and_hours(expression: str, minutes: set[int], hours: set[int]) -> None:
+    cron = Cron.parse(expression)
+    assert cron.minutes == minutes and cron.hours == hours
+    assert str(cron) == expression
 
 
-def test_nomi_di_mesi_e_giorni_e_la_domenica_7() -> None:
+def test_month_and_day_names_and_sunday_7() -> None:
     cron = Cron.parse("0 0 * JAN-mar SUN,wed,7")
     assert cron.months == {1, 2, 3}
     assert cron.weekdays == {0, 3}
 
 
-@pytest.mark.parametrize(("alias", "espressione"), [("@daily", "0 0 * * *"), ("@HOURLY", "0 * * * *")])
-def test_alias(alias: str, espressione: str) -> None:
-    assert Cron.parse(alias).expression == espressione
+@pytest.mark.parametrize(("alias", "expression"), [("@daily", "0 0 * * *"), ("@HOURLY", "0 * * * *")])
+def test_alias(alias: str, expression: str) -> None:
+    assert Cron.parse(alias).expression == expression
 
 
 @pytest.mark.parametrize(
-    ("espressione", "messaggio"),
+    ("expression", "message"),
     [
-        ("* * * *", "servono 5 campi"),
-        ("60 * * * *", "ammessi da 0 a 59"),
-        ("* 24 * * *", "ammessi da 0 a 23"),
-        ("* * 0 * *", "ammessi da 1 a 31"),
-        ("* * * xyz *", "'xyz' non è un numero"),
-        ("*/0 * * * *", "il passo"),
-        ("*/a * * * *", "il passo"),
-        ("30-10 * * * *", "dal più piccolo al più grande"),
-        ("* * * * 8", "ammessi da 0 a 7"),
+        ("* * * *", "it needs 5 fields"),
+        ("60 * * * *", "allowed from 0 to 59"),
+        ("* 24 * * *", "allowed from 0 to 23"),
+        ("* * 0 * *", "allowed from 1 to 31"),
+        ("* * * xyz *", "'xyz' is not a number"),
+        ("*/0 * * * *", "the step"),
+        ("*/a * * * *", "the step"),
+        ("30-10 * * * *", "from the smaller number to the larger"),
+        ("* * * * 8", "allowed from 0 to 7"),
     ],
 )
-def test_errori(espressione: str, messaggio: str) -> None:
-    with pytest.raises(ValueError, match=messaggio):
-        Cron.parse(espressione)
+def test_errors(expression: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        Cron.parse(expression)
 
 
 def test_matches() -> None:
@@ -63,21 +63,21 @@ def test_matches() -> None:
     assert not Cron.parse("* * * 1 *").matches(datetime(2026, 12, 14, 8, 30))
 
 
-def test_giorno_del_mese_e_della_settimana() -> None:
-    lunedi_14 = datetime(2026, 12, 14, 0, 0)  # lunedì 14 dicembre 2026
-    martedi_1 = datetime(2026, 12, 1, 0, 0)
-    mercoledi_2 = datetime(2026, 12, 2, 0, 0)
-    solo_lunedi = Cron.parse("0 0 * * mon")
-    solo_il_primo = Cron.parse("0 0 1 * *")
-    tutti_e_due = Cron.parse("0 0 1 * mon")  # come cron: il primo del mese OPPURE lunedì
-    assert solo_lunedi.matches(lunedi_14) and not solo_lunedi.matches(martedi_1)
-    assert solo_il_primo.matches(martedi_1) and not solo_il_primo.matches(lunedi_14)
-    assert tutti_e_due.matches(lunedi_14) and tutti_e_due.matches(martedi_1)
-    assert not tutti_e_due.matches(mercoledi_2)
+def test_day_of_month_and_day_of_week() -> None:
+    monday_14 = datetime(2026, 12, 14, 0, 0)  # Monday, December 14, 2026
+    tuesday_1 = datetime(2026, 12, 1, 0, 0)
+    wednesday_2 = datetime(2026, 12, 2, 0, 0)
+    only_monday = Cron.parse("0 0 * * mon")
+    only_the_first = Cron.parse("0 0 1 * *")
+    both = Cron.parse("0 0 1 * mon")  # as cron: the first of the month OR Monday
+    assert only_monday.matches(monday_14) and not only_monday.matches(tuesday_1)
+    assert only_the_first.matches(tuesday_1) and not only_the_first.matches(monday_14)
+    assert both.matches(monday_14) and both.matches(tuesday_1)
+    assert not both.matches(wednesday_2)
 
 
 @pytest.mark.parametrize(
-    ("espressione", "da", "prossima"),
+    ("expression", "start", "expected"),
     [
         ("* * * * *", datetime(2026, 12, 11, 10, 0, 30), datetime(2026, 12, 11, 10, 1)),
         ("0 2 * * *", datetime(2026, 12, 11, 10, 0), datetime(2026, 12, 12, 2, 0)),
@@ -89,22 +89,22 @@ def test_giorno_del_mese_e_della_settimana() -> None:
         ("15 */6 * * *", datetime(2026, 12, 11, 10, 0), datetime(2026, 12, 11, 12, 15)),
     ],
 )
-def test_next_after(espressione: str, da: datetime, prossima: datetime) -> None:
-    assert Cron.parse(espressione).next_after(da) == prossima
+def test_next_after(expression: str, start: datetime, expected: datetime) -> None:
+    assert Cron.parse(expression).next_after(start) == expected
 
 
-def test_next_after_tiene_il_fuso() -> None:
-    adesso = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
-    assert Cron.parse("0 12 * * *").next_after(adesso) == datetime(2026, 12, 11, 12, 0, tzinfo=UTC)
+def test_next_after_keeps_the_time_zone() -> None:
+    now = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
+    assert Cron.parse("0 12 * * *").next_after(now) == datetime(2026, 12, 11, 12, 0, tzinfo=UTC)
 
 
-def test_un_espressione_che_non_scatta_mai() -> None:
-    with pytest.raises(ValueError, match="non scatta mai"):
+def test_an_expression_that_never_fires() -> None:
+    with pytest.raises(ValueError, match="never fires"):
         Cron.parse("0 0 31 2 *").next_after(datetime(2026, 12, 11))
 
 
 @pytest.mark.parametrize(
-    ("espressione", "da", "ultima"),
+    ("expression", "start", "expected"),
     [
         ("* * * * *", datetime(2026, 12, 11, 10, 0, 30), datetime(2026, 12, 11, 10, 0)),
         ("0 2 * * *", datetime(2026, 12, 11, 10, 0), datetime(2026, 12, 11, 2, 0)),
@@ -116,12 +116,12 @@ def test_un_espressione_che_non_scatta_mai() -> None:
         ("15 */6 * * *", datetime(2026, 12, 11, 10, 0), datetime(2026, 12, 11, 6, 15)),
     ],
 )
-def test_last_before(espressione: str, da: datetime, ultima: datetime) -> None:
-    assert Cron.parse(espressione).last_before(da) == ultima
+def test_last_before(expression: str, start: datetime, expected: datetime) -> None:
+    assert Cron.parse(expression).last_before(start) == expected
 
 
-def test_last_before_tiene_il_fuso_e_non_scatta_mai() -> None:
-    adesso = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
-    assert Cron.parse("0 2 * * *").last_before(adesso) == datetime(2026, 12, 11, 2, 0, tzinfo=UTC)
-    with pytest.raises(ValueError, match="non scatta mai"):
-        Cron.parse("0 0 31 2 *").last_before(adesso)
+def test_last_before_keeps_the_time_zone_and_never_fires() -> None:
+    now = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
+    assert Cron.parse("0 2 * * *").last_before(now) == datetime(2026, 12, 11, 2, 0, tzinfo=UTC)
+    with pytest.raises(ValueError, match="never fires"):
+        Cron.parse("0 0 31 2 *").last_before(now)

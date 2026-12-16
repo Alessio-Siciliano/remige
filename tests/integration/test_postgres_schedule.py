@@ -1,4 +1,4 @@
-"""Lo stato e i lucchetti dello scheduler su un PostgreSQL vero: più server nello stesso minuto."""
+"""The state and the locks of the scheduler on a real PostgreSQL: several servers in the same minute."""
 
 from __future__ import annotations
 
@@ -14,18 +14,18 @@ from remige import Application, Config, DatabaseProvider, ScheduleProvider
 from remige.modules.database import Connection, Database
 from remige.modules.schedule import Schedule, Scheduler, ScheduleStore
 
-MINUTO = datetime(2026, 12, 14, 8, 0)
+MINUTE = datetime(2026, 12, 14, 8, 0)
 
 
 @pytest.fixture
 def app(postgres_url: str, tmp_path: Path) -> Iterator[Application]:
-    suffisso = uuid.uuid4().hex[:8]
+    suffix = uuid.uuid4().hex[:8]
     config = Config(
         {
             "DATABASE_URL": postgres_url,
-            "SCHEDULE_TABLE": f"scheduled_tasks_{suffisso}",
+            "SCHEDULE_TABLE": f"scheduled_tasks_{suffix}",
             "MIGRATIONS_PATH": str(tmp_path / "migrations"),
-            "MIGRATIONS_TABLE": f"migrations_{suffisso}",
+            "MIGRATIONS_TABLE": f"migrations_{suffix}",
         }
     )
     app = Application(providers=[DatabaseProvider, ScheduleProvider], config=config)
@@ -35,55 +35,55 @@ def app(postgres_url: str, tmp_path: Path) -> Iterator[Application]:
     assert app.console.run(["migrate:reset", "--force"]) == 0
     with app.scope():
         db = app.resolve(Connection)
-        db.execute(f'DROP TABLE IF EXISTS "migrations_{suffisso}"')
+        db.execute(f'DROP TABLE IF EXISTS "migrations_{suffix}"')
         db.commit()
 
 
-def test_dieci_server_insieme_la_fa_uno_solo(app: Application) -> None:
-    eseguite: list[int] = []
-    pronti = threading.Barrier(10)
-    tabella = app.resolve(Scheduler).store.table  # type: ignore[union-attr]
+def test_ten_servers_together_only_one_runs_it(app: Application) -> None:
+    runs: list[int] = []
+    ready = threading.Barrier(10)
+    table = app.resolve(Scheduler).store.table  # type: ignore[union-attr]
 
-    def server(numero: int) -> None:
+    def server(number: int) -> None:
         schedule = Schedule()
-        schedule.call(lambda: eseguite.append(numero)).every_minute().without_overlapping().name("backup")
-        store = ScheduleStore(app.resolve(Database), tabella)
-        scheduler = Scheduler(app, schedule, store, clock=lambda: MINUTO)
-        pronti.wait()  # partono tutti nello stesso istante
-        scheduler.run(MINUTO)
+        schedule.call(lambda: runs.append(number)).every_minute().without_overlapping().name("backup")
+        store = ScheduleStore(app.resolve(Database), table)
+        scheduler = Scheduler(app, schedule, store, clock=lambda: MINUTE)
+        ready.wait()  # they all start at the same instant
+        scheduler.run(MINUTE)
 
-    threads = [threading.Thread(target=server, args=(numero,)) for numero in range(10)]
+    threads = [threading.Thread(target=server, args=(number,)) for number in range(10)]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join()
-    assert len(eseguite) == 1
-    (stato,) = ScheduleStore(app.resolve(Database), tabella).states().values()
-    assert (stato.title, stato.last_status, stato.last_due_at) == ("backup", "fatta", int(MINUTO.timestamp()))
+    assert len(runs) == 1
+    (state,) = ScheduleStore(app.resolve(Database), table).states().values()
+    assert (state.title, state.last_status, state.last_due_at) == ("backup", "done", int(MINUTE.timestamp()))
 
 
-def test_without_overlapping_tra_due_processi(app: Application) -> None:
-    tabella = app.resolve(Scheduler).store.table  # type: ignore[union-attr]
-    dentro = threading.Event()
-    via = threading.Event()
-    stati: list[str] = []
+def test_without_overlapping_between_two_processes(app: Application) -> None:
+    table = app.resolve(Scheduler).store.table  # type: ignore[union-attr]
+    inside = threading.Event()
+    go = threading.Event()
+    statuses: list[str] = []
 
-    def lenta() -> None:
-        dentro.set()
-        via.wait(5)
+    def slow() -> None:
+        inside.set()
+        go.wait(5)
 
-    def server(attivita: Callable[[], None]) -> None:
+    def server(task: Callable[[], None]) -> None:
         schedule = Schedule()
-        schedule.call(attivita).every_minute().without_overlapping().name("sincronizza")
-        store = ScheduleStore(app.resolve(Database), tabella)
-        scheduler = Scheduler(app, schedule, store, clock=lambda: MINUTO)
-        stati.extend(r.status for r in scheduler.run(MINUTO))
+        schedule.call(task).every_minute().without_overlapping().name("sync")
+        store = ScheduleStore(app.resolve(Database), table)
+        scheduler = Scheduler(app, schedule, store, clock=lambda: MINUTE)
+        statuses.extend(r.status for r in scheduler.run(MINUTE))
 
-    primo = threading.Thread(target=server, args=(lenta,))
-    primo.start()
-    assert dentro.wait(5)
-    server(lenta)  # il secondo processo, mentre il primo è ancora al lavoro
-    via.set()
-    primo.join()
-    server(lenta)  # finito il primo, nello stesso minuto: già fatta
-    assert stati == ["saltato", "fatto", "saltato"]
+    first = threading.Thread(target=server, args=(slow,))
+    first.start()
+    assert inside.wait(5)
+    server(slow)  # the second process, while the first is still at work
+    go.set()
+    first.join()
+    server(slow)  # once the first has finished, in the same minute: already done
+    assert statuses == ["skipped", "done", "skipped"]

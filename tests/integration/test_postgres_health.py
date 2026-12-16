@@ -22,7 +22,7 @@ from remige.modules.health import Health, QueueCheck
 from remige.modules.queue import DatabaseQueue, Queue
 from remige.modules.schedule import Schedule, Scheduler
 
-from ..modules.queue.sample import Saluta
+from ..modules.queue.sample import Greet
 
 
 def niente() -> None:
@@ -71,7 +71,7 @@ def test_database_coda_e_scheduler(app: Application) -> None:
 
     queue = app.resolve(Queue)
     assert isinstance(queue, DatabaseQueue)
-    queue.push(Saluta("Ada"))
+    queue.push(Greet("Ada"))
     db = queue.database.connect()
     adesso = int(db.fetch_value(f'SELECT MAX(available_at) FROM "{queue.table}"'))
     db.close()

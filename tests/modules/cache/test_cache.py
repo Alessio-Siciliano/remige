@@ -95,7 +95,7 @@ def test_un_valore_non_salvabile_da_errore_subito(cache: Cache) -> None:
 def test_set_e_chiavi_non_testo_non_si_salvano(cache: Cache) -> None:
     with pytest.raises(CacheValueError, match="tipo set"):
         cache.set("insieme", {1, 2})
-    with pytest.raises(CacheValueError, match=r"il valore di 'mappa'.*chiavi dei dizionari"):
+    with pytest.raises(CacheValueError, match=r"il valore di 'mappa'.*dict keys must be strings"):
         cache.set("mappa", {1: "uno"})
 
 

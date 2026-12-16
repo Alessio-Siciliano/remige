@@ -22,8 +22,8 @@ La coda vive nel database, in due tabelle. `remige queue:table` scrive la loro m
 
 ```text
 $ remige queue:table
-Creato: database/migrations/2026_12_14_100000_create_jobs_table.py
-Ora: remige migrate
+Created: database/migrations/2026_12_14_100000_create_jobs_table.py
+Next: remige migrate
 ```
 
 Il file è pronto, non c'è niente da aggiungere:
@@ -98,14 +98,14 @@ Iscriviti con il `curl` del capitolo 4. L'API risponde subito, e l'email compare
 del **worker**, non più in quello dell'API:
 
 ```text
-2026-12-14 13:26:40,012 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.
-2026-12-14 13:26:48,293 DEBUG    remige.queue: Job SendMail "Confirm your subscription": in corso
+2026-12-14 13:26:40,012 INFO     remige.queue: Worker started on the queues: default. Ctrl+C to stop it.
+2026-12-14 13:26:48,293 DEBUG    remige.queue: Job SendMail "Confirm your subscription": running
 2026-12-14 13:26:48,301 INFO     Newsletter: Email (not sent, MAIL_DRIVER=log)
   From:       Newsletter <newsletter@example.com>
   To:         ada@example.com
   Subject:    Confirm your subscription
   ...
-2026-12-14 13:26:48,301 INFO     remige.queue: Job SendMail "Confirm your subscription": fatto in 8 ms
+2026-12-14 13:26:48,301 INFO     remige.queue: Job SendMail "Confirm your subscription": done in 8 ms
 ```
 
 Le righe `DEBUG`, una quando il job parte e una quando è fatto, compaiono sul tuo computer; in

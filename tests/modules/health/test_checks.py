@@ -38,9 +38,10 @@ from remige.modules.health import (
 from remige.modules.mail import SmtpTransport
 from remige.modules.queue import DatabaseQueue, Queue
 from remige.modules.schedule import Schedule, Scheduler, ScheduleStore
+from remige.modules.schedule.state import FAILED
 from remige.modules.storage import MemoryStorage
 
-from ..queue.sample import Saluta
+from ..queue.sample import Greet
 
 LUNEDI_8 = datetime(2026, 12, 14, 8, 0).astimezone()
 ADESSO = int(LUNEDI_8.timestamp())
@@ -192,7 +193,7 @@ def coda(app: Application) -> DatabaseQueue:
 
 def messo_in_coda(queue: DatabaseQueue, nome: str) -> int:
     """Mette in coda un job e restituisce quando è diventato disponibile (secondi Unix)."""
-    queue.push(Saluta(nome))
+    queue.push(Greet(nome))
     db = queue.database.connect()
     try:
         return int(db.fetch_value("SELECT MAX(available_at) FROM jobs"))
@@ -204,7 +205,7 @@ def test_coda_in_ritardo_bloccata_e_con_falliti(tmp_path: Path) -> None:
     app = tutto(tmp_path)
     queue = coda(app)
     adesso = messo_in_coda(queue, "Ada")
-    queue.push(Saluta("Alan"), delay=3600)  # non ancora disponibile: non è in ritardo
+    queue.push(Greet("Alan"), delay=3600)  # non ancora disponibile: non è in ritardo
     # letto dal database: Alan può essere messo in coda un secondo dopo Ada
     db = queue.database.connect()
     alan = int(db.fetch_value("SELECT MAX(available_at) FROM jobs"))
@@ -301,7 +302,7 @@ def test_scheduler_con_un_attivita_fallita(tmp_path: Path) -> None:
     runner.run(LUNEDI_8)
     assert runner.store is not None
     chiave = next(task.key for task in runner.schedule.tasks if task.title == "backup")
-    runner.store.finished(chiave, "fallita", 12, "disco pieno")
+    runner.store.finished(chiave, FAILED, 12, "disco pieno")
     risultato = scheduler_check(app, LUNEDI_8 + timedelta(minutes=5)).check()
     assert (risultato.status, risultato.detail) == (WARN, "'backup' è fallita l'ultima volta: disco pieno")
 
@@ -309,7 +310,7 @@ def test_scheduler_con_un_attivita_fallita(tmp_path: Path) -> None:
 def test_scheduler_senza_tabella(tmp_path: Path) -> None:
     app = crea_app(tmp_path, DatabaseProvider, ScheduleProvider, Attivita)
     stato, dettaglio = esiti(app)["scheduler"]
-    assert stato == WARN and "Si crea con: remige schedule:table" in dettaglio
+    assert stato == WARN and "Create it with: remige schedule:table" in dettaglio
 
 
 def test_scheduler_con_l_orologio_vero(tmp_path: Path) -> None:

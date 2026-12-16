@@ -10,8 +10,8 @@ Con lo scheduler l'elenco sta **nel tuo codice**, in un provider:
 ```python
 def schedule(self, schedule: Schedule) -> None:
     schedule.command("db:export backup.sql").daily_at("02:00")
-    schedule.call(PulisciSessioniScadute).every_fifteen_minutes()
-    schedule.job(MandaReportSettimanale()).weekly_on("monday", "08:00")
+    schedule.call(CleanExpiredSessions).every_fifteen_minutes()
+    schedule.job(SendWeeklyReport()).weekly_on("monday", "08:00")
 ```
 
 e sul server c'è **una sola** riga, che non cambia mai: "ogni minuto, lancia
@@ -69,40 +69,40 @@ from remige import Application, ScheduleProvider, ServiceProvider
 from remige.modules.schedule import Schedule
 
 
-class PulisciSessioniScadute:  # (1)!
+class CleanExpiredSessions:  # (1)!
     def handle(self) -> None:
-        print("    sessioni scadute eliminate")
+        print("    expired sessions deleted")
 
 
-def manda_report_settimanale() -> None:  # (2)!
-    print("    report settimanale inviato")
+def send_weekly_report() -> None:  # (2)!
+    print("    weekly report sent")
 
 
-def backup() -> None:
-    print("    backup fatto")
+def back_up() -> None:
+    print("    backup done")
 
 
 class AppProvider(ServiceProvider):
     def schedule(self, schedule: Schedule) -> None:  # (3)!
-        schedule.call(PulisciSessioniScadute).every_fifteen_minutes()
-        schedule.call(manda_report_settimanale).weekly_on("monday", "08:00")
-        schedule.call(backup).daily_at("02:00").name("backup notturno")  # (4)!
+        schedule.call(CleanExpiredSessions).every_fifteen_minutes()
+        schedule.call(send_weekly_report).weekly_on("monday", "08:00")
+        schedule.call(back_up).daily_at("02:00").name("nightly backup")  # (4)!
 
 
 app = Application(providers=[ScheduleProvider, AppProvider])
 schedule = app.resolve(Schedule)
 
-momenti = {
-    "lunedì 02:00": datetime(2026, 12, 14, 2, 0),
-    "lunedì 08:00": datetime(2026, 12, 14, 8, 0),
-    "lunedì 08:15": datetime(2026, 12, 14, 8, 15),
-    "lunedì 08:16": datetime(2026, 12, 14, 8, 16),
-    "martedì 08:00": datetime(2026, 12, 15, 8, 0),
+moments = {
+    "Monday 02:00": datetime(2026, 12, 14, 2, 0),
+    "Monday 08:00": datetime(2026, 12, 14, 8, 0),
+    "Monday 08:15": datetime(2026, 12, 14, 8, 15),
+    "Monday 08:16": datetime(2026, 12, 14, 8, 16),
+    "Tuesday 08:00": datetime(2026, 12, 15, 8, 0),
 }
-for etichetta, momento in momenti.items():
-    da_fare = schedule.due(momento)  # (5)!
-    print(f"{etichetta}: {[task.title for task in da_fare] or 'niente da fare'}")
-    for task in da_fare:
+for label, moment in moments.items():
+    due = schedule.due(moment)  # (5)!
+    print(f"{label}: {[task.title for task in due] or 'nothing to do'}")
+    for task in due:
         task.run(app)  # (6)!
 ```
 
@@ -118,17 +118,17 @@ for etichetta, momento in momenti.items():
 6.  Esegue l'attività, in uno scope suo.
 
 ```text
-lunedì 02:00: ['PulisciSessioniScadute', 'backup notturno']
-    sessioni scadute eliminate
-    backup fatto
-lunedì 08:00: ['PulisciSessioniScadute', 'manda_report_settimanale']
-    sessioni scadute eliminate
-    report settimanale inviato
-lunedì 08:15: ['PulisciSessioniScadute']
-    sessioni scadute eliminate
-lunedì 08:16: niente da fare
-martedì 08:00: ['PulisciSessioniScadute']
-    sessioni scadute eliminate
+Monday 02:00: ['CleanExpiredSessions', 'nightly backup']
+    expired sessions deleted
+    backup done
+Monday 08:00: ['CleanExpiredSessions', 'send_weekly_report']
+    expired sessions deleted
+    weekly report sent
+Monday 08:15: ['CleanExpiredSessions']
+    expired sessions deleted
+Monday 08:16: nothing to do
+Tuesday 08:00: ['CleanExpiredSessions']
+    expired sessions deleted
 ```
 
 ## 1. Scrivere le attività
@@ -139,8 +139,8 @@ deve essere tra i provider ([Attivarlo](#attivarlo)): se un provider ha `schedul
 `Application(...)` si ferma subito invece di ignorare le attività in silenzio.
 
 ```python title="providers/app_provider.py"
-from app.jobs.manda_report_settimanale import MandaReportSettimanale
-from app.tasks import PulisciSessioniScadute, avvisa_monitoraggio
+from app.jobs.send_weekly_report import SendWeeklyReport
+from app.tasks import CleanExpiredSessions, ping_monitoring
 from remige import ServiceProvider
 from remige.modules.schedule import Schedule
 
@@ -151,25 +151,25 @@ class AppProvider(ServiceProvider):
         schedule.command("db:export backup.sql").daily_at("02:00")
 
         # 2. una classe con handle(), o una funzione
-        schedule.call(PulisciSessioniScadute).every_fifteen_minutes()
-        schedule.call(avvisa_monitoraggio).every_five_minutes()
+        schedule.call(CleanExpiredSessions).every_fifteen_minutes()
+        schedule.call(ping_monitoring).every_five_minutes()
 
         # 3. un job: non gira qui, va in coda e lo esegue un worker
-        schedule.job(MandaReportSettimanale(destinatari="team")).weekly_on("monday", "08:00")
+        schedule.job(SendWeeklyReport(recipients="team")).weekly_on("monday", "08:00")
 ```
 
 | Metodo | Cosa esegue | Adatto a |
 |---|---|---|
-| `command("nome argomenti")` | un comando `remige`, tuo o incluso | cose che lanci anche a mano: backup, export, pulizie |
-| `call(Classe)` | `Classe(...).handle()`, creata dal container | lavori brevi scritti in Python |
-| `call(funzione)` | `funzione()` | cose piccolissime |
+| `command("name args")` | un comando `remige`, tuo o incluso | cose che lanci anche a mano: backup, export, pulizie |
+| `call(Class)` | `Class(...).handle()`, creata dal container | lavori brevi scritti in Python |
+| `call(function)` | `function()` | cose piccolissime |
 | `job(Job(...), queue=None)` | mette il [job](queues.md) in coda | lavori **lunghi**: li esegue il worker, con i suoi tentativi |
 
 Una classe o una funzione può chiedere dipendenze come parametri, con il loro tipo, come un
 job:
 
 ```python
-class PulisciSessioniScadute:
+class CleanExpiredSessions:
     def __init__(self, db: Connection) -> None:
         self.db = db
 
@@ -178,8 +178,8 @@ class PulisciSessioniScadute:
         self.db.commit()
 
 
-def avvisa_monitoraggio(client: ClientMonitoraggio) -> None:
-    client.ping("mio-progetto")
+def ping_monitoring(client: MonitoringClient) -> None:
+    client.ping("my-project")
 ```
 
 !!! tip "Lavori lunghi: usa un job"
@@ -213,10 +213,10 @@ Per scegliere i **giorni della settimana**, combinali con un orario. I giorni si
 inglese (`"monday"` o `"mon"`), come nelle espressioni cron:
 
 ```python
-schedule.call(MandaPromemoria).weekdays().at("09:00")              # dal lunedì al venerdì alle 9
-schedule.call(Manutenzione).weekends().hourly()                    # ogni ora il sabato e la domenica
-schedule.call(Riunione).days("monday", "thursday").at("10:30")
-schedule.call(Fatture).mondays().at("07:00")                       # anche tuesdays() ... sundays()
+schedule.call(SendReminders).weekdays().at("09:00")              # dal lunedì al venerdì alle 9
+schedule.call(Housekeeping).weekends().hourly()                  # ogni ora il sabato e la domenica
+schedule.call(Meeting).days("monday", "thursday").at("10:30")
+schedule.call(Invoices).mondays().at("07:00")                    # anche tuesdays() ... sundays()
 ```
 
 !!! warning "Un giorno senza orario vuol dire ogni minuto di quel giorno"
@@ -253,17 +253,17 @@ alle 2 di notte.
 ## 3. Solo a volte: le condizioni
 
 ```python
-schedule.call(SincronizzaOrdini).every_five_minutes().between("08:00", "20:00")  # solo in quella fascia
-schedule.call(PuliziaNotturna).hourly().between("22:00", "06:00")                # anche a cavallo della mezzanotte
+schedule.call(SyncOrders).every_five_minutes().between("08:00", "20:00")  # solo in quella fascia
+schedule.call(NightlyCleanup).hourly().between("22:00", "06:00")          # anche a cavallo della mezzanotte
 schedule.command("db:export backup.sql").daily_at("02:00").environments("production")
-schedule.call(MandaNewsletter).daily_at("10:00").when(lambda: newsletter_attiva())
+schedule.call(SendNewsletter).daily_at("10:00").when(lambda: newsletter_enabled())
 ```
 
 | Metodo | L'attività parte solo se |
 |---|---|
 | `between("08:00", "20:00")` | l'ora è in quella fascia (estremi compresi) |
 | `environments("production", ...)` | `APP_ENV` è uno di questi: in sviluppo il backup non parte |
-| `when(funzione)` | `funzione()` restituisce `True`; viene chiamata solo quando è l'ora |
+| `when(function)` | `function()` restituisce `True`; viene chiamata solo quando è l'ora |
 
 ## 4. Il fuso orario
 
@@ -287,8 +287,8 @@ le 02:00 dell'orologio del server.
     3. **`.timezone("Europe/Rome")`** su una singola attività.
 
 ```python
-schedule.call(MandaReport).daily_at("08:00").timezone("Europe/Rome")    # le 8 in Italia
-schedule.call(SincronizzaConTokyo).daily_at("09:00").timezone("Asia/Tokyo")  # le 9 a Tokyo
+schedule.call(SendReport).daily_at("08:00").timezone("Europe/Rome")    # le 8 in Italia
+schedule.call(SyncWithTokyo).daily_at("09:00").timezone("Asia/Tokyo")  # le 9 a Tokyo
 ```
 
 I fusi si scrivono come `Europe/Rome`, `UTC`, `America/New_York`. Se il sistema non ha
@@ -325,7 +325,7 @@ dura 7 minuti:
 ```
 
 ```python
-schedule.call(SincronizzaOrdini).every_five_minutes().without_overlapping()
+schedule.call(SyncOrders).every_five_minutes().without_overlapping()
 ```
 
 Come funziona: prima di partire, l'attività prende un **lucchetto**: scrive nella sua riga
@@ -383,8 +383,8 @@ Remige ha già tutto pronto; collegato il database, basta creare la tabella, una
 
 ```text
 $ remige schedule:table
-Creato: database/migrations/2026_12_11_175352_create_scheduled_tasks_table.py
-Ora: remige migrate
+Created: database/migrations/2026_12_11_175352_create_scheduled_tasks_table.py
+Next: remige migrate
 $ remige migrate
 Migrated: 2026_12_11_175352_create_scheduled_tasks_table
 ```
@@ -407,12 +407,12 @@ quella domanda: parte, guarda l'ora, esegue le attività di questo minuto ed **e
 
 ```text
 $ remige schedule:run          # lanciato alle 08:00
-2026-12-14 08:00:00,004 DEBUG    remige.schedule: Attività PulisciSessioniScadute: in corso
-2026-12-14 08:00:00,016 INFO     remige.schedule: Attività PulisciSessioniScadute: fatta in 12 ms
-2026-12-14 08:00:00,016 DEBUG    remige.schedule: Attività manda_report_settimanale: in corso
-2026-12-14 08:00:00,356 INFO     remige.schedule: Attività manda_report_settimanale: fatta in 340 ms
+2026-12-14 08:00:00,004 DEBUG    remige.schedule: Task CleanExpiredSessions: running
+2026-12-14 08:00:00,016 INFO     remige.schedule: Task CleanExpiredSessions: done in 12 ms
+2026-12-14 08:00:00,016 DEBUG    remige.schedule: Task send_weekly_report: running
+2026-12-14 08:00:00,356 INFO     remige.schedule: Task send_weekly_report: done in 340 ms
 $ remige schedule:run          # rilanciato alle 08:01
-2026-12-14 08:01:00,003 DEBUG    remige.schedule: Nessuna attività da eseguire alle 08:01.
+2026-12-14 08:01:00,003 DEBUG    remige.schedule: No tasks to run at 08:01.
 ```
 
 Quindi qualcuno deve **lanciare `schedule:run` ogni minuto**. Chi lo fa dipende da dove sta
@@ -424,7 +424,7 @@ l'applicazione:
     Basta una riga nel crontab (`crontab -e` per modificarlo):
 
     ```text
-    * * * * *  cd /srv/mio-progetto && .venv/bin/remige schedule:run >> storage/logs/schedule.log 2>&1
+    * * * * *  cd /srv/my-project && .venv/bin/remige schedule:run >> storage/logs/schedule.log 2>&1
     ```
 
     I cinque `*` vogliono dire "ogni minuto": cron lancia `schedule:run`, che esegue quello che
@@ -450,10 +450,10 @@ l'applicazione:
               restartPolicy: Never
               containers:
                 - name: scheduler
-                  image: registry.example.com/mio-progetto:1.4.0
+                  image: registry.example.com/my-project:1.4.0
                   command: ["remige", "schedule:run"]
                   envFrom:
-                    - secretRef: {name: mio-progetto-env}
+                    - secretRef: {name: my-project-env}
     ```
 
     `schedule:run` esce con codice 1 se un'attività fallisce, così Kubernetes segna quel giro
@@ -487,12 +487,12 @@ l'applicazione:
 
     ```text
     $ remige schedule:work
-    2026-12-14 10:14:12,530 INFO     remige.schedule: Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.
-    2026-12-14 10:15:00,002 DEBUG    remige.schedule: Attività PulisciSessioniScadute: in corso
-    2026-12-14 10:15:00,011 INFO     remige.schedule: Attività PulisciSessioniScadute: fatta in 9 ms
+    2026-12-14 10:14:12,530 INFO     remige.schedule: Scheduler started: checking the tasks at the start of every minute. Ctrl+C to stop it.
+    2026-12-14 10:15:00,002 DEBUG    remige.schedule: Task CleanExpiredSessions: running
+    2026-12-14 10:15:00,011 INFO     remige.schedule: Task CleanExpiredSessions: done in 9 ms
     ^C
-    2026-12-14 10:15:21,804 INFO     remige.schedule: Arresto richiesto: aspetto le attività in corso.
-    2026-12-14 10:15:21,805 INFO     remige.schedule: Scheduler fermato.
+    2026-12-14 10:15:21,804 INFO     remige.schedule: Stop requested: waiting for the running tasks.
+    2026-12-14 10:15:21,805 INFO     remige.schedule: Scheduler stopped.
     ```
 
 Cosa fa `schedule:work`, minuto per minuto:
@@ -537,11 +537,11 @@ Ctrl+C    smette di lanciare minuti nuovi, aspetta che finiscano le attività in
 
 ```text
 $ remige schedule:list
-Quando        Prossima          Attività
-0 2 * * *     2026-12-15 02:00  backup notturno   (solo production)
-*/15 * * * *  2026-12-14 10:30  PulisciSessioniScadute
-0 8 * * 1     2026-12-21 08:00  MandaReportSettimanale   (Europe/Rome)
-*/5 * * * *   2026-12-14 10:20  SincronizzaOrdini   (tra le 08:00 e le 20:00, without_overlapping)
+Schedule      Next              Task
+0 2 * * *     2026-12-15 02:00  nightly backup   (only production)
+*/15 * * * *  2026-12-14 10:30  CleanExpiredSessions
+0 8 * * 1     2026-12-21 08:00  SendWeeklyReport   (Europe/Rome)
+*/5 * * * *   2026-12-14 10:20  SyncOrders   (between 08:00 and 20:00, without_overlapping)
 ```
 
 Per ogni attività: quando (come espressione cron), la prossima esecuzione e le opzioni. Comodo
@@ -552,7 +552,7 @@ Con il database, in fondo all'elenco `schedule:list` avvisa anche di due cose: s
 di attività che hai tolto dal codice:
 
 ```text
-2 righe di attività che non esistono più: remige schedule:prune
+2 rows of tasks that no longer exist: remige schedule:prune
 ```
 
 ## 8. Cosa ricorda: la tabella delle attività
@@ -568,14 +568,14 @@ riscritta a ogni giro. Serve a due cose:
 | Colonna | Cosa contiene | Esempio |
 |---|---|---|
 | `task_key` | chi è l'attività: un codice ricavato da cosa fa e quando | `9f2c41d0a7b3e5f81c6d2a40` |
-| `title` | il nome, come in `schedule:list` | `backup notturno` |
+| `title` | il nome, come in `schedule:list` | `nightly backup` |
 | `expression` | quando, come espressione cron | `0 2 * * *` |
 | `created_at` | quando lo scheduler l'ha vista per la prima volta | 14/12 alle 10:15 |
 | `last_due_at` | l'ultima volta che toccava a lei, e lo scheduler è passato | 15/12 alle 02:00 |
 | `last_run_at` | l'ultima volta che è partita davvero | 15/12 alle 02:00 |
-| `last_status` | com'è andata: `in corso`, `fatta` o `fallita` | `fatta` |
+| `last_status` | com'è andata: `running` (in corso), `done` (fatta) o `failed` (fallita) | `done` |
 | `last_duration_ms` | quanto è durata, in millisecondi | `48210` |
-| `last_error` | il messaggio dell'errore, se è fallita | `disco pieno` |
+| `last_error` | il messaggio dell'errore, se è fallita | `disk full` |
 | `locked_by`, `locked_until` | il lucchetto: chi la sta eseguendo, e fino a quando | `web-7f9c:12:a1b2c3d4` |
 
 I tempi sono salvati come secondi Unix (numeri interi), come nella coda: funzionano uguali su
@@ -605,10 +605,10 @@ notare. Per cancellarle:
 
 ```text
 $ remige schedule:prune
-Righe di attività che non esistono più:
-  0 9 * * 1      manda_newsletter
-  0 2 * * *      backup vecchio
-Cancellate: 2.
+Rows of tasks that no longer exist:
+  0 2 * * *      old backup
+  0 9 * * 1      send_newsletter
+Deleted: 2.
 ```
 
 - Cancella solo le righe di attività che **non** sono nel codice attuale, e mai una con il
@@ -619,6 +619,26 @@ Cancellate: 2.
 - Remige non le cancella da solo: durante un deploy la versione vecchia e quella nuova girano
   insieme per qualche minuto, e cancellare da soli le righe "dell'altra versione" vorrebbe dire
   togliere i lucchetti a chi sta lavorando.
+
+!!! warning "Se vieni dalla 0.1.0a11 o da prima"
+
+    Fino alla 0.1.0a11 la colonna `last_status` conteneva valori in italiano: `in corso`,
+    `fatta`, `fallita`. Ora sono `running`, `done` e `failed`. Non c'è niente da migrare: ogni
+    giro riscrive la riga della sua attività, quindi ogni riga prende il valore nuovo la prossima
+    volta che la sua attività parte. Fino ad allora le righe scritte dalla versione vecchia
+    tengono il valore vecchio, e [`remige health`](health.md#scheduler) non vede un vecchio
+    `fallita` come un fallimento. Per aggiornarle tutte subito, lancia questo SQL sul database
+    (funziona con SQLite e PostgreSQL):
+
+    ```sql
+    UPDATE scheduled_tasks SET last_status = CASE last_status
+        WHEN 'in corso' THEN 'running'
+        WHEN 'fatta' THEN 'done'
+        WHEN 'fallita' THEN 'failed'
+        ELSE last_status END;
+    ```
+
+    Con un altro `SCHEDULE_TABLE`, usa quel nome al posto di `scheduled_tasks`.
 
 !!! warning "Se vieni dalla 0.1.0a4"
 
@@ -646,19 +666,19 @@ Cancellate: 2.
 ## 9. Log ed errori
 
 `schedule:run` e `schedule:work` scrivono nel [log](logging.md), nel logger `remige.schedule`,
-una riga `Attività <nome>: <stato>` per ogni passaggio:
+una riga `Task <nome>: <stato>` per ogni passaggio:
 
 | Riga | Livello | Vuol dire |
 |---|---|---|
-| `Attività X: in corso` | `DEBUG` | è partita |
-| `Attività X: fatta in 12 ms` | `INFO` | è finita, in quel tempo |
-| `Attività X: fallita (40 ms): messaggio` | `ERROR` | ha sollevato un'eccezione; sotto c'è il traceback |
-| `Attività X: saltata: già in corso, o già fatta in questo minuto` | `DEBUG` | `without_overlapping`: l'attività è in corso qui o su un altro server, o un altro server l'ha appena fatta |
-| `Nessuna attività da eseguire alle 08:01.` | `DEBUG` | `schedule:run` non aveva niente da fare in questo minuto |
-| `Scheduler avviato…`, `Arresto richiesto…`, `Scheduler fermato.` | `INFO` | `schedule:work` parte, riceve Ctrl+C o `SIGTERM`, esce |
+| `Task X: running` | `DEBUG` | è partita |
+| `Task X: done in 12 ms` | `INFO` | è finita, in quel tempo |
+| `Task X: failed (40 ms): message` | `ERROR` | ha sollevato un'eccezione; sotto c'è il traceback |
+| `Task X: skipped: already running, or already done this minute` | `DEBUG` | `without_overlapping`: l'attività è in corso qui o su un altro server, o un altro server l'ha appena fatta |
+| `No tasks to run at 08:01.` | `DEBUG` | `schedule:run` non aveva niente da fare in questo minuto |
+| `Scheduler started…`, `Stop requested…`, `Scheduler stopped.` | `INFO` | `schedule:work` parte, riceve Ctrl+C o `SIGTERM`, esce |
 
 In produzione il livello è `INFO` ([Log](logging.md#impostazioni)): vedi l'avvio, le attività
-fatte, i problemi e l'arresto. Le righe `DEBUG` (una "nessuna attività" al minuto con cron)
+fatte, i problemi e l'arresto. Le righe `DEBUG` (una "No tasks" al minuto con cron)
 compaiono in sviluppo, o con `LOG_LEVEL=DEBUG`.
 
 Una tabella mancante si spiega da sola: in quel caso la riga `ERROR` non ha il traceback.
@@ -689,16 +709,16 @@ from datetime import datetime
 from remige.modules.schedule import Schedule
 
 
-def test_il_report_parte_il_lunedi_mattina(app: Application) -> None:
+def test_the_report_goes_out_on_monday_morning(app: Application) -> None:
     schedule = app.resolve(Schedule)
-    lunedi_8 = datetime(2026, 12, 14, 8, 0)
+    monday_8 = datetime(2026, 12, 14, 8, 0)
 
-    titoli = [task.title for task in schedule.due(lunedi_8)]
-    assert "MandaReportSettimanale" in titoli
-    assert "MandaReportSettimanale" not in [task.title for task in schedule.due(lunedi_8.replace(hour=9))]
+    titles = [task.title for task in schedule.due(monday_8)]
+    assert "SendWeeklyReport" in titles
+    assert "SendWeeklyReport" not in [task.title for task in schedule.due(monday_8.replace(hour=9))]
 
 
-def test_il_backup_parte_solo_in_produzione() -> None:
+def test_the_backup_only_runs_in_production() -> None:
     app = Application(providers=[ScheduleProvider, AppProvider], config=Config({"APP_ENV": "local"}))
     assert app.resolve(Schedule).due(datetime(2026, 12, 14, 2, 0)) == []
 ```
@@ -718,7 +738,7 @@ dipendenze finte, come per ogni altra classe.
 | Comando | Cosa fa |
 |---|---|
 | `remige schedule:run` | esegue le attività di questo minuto ed esce (da lanciare ogni minuto) |
-| `remige schedule:work [--health-port PORTA]` | resta acceso e lancia le attività all'inizio di ogni minuto (al posto di cron); con `--health-port` risponde alle [sonde di Kubernetes](health.md#6-il-worker-e-lo-scheduler-health-port) |
+| `remige schedule:work [--health-port PORT]` | resta acceso e lancia le attività all'inizio di ogni minuto (al posto di cron); con `--health-port` risponde alle [sonde di Kubernetes](health.md#6-il-worker-e-lo-scheduler-health-port) |
 | `remige schedule:list` | elenca le attività, con il loro orario e la prossima esecuzione |
-| `remige schedule:table [--path CARTELLA]` | crea la migrazione della tabella delle attività |
+| `remige schedule:table [--path FOLDER]` | crea la migrazione della tabella delle attività |
 | `remige schedule:prune [--force]` | cancella le righe delle attività che non sono più nel codice |

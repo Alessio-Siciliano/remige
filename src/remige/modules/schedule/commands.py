@@ -1,5 +1,5 @@
-"""I comandi dello scheduler: ``schedule:run``, ``schedule:work``, ``schedule:list``,
-``schedule:table`` e ``schedule:prune``."""
+"""The scheduler commands: ``schedule:run``, ``schedule:work``, ``schedule:list``,
+``schedule:table`` and ``schedule:prune``."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ STUBS = Path(__file__).parent / "stubs"
 
 class ScheduleRunCommand(Command):
     name = "schedule:run"
-    help = "Esegue le attività di questo minuto ed esce (da lanciare ogni minuto, es. con cron)"
+    help = "Run the tasks due this minute and exit (to launch every minute, e.g. with cron)"
 
     def __init__(self, scheduler: Scheduler) -> None:
         self.scheduler = scheduler
@@ -34,17 +34,17 @@ class ScheduleRunCommand(Command):
             return 1
         if not results:
             logger.debug(
-                "Nessuna attività da eseguire alle %s.",
+                "No tasks to run at %s.",
                 f"{self.scheduler.clock():%H:%M}",
                 extra={"event.name": "remige.scheduler.idle"},
             )
-        # 1 se qualcosa è fallito: un CronJob Kubernetes lo segna come fallito
-        return 1 if any(result.status == "fallito" for result in results) else 0
+        # 1 if something failed: a Kubernetes CronJob marks it as failed
+        return 1 if any(result.status == "failed" for result in results) else 0
 
 
 class ScheduleWorkCommand(Command):
     name = "schedule:work"
-    help = "Resta acceso e lancia le attività all'inizio di ogni minuto (al posto di cron)"
+    help = "Stay on and run the tasks at the start of every minute (instead of cron)"
 
     def __init__(self, scheduler: Scheduler) -> None:
         self.scheduler = scheduler
@@ -63,21 +63,21 @@ class ScheduleWorkCommand(Command):
         with health_server(self.scheduler.app, args.health_port, worker.alive, worker.stop) as stop:
             _on_stop_signals(
                 stop,
-                "Arresto richiesto: aspetto le attività in corso.",
+                "Stop requested: waiting for the running tasks.",
                 say=_said(logger, "remige.scheduler.stopping"),
             )
             logger.info(
-                "Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.",
+                "Scheduler started: checking the tasks at the start of every minute. Ctrl+C to stop it.",
                 extra={"event.name": "remige.scheduler.started"},
             )
             worker.run()
-        logger.info("Scheduler fermato.", extra={"event.name": "remige.scheduler.stopped"})
+        logger.info("Scheduler stopped.", extra={"event.name": "remige.scheduler.stopped"})
         return 0
 
 
 class ScheduleListCommand(Command):
     name = "schedule:list"
-    help = "Elenca le attività, con il loro orario e la prossima esecuzione"
+    help = "List the tasks, with their schedule and next run"
 
     def __init__(self, schedule: Schedule, scheduler: Scheduler) -> None:
         self.schedule = schedule
@@ -85,7 +85,7 @@ class ScheduleListCommand(Command):
 
     def handle(self, args: argparse.Namespace) -> int:
         if not self.schedule.tasks:
-            print("Nessuna attività: aggiungi il metodo `schedule(self, schedule)` a un provider.")
+            print("No tasks: add the method `schedule(self, schedule)` to a provider.")
             return 0
         now = self.scheduler.clock()
         rows = []
@@ -93,37 +93,37 @@ class ScheduleListCommand(Command):
             try:
                 upcoming = f"{task.next_run(now, self.schedule.timezone):%Y-%m-%d %H:%M}"
             except ValueError:
-                upcoming = "mai"
+                upcoming = "never"
             options = task.options()
             suffix = f"   ({', '.join(options)})" if options else ""
             rows.append((task.expression, upcoming, task.title + suffix))
         width = max(len(row[0]) for row in rows)
-        print(f"{'Quando':<{width}}  {'Prossima':<16}  Attività")
+        print(f"{'Schedule':<{width}}  {'Next':<16}  Task")
         for expression, upcoming, title in rows:
             print(f"{expression:<{width}}  {upcoming:<16}  {title}")
         self._notices(int(now.timestamp()))
         return 0
 
     def _notices(self, now: int) -> None:
-        """Avvisa se la tabella delle attività manca o ha righe di attività tolte dal codice."""
+        """Warns if the tasks table is missing or has rows of tasks removed from the code."""
         store = self.scheduler.store
         if store is None:
             return
         try:
             stale = store.stale((task.key for task in self.schedule.tasks), now)
         except ScheduleTableError as exc:
-            print(f"\nAttenzione: {exc}")
+            print(f"\nWarning: {exc}")
             return
         if stale:
             print(
-                f"\n{len(stale)} {'riga' if len(stale) == 1 else 'righe'} di attività che non esistono "
-                "più: remige schedule:prune"
+                f"\n{len(stale)} {'row' if len(stale) == 1 else 'rows'} of tasks that no longer exist: "
+                "remige schedule:prune"
             )
 
 
 class ScheduleTableCommand(Command):
     name = "schedule:table"
-    help = "Crea la migrazione della tabella con lo stato delle attività (e i lucchetti)"
+    help = "Create the migration of the tasks table (their state and the locks)"
 
     def __init__(self, config: Config) -> None:
         self.config = config
@@ -131,7 +131,7 @@ class ScheduleTableCommand(Command):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
-            "--path", metavar="CARTELLA", help="cartella delle migrazioni (default: MIGRATIONS_PATH)"
+            "--path", metavar="FOLDER", help="folder of the migrations (default: MIGRATIONS_PATH)"
         )
 
     def handle(self, args: argparse.Namespace) -> int:
@@ -143,14 +143,14 @@ class ScheduleTableCommand(Command):
         values = {"table": self.config.get_str("SCHEDULE_TABLE", "scheduled_tasks")}
         content = re.sub(r"\{\{\s*(\w+)\s*\}\}", lambda m: values[m[1]], template)
         file = MigrationCreator(path).write("create_scheduled_tasks_table", content)
-        print(f"Creato: {file}")
-        print("Ora: remige migrate")
+        print(f"Created: {file}")
+        print("Next: remige migrate")
         return 0
 
 
 class SchedulePruneCommand(Command):
     name = "schedule:prune"
-    help = "Cancella dalla tabella le righe delle attività che non sono più nel codice"
+    help = "Delete the rows of tasks that are no longer in the code"
 
     def __init__(self, schedule: Schedule, scheduler: Scheduler, config: Config) -> None:
         self.schedule = schedule
@@ -159,12 +159,12 @@ class SchedulePruneCommand(Command):
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("--force", action="store_true", help="in produzione, non chiede conferma")
+        parser.add_argument("--force", action="store_true", help="don't ask for confirmation in production")
 
     def handle(self, args: argparse.Namespace) -> int:
         store = self.scheduler.store
         if store is None:
-            print("Niente da pulire: senza database lo scheduler non ha una tabella.")
+            print("Nothing to prune: without the database the scheduler has no table.")
             return 0
         now = int(self.scheduler.clock().timestamp())
         keys = [task.key for task in self.schedule.tasks]
@@ -174,16 +174,16 @@ class SchedulePruneCommand(Command):
             print(exc)
             return 1
         if not stale:
-            print("Niente da pulire: ogni riga è di un'attività che esiste.")
+            print("Nothing to prune: every row belongs to a task that exists.")
             return 0
-        print("Righe di attività che non esistono più:")
+        print("Rows of tasks that no longer exist:")
         for state in stale:
             print(f"  {state.expression:<14} {state.title}")
         if not args.force and not production_confirmed(self.config):
-            print("Non ho cancellato niente.")
+            print("Nothing deleted.")
             return 1
         removed = store.prune(keys, now)
-        print(f"Cancellate: {len(removed)}.")
+        print(f"Deleted: {len(removed)}.")
         return 0
 
 

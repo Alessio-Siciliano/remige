@@ -150,31 +150,31 @@ the database module (`DatabaseProvider`) and four steps, done once:
 
 ```text
 $ remige queue:table                       # 1. the migration for the jobs and failed_jobs tables
-Creato: database/migrations/2026_12_11_172901_create_jobs_table.py
-Ora: remige migrate
+Created: database/migrations/2026_12_11_172901_create_jobs_table.py
+Next: remige migrate
 $ remige migrate                           # 2. creates the tables
 Migrated: 2026_12_11_172901_create_jobs_table
 $ echo "QUEUE_DRIVER=database" >> .env     # 3. turns on the real queue
 $ remige queue:work                        # 4. starts the worker (and leaves it running)
-2026-12-11 17:29:01,204 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.
+2026-12-11 17:29:01,204 INFO     remige.queue: Worker started on the queues: default. Ctrl+C to stop it.
 ```
 
 From now on `push` writes a row in `jobs` and returns. The worker, in another terminal (or
 another container), runs the jobs and writes them in the log, in the `remige.queue` logger:
 
 ```text
-2026-12-11 17:29:11,018 DEBUG    remige.queue: Job SendInvoice: in corso
-2026-12-11 17:29:11,034 INFO     remige.queue: Job SendInvoice: fatto in 16 ms
-2026-12-11 17:29:11,035 DEBUG    remige.queue: Job SendInvoice: in corso
-2026-12-11 17:29:11,035 WARNING  remige.queue: Job SendInvoice: fallito (tentativo 1 di 3, 0 ms), riprovo tra 30 s: SMTP timeout
-2026-12-11 17:29:11,036 DEBUG    remige.queue: Job SendWelcomeEmail (UserRegistered): in corso
-2026-12-11 17:29:11,045 INFO     remige.queue: Job SendWelcomeEmail (UserRegistered): fatto in 9 ms
+2026-12-11 17:29:11,018 DEBUG    remige.queue: Job SendInvoice: running
+2026-12-11 17:29:11,034 INFO     remige.queue: Job SendInvoice: done in 16 ms
+2026-12-11 17:29:11,035 DEBUG    remige.queue: Job SendInvoice: running
+2026-12-11 17:29:11,035 WARNING  remige.queue: Job SendInvoice: failed (attempt 1 of 3, 0 ms), retrying in 30 s: SMTP timeout
+2026-12-11 17:29:11,036 DEBUG    remige.queue: Job SendWelcomeEmail (UserRegistered): running
+2026-12-11 17:29:11,045 INFO     remige.queue: Job SendWelcomeEmail (UserRegistered): done in 9 ms
 ```
 
 Each job is a `DEBUG` line when it starts, an `INFO` line when it's done, a `WARNING` if it
 fails and will be retried, an `ERROR` if it fails at the last attempt, with the traceback. In
 production the level is `INFO` ([Logging](logging.md#settings)): you see the start, the jobs
-done, the problems and the stop, without the "in corso" (running) lines.
+done, the problems and the stop, without the "running" lines.
 
 Your code doesn't change between `sync` and `database`: only the setting does.
 
@@ -184,7 +184,7 @@ Your code doesn't change between `sync` and `database`: only the setting does.
 
 ```text
 $ remige make:job SendInvoice
-Creato: app/jobs/send_invoice.py
+Created: app/jobs/send_invoice.py
 ```
 
 A job is a **dataclass** that inherits from `Job`, with a `handle()` method:
@@ -356,8 +356,8 @@ server that's down, not an address that doesn't exist (see [Mail](mail.md#errors
 ## 5. The worker: `queue:work`
 
 ```text
-remige queue:work [--queue CODE] [--sleep SECONDI] [--once] [--stop-when-empty]
-                  [--max-jobs N] [--max-time SECONDI] [--health-port PORTA]
+remige queue:work [--queue QUEUES] [--sleep SECONDS] [--once] [--stop-when-empty]
+                  [--max-jobs N] [--max-time SECONDS] [--health-port PORT]
 ```
 
 | Option | What it does |
@@ -379,8 +379,8 @@ send) the worker **finishes the job in progress**, then exits:
 
 ```text
 ^C
-2026-12-11 18:02:40,512 INFO     remige.queue: Arresto richiesto: finisco il job in corso.
-2026-12-11 18:02:40,530 INFO     remige.queue: Worker fermato: 12 job eseguiti.
+2026-12-11 18:02:40,512 INFO     remige.queue: Stop requested: finishing the current job.
+2026-12-11 18:02:40,530 INFO     remige.queue: Worker stopped: 12 jobs run.
 ```
 
 **In the JSON log.** With [`LOG_FORMAT=json`](logging.md#the-format-text-or-json) every line
@@ -389,7 +389,7 @@ of the worker also carries its fields: `event.name` (`remige.job.done`, `remige.
 in milliseconds.
 
 ```json
-{"severity_text": "INFO", "body": "Job SendInvoice: fatto in 16 ms",
+{"severity_text": "INFO", "body": "Job SendInvoice: done in 16 ms",
  "attributes": {..., "event.name": "remige.job.done", "remige.job.name": "SendInvoice",
    "remige.job.id": 42, "remige.job.queue": "default", "remige.job.attempt": 1,
    "remige.job.duration_ms": 16}}
@@ -423,7 +423,7 @@ $ remige queue:failed
 #1     2026-12-11 17:29:17  default    SendInvoice
        ConnectionError: the invoicing service is not answering
 
-1 job fallito. Per riprovarli: remige queue:retry <id> (o: all)
+1 failed job. To retry them: remige queue:retry <id> (or: all)
 ```
 
 | Command | What it does |
@@ -590,8 +590,8 @@ def test_send_invoice(db: Connection) -> None:
 
 | Command | What it does |
 |---|---|
-| `remige make:job NOME [--path CARTELLA]` | creates a job in `JOBS_PATH` |
-| `remige queue:table [--path CARTELLA]` | creates the migration for the `jobs` and `failed_jobs` tables |
+| `remige make:job NAME [--path FOLDER]` | creates a job in `JOBS_PATH` |
+| `remige queue:table [--path FOLDER]` | creates the migration for the `jobs` and `failed_jobs` tables |
 | `remige queue:work [options]` | starts the worker ([options](#5-the-worker-queuework)) |
 | `remige queue:failed` | lists the failed jobs |
 | `remige queue:retry ID... \| all` | puts failed jobs back in the queue |

@@ -452,11 +452,11 @@ def test_queue_in_the_database_retries_temporary_errors(queue_app: Application) 
     queue_app.resolve(Mailer).queue(email(subject="Invoice"), delay=0)
     now = [time.time()]
     lines = work(queue_app, now)
-    assert lines[-1].startswith('WARNING Job SendMail "Invoice": fallito (tentativo 1 di 3')
-    assert lines[-1].endswith("riprovo tra 60 s: server down")
+    assert lines[-1].startswith('WARNING Job SendMail "Invoice": failed (attempt 1 of 3')
+    assert lines[-1].endswith("retrying in 60 s: server down")
     now[0] += 60
     lines = work(queue_app, now)
-    assert lines[-1].startswith('INFO Job SendMail "Invoice": fatto in ')
+    assert lines[-1].startswith('INFO Job SendMail "Invoice": done in ')
     assert [m.subject for m in transport.sent] == ["Invoice"]
 
 
@@ -472,7 +472,7 @@ def test_queue_in_the_database_does_not_retry_permanent_errors(
     queue_app.resolve(Mailer).queue(email(subject="Invoice"))
     with log_lines("remige") as everything:
         lines = work(queue_app, [time.time()])
-    assert lines[-1].startswith('ERROR Job SendMail "Invoice": fallito definitivamente (tentativo 1 di 3')
+    assert lines[-1].startswith('ERROR Job SendMail "Invoice": failed for good (attempt 1 of 3')
     assert transport.sent == []
     # a single error in the whole Remige log: the worker's, not the mailer's too
     assert [line for line in everything if line.startswith("ERROR")] == [lines[-1]]

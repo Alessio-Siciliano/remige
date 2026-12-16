@@ -1,12 +1,13 @@
-"""Lo stato delle attività nel database: una riga per attività, nella tabella ``scheduled_tasks``.
+"""The state of the tasks in the database: one row per task, in the ``scheduled_tasks`` table.
 
-Ogni riga dice quando l'attività è comparsa, l'ultima volta che toccava a lei, l'ultima volta
-che è partita e com'è andata. Contiene anche il lucchetto di ``without_overlapping``: chi la
-sta eseguendo e fino a quando. Il database è lo stesso per tutti i server, quindi lo stato e i
-lucchetti valgono ovunque.
+Each row says when the task appeared, the last time it was due, the last time it started and
+how it went. It also holds the lock of ``without_overlapping``: who is running it and until
+when. The database is the same for all the servers, so the state and the locks hold
+everywhere.
 
-La tabella si crea con ``remige schedule:table`` e poi ``remige migrate``. Senza database lo
-scheduler funziona lo stesso, ma non ricorda niente e ``without_overlapping`` non è disponibile.
+The table is created with ``remige schedule:table`` and then ``remige migrate``. Without the
+database the scheduler works all the same, but it remembers nothing and ``without_overlapping``
+is not available.
 """
 
 from __future__ import annotations
@@ -24,17 +25,17 @@ if TYPE_CHECKING:
     from ..database import Connection, Database
     from .schedule import Task
 
-#: gli stati di un'esecuzione, nella colonna ``last_status``.
-RUNNING, DONE, FAILED = "in corso", "fatta", "fallita"
+#: the states of a run, in the ``last_status`` column.
+RUNNING, DONE, FAILED = "running", "done", "failed"
 
 
 class ScheduleTableError(RuntimeError):
-    """La tabella delle attività non risponde: non è stata creata, o è quella di una versione vecchia."""
+    """The tasks table doesn't answer: it wasn't created, or it's the one of an old version."""
 
 
 @dataclass(frozen=True)
 class TaskState:
-    """Una riga della tabella: lo stato di un'attività. I tempi sono secondi Unix."""
+    """A row of the table: the state of a task. The times are Unix seconds."""
 
     key: str
     title: str
@@ -49,23 +50,23 @@ class TaskState:
     locked_until: int | None
 
     def locked(self, now: int) -> bool:
-        """``True`` se il lucchetto è chiuso in questo momento."""
+        """``True`` if the lock is held right now."""
         return self.locked_until is not None and self.locked_until > now
 
 
 class ScheduleStore:
-    """Lo stato delle attività e i lucchetti, nella tabella ``SCHEDULE_TABLE`` (``scheduled_tasks``)."""
+    """The state of the tasks and the locks, in the ``SCHEDULE_TABLE`` table (``scheduled_tasks``)."""
 
     def __init__(self, database: Database, table: str = "scheduled_tasks") -> None:
         self.database = database
         self.table = table
-        #: chi esegue le attività di questo processo: macchina, processo e un suffisso a caso.
+        #: who runs the tasks of this process: machine, process and a random suffix.
         self.owner = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
 
-    # -- a ogni giro --------------------------------------------------------------------------
+    # -- at every loop ------------------------------------------------------------------------
 
     def mark(self, tasks: Iterable[Task], due: Iterable[Task], now: int) -> None:
-        """Registra le attività nuove (``tasks``) e segna quelle che toccavano in questo minuto (``due``)."""
+        """Records the new tasks (``tasks``) and marks the ones that were due this minute (``due``)."""
         with self._connection() as db:
             for task in tasks:
                 self._insert(db, task.key, task.title, task.expression, now)
@@ -79,11 +80,11 @@ class ScheduleStore:
                 )
 
     def acquire(self, key: str, seconds: int, now: int, title: str = "", expression: str = "") -> bool:
-        """Prende il lucchetto dell'attività ``key`` per ``seconds`` secondi.
+        """Takes the lock of the task ``key`` for ``seconds`` seconds.
 
-        ``False`` se è già chiuso da qualcun altro. Un lucchetto scaduto (di un processo che si è
-        fermato senza liberarlo) si riprende. È un solo ``UPDATE`` con la condizione: due server
-        che ci provano insieme non lo prendono mai tutti e due.
+        ``False`` if someone else already holds it. An expired lock (of a process that stopped
+        without releasing it) is taken back. It's a single ``UPDATE`` with the condition: two
+        servers trying together never both get it.
         """
         with self._connection() as db:
             self._insert(db, key, title, expression, now)
@@ -97,7 +98,7 @@ class ScheduleStore:
         return bool(changed)
 
     def started(self, key: str, now: int) -> None:
-        """L'attività è partita."""
+        """The task started."""
         with self._connection() as db:
             db.execute(
                 self._sql(f"UPDATE {self._table} SET last_run_at = ?, last_status = ? WHERE task_key = ?"),
@@ -105,7 +106,7 @@ class ScheduleStore:
             )
 
     def finished(self, key: str, status: str, duration_ms: int, error: str | None = None) -> None:
-        """L'attività è finita: ``fatta`` o ``fallita``, in ``duration_ms`` millisecondi."""
+        """The task finished: ``done`` or ``failed``, in ``duration_ms`` milliseconds."""
         with self._connection() as db:
             db.execute(
                 self._sql(
@@ -116,10 +117,10 @@ class ScheduleStore:
             )
 
     def release(self, key: str, keep_until: int, now: int) -> None:
-        """Libera il lucchetto, se è di questo processo.
+        """Releases the lock, if it belongs to this process.
 
-        Con ``keep_until`` nel futuro non lo apre: lo tiene chiuso fino a quel momento (la fine
-        del minuto, così un server che arriva dopo non rifà l'attività).
+        With ``keep_until`` in the future it doesn't open it: it keeps it held until that moment
+        (the end of the minute, so a server that arrives later doesn't run the task again).
         """
         with self._connection() as db:
             if keep_until > now:
@@ -132,16 +133,16 @@ class ScheduleStore:
                 )
                 db.execute(self._sql(sql), (key, self.owner))
 
-    # -- letture e pulizia --------------------------------------------------------------------
+    # -- reading and pruning ------------------------------------------------------------------
 
     def states(self) -> dict[str, TaskState]:
-        """Tutte le righe: ``{chiave: stato}``."""
+        """All the rows: ``{key: state}``."""
         with self._connection() as db:
             rows = db.fetch_all(f"SELECT * FROM {self._table}")
         return {str(row["task_key"]): _state(row) for row in rows}
 
     def stale(self, keys: Iterable[str], now: int) -> list[TaskState]:
-        """Le righe di attività che non esistono più (non in ``keys``) e senza un lucchetto chiuso."""
+        """The rows of tasks that no longer exist (not in ``keys``) and without a held lock."""
         current = set(keys)
         return sorted(
             (state for key, state in self.states().items() if key not in current and not state.locked(now)),
@@ -149,7 +150,7 @@ class ScheduleStore:
         )
 
     def prune(self, keys: Iterable[str], now: int) -> list[TaskState]:
-        """Cancella le righe di :meth:`stale` e le restituisce."""
+        """Deletes the rows of :meth:`stale` and returns them."""
         removed = self.stale(keys, now)
         if removed:
             with self._connection() as db:
@@ -163,7 +164,7 @@ class ScheduleStore:
                     )
         return removed
 
-    # -- interni ------------------------------------------------------------------------------
+    # -- internals ----------------------------------------------------------------------------
 
     @property
     def _table(self) -> str:
@@ -186,7 +187,7 @@ class ScheduleStore:
 
 
 class _Connection:
-    """Una connessione per un'operazione: commit alla fine, rollback e un errore chiaro se fallisce."""
+    """One connection per operation: commit at the end, rollback and a clear error if it fails."""
 
     def __init__(self, store: ScheduleStore) -> None:
         self.store = store
@@ -207,8 +208,8 @@ class _Connection:
             self.db.close()
         if isinstance(error, Exception):
             raise ScheduleTableError(
-                f"La tabella delle attività '{self.store.table}' non risponde ({error}). Esiste, ed è "
-                "quella di questa versione? Si crea con: remige schedule:table, poi remige migrate."
+                f"The tasks table '{self.store.table}' doesn't answer ({error}). Does it exist, and is it "
+                "the one of this version? Create it with: remige schedule:table, then remige migrate."
             ) from error
 
 

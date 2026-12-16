@@ -1,4 +1,4 @@
-"""Chi esegue le attività: :class:`Scheduler` (``schedule:run``) e :class:`ScheduleWorker`
+"""What runs the tasks: :class:`Scheduler` (``schedule:run``) and :class:`ScheduleWorker`
 (``schedule:work``).
 """
 
@@ -23,16 +23,16 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("remige.schedule")
 
-#: perché un'attività con without_overlapping() non parte.
-#: oltre questi secondi senza un giro, ``schedule:work`` è bloccato.
+#: after these seconds without a loop, ``schedule:work`` is stuck.
 ALIVE_SECONDS = 90
 
-SKIPPED = "già in corso, o già fatta in questo minuto"
+#: why a task with without_overlapping() doesn't start.
+SKIPPED = "already running, or already done this minute"
 
 
 @dataclass(frozen=True)
 class TaskResult:
-    """Com'è andata un'attività: ``fatto``, ``fallito`` o ``saltato``."""
+    """How a task went: ``done``, ``failed`` or ``skipped``."""
 
     task: Task
     status: str
@@ -40,12 +40,12 @@ class TaskResult:
 
 
 class Scheduler:
-    """Esegue le attività dello :class:`Schedule` che toccano nel minuto indicato.
+    """Runs the tasks of the :class:`Schedule` that are due in the given minute.
 
-    Una dopo l'altra, ognuna in uno scope suo; un'attività fallita non ferma le altre.
-    Ogni passaggio finisce nel log ``remige.schedule``, una riga ``Attività <nome>: <stato>``:
-    in corso e saltata a ``DEBUG``, fatta a ``INFO``, fallita a ``ERROR`` (con il traceback).
-    Con ``store`` (il database) ricorda lo stato di ogni attività e gestisce i lucchetti di
+    One after the other, each in its own scope; a failed task doesn't stop the others.
+    Each step goes to the ``remige.schedule`` log, a line ``Task <name>: <status>``:
+    running and skipped at ``DEBUG``, done at ``INFO``, failed at ``ERROR`` (with the traceback).
+    With ``store`` (the database) it remembers the state of each task and handles the locks of
     ``without_overlapping``.
     """
 
@@ -62,10 +62,10 @@ class Scheduler:
         self.clock = clock
 
     def check(self) -> None:
-        """Controlla che le attività con ``without_overlapping`` abbiano il database.
+        """Checks that the tasks with ``without_overlapping`` have the database.
 
         Raises:
-            ConfigError: se ne manca uno, con cosa fare.
+            ConfigError: if it's missing, with what to do.
         """
         if self.store is not None:
             return
@@ -74,16 +74,16 @@ class Scheduler:
                 from .._activation import inactive
 
                 reason = (
-                    f"L'attività '{task.title}' usa without_overlapping(), che tiene il lucchetto "
-                    "nel database"
+                    f"The task '{task.title}' uses without_overlapping(), which keeps the lock "
+                    "in the database"
                 )
                 raise ConfigError(
                     inactive(self.app, "database", reason)
-                    + "\nPoi, una volta: remige schedule:table e remige migrate."
+                    + "\nThen, once: remige schedule:table and remige migrate."
                 )
 
     def run(self, now: datetime | None = None) -> list[TaskResult]:
-        """Esegue le attività del minuto di ``now`` (default: adesso); restituisce com'è andata."""
+        """Runs the tasks of the minute of ``now`` (default: now); returns how they went."""
         self.check()
         minute = (now or self.clock()).replace(second=0, microsecond=0)
         scheduled = [
@@ -91,7 +91,7 @@ class Scheduler:
             for task in self.schedule.tasks
             if task.is_scheduled(minute, self.schedule.environment, self.schedule.timezone)
         ]
-        # ricorda che è passato di qui: lo usa remige health per capire se lo scheduler gira
+        # remembers it passed by: remige health uses it to tell whether the scheduler is running
         if self.store is not None:
             store = self.store
             self._remember(lambda: store.mark(self.schedule.tasks, scheduled, _unix(minute)))
@@ -102,10 +102,9 @@ class Scheduler:
         ]
 
     def run_task(self, task: Task, minute: datetime) -> TaskResult:
-        """Esegue un'attività, con il suo lucchetto e il suo stato.
+        """Runs a task, with its lock and its state.
 
-        Ogni esecuzione è una storia nuova nel log (``trace_id``): i job che mette in coda la
-        continuano.
+        Each run is a new story in the log (``trace_id``): the jobs it queues continue it.
         """
         with _trace.traced():
             return self._run_task(task, minute)
@@ -113,11 +112,11 @@ class Scheduler:
     def _run_task(self, task: Task, minute: datetime) -> TaskResult:
         try:
             skipped = self._skip_reason(task)
-        except Exception as exc:  # noqa: BLE001 - es. la tabella manca
+        except Exception as exc:  # noqa: BLE001 - e.g. the table is missing
             return self._failed(task, exc, time.monotonic())
         if skipped:
             logger.debug(
-                "Attività %s: saltata: %s",
+                "Task %s: skipped: %s",
                 task.title,
                 skipped,
                 extra={
@@ -126,39 +125,39 @@ class Scheduler:
                     "remige.task.skip_reason": skipped,
                 },
             )
-            return TaskResult(task, "saltato", skipped)
+            return TaskResult(task, "skipped", skipped)
         logger.debug(
-            "Attività %s: in corso", task.title, extra={"event.name": "remige.task.started", **_fields(task)}
+            "Task %s: running", task.title, extra={"event.name": "remige.task.started", **_fields(task)}
         )
         store = self.store
         if store is not None:
             self._remember(lambda: store.started(task.key, _unix(self.clock())))
-        start = time.monotonic()  # dopo il database: la durata è quella dell'attività, non anche la sua
+        start = time.monotonic()  # after the database: the duration is the task's, not the database's too
         result: TaskResult
         try:
             task.run(self.app)
-        except Exception as exc:  # noqa: BLE001 - un'attività fallita non ferma le altre
+        except Exception as exc:  # noqa: BLE001 - a failed task doesn't stop the others
             result = self._failed(task, exc, start)
         else:
-            elapsed = _milliseconds(start)  # una misura sola: il testo e il campo dicono lo stesso tempo
+            elapsed = _milliseconds(start)  # one measure: the text and the field say the same time
             logger.info(
-                "Attività %s: fatta in %s ms",
+                "Task %s: done in %s ms",
                 task.title,
                 elapsed,
                 extra={"event.name": "remige.task.done", **_fields(task), "remige.task.duration_ms": elapsed},
             )
-            result = TaskResult(task, "fatto")
+            result = TaskResult(task, "done")
         if store is not None:
-            status, error = (FAILED, result.detail) if result.status == "fallito" else (DONE, None)
+            status, error = (FAILED, result.detail) if result.status == "failed" else (DONE, None)
             self._remember(lambda: store.finished(task.key, status, _milliseconds(start), error))
             if task.overlap_minutes:
-                # tenuto fino alla fine del minuto: un altro server che arriva dopo non la rifà
+                # held until the end of the minute: another server that arrives later doesn't run it again
                 end_of_minute = _unix(minute) + 59
                 self._remember(lambda: store.release(task.key, end_of_minute, _unix(self.clock())))
         return result
 
     def _skip_reason(self, task: Task) -> str:
-        """Perché l'attività non deve partire (il lucchetto è già preso), o ``""``."""
+        """Why the task must not start (the lock is already taken), or ``""``."""
         if self.store is None or not task.overlap_minutes:
             return ""
         acquired = self.store.acquire(
@@ -167,33 +166,33 @@ class Scheduler:
         return "" if acquired else SKIPPED
 
     def _remember(self, action: Callable[[], None]) -> None:
-        """Scrive lo stato; se la tabella manca non ferma niente (lo segnalano health e schedule:list)."""
+        """Writes the state; if the table is missing it stops nothing (health and schedule:list report it)."""
         try:
             action()
         except ScheduleTableError as exc:
-            logger.debug("Stato dell'attività non salvato: %s", exc)
+            logger.debug("Task state not saved: %s", exc)
 
     def _failed(self, task: Task, exc: Exception, start: float) -> TaskResult:
-        # una tabella mancante si spiega da sola: niente traceback
+        # a missing table explains itself: no traceback
         trace = not isinstance(exc, ScheduleTableError) and exc
         elapsed = _milliseconds(start)
         logger.error(
-            "Attività %s: fallita (%s ms): %s",
+            "Task %s: failed (%s ms): %s",
             task.title,
             elapsed,
             exc,
             exc_info=trace,
             extra={"event.name": "remige.task.failed", **_fields(task), "remige.task.duration_ms": elapsed},
         )
-        return TaskResult(task, "fallito", str(exc))
+        return TaskResult(task, "failed", str(exc))
 
 
 class ScheduleWorker:
-    """Il "cron dentro Remige" di ``schedule:work``: all'inizio di ogni minuto lancia lo scheduler.
+    """The "cron inside Remige" of ``schedule:work``: at the start of every minute it runs the scheduler.
 
-    Ogni minuto parte in un thread suo, così un'attività lunga non fa saltare i minuti dopo
-    (per non farla ripartire mentre è in corso: ``without_overlapping()``). :meth:`stop`
-    ferma il ciclo, e si aspetta che le attività in corso finiscano.
+    Each minute starts in its own thread, so a long task doesn't make the next minutes skip
+    (to keep it from starting again while it's running: ``without_overlapping()``). :meth:`stop`
+    stops the loop, and the running tasks are waited for.
     """
 
     def __init__(
@@ -207,26 +206,26 @@ class ScheduleWorker:
         self.sleeper = sleeper
         self._stop = threading.Event()
         self._threads: list[threading.Thread] = []
-        #: l'ultima volta che il ciclo è passato (al massimo ogni secondo).
+        #: the last time the loop passed (at most every second).
         self.heartbeat = clock()
 
     def alive(self) -> bool:
-        """``True`` se il ciclo è passato negli ultimi 90 secondi (lo usa ``/livez``)."""
+        """``True`` if the loop passed in the last 90 seconds (``/livez`` uses it)."""
         return (self.clock() - self.heartbeat).total_seconds() <= ALIVE_SECONDS
 
     def stop(self) -> None:
-        """Smette di lanciare minuti nuovi (lo usa il segnale SIGTERM)."""
+        """Stops launching new minutes (the SIGTERM signal uses it)."""
         self._stop.set()
 
     def run(self, max_minutes: int | None = None) -> int:
-        """Lancia lo scheduler a ogni minuto finché non viene fermato; restituisce quanti minuti."""
+        """Runs the scheduler every minute until stopped; returns how many minutes."""
         minutes = 0
         next_minute = self.clock().replace(second=0, microsecond=0) + timedelta(minutes=1)
         while not self._stop.is_set() and (max_minutes is None or minutes < max_minutes):
             self.heartbeat = self.clock()
             wait = (next_minute - self.clock()).total_seconds()
             if wait > 0:
-                self.sleeper(min(wait, 1.0))  # a passi di un secondo: Ctrl+C risponde subito
+                self.sleeper(min(wait, 1.0))  # in steps of one second: Ctrl+C answers at once
                 continue
             thread = threading.Thread(target=self.scheduler.run, args=(next_minute,), name="remige-schedule")
             thread.start()
@@ -240,7 +239,7 @@ class ScheduleWorker:
 
 
 def _unix(moment: datetime) -> int:
-    """Secondi Unix (un orario senza fuso è l'ora del server)."""
+    """Unix seconds (a time without a time zone is the server's time)."""
     return int(moment.timestamp())
 
 
@@ -249,5 +248,5 @@ def _milliseconds(start: float) -> int:
 
 
 def _fields(task: Task) -> dict[str, object]:
-    """I campi di un'attività nelle righe del log, per chi lo legge in JSON."""
+    """The fields of a task in the log lines, for those who read it as JSON."""
     return {"remige.task.name": task.title, "remige.task.schedule": task.expression}
