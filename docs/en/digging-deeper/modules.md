@@ -267,11 +267,11 @@ app.shutdown()
 
 ```text
 2026-12-11 09:00:00,000 INFO     example: Exported 3 users to export/users.csv
-2026-12-11 09:00:00,001 INFO     example: Email (non inviata, MAIL_DRIVER=log)
-  Da:         Example <noreply@example.com>
-  A:          boss@example.com
-  Oggetto:    Users export
-  Allegato:   users.zip (application/zip, 169 B)
+2026-12-11 09:00:00,001 INFO     example: Email (not sent, MAIL_DRIVER=log)
+  From:       Example <noreply@example.com>
+  To:         boss@example.com
+  Subject:    Users export
+  Attachment: users.zip (application/zip, 169 B)
   Message-ID: <711ab21f603e41fc9029e0a2e5ae432a@example.com>
 
 Attached is the export of 3 users.

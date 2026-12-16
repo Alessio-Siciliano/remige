@@ -1,4 +1,4 @@
-"""L'invio via SMTP: :class:`SmtpTransport`, con la libreria standard (``smtplib``)."""
+"""Sending via SMTP: :class:`SmtpTransport`, with the standard library (``smtplib``)."""
 
 from __future__ import annotations
 
@@ -23,26 +23,26 @@ if TYPE_CHECKING:
 
 
 class SmtpTransport(Transport):
-    """Invia le email a un server SMTP: quello del tuo provider (Amazon SES, Postmark, Mailgun,
-    Brevo, Gmail, Aruba...) o il tuo.
+    """Sends emails to an SMTP server: your provider's (Amazon SES, Postmark, Mailgun,
+    Brevo, Gmail, Aruba...) or your own.
 
-    La connessione è sempre cifrata: STARTTLS sulla porta 587 (default) o TLS diretto sulla 465
-    (``use_ssl=True``). Il login senza cifratura è rifiutato, perché la password viaggerebbe in
-    chiaro; per un server locale che lo sai sicuro c'è ``insecure_login=True``.
+    The connection is always encrypted: STARTTLS on port 587 (default) or direct TLS on 465
+    (``use_ssl=True``). Login without encryption is refused, because the password would travel in
+    clear text; for a local server you know is safe there is ``insecure_login=True``.
 
-    Gli errori del server diventano :class:`MailError`, con un messaggio chiaro e ``temporary``
-    giusto: ``4xx`` e problemi di rete si possono riprovare, ``5xx`` no.
+    Server errors become :class:`MailError`, with a clear message and the right ``temporary``:
+    ``4xx`` and network problems can be retried, ``5xx`` cannot.
 
-    Di default ogni invio apre e chiude la sua connessione (``send_many`` ne usa una per tutte).
-    Con ``keepalive`` la connessione resta aperta per quei secondi dopo l'ultimo invio, e
-    l'email successiva la riusa: utile nel worker della coda, che invia un'email per job.
+    By default each send opens and closes its own connection (``send_many`` uses one for all).
+    With ``keepalive`` the connection stays open for those seconds after the last send, and
+    the next email reuses it: useful in the queue worker, which sends one email per job.
 
     Args:
-        name: il nome nei messaggi (``smtp``, o quello in ``MAIL_FAILOVER``).
-        keepalive: i secondi per cui tenere aperta la connessione dopo un invio (``0``: no).
-            Prima di riusarla Remige manda ``NOOP``: se il server l'ha chiusa, ne apre un'altra
-            senza aver inviato niente, quindi nessuna email parte due volte.
-        max_per_connection: dopo quante email riaprire la connessione (alcuni server le limitano).
+        name: the name in messages (``smtp``, or the one in ``MAIL_FAILOVER``).
+        keepalive: the seconds to keep the connection open after a send (``0``: no).
+            Before reusing it Remige sends ``NOOP``: if the server has closed it, it opens another
+            one without having sent anything, so no email leaves twice.
+        max_per_connection: after how many emails to reopen the connection (some servers limit them).
     """
 
     def __init__(
@@ -61,8 +61,9 @@ class SmtpTransport(Transport):
     ) -> None:
         if username and not starttls and not use_ssl and not insecure_login:
             raise ConfigError(
-                "Login SMTP senza cifratura: la password viaggerebbe in chiaro. Attiva MAIL_STARTTLS "
-                "o MAIL_SSL; se il server è locale e lo sai, imposta MAIL_INSECURE_LOGIN=true."
+                "SMTP login without encryption: the password would travel in clear text. Turn on "
+                "MAIL_STARTTLS or MAIL_SSL; if the server is local and you know it, set "
+                "MAIL_INSECURE_LOGIN=true."
             )
         self.host = host
         self.port = port
@@ -73,13 +74,13 @@ class SmtpTransport(Transport):
         self.timeout = timeout
         self.name = name
         if keepalive < 0:
-            raise ConfigError(f"MAIL_KEEPALIVE non può essere negativo ({keepalive:g}): 0 la spegne.")
+            raise ConfigError(f"MAIL_KEEPALIVE cannot be negative ({keepalive:g}): 0 turns it off.")
         if max_per_connection < 1:
-            raise ConfigError("max_per_connection deve essere almeno 1.")
+            raise ConfigError("max_per_connection must be at least 1.")
         self.keepalive = keepalive
         self.max_per_connection = max_per_connection
-        # smtplib non regge due thread sulla stessa connessione; rientrante: un listener di MailSent
-        # può inviare un'altra email mentre la sessione è aperta
+        # smtplib cannot handle two threads on the same connection; reentrant: a MailSent listener
+        # can send another email while the session is open
         self._lock = threading.RLock()
         self._kept: smtplib.SMTP | None = None
         self._kept_pid = 0
@@ -89,7 +90,7 @@ class SmtpTransport(Transport):
 
     @property
     def server(self) -> str:
-        """``host:porta``."""
+        """``host:port``."""
         return f"{self.host}:{self.port}"
 
     def describe(self) -> str:
@@ -101,7 +102,7 @@ class SmtpTransport(Transport):
 
     @contextmanager
     def session(self) -> Iterator[Deliver]:
-        """Una connessione sola per più email: ``send_many`` non rifà l'handshake TLS ogni volta."""
+        """One connection for several emails: ``send_many`` does not redo the TLS handshake every time."""
         if self.keepalive > 0:
             with self._lock:
                 try:
@@ -117,17 +118,17 @@ class SmtpTransport(Transport):
             yield lambda message: self._deliver(connection, message)
         finally:
             try:
-                connection.quit()  # un QUIT andato male non cambia niente: le email sono già partite
+                connection.quit()  # a failed QUIT changes nothing: the emails have already left
             except Exception:  # noqa: BLE001
                 connection.close()
 
     def close(self) -> None:
-        """Chiude la connessione tenuta aperta da ``keepalive``, se c'è (allo spegnimento dell'app)."""
+        """Closes the connection kept open by ``keepalive``, if any (when the app shuts down)."""
         with self._lock:
             self._drop()
 
     def _deliver_kept(self, message: Message) -> tuple[str, ...]:
-        """Invia sulla connessione tenuta aperta (con il lucchetto preso), aprendola se serve."""
+        """Sends on the connection kept open (with the lock held), opening it if needed."""
         connection = self._reusable()
         if connection is None:
             try:
@@ -138,25 +139,25 @@ class SmtpTransport(Transport):
         try:
             refused = self._deliver(connection, message)
         except BaseException:
-            self._drop()  # dopo un errore lo stato della conversazione non è sicuro: si riparte
+            self._drop()  # after an error the conversation's state is not certain: start over
             raise
         self._kept_sent += 1
         self._last_used = time.monotonic()
         return refused
 
     def _reusable(self) -> smtplib.SMTP | None:
-        """La connessione aperta, se si può ancora usare; altrimenti la chiude e dà ``None``."""
+        """The open connection, if it can still be used; otherwise closes it and gives ``None``."""
         connection = self._kept
         if connection is None:
             return None
         fresh = (
-            self._kept_pid == os.getpid()  # un processo figlio non usa la connessione del padre
+            self._kept_pid == os.getpid()  # a child process does not use the parent's connection
             and self._kept_sent < self.max_per_connection
             and time.monotonic() - self._last_used < self.keepalive
         )
         if fresh:
             try:
-                code, _ = connection.noop()  # ci sei ancora? Se no, non è partito niente
+                code, _ = connection.noop()  # still there? If not, nothing has left
             except Exception:  # noqa: BLE001
                 code = 0
             if code == 250:
@@ -173,18 +174,18 @@ class SmtpTransport(Transport):
             return
         try:
             connection.quit()
-        except Exception:  # noqa: BLE001 - già chiusa dal server: va bene così
+        except Exception:  # noqa: BLE001 - already closed by the server: that's fine
             connection.close()
 
     def _schedule_close(self) -> None:
-        """Chiude la connessione quando resta ferma per ``keepalive`` secondi."""
+        """Closes the connection when it stays idle for ``keepalive`` seconds."""
         if self._timer is not None:
             self._timer.cancel()
             self._timer = None
         if self._kept is None:
             return
         self._timer = threading.Timer(self.keepalive, self._close_if_idle)
-        self._timer.daemon = True  # non tiene in vita il processo
+        self._timer.daemon = True  # does not keep the process alive
         self._timer.start()
 
     def _close_if_idle(self) -> None:
@@ -193,14 +194,14 @@ class SmtpTransport(Transport):
                 self._drop()
 
     def ping(self) -> tuple[int, str]:
-        """Si collega e manda ``NOOP``, senza login e senza inviare niente: il controllo di salute."""
+        """Connects and sends ``NOOP``, without login and without sending anything: the health check."""
         connection = self._open()
         with connection:
             code, reply = connection.noop()
         return code, reply.decode(errors="replace")
 
     def _open(self) -> smtplib.SMTP:
-        import smtplib  # solo quando serve: smtplib e ssl pesano ~15 ms all'avvio
+        import smtplib  # only when needed: smtplib and ssl cost ~15 ms at startup
         import ssl
 
         if self.use_ssl:
@@ -226,8 +227,8 @@ class SmtpTransport(Transport):
         sender = message._sender
         if sender is None:
             raise InvalidMessage(
-                "Manca il mittente: imposta MAIL_FROM nel .env (es. MAIL_FROM=Negozio <noreply@negozio.it>) "
-                "o passa sender=... al Message."
+                "The sender is missing: set MAIL_FROM in .env (e.g. MAIL_FROM=Shop <noreply@shop.com>) "
+                "or pass sender=... to the Message."
             )
         recipients = [address.ascii_email for address in message._all()]
         start = time.monotonic()
@@ -242,15 +243,15 @@ class SmtpTransport(Transport):
                 exc, self, [address for item in message._all() for address in (item.email, item.ascii_email)]
             )
         accepted = len(recipients) - len(refused)
-        # il numero, non gli indirizzi: sono dati personali, e i log si conservano a lungo
+        # the count, not the addresses: they are personal data, and logs are kept for a long time
         elapsed = round((time.monotonic() - start) * 1000)
         logger.info(
-            'Email "%s": inviata con %s in %s ms, %s %s',
+            'Email "%s": sent with %s in %s ms, %s %s',
             message.subject,
             self.describe(),
             elapsed,
             accepted,
-            "destinatario" if accepted == 1 else "destinatari",
+            "recipient" if accepted == 1 else "recipients",
             extra={
                 "event.name": "remige.mail.sent",
                 "remige.mail.subject": message.subject,
@@ -263,11 +264,11 @@ class SmtpTransport(Transport):
 
 
 def smtp_error(exc: BaseException, transport: SmtpTransport, recipients: Sequence[str] = ()) -> BaseException:
-    """L'errore di ``smtplib`` (o della rete) come :class:`MailError`, con un messaggio chiaro.
+    """The ``smtplib`` (or network) error as a :class:`MailError`, with a clear message.
 
-    Gli errori che non vengono da SMTP o dalla rete restano come sono. Gli indirizzi in
-    ``recipients`` (i destinatari dell'email) diventano ``<destinatario>`` nella risposta del
-    server: il messaggio finisce nel log, e gli indirizzi sono dati personali.
+    Errors that do not come from SMTP or the network stay as they are. The addresses in
+    ``recipients`` (the email's recipients) become ``<recipient>`` in the server's reply: the
+    message ends up in the log, and addresses are personal data.
     """
     import smtplib
     import socket
@@ -277,75 +278,73 @@ def smtp_error(exc: BaseException, transport: SmtpTransport, recipients: Sequenc
     where = transport.describe()
     if isinstance(exc, smtplib.SMTPAuthenticationError):
         return MailError(
-            f"{where}: utente e password rifiutati ({_reply(exc, hide)}). "
-            "Controlla MAIL_USERNAME e MAIL_PASSWORD.",
+            f"{where}: username and password refused ({_reply(exc, hide)}). "
+            "Check MAIL_USERNAME and MAIL_PASSWORD.",
             temporary=_temporary(exc.smtp_code),
         )
     if isinstance(exc, smtplib.SMTPSenderRefused):
         return MailError(
-            f"{where}: mittente {exc.sender} rifiutato ({_reply(exc, hide)}). "
-            "Il server accetta solo i mittenti che ti permette di usare (spesso un dominio verificato): "
-            "controlla MAIL_FROM.",
+            f"{where}: sender {exc.sender} refused ({_reply(exc, hide)}). "
+            "The server only accepts the senders it allows you to use (often a verified domain): "
+            "check MAIL_FROM.",
             temporary=_temporary(exc.smtp_code),
         )
     if isinstance(exc, smtplib.SMTPRecipientsRefused):
         refused = tuple(exc.recipients)
         hide = _hider([*recipients, *refused])
-        # una volta per risposta: con 100 destinatari "utente sconosciuto" si legge una volta sola
+        # once per reply: with 100 recipients, "unknown user" is read only once
         replies = dict.fromkeys(
             hide(f"{code} {text.decode(errors='replace')}".strip()) for code, text in exc.recipients.values()
         )
         temporary = bool(refused) and all(_temporary(code) for code, _ in exc.recipients.values())
         count = len(refused)
-        what = (
-            "il destinatario è stato rifiutato" if count == 1 else f"tutti e {count} i destinatari rifiutati"
-        )
+        what = "the recipient was refused" if count == 1 else f"all {count} recipients were refused"
         return MailError(
-            f"{where}: {what} ({'; '.join(replies)}). Gli indirizzi sono in MailError.refused.",
+            f"{where}: {what} ({'; '.join(replies)}). The addresses are in MailError.refused.",
             temporary=temporary,
             refused=refused,
         )
     if isinstance(exc, smtplib.SMTPNotSupportedError):
         return MailError(
-            f"{where}: il server non supporta quello che chiedi ({hide(str(exc))}). Porta 587: "
-            "MAIL_STARTTLS=true e MAIL_SSL=false; porta 465: MAIL_SSL=true. Senza utente e password, "
-            "lascia vuoto MAIL_USERNAME.",
+            f"{where}: the server does not support what you ask ({hide(str(exc))}). Port 587: "
+            "MAIL_STARTTLS=true and MAIL_SSL=false; port 465: MAIL_SSL=true. Without username and "
+            "password, leave MAIL_USERNAME empty.",
             temporary=False,
         )
     if isinstance(exc, smtplib.SMTPResponseException):
         return MailError(
-            f"{where}: il server ha risposto {_reply(exc, hide)}.", temporary=_temporary(exc.smtp_code)
+            f"{where}: the server replied {_reply(exc, hide)}.", temporary=_temporary(exc.smtp_code)
         )
     if isinstance(exc, smtplib.SMTPServerDisconnected):
-        return MailError(f"{where}: la connessione si è chiusa ({hide(str(exc))}).", temporary=True)
+        return MailError(f"{where}: the connection was closed ({hide(str(exc))}).", temporary=True)
     if isinstance(exc, smtplib.SMTPException):
         return MailError(f"{where}: {hide(str(exc))}.", temporary=True)
     if isinstance(exc, ssl.SSLCertVerificationError):
         reason = getattr(exc, "verify_message", None) or exc
         return MailError(
-            f"{where}: il certificato TLS del server non è valido ({reason}). "
-            "Controlla MAIL_HOST: dev'essere il nome scritto nel certificato.",
+            f"{where}: the server's TLS certificate is not valid ({reason}). "
+            "Check MAIL_HOST: it must be the name written in the certificate.",
             temporary=False,
         )
     if isinstance(exc, ssl.SSLError):
         return MailError(
-            f"{where}: errore TLS ({exc}). Porta 465: MAIL_SSL=true; "
-            "porta 587: MAIL_STARTTLS=true e MAIL_SSL=false.",
+            f"{where}: TLS error ({exc}). Port 465: MAIL_SSL=true; "
+            "port 587: MAIL_STARTTLS=true and MAIL_SSL=false.",
             temporary=False,
         )
     if isinstance(exc, socket.gaierror):
         return MailError(
-            f"{where}: il server {transport.host} non si trova ({exc}). Controlla MAIL_HOST.", temporary=True
+            f"{where}: server {transport.host} not found ({exc}). Check MAIL_HOST.", temporary=True
         )
     if isinstance(exc, TimeoutError):
-        return MailError(f"{where}: nessuna risposta entro {transport.timeout:g} s.", temporary=True)
+        return MailError(f"{where}: no reply within {transport.timeout:g} s.", temporary=True)
     if isinstance(exc, ConnectionRefusedError):
         return MailError(
-            f"{where}: connessione rifiutata. La porta è giusta (di solito 587, o 465 con MAIL_SSL=true)?",
+            f"{where}: connection refused. Is the port right (usually 587, or 465 with MAIL_SSL=true)?",
             temporary=True,
         )
     if isinstance(exc, OSError):
-        return MailError(f"{where}: impossibile collegarsi ({exc}).", temporary=True)
+        return MailError(f"{where}: cannot connect ({exc}).", temporary=True)
     return exc
 
 
@@ -357,18 +356,18 @@ def _raise(exc: Exception, transport: SmtpTransport, recipients: Sequence[str] =
 
 
 def _hider(recipients: Sequence[str]) -> Callable[[str], str]:
-    """Una funzione che sostituisce gli indirizzi dei destinatari con ``<destinatario>``.
+    """A function that replaces the recipients' addresses with ``<recipient>``.
 
-    Maiuscole e minuscole non contano: il server può riscriverli. I più lunghi prima, così
-    ``ada@example.com`` non lascia un pezzo di ``ada@example.com.it``.
+    Case does not matter: the server may rewrite them. The longest first, so that
+    ``ada@example.com`` does not leave a piece of ``ada@example.com.it``.
     """
     addresses = sorted({address for address in recipients if address}, key=len, reverse=True)
     if not addresses:
         return lambda text: text
     any_of = "|".join(re.escape(address) for address in addresses)
-    # <ada@example.com>, come lo scrivono molti server, diventa <destinatario> e non <<destinatario>>
+    # <ada@example.com>, as many servers write it, becomes <recipient> and not <<recipient>>
     pattern = re.compile(f"<(?:{any_of})>|(?:{any_of})", re.IGNORECASE)
-    return lambda text: pattern.sub("<destinatario>", text)
+    return lambda text: pattern.sub("<recipient>", text)
 
 
 def _temporary(code: int) -> bool:

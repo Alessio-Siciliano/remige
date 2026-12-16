@@ -1,4 +1,4 @@
-"""L'email da inviare: :class:`Message`, i suoi allegati (:class:`Attachment`) e la conversione in MIME."""
+"""The email to send: :class:`Message`, its attachments (:class:`Attachment`) and the conversion to MIME."""
 
 from __future__ import annotations
 
@@ -17,10 +17,10 @@ from .html import html_to_text
 if TYPE_CHECKING:
     from email.message import EmailMessage
 
-#: i tipi MIME per estensione. Hanno la precedenza su quelli di Python, che cambiano tra le
-#: versioni (in Python 3.12 mancano .ics, .docx, .xlsx, .7z...): così il risultato è sempre uguale.
+#: MIME types by extension. They take precedence over Python's, which change between versions
+#: (Python 3.12 lacks .ics, .docx, .xlsx, .7z...): this way the result is always the same.
 MIME_TYPES: dict[str, str] = {
-    # documenti
+    # documents
     ".pdf": "application/pdf",
     ".txt": "text/plain",
     ".log": "text/plain",
@@ -49,7 +49,7 @@ MIME_TYPES: dict[str, str] = {
     ".eml": "message/rfc822",
     ".p7s": "application/pkcs7-signature",
     ".p7m": "application/pkcs7-mime",
-    # archivi
+    # archives
     ".zip": "application/zip",
     ".7z": "application/x-7z-compressed",
     ".rar": "application/vnd.rar",
@@ -58,7 +58,7 @@ MIME_TYPES: dict[str, str] = {
     ".tar": "application/x-tar",
     ".bz2": "application/x-bzip2",
     ".xz": "application/x-xz",
-    # immagini
+    # images
     ".png": "image/png",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
@@ -72,7 +72,7 @@ MIME_TYPES: dict[str, str] = {
     ".tif": "image/tiff",
     ".tiff": "image/tiff",
     ".ico": "image/vnd.microsoft.icon",
-    # audio e video
+    # audio and video
     ".mp3": "audio/mpeg",
     ".m4a": "audio/mp4",
     ".wav": "audio/wav",
@@ -83,7 +83,7 @@ MIME_TYPES: dict[str, str] = {
     ".webm": "video/webm",
 }
 
-#: le firme all'inizio di un file, per i nomi senza estensione.
+#: the signatures at the start of a file, for names without an extension.
 _SIGNATURES: tuple[tuple[bytes, str], ...] = (
     (b"%PDF-", "application/pdf"),
     (b"\x89PNG\r\n\x1a\n", "image/png"),
@@ -95,7 +95,7 @@ _TYPE = re.compile(r"^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$")
 _CONTENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]*$")
 _HEADER_NAME = re.compile(r"^[!-9;-~]+$")
 _MESSAGE_ID = re.compile(r"^<[^<>\s@]+@[^<>\s@]+>$")
-#: le intestazioni che Remige scrive da sé: si impostano con i campi del Message.
+#: the headers Remige writes itself: they are set with the fields of the Message.
 _RESERVED = {
     "from": "sender",
     "sender": "sender",
@@ -117,17 +117,17 @@ _RESERVED = {
 
 
 def guess_mimetype(filename: str, content: bytes | None = None) -> str:
-    """Il tipo MIME di un file dal suo nome (``fattura.pdf`` → ``application/pdf``).
+    """The MIME type of a file from its name (``invoice.pdf`` → ``application/pdf``).
 
-    Senza un'estensione conosciuta guarda i primi byte del contenuto (PDF, PNG, JPEG, GIF, WebP);
-    se ancora non lo sa, ``application/octet-stream`` ("dati qualunque").
+    Without a known extension it looks at the first bytes of the content (PDF, PNG, JPEG, GIF, WebP);
+    if it still doesn't know, ``application/octet-stream`` ("any data").
     """
     suffix = PurePosixPath(filename.lower()).suffix
     if suffix in MIME_TYPES:
         return MIME_TYPES[suffix]
     import mimetypes
 
-    guessed = mimetypes.MimeTypes().guess_type(filename, strict=False)[0]  # solo i tipi di Python, non /etc
+    guessed = mimetypes.MimeTypes().guess_type(filename, strict=False)[0]  # only Python's types, not /etc
     if guessed:
         return guessed
     if content:
@@ -140,24 +140,24 @@ def guess_mimetype(filename: str, content: bytes | None = None) -> str:
 
 
 def new_message_id(domain: str | None = None) -> str:
-    """Un ``Message-ID`` nuovo e unico: ``<4f0c...@negozio.it>`` (il dominio del mittente)."""
+    """A new, unique ``Message-ID``: ``<4f0c...@shop.com>`` (the sender's domain)."""
     host = domain.encode("idna").decode("ascii") if domain else "localhost"
     return f"<{uuid.uuid4().hex}@{host}>"
 
 
 @dataclass(frozen=True)
 class Attachment:
-    """Un allegato. Il contenuto viene da **una** di tre fonti:
+    """An attachment. The content comes from **one** of three sources:
 
-    - ``content``: i byte in memoria, ``Attachment("report.csv", dati)``;
-    - ``path``: un file sul disco, letto all'invio, con :meth:`from_path`;
-    - ``storage_path``: un file dello Storage, letto all'invio, con :meth:`from_storage`.
+    - ``content``: the bytes in memory, ``Attachment("report.csv", data)``;
+    - ``path``: a file on disk, read when sending, with :meth:`from_path`;
+    - ``storage_path``: a file in the Storage, read when sending, with :meth:`from_storage`.
 
-    ``mimetype`` è il tipo (``application/pdf``): se manca lo ricava dal nome del file, con
-    :func:`guess_mimetype`. Può avere parametri: ``"text/calendar; method=REQUEST"``.
+    ``mimetype`` is the type (``application/pdf``): if missing, it is guessed from the file name with
+    :func:`guess_mimetype`. It can have parameters: ``"text/calendar; method=REQUEST"``.
 
-    Con ``content_id`` l'allegato è **inline**: un'immagine mostrata dentro l'HTML con
-    ``<img src="cid:logo">``, non nella lista degli allegati. Vedi :meth:`inline`.
+    With ``content_id`` the attachment is **inline**: an image shown inside the HTML with
+    ``<img src="cid:logo">``, not in the list of attachments. See :meth:`inline`.
     """
 
     filename: str
@@ -170,10 +170,10 @@ class Attachment:
     def __post_init__(self) -> None:
         filename = self.filename.strip() if isinstance(self.filename, str) else ""
         if not filename:
-            raise InvalidMessage(f"Un allegato deve avere un nome di file, non {self.filename!r}.")
+            raise InvalidMessage(f"An attachment must have a file name, not {self.filename!r}.")
         if any(char in filename for char in "\r\n\0/\\"):
             raise InvalidMessage(
-                f"Il nome dell'allegato '{filename}' non può contenere cartelle (/ o \\) né andare a capo."
+                f"The attachment name '{filename}' cannot contain folders (/ or \\) or line breaks."
             )
         object.__setattr__(self, "filename", filename)
         content = self.content
@@ -182,25 +182,24 @@ class Attachment:
         elif isinstance(content, bytearray | memoryview):
             content = bytes(content)
         elif content is not None and not isinstance(content, bytes):
-            raise InvalidMessage(
-                f"Il contenuto di '{filename}' dev'essere bytes, non {type(content).__name__}."
-            )
+            raise InvalidMessage(f"The content of '{filename}' must be bytes, not {type(content).__name__}.")
         object.__setattr__(self, "content", content)
         sources = [name for name in ("content", "path", "storage_path") if getattr(self, name) is not None]
         if len(sources) != 1:
             raise InvalidMessage(
-                f"L'allegato '{filename}' deve avere una sola fonte tra content, path e storage_path "
-                f"(ne ha {len(sources)}): usa Attachment(nome, byte), Attachment.from_path(...) o "
-                "Attachment.from_storage(...)."
+                f"The attachment '{filename}' must have exactly one source among content, path and "
+                f"storage_path (it has {len(sources)}): use Attachment(name, bytes), "
+                "Attachment.from_path(...) or Attachment.from_storage(...)."
             )
         mimetype = self.mimetype if self.mimetype is not None else guess_mimetype(filename, content)
         object.__setattr__(self, "mimetype", _check_type(mimetype, filename))
         if self.content_id is not None and not _CONTENT_ID.match(self.content_id):
             raise InvalidMessage(
-                f"content_id '{self.content_id}' non valido: lettere, numeri e . _ @ + -, senza < > né spazi."
+                f"Invalid content_id '{self.content_id}': use letters, digits and . _ @ + -, "
+                "without < > or spaces."
             )
 
-    # -- costruttori ------------------------------------------------------------------------
+    # -- constructors -----------------------------------------------------------------------
 
     @classmethod
     def from_path(
@@ -211,14 +210,14 @@ class Attachment:
         *,
         content_id: str | None = None,
     ) -> Attachment:
-        """Un file sul disco, letto **all'invio**. Il nome dell'allegato è quello del file.
+        """A file on disk, read **when sending**. The attachment name is the file's name.
 
         Raises:
-            InvalidMessage: se il file non esiste (subito, non all'invio).
+            InvalidMessage: if the file doesn't exist (right away, not when sending).
         """
         file = Path(path)
         if not file.is_file():
-            raise InvalidMessage(f"Allegato non trovato: '{file}' non è un file.")
+            raise InvalidMessage(f"Attachment not found: '{file}' is not a file.")
         return cls(filename or file.name, path=str(file), mimetype=mimetype, content_id=content_id)
 
     @classmethod
@@ -230,10 +229,10 @@ class Attachment:
         *,
         content_id: str | None = None,
     ) -> Attachment:
-        """Un file dello Storage (``StorageProvider``), letto **all'invio**.
+        """A file in the Storage (``StorageProvider``), read **when sending**.
 
-        È il modo giusto per un'email messa in coda: nel job va solo il percorso, non il file, e il
-        worker lo legge dallo stesso Storage (su più pod: uno condiviso, es. un bucket).
+        It's the right way for a queued email: only the path goes into the job, not the file, and the
+        worker reads it from the same Storage (with several pods: a shared one, e.g. a bucket).
         """
         name = filename or PureWindowsPath(PurePosixPath(path).name).name
         return cls(name, storage_path=path, mimetype=mimetype, content_id=content_id)
@@ -246,28 +245,28 @@ class Attachment:
         mimetype: str | None = None,
         filename: str | None = None,
     ) -> Attachment:
-        """Un'immagine dentro l'HTML: ``Attachment.inline("logo", png)`` e ``<img src="cid:logo">``.
+        """An image inside the HTML: ``Attachment.inline("logo", png)`` and ``<img src="cid:logo">``.
 
-        Il tipo, se manca, lo ricava dal nome del file o dai primi byte (PNG, JPEG, GIF, WebP).
+        If the type is missing, it is guessed from the file name or the first bytes (PNG, JPEG, GIF, WebP).
         """
         return cls(filename or content_id, content, mimetype, content_id=content_id)
 
-    # -- lettura ----------------------------------------------------------------------------
+    # -- reading ----------------------------------------------------------------------------
 
     @property
     def is_inline(self) -> bool:
-        """``True`` per un'immagine mostrata dentro l'HTML (ha un ``content_id``)."""
+        """``True`` for an image shown inside the HTML (it has a ``content_id``)."""
         return self.content_id is not None
 
     @property
     def size(self) -> int | None:
-        """I byte del contenuto, se è già in memoria."""
+        """The size of the content in bytes, if it is already in memory."""
         return None if self.content is None else len(self.content)
 
     def load(self, storage: Callable[[str], bytes] | None = None) -> Attachment:
-        """Lo stesso allegato con il contenuto in memoria, letto dal disco o dallo Storage.
+        """The same attachment with its content in memory, read from disk or from the Storage.
 
-        ``storage`` è la funzione che legge un file dello Storage (``storage.get``).
+        ``storage`` is the function that reads a file from the Storage (``storage.get``).
         """
         if self.content is not None:
             return self
@@ -277,45 +276,47 @@ class Attachment:
             else:
                 if storage is None:
                     raise InvalidMessage(
-                        f"L'allegato '{self.filename}' viene dallo Storage: si legge solo inviando con il "
-                        "Mailer dell'applicazione, con StorageProvider attivo."
+                        f"The attachment '{self.filename}' comes from the Storage: it can only be read "
+                        "when sending with the application's Mailer, with StorageProvider enabled."
                     )
                 content = storage(str(self.storage_path))
         except FileNotFoundError:
-            where = self.path if self.path is not None else f"{self.storage_path} (nello Storage)"
-            raise InvalidMessage(f"L'allegato '{self.filename}' non si trova più: {where}.") from None
+            where = self.path if self.path is not None else f"{self.storage_path} (in the Storage)"
+            raise InvalidMessage(
+                f"The attachment '{self.filename}' can no longer be found: {where}."
+            ) from None
         return Attachment(self.filename, content, self.mimetype, content_id=self.content_id)
 
 
 @dataclass(frozen=True)
 class Message:
-    """Un'email: destinatari, oggetto, testo e/o HTML, allegati.
+    """An email: recipients, subject, text and/or HTML, attachments.
 
-    Tutto viene controllato **subito**, quando la crei: un indirizzo non valido, un oggetto che va
-    a capo o un'intestazione vietata danno :class:`InvalidMessage` qui, non all'invio.
+    Everything is checked **right away**, when you create it: an invalid address, a subject with a
+    line break or a forbidden header raise :class:`InvalidMessage` here, not when sending.
 
     Args:
-        to: i destinatari: ``"ada@example.com"``, ``"Ada Lovelace <ada@example.com>"``, una lista,
-            o un testo con più indirizzi separati da virgole.
-        subject: l'oggetto, su una riga.
-        text: il testo semplice. Se manca e c'è ``html``, viene ricavato dall'HTML.
-        html: la versione HTML. Con entrambi, il programma di posta mostra quella che preferisce.
-        sender: il mittente. Se manca, il Mailer usa ``MAIL_FROM``.
-        cc: in copia, visibili a tutti.
-        bcc: in copia nascosta (ccn): ricevono l'email ma nessuno li vede.
-        reply_to: a chi va la risposta, se diverso dal mittente. Se manca: ``MAIL_REPLY_TO``.
-        attachments: gli allegati (:class:`Attachment`), anche le immagini inline.
-        headers: altre intestazioni, es. ``{"X-Campagna": "fatture"}``. Quelle che Remige scrive da
-            sé (From, To, Subject, Date...) si impostano con i campi qui sopra.
-        unsubscribe: l'indirizzo per disiscriversi (``https://...`` e/o ``mailto:...``): diventa
-            ``List-Unsubscribe``, il pulsante "Annulla iscrizione" di Gmail, Outlook e Apple Mail.
-            Con un ``https://`` aggiunge anche la disiscrizione con un clic (RFC 8058).
-        tags: etichette tue (``["fatture"]``), per i listener, i test e i driver che le usano; non
-            finiscono nell'email inviata con SMTP.
-        message_id: l'identificativo unico (``<...@dominio>``). Se manca, lo crea il Mailer.
+        to: the recipients: ``"ada@example.com"``, ``"Ada Lovelace <ada@example.com>"``, a list,
+            or a text with several addresses separated by commas.
+        subject: the subject, on one line.
+        text: the plain text. If missing and there is ``html``, it is derived from the HTML.
+        html: the HTML version. With both, the mail program shows the one it prefers.
+        sender: the sender. If missing, the Mailer uses ``MAIL_FROM``.
+        cc: carbon copy, visible to everyone.
+        bcc: blind carbon copy: they receive the email but nobody sees them.
+        reply_to: who replies go to, if different from the sender. If missing: ``MAIL_REPLY_TO``.
+        attachments: the attachments (:class:`Attachment`), inline images included.
+        headers: other headers, e.g. ``{"X-Campaign": "invoices"}``. The ones Remige writes itself
+            (From, To, Subject, Date...) are set with the fields above.
+        unsubscribe: the address to unsubscribe (``https://...`` and/or ``mailto:...``): it becomes
+            ``List-Unsubscribe``, the "Unsubscribe" button of Gmail, Outlook and Apple Mail.
+            With an ``https://`` it also adds one-click unsubscribe (RFC 8058).
+        tags: your own labels (``["invoices"]``), for listeners, tests and the drivers that use them;
+            they don't end up in the email sent with SMTP.
+        message_id: the unique identifier (``<...@domain>``). If missing, the Mailer creates it.
 
-    Dopo la creazione ``to``, ``cc``, ``bcc`` e ``reply_to`` sono tuple di :class:`Address`,
-    ``sender`` un :class:`Address` (o ``None``), ``attachments``, ``unsubscribe`` e ``tags`` tuple.
+    After creation ``to``, ``cc``, ``bcc`` and ``reply_to`` are tuples of :class:`Address`,
+    ``sender`` an :class:`Address` (or ``None``), ``attachments``, ``unsubscribe`` and ``tags`` tuples.
     """
 
     to: Addresses
@@ -337,7 +338,7 @@ class Message:
         cc = parse_addresses(self.cc, "cc")
         bcc = parse_addresses(self.bcc, "bcc")
         if not (to or cc or bcc):
-            raise InvalidMessage("L'email non ha destinatari: indica almeno un indirizzo in to, cc o bcc.")
+            raise InvalidMessage("The email has no recipients: give at least one address in to, cc or bcc.")
         set_ = object.__setattr__
         set_(self, "to", to)
         set_(self, "cc", cc)
@@ -345,15 +346,15 @@ class Message:
         set_(self, "reply_to", parse_addresses(self.reply_to, "reply_to"))
         set_(self, "sender", None if self.sender is None else Address.parse(self.sender))
         if not isinstance(self.subject, str):
-            raise InvalidMessage(f"L'oggetto dev'essere un testo, non {self.subject!r}.")
+            raise InvalidMessage(f"The subject must be a string, not {self.subject!r}.")
         if any(char in self.subject for char in "\r\n\0"):
-            raise InvalidMessage(f"L'oggetto non può andare a capo: {self.subject!r}.")
+            raise InvalidMessage(f"The subject cannot contain line breaks: {self.subject!r}.")
         if self.text is None and self.html is None:
-            raise InvalidMessage("L'email è vuota: serve text, html o entrambi.")
+            raise InvalidMessage("The email is empty: it needs text, html or both.")
         for name in ("text", "html"):
             value = getattr(self, name)
             if value is not None and not isinstance(value, str):
-                raise InvalidMessage(f"{name} dev'essere un testo, non {type(value).__name__}.")
+                raise InvalidMessage(f"{name} must be a string, not {type(value).__name__}.")
         if self.text is None and self.html is not None:
             set_(self, "text", html_to_text(self.html))
         set_(self, "attachments", self._attachments())
@@ -363,34 +364,34 @@ class Message:
         if self.message_id is not None and not (
             isinstance(self.message_id, str) and _MESSAGE_ID.match(self.message_id)
         ):
-            raise InvalidMessage(f"message_id '{self.message_id}' non valido: dev'essere come <id@dominio>.")
+            raise InvalidMessage(f"Invalid message_id '{self.message_id}': it must look like <id@domain>.")
 
     def _attachments(self) -> tuple[Attachment, ...]:
         if isinstance(self.attachments, Attachment):
-            raise InvalidMessage("attachments è una lista: attachments=[Attachment(...)].")
+            raise InvalidMessage("attachments is a list: attachments=[Attachment(...)].")
         attachments = tuple(self.attachments)
         content_ids: set[str] = set()
         for attachment in attachments:
             if not isinstance(attachment, Attachment):
-                raise InvalidMessage(f"attachments: {attachment!r} non è un Attachment.")
+                raise InvalidMessage(f"attachments: {attachment!r} is not an Attachment.")
             if attachment.content_id is not None:
                 if self.html is None:
                     raise InvalidMessage(
-                        f"L'immagine inline '{attachment.content_id}' si mostra solo nell'HTML, ma "
-                        "l'email non ha html."
+                        f"The inline image '{attachment.content_id}' is only shown in the HTML, but "
+                        "the email has no html."
                     )
                 if attachment.content_id in content_ids:
                     raise InvalidMessage(
-                        f"Due allegati inline con lo stesso content_id '{attachment.content_id}'."
+                        f"Two inline attachments with the same content_id '{attachment.content_id}'."
                     )
                 content_ids.add(attachment.content_id)
         return attachments
 
-    # -- lettura ----------------------------------------------------------------------------
+    # -- reading ----------------------------------------------------------------------------
 
     @property
     def recipients(self) -> list[str]:
-        """Gli indirizzi di tutti i destinatari: ``to``, ``cc`` e ``bcc`` (senza nomi)."""
+        """The addresses of all recipients: ``to``, ``cc`` and ``bcc`` (without names)."""
         return [address.email for address in self._all()]
 
     def _all(self) -> tuple[Address, ...]:
@@ -398,7 +399,7 @@ class Message:
 
     @property
     def _to(self) -> tuple[Address, ...]:
-        return self.to  # type: ignore[return-value]  # normalizzato in __post_init__
+        return self.to  # type: ignore[return-value]  # normalized in __post_init__
 
     @property
     def _cc(self) -> tuple[Address, ...]:
@@ -429,23 +430,23 @@ class Message:
     def to_email(
         self, default_sender: str | Address | None = None, *, include_bcc: bool = False
     ) -> EmailMessage:
-        """L'email in formato MIME, come la libreria standard (:class:`email.message.EmailMessage`).
+        """The email in MIME format, as in the standard library (:class:`email.message.EmailMessage`).
 
-        La struttura è quella che si aspettano tutti i programmi di posta::
+        The structure is the one every mail program expects::
 
-            multipart/mixed               (solo se ci sono allegati)
-            ├── multipart/alternative     (solo se c'è l'HTML)
+            multipart/mixed               (only if there are attachments)
+            ├── multipart/alternative     (only if there is HTML)
             │   ├── text/plain
-            │   └── multipart/related     (solo se ci sono immagini inline)
+            │   └── multipart/related     (only if there are inline images)
             │       ├── text/html
             │       └── image/png         (cid:logo)
-            └── application/pdf           (gli allegati)
+            └── application/pdf           (the attachments)
 
-        Ci sono sempre ``Date`` e ``Message-ID``. ``Bcc`` no, a meno di ``include_bcc``: i
-        destinatari nascosti non devono comparire (serve solo per salvare l'email in un file).
+        ``Date`` and ``Message-ID`` are always there. ``Bcc`` is not, unless ``include_bcc``: blind
+        recipients must not show up (it's only for saving the email to a file).
 
         Raises:
-            InvalidMessage: se un allegato dello Storage non è stato ancora letto (lo fa il Mailer).
+            InvalidMessage: if an attachment from the Storage hasn't been read yet (the Mailer does it).
         """
         from email.headerregistry import Address as HeaderAddress
         from email.headerregistry import Group
@@ -496,15 +497,15 @@ class Message:
 def _attach(add: Callable[..., None], attachment: Attachment) -> None:
     if attachment.content is None:
         raise InvalidMessage(
-            f"L'allegato '{attachment.filename}' viene dallo Storage e non è stato ancora letto: invia "
-            "l'email con il Mailer dell'applicazione."
+            f"The attachment '{attachment.filename}' comes from the Storage and hasn't been read yet: "
+            "send the email with the application's Mailer."
         )
     maintype, subtype, params = _split_type(str(attachment.mimetype))
     if maintype == "text" and "charset" not in params and _is_utf8(attachment.content):
         params["charset"] = "utf-8"
     if (maintype, subtype) == ("text", "calendar") and "method" not in params:
         found = re.search(rb"^METHOD:([A-Za-z-]+)\s*$", attachment.content, re.MULTILINE)
-        if found:  # senza method nel Content-Type, Gmail e Outlook non mostrano i pulsanti dell'invito
+        if found:  # without method in the Content-Type, Gmail and Outlook don't show the invitation buttons
             params["method"] = found[1].decode("ascii").upper()
     options: dict[str, object] = {"filename": attachment.filename, "params": params}
     if attachment.content_id is not None:
@@ -533,32 +534,30 @@ def _split_type(mimetype: str) -> tuple[str, str, dict[str, str]]:
 
 def _check_type(mimetype: str, filename: str) -> str:
     if not isinstance(mimetype, str) or any(char in mimetype for char in "\r\n\0"):
-        raise InvalidMessage(f"Il tipo dell'allegato '{filename}' non è valido: {mimetype!r}.")
+        raise InvalidMessage(f"The type of the attachment '{filename}' is not valid: {mimetype!r}.")
     kind, semicolon, rest = mimetype.partition(";")
     kind = kind.strip().lower()
     if not _TYPE.match(kind):
         raise InvalidMessage(
-            f"Il tipo dell'allegato '{filename}' non è valido: '{mimetype}'. Serve tipo/sottotipo, "
-            "es. application/pdf."
+            f"The type of the attachment '{filename}' is not valid: '{mimetype}'. It needs type/subtype, "
+            "e.g. application/pdf."
         )
     return f"{kind}; {rest.strip()}" if semicolon and rest.strip() else kind
 
 
 def _headers(headers: Mapping[str, str]) -> dict[str, str]:
     if not isinstance(headers, Mapping):
-        raise InvalidMessage(f"headers è un dizionario, non {type(headers).__name__}.")
+        raise InvalidMessage(f"headers is a dictionary, not {type(headers).__name__}.")
     checked: dict[str, str] = {}
     for name, value in headers.items():
         if not isinstance(name, str) or not _HEADER_NAME.match(name):
-            raise InvalidMessage(
-                f"Intestazione non valida: {name!r} (lettere, numeri e trattini, senza ':')."
-            )
+            raise InvalidMessage(f"Invalid header: {name!r} (letters, digits and hyphens, without ':').")
         if name.lower() in _RESERVED:
             use = _RESERVED[name.lower()]
-            hint = f"usa il campo {use} del Message" if use else "la scrive Remige"
-            raise InvalidMessage(f"L'intestazione {name} non si imposta in headers: {hint}.")
+            hint = f"use the {use} field of the Message" if use else "Remige writes it"
+            raise InvalidMessage(f"The {name} header cannot be set in headers: {hint}.")
         if not isinstance(value, str) or any(char in value for char in "\r\n\0"):
-            raise InvalidMessage(f"Il valore dell'intestazione {name} dev'essere un testo su una riga.")
+            raise InvalidMessage(f"The value of the {name} header must be a string on one line.")
         checked[name] = value
     return checked
 
@@ -567,10 +566,10 @@ def _unsubscribe(value: str | Sequence[str]) -> tuple[str, ...]:
     links = (value,) if isinstance(value, str) else tuple(value)
     for link in links:
         if not isinstance(link, str) or any(char in link for char in "\r\n\0<> "):
-            raise InvalidMessage(f"unsubscribe: {link!r} non è un indirizzo valido.")
+            raise InvalidMessage(f"unsubscribe: {link!r} is not a valid address.")
         if not (link.startswith("https://") or link.startswith("mailto:")):
             raise InvalidMessage(
-                f"unsubscribe: '{link}' deve iniziare con https:// (disiscrizione con un clic) o mailto:."
+                f"unsubscribe: '{link}' must start with https:// (one-click unsubscribe) or mailto:."
             )
     return links
 
@@ -579,5 +578,5 @@ def _tags(value: Sequence[str]) -> tuple[str, ...]:
     tags = (value,) if isinstance(value, str) else tuple(value)
     for tag in tags:
         if not isinstance(tag, str) or not tag.strip() or any(char in tag for char in "\r\n\0"):
-            raise InvalidMessage(f"tags: {tag!r} non è un'etichetta valida (un testo su una riga).")
+            raise InvalidMessage(f"tags: {tag!r} is not a valid tag (a string on one line).")
     return tags

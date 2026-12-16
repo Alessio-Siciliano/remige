@@ -10,7 +10,7 @@ Cosa sa fare:
 - destinatari in `to`, `cc` (copia) e `bcc` (copia nascosta), `reply_to`, nomi con accenti,
   domini internazionali;
 - allegati da memoria, da file o dallo [Storage](storage.md), con il **tipo giusto** indovinato
-  dal nome (`fattura.pdf` → `application/pdf`), inviti di calendario, immagini dentro l'HTML;
+  dal nome (`invoice.pdf` → `application/pdf`), inviti di calendario, immagini dentro l'HTML;
 - invio **in coda**, con nuovi tentativi solo quando ha senso, o subito, a gruppi con una
   connessione sola, da codice `async`;
 - il pulsante "Annulla iscrizione" di Gmail, Outlook e Apple Mail (`List-Unsubscribe`);
@@ -46,7 +46,7 @@ aggiungerlo, e in quale file.
 Poi, nel `.env`, almeno il mittente:
 
 ```dotenv title=".env"
-MAIL_FROM="Negozio <noreply@negozio.it>"
+MAIL_FROM="Shop <noreply@shop.com>"
 ```
 
 ## Inviare un'email
@@ -57,16 +57,16 @@ Chiedi `Mailer` nel costruttore e passagli un `Message`:
 from remige.modules.mail import Mailer, Message
 
 
-class Benvenuto:
+class Welcome:
     def __init__(self, mailer: Mailer) -> None:
         self.mailer = mailer
 
-    def invia(self, email: str, nome: str) -> None:
+    def send(self, email: str, name: str) -> None:
         self.mailer.send(
             Message(
-                to=f"{nome} <{email}>",
-                subject="Benvenuta!",
-                html=f"<p>Ciao <b>{nome}</b>, grazie per esserti registrata.</p>",
+                to=f"{name} <{email}>",
+                subject="Welcome!",
+                html=f"<p>Hi <b>{name}</b>, thanks for signing up.</p>",
             )
         )
 ```
@@ -82,8 +82,8 @@ non aspetta il server di posta e, se il server è giù, l'email non si perde (ve
 
 !!! warning "HTML e dati degli utenti"
 
-    In `html=f"...{nome}..."` il nome finisce dentro l'HTML così com'è: se arriva da un utente,
-    passalo prima da `html.escape(nome)` (libreria standard), come in una pagina web. Il testo
+    In `html=f"...{name}..."` il nome finisce dentro l'HTML così com'è: se arriva da un utente,
+    passalo prima da `html.escape(name)` (libreria standard), come in una pagina web. Il testo
     semplice e l'oggetto non hanno questo problema.
 
 ## Il messaggio
@@ -99,12 +99,12 @@ from remige.modules.mail import Attachment, Message
 
 email = Message(
     to=["Ada Lovelace <ada@example.com>", "alan@example.com"],
-    cc="contabilita@example.com",
-    bcc="archivio@example.com",
-    reply_to="supporto@example.com",
-    subject="La tua fattura di marzo",
-    html="<h1>Fattura</h1><p>Ciao Ada, la trovi in <a href='https://negozio.it/f/7'>area clienti</a>.</p>",
-    attachments=[Attachment("fattura-marzo.pdf", b"%PDF-1.7 ...")],
+    cc="accounting@example.com",
+    bcc="archive@example.com",
+    reply_to="support@example.com",
+    subject="Your March invoice",
+    html="<h1>Invoice</h1><p>Hi Ada, it's in your <a href='https://shop.com/i/7'>account</a>.</p>",
+    attachments=[Attachment("invoice-march.pdf", b"%PDF-1.7 ...")],
 )
 
 print(email.to)
@@ -115,10 +115,10 @@ print(email.attachments[0].mimetype)
 
 ```text
 (Address(email='ada@example.com', name='Ada Lovelace'), Address(email='alan@example.com', name=''))
-['ada@example.com', 'alan@example.com', 'contabilita@example.com', 'archivio@example.com']
-Fattura
+['ada@example.com', 'alan@example.com', 'accounting@example.com', 'archive@example.com']
+Invoice
 
-Ciao Ada, la trovi in area clienti (https://negozio.it/f/7).
+Hi Ada, it's in your account (https://shop.com/i/7).
 application/pdf
 ```
 
@@ -138,10 +138,10 @@ quelli nascosti; il testo è stato ricavato dall'HTML; il tipo dell'allegato dal
 | `bcc` | in copia nascosta (ccn) | nessuno |
 | `reply_to` | a chi va la risposta | `MAIL_REPLY_TO` |
 | `attachments` | allegati e immagini inline (`Attachment`) | nessuno |
-| `headers` | altre intestazioni, es. `{"X-Campagna": "marzo"}` | nessuna |
+| `headers` | altre intestazioni, es. `{"X-Campaign": "march"}` | nessuna |
 | `unsubscribe` | il link per disiscriversi (`https://` e/o `mailto:`) | nessuno |
-| `tags` | etichette tue, es. `["fatture"]` | nessuna |
-| `message_id` | l'identificativo unico `<...@dominio>` | lo crea il `Mailer` |
+| `tags` | etichette tue, es. `["invoices"]` | nessuna |
+| `message_id` | l'identificativo unico `<...@domain>` | lo crea il `Mailer` |
 
 Serve almeno un destinatario (in `to`, `cc` o `bcc`) e almeno uno tra `text` e `html`.
 
@@ -161,7 +161,7 @@ Message(to=(), bcc=["ada@example.com", "alan@example.com"], subject="...", text=
 ```
 
 - **Il nome** va prima dell'indirizzo, tra `<` e `>`. Accenti e altri alfabeti vanno bene
-  (`Négozio Più <noreply@negozio.it>`): nell'email vengono codificati come vuole lo standard.
+  (`Café Più <noreply@shop.com>`): nell'email vengono codificati come vuole lo standard.
 - **Un nome con la virgola va tra virgolette**: `"Rossi, Mario" <mario@example.com>`. Senza,
   la virgola separa due indirizzi, e l'errore lo spiega.
 - **I domini internazionali** (`mario@caffè.it`) vanno bene: all'invio diventano
@@ -194,29 +194,29 @@ print(
     html_to_text(
         """
         <style>p { color: #333 }</style>
-        <h1>Ordine confermato</h1>
-        <p>Ciao Ada, il tuo ordine <b>#1042</b> &egrave; in preparazione.</p>
-        <ul><li>2 &times; Caffè in grani</li><li>1 &times; Moka</li></ul>
-        <p>Seguilo <a href="https://negozio.it/ordini/1042">qui</a>.<br>
-        Domande? <a href="mailto:aiuto@negozio.it">Scrivici</a>.</p>
-        <img src="cid:logo" alt="Negozio">
+        <h1>Order confirmed</h1>
+        <p>Hi Ada, your order <b>#1042</b> is being prepared &ndash; thanks!</p>
+        <ul><li>2 &times; Coffee beans</li><li>1 &times; Moka pot</li></ul>
+        <p>Track it <a href="https://shop.com/orders/1042">here</a>.<br>
+        Questions? <a href="mailto:help@shop.com">Write to us</a>.</p>
+        <img src="cid:logo" alt="Shop">
         """
     )
 )
 ```
 
 ```text
-Ordine confermato
+Order confirmed
 
-Ciao Ada, il tuo ordine #1042 è in preparazione.
+Hi Ada, your order #1042 is being prepared – thanks!
 
-- 2 × Caffè in grani
-- 1 × Moka
+- 2 × Coffee beans
+- 1 × Moka pot
 
-Seguilo qui (https://negozio.it/ordini/1042).
-Domande? Scrivici (aiuto@negozio.it).
+Track it here (https://shop.com/orders/1042).
+Questions? Write to us (help@shop.com).
 
-Negozio
+Shop
 ```
 
 Paragrafi e titoli diventano righe separate da una riga vuota, `<br>` va a capo, gli elenchi
@@ -238,10 +238,10 @@ Un `Attachment` ha un nome di file e un contenuto, da una di tre fonti:
 ```python
 from remige.modules.mail import Attachment
 
-Attachment("report.csv", dati_csv)                      # 1. byte in memoria (anche un testo)
-Attachment.from_path("export/marzo.xlsx")               # 2. un file sul disco, letto all'invio
-Attachment.from_storage("fatture/2026/marzo.pdf")       # 3. un file dello Storage, letto all'invio
-Attachment.from_path("tmp/a8f3.pdf", "fattura.pdf")     # con un altro nome per chi riceve
+Attachment("report.csv", csv_data)                       # 1. byte in memoria (anche un testo)
+Attachment.from_path("export/march.xlsx")                # 2. un file sul disco, letto all'invio
+Attachment.from_storage("invoices/2026/march.pdf")       # 3. un file dello Storage, letto all'invio
+Attachment.from_path("tmp/a8f3.pdf", "invoice.pdf")      # con un altro nome per chi riceve
 ```
 
 `from_path` controlla subito che il file esista. `from_storage` vuole lo
@@ -256,29 +256,29 @@ guarda i primi byte (PDF, PNG, JPEG, GIF, WebP); se ancora non lo sa, usa
 ```python
 from remige.modules.mail import Attachment
 
-for nome in ["fattura.pdf", "note.txt", "clienti.csv", "invito.ics", "contratto.docx",
-             "conti.xlsx", "foto.HEIC", "backup.tar.gz", "senza-estensione"]:
-    print(f"{nome:<18} {Attachment(nome, b'...').mimetype}")
-print(f"{'scansione':<18} {Attachment('scansione', b'%PDF-1.7 ...').mimetype}")
+for name in ["invoice.pdf", "notes.txt", "customers.csv", "invite.ics", "contract.docx",
+             "budget.xlsx", "photo.HEIC", "backup.tar.gz", "no-extension"]:
+    print(f"{name:<18} {Attachment(name, b'...').mimetype}")
+print(f"{'scan':<18} {Attachment('scan', b'%PDF-1.7 ...').mimetype}")
 ```
 
 ```text
-fattura.pdf        application/pdf
-note.txt           text/plain
-clienti.csv        text/csv
-invito.ics         text/calendar
-contratto.docx     application/vnd.openxmlformats-officedocument.wordprocessingml.document
-conti.xlsx         application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
-foto.HEIC          image/heic
+invoice.pdf        application/pdf
+notes.txt          text/plain
+customers.csv      text/csv
+invite.ics         text/calendar
+contract.docx      application/vnd.openxmlformats-officedocument.wordprocessingml.document
+budget.xlsx        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+photo.HEIC         image/heic
 backup.tar.gz      application/gzip
-senza-estensione   application/octet-stream
-scansione          application/pdf
+no-extension       application/octet-stream
+scan               application/pdf
 ```
 
 Perché conta: con il tipo giusto Gmail, Outlook e la Mail di iPhone mostrano l'anteprima di
 PDF e immagini e offrono "apri con...". Con un tipo generico alcuni mostrano solo un file da
 scaricare, e i filtri di alcune aziende mettono in quarantena gli allegati generici. Puoi
-sempre scegliere tu: `Attachment("dati.bin", contenuto, "application/x-mio")`.
+sempre scegliere tu: `Attachment("data.bin", content, "application/x-mine")`.
 
 #### Perché una tabella di Remige, e non solo `mimetypes` di Python
 
@@ -314,7 +314,7 @@ dei telefoni, audio e video), e la consulta per prima. I motivi:
 
 L'ordine completo: **1.** `MIME_TYPES`; **2.** i tipi scritti dentro Python; **3.** i primi
 byte del contenuto (PDF, PNG, JPEG, GIF, WebP: utile per i file senza estensione); **4.**
-`application/octet-stream`. Le maiuscole non contano (`FOTO.JPG`).
+`application/octet-stream`. Le maiuscole non contano (`PHOTO.JPG`).
 
 Per un'estensione che Remige non conosce, aggiungila alla tabella una volta, per esempio nel
 `boot()` di un tuo provider:
@@ -323,10 +323,10 @@ Per un'estensione che Remige non conosce, aggiungila alla tabella una volta, per
 ```python
 from remige.modules.mail import MIME_TYPES, Attachment, guess_mimetype
 
-print(guess_mimetype("archivio.tar.gz"))
-print(guess_mimetype("pianta.dwg"))
+print(guess_mimetype("archive.tar.gz"))
+print(guess_mimetype("floorplan.dwg"))
 MIME_TYPES[".dwg"] = "image/vnd.dwg"  # vale per tutta l'applicazione
-print(Attachment("pianta.dwg", b"...").mimetype)
+print(Attachment("floorplan.dwg", b"...").mimetype)
 ```
 
 ```text
@@ -335,24 +335,24 @@ application/octet-stream
 image/vnd.dwg
 ```
 
-`guess_mimetype(nome, contenuto)` è la funzione che usa `Attachment`: puoi chiamarla anche tu.
+`guess_mimetype(name, content)` è la funzione che usa `Attachment`: puoi chiamarla anche tu.
 
 Altri dettagli fatti per te:
 
 - **i file di testo** (`.txt`, `.csv`, `.ics`...) in UTF-8 vengono marcati `charset=utf-8`,
   così gli accenti arrivano giusti. Se il file è in un'altra codifica, dillo:
-  `Attachment("vecchio.csv", dati, "text/csv; charset=latin-1")`;
+  `Attachment("old.csv", data, "text/csv; charset=latin-1")`;
 - **gli inviti di calendario** (`.ics` con `METHOD:REQUEST`) ricevono `method=REQUEST` nel tipo:
   senza, Gmail e Outlook li mostrano come un file e non come un invito con i pulsanti
   "Sì / No / Forse";
-- **i nomi con accenti o spazi** (`ricevuta di marzo è.pdf`) vengono codificati come vuole lo
+- **i nomi con accenti o spazi** (`receipt for março.pdf`) vengono codificati come vuole lo
   standard. Un nome con `/` o `\` invece è un errore: è il nome di un file, non un percorso.
 
 !!! warning "Con la coda, i file vanno nello Storage"
 
     Un'email messa in coda viene inviata dal worker, che può girare su un'altra macchina o in un
-    altro pod. Un `Attachment.from_path("export/marzo.xlsx")` lì potrebbe non esserci; i byte in
-    memoria (`Attachment("a.pdf", dati)`) invece finiscono interi nella tabella della coda. Per
+    altro pod. Un `Attachment.from_path("export/march.xlsx")` lì potrebbe non esserci; i byte in
+    memoria (`Attachment("a.pdf", data)`) invece finiscono interi nella tabella della coda. Per
     le email in coda usa `Attachment.from_storage(...)`, con uno Storage condiviso: nel job va
     solo il percorso, e il worker legge il file quando invia.
 
@@ -366,8 +366,8 @@ from remige.modules.mail import Attachment, Message
 
 Message(
     to="ada@example.com",
-    subject="Il tuo riepilogo",
-    html='<p><img src="cid:logo" alt="Negozio" width="120"></p><p>Ecco il riepilogo...</p>',
+    subject="Your summary",
+    html='<p><img src="cid:logo" alt="Shop" width="120"></p><p>Here is your summary...</p>',
     attachments=[Attachment.inline("logo", logo_png)],  # il tipo lo ricava dai byte: image/png
 )
 ```
@@ -381,7 +381,7 @@ però su ogni email: per immagini grandi, meglio un link.
 **`headers`** aggiunge intestazioni tue:
 
 ```python
-Message(..., headers={"X-Campagna": "fatture-marzo", "X-Priority": "1"})
+Message(..., headers={"X-Campaign": "invoices-march", "X-Priority": "1"})
 ```
 
 Quelle che Remige scrive da sé non si impostano qui, e l'errore dice quale campo usare: `From`,
@@ -393,8 +393,8 @@ Quelle che Remige scrive da sé non si impostano qui, e l'errore dice quale camp
 Gmail, Outlook e Apple Mail mostrano come un pulsante "Annulla iscrizione" accanto al mittente:
 
 ```python
-Message(..., unsubscribe="https://negozio.it/disiscriviti?t=4f0c9e")
-Message(..., unsubscribe=["https://negozio.it/disiscriviti?t=4f0c9e", "mailto:disiscrivi@negozio.it"])
+Message(..., unsubscribe="https://shop.com/unsubscribe?t=4f0c9e")
+Message(..., unsubscribe=["https://shop.com/unsubscribe?t=4f0c9e", "mailto:unsubscribe@shop.com"])
 ```
 
 Con un link `https://` Remige aggiunge anche `List-Unsubscribe-Post: List-Unsubscribe=One-Click`,
@@ -429,15 +429,15 @@ Mailgun).
 
 Prima di inviare, il `Mailer` **prepara** l'email: mette il mittente e il `reply_to`
 predefiniti se mancano, assegna un `message_id` unico (con il dominio del mittente,
-`<4f0c...@negozio.it>`), applica `MAIL_TO_OVERRIDE` e legge gli allegati da file e Storage.
+`<4f0c...@shop.com>`), applica `MAIL_TO_OVERRIDE` e legge gli allegati da file e Storage.
 L'email che restituisce è quella preparata: puoi salvarne il `message_id`, per esempio, per
 collegare una risposta o un reclamo all'email che l'ha causata.
 
 ### In coda: `queue`
 
 ```python
-self.mailer.queue(Message(to=cliente.email, subject="Fattura", html=html,
-                          attachments=[Attachment.from_storage(percorso_pdf)]))
+self.mailer.queue(Message(to=customer.email, subject="Invoice", html=html,
+                          attachments=[Attachment.from_storage(pdf_path)]))
 ```
 
 Serve il modulo [Code e job](queues.md) (`QueueProvider`): senza, `queue()` si ferma e dice di
@@ -465,42 +465,42 @@ from remige import Application, Config, MailProvider, QueueProvider
 from remige.modules.mail import Mailer, Message, Transport
 
 
-class Stampa(Transport):
-    """Un trasporto per l'esempio: stampa invece di inviare."""
+class Print(Transport):
+    """A transport for the example: prints instead of sending."""
 
     def send(self, message: Message) -> None:
-        print(f"inviata: {message.subject} → {', '.join(message.recipients)}")
+        print(f"sent: {message.subject} → {', '.join(message.recipients)}")
 
 
-config = Config({"MAIL_FROM": "noreply@negozio.it", "QUEUE_DRIVER": "sync"})
+config = Config({"MAIL_FROM": "noreply@shop.com", "QUEUE_DRIVER": "sync"})
 app = Application(providers=[MailProvider, QueueProvider], config=config)
-app.instance(Mailer, Mailer(Stampa(), sender="noreply@negozio.it", app=app))
+app.instance(Mailer, Mailer(Print(), sender="noreply@shop.com", app=app))
 
-in_coda = app.resolve(Mailer).queue(Message(to="ada@example.com", subject="Benvenuta!", text="Ciao"))
-print(in_coda.message_id.endswith("@negozio.it>"))
+queued = app.resolve(Mailer).queue(Message(to="ada@example.com", subject="Welcome!", text="Hi"))
+print(queued.message_id.endswith("@shop.com>"))
 ```
 
 ```text
-inviata: Benvenuta! → ada@example.com
+sent: Welcome! → ada@example.com
 True
 ```
 
 ### A gruppi: `send_many`
 
 ```python
-self.mailer.send_many([Message(to=c.email, subject="Novità di marzo", html=html) for c in clienti])
+self.mailer.send_many([Message(to=c.email, subject="What's new in March", html=html) for c in customers])
 ```
 
 Con SMTP usa **una connessione sola**: per 200 email, un solo collegamento e un solo handshake
 TLS invece di 200. Se un'email non parte, quelle prima sono già partite: il `MailError` dice
-quante (`... (inviate 37 di 200 prima dell'errore)`). Per centinaia di email in produzione,
+quante (`... (37 of 200 sent before the error)`). Per centinaia di email in produzione,
 meglio un `queue()` per ognuna: ogni email ha i suoi tentativi.
 
 ### Da codice async
 
 ```python
-async def conferma(self, ordine: Ordine) -> None:
-    await self.mailer.send_async(Message(to=ordine.email, subject="Ordine confermato", html=...))
+async def confirm(self, order: Order) -> None:
+    await self.mailer.send_async(Message(to=order.email, subject="Order confirmed", html=...))
 ```
 
 `send_async` invia in un thread, senza fermare l'event loop: le altre richieste continuano mentre
@@ -513,32 +513,32 @@ Due eccezioni, per due momenti diversi:
 
 | Eccezione | Quando | Esempi |
 |---|---|---|
-| `InvalidMessage` | crei un'email sbagliata, o un allegato non si trova più | `'ada' non è un indirizzo email: manca la @...`, `L'oggetto non può andare a capo` |
+| `InvalidMessage` | crei un'email sbagliata, o un allegato non si trova più | `'ada' is not an email address: the @ or one of the two parts is missing.`, `The subject cannot contain line breaks: ...` |
 | `MailError` | l'invio non riesce | il server non risponde, rifiuta le credenziali, il mittente o tutti i destinatari |
 
 `MailError` ha `temporary`, che dice se riprovare più tardi può funzionare:
 
 | Situazione | `temporary` | Messaggio (esempio) |
 |---|---|---|
-| server irraggiungibile, timeout, connessione chiusa | `True` | `smtp (smtp.example.com:587): nessuna risposta entro 10 s.` |
-| il server risponde `4xx` (occupato, troppe email) | `True` | `smtp (...): il server ha risposto 451 riprova più tardi.` |
-| credenziali sbagliate | `False` | `smtp (...): utente e password rifiutati (535 ...). Controlla MAIL_USERNAME e MAIL_PASSWORD.` |
-| mittente non permesso | `False` | `smtp (...): mittente noreply@x.it rifiutato (553 ...). ... controlla MAIL_FROM.` |
-| tutti i destinatari rifiutati con `5xx` | `False` | `smtp (...): tutti e 2 i destinatari rifiutati (550 5.1.1 <destinatario>: Recipient address rejected). Gli indirizzi sono in MailError.refused.` |
-| certificato TLS non valido, porta e cifratura sbagliate | `False` | `smtp (...): errore TLS (...). Porta 465: MAIL_SSL=true; porta 587: ...` |
+| server irraggiungibile, timeout, connessione chiusa | `True` | `smtp (smtp.example.com:587): no reply within 10 s.` |
+| il server risponde `4xx` (occupato, troppe email) | `True` | `smtp (...): the server replied 451 try again later.` |
+| credenziali sbagliate | `False` | `smtp (...): username and password refused (535 ...). Check MAIL_USERNAME and MAIL_PASSWORD.` |
+| mittente non permesso | `False` | `smtp (...): sender noreply@shop.com refused (553 ...). ... check MAIL_FROM.` |
+| tutti i destinatari rifiutati con `5xx` | `False` | `smtp (...): all 2 recipients were refused (550 5.1.1 <recipient>: Recipient address rejected). The addresses are in MailError.refused.` |
+| certificato TLS non valido, porta e cifratura sbagliate | `False` | `smtp (...): TLS error (...). Port 465: MAIL_SSL=true; port 587: ...` |
 
 Il messaggio di `MailError` non contiene mai gli indirizzi dei destinatari, perché finisce nel
 log (lo scrive il worker, il comando `remige`, o il tuo codice): sono dati personali. La risposta
 del server resta, con il codice e il motivo, ma ogni indirizzo a cui stavi mandando l'email
-diventa `<destinatario>`. Il tuo mittente e il nome del server restano: servono per capire
+diventa `<recipient>`. Il tuo mittente e il nome del server restano: servono per capire
 l'errore. Se il server rifiuta tutti i destinatari, gli indirizzi sono in `refused` (vuoto per
 gli altri errori):
 
 ```python
 try:
     self.mailer.send(email)
-except MailError as errore:
-    for indirizzo in errore.refused:
+except MailError as error:
+    for address in error.refused:
         ...  # ad esempio: segna l'indirizzo come non valido
 ```
 
@@ -549,8 +549,8 @@ from remige.modules.mail import MailError
 
 try:
     self.mailer.send(email)
-except MailError as errore:
-    if errore.temporary:
+except MailError as error:
+    if error.temporary:
         ...  # riprova più tardi, o metti in coda
     else:
         ...  # avvisa: c'è da correggere qualcosa
@@ -563,14 +563,14 @@ solleva niente: quanti sono finisce in una riga `ERROR` del log, e gli indirizzi
 ### Nel log
 
 Il mailer scrive nel [log](logging.md), nel logger `remige.mail`, una riga
-`Email "<oggetto>": <stato>`:
+`Email "<subject>": <status>`:
 
 ```text
-INFO     remige.mail: Email "Conferma l'iscrizione": inviata con smtp (smtp.example.com:587) in 120 ms, 1 destinatario
-INFO     remige.mail: Email "Conferma l'iscrizione": salvata in storage/mail/20261215-103000-123456-conferma-l-iscrizione.eml (MAIL_DRIVER=file, non inviata)
-INFO     remige.mail: Email "Offerte": fermata da un listener di MailSending, non inviata
-WARNING  remige.mail: Email "Fattura": invio con smtp (smtp.example.com:587) non riuscito, provo il successivo: timeout
-ERROR    remige.mail: Email "Fattura": 1 destinatario rifiutato dal server (gli indirizzi sono in MailSent.refused)
+INFO     remige.mail: Email "Confirm your subscription": sent with smtp (smtp.example.com:587) in 120 ms, 1 recipient
+INFO     remige.mail: Email "Confirm your subscription": saved to storage/mail/20261215-103000-123456-confirm-your-subscription.eml (MAIL_DRIVER=file, not sent)
+INFO     remige.mail: Email "Offers": stopped by a MailSending listener, not sent
+WARNING  remige.mail: Email "Invoice": sending with smtp (smtp.example.com:587) failed, trying the next one: timeout
+ERROR    remige.mail: Email "Invoice": 1 recipient refused by the server (the addresses are in MailSent.refused)
 ```
 
 | Riga | Livello |
@@ -580,7 +580,7 @@ ERROR    remige.mail: Email "Fattura": 1 destinatario rifiutato dal server (gli 
 | un server del [failover](#failover-un-server-di-riserva) non riesce, prova il successivo | `WARNING`: se il successivo riesce, l'email parte; se non riesce nessuno, arriva `MailError` (sotto) |
 | alcuni destinatari rifiutati | `ERROR`: per loro l'email non parte |
 
-"Inviata" e "rifiutati" dicono quanti destinatari, non chi: gli indirizzi sono dati personali,
+"Sent" e "refused" dicono quanti destinatari, non chi: gli indirizzi sono dati personali,
 e i log si conservano a lungo e finiscono spesso in servizi esterni. Per ritrovare un'email
 bastano l'oggetto e l'orario; chi è stato rifiutato lo dice l'evento `MailSent`.
 
@@ -593,7 +593,7 @@ un filtro su `remige.mail.duration_ms`. Tutti i campi sono nella
 **Un'email che non parte non ha una riga del mailer:** c'è `MailError`, e la scrive nel log
 chi la riceve, una volta sola.
 
-- In coda: il worker, `Job SendMail "Fattura": fallito ...` (`WARNING` se riprova, `ERROR`
+- In coda: il worker, `Job SendMail "Invoice": fallito ...` (`WARNING` se riprova, `ERROR`
   all'ultimo tentativo, con il traceback).
 - Con `send()` in una richiesta web, se non la gestisci: il server web (uvicorn), con la
   risposta 500.
@@ -619,21 +619,21 @@ Non invia niente: scrive nel log dell'applicazione ([sempre acceso](logging.md#s
 chi, cosa e quali allegati, poi il testo:
 
 ```text
-INFO     negozio: Email (non inviata, MAIL_DRIVER=log)
-  Da:         Negozio <noreply@negozio.it>
-  A:          Ada Lovelace <ada@example.com>
-  Oggetto:    La tua fattura di marzo
-  Allegato:   fattura-marzo.pdf (application/pdf, 48 KB)
-  HTML:       sì, 1840 caratteri
-  Message-ID: <4f0c9e2b8a1d4c7e9f3a6b5d2c1e0f9a@negozio.it>
+INFO     shop: Email (not sent, MAIL_DRIVER=log)
+  From:       Shop <noreply@shop.com>
+  To:         Ada Lovelace <ada@example.com>
+  Subject:    Your March invoice
+  Attachment: invoice-march.pdf (application/pdf, 48 KB)
+  HTML:       yes, 1840 characters
+  Message-ID: <4f0c9e2b8a1d4c7e9f3a6b5d2c1e0f9a@shop.com>
 
-Ciao Ada, la trovi in area clienti (https://negozio.it/f/7).
+Hi Ada, it's in your account (https://shop.com/i/7).
 ```
 
 ### `file`
 
 Salva ogni email in un file `.eml` in `MAIL_PATH` (default `storage/mail`), con un nome che
-inizia con data e ora: `20261212-093015-120394-la-tua-fattura-di-marzo.eml`. Un `.eml` si apre
+inizia con data e ora: `20261212-093015-120394-your-march-invoice.eml`. Un `.eml` si apre
 con un doppio clic in Thunderbird, Outlook o Apple Mail, e mostra l'email **vera**: l'HTML, le
 immagini, gli allegati. Il file contiene anche `Bcc`, che nell'email inviata non c'è, così puoi
 controllare anche i destinatari nascosti.
@@ -661,9 +661,9 @@ server di posta aziendali.
 MAIL_DRIVER=smtp
 MAIL_HOST=smtp.example.com
 MAIL_PORT=587
-MAIL_USERNAME=noreply@negozio.it
+MAIL_USERNAME=noreply@shop.com
 MAIL_PASSWORD=...
-MAIL_FROM="Negozio <noreply@negozio.it>"
+MAIL_FROM="Shop <noreply@shop.com>"
 ```
 
 | Impostazione | Default | Cosa fa |
@@ -748,7 +748,7 @@ stessa connessione, perché `smtplib` non regge due invii contemporanei; un proc
 usa mai la connessione aperta dal padre. Quanto tenerla: meno del tempo dopo cui il tuo server
 chiude le connessioni ferme. 30 secondi vanno bene quasi ovunque; oltre i 60 il guadagno è poco
 e la connessione rischia solo di essere chiusa dal server. Con il failover vale per server:
-`MAIL_RISERVA_KEEPALIVE`.
+`MAIL_BACKUP_KEEPALIVE`.
 
 !!! danger "Niente password in chiaro"
 
@@ -765,7 +765,7 @@ un altro server SMTP, con le sue impostazioni con il nome nel mezzo:
 
 ```dotenv title=".env"
 MAIL_DRIVER=failover
-MAIL_FAILOVER=smtp,riserva,log
+MAIL_FAILOVER=smtp,backup,log
 
 # il primo: Amazon SES
 MAIL_HOST=email-smtp.eu-west-1.amazonaws.com
@@ -773,19 +773,19 @@ MAIL_USERNAME=...
 MAIL_PASSWORD=...
 
 # la riserva: un altro provider
-MAIL_RISERVA_HOST=smtp.postmarkapp.com
-MAIL_RISERVA_USERNAME=...
-MAIL_RISERVA_PASSWORD=...
+MAIL_BACKUP_HOST=smtp.postmarkapp.com
+MAIL_BACKUP_USERNAME=...
+MAIL_BACKUP_PASSWORD=...
 ```
 
-`MAIL_RISERVA_PORT`, `MAIL_RISERVA_STARTTLS`, `MAIL_RISERVA_SSL`, `MAIL_RISERVA_TIMEOUT`,
-`MAIL_RISERVA_KEEPALIVE` e `MAIL_RISERVA_INSECURE_LOGIN` funzionano come quelle senza il nome. `log` o `file` in fondo
+`MAIL_BACKUP_PORT`, `MAIL_BACKUP_STARTTLS`, `MAIL_BACKUP_SSL`, `MAIL_BACKUP_TIMEOUT`,
+`MAIL_BACKUP_KEEPALIVE` e `MAIL_BACKUP_INSECURE_LOGIN` funzionano come quelle senza il nome. `log` o `file` in fondo
 alla lista non inviano, ma tengono traccia del contenuto se tutti i server sono giù. Un errore
 nel messaggio (`InvalidMessage`) non passa al successivo, perché sarebbe uguale; se nessuno
 riesce, `MailError` riporta gli errori di tutti, ognuno con il nome del suo server:
 
 ```text
-Nessun trasporto ha inviato l'email. smtp (email-smtp.eu-west-1.amazonaws.com:587): nessuna risposta entro 10 s.; riserva (smtp.postmarkapp.com:587): il server ha risposto 421 riprova più tardi.
+No transport sent the email. smtp (email-smtp.eu-west-1.amazonaws.com:587): no reply within 10 s.; backup (smtp.postmarkapp.com:587): the server replied 421 try again later.
 ```
 
 Con `send_many`, se il primo server cade, le email successive vanno direttamente alla riserva,
@@ -797,7 +797,7 @@ In un ambiente di prova con una copia dei dati veri, un'email partita per sbagli
 un cliente vero. Con `MAIL_TO_OVERRIDE` **tutte** le email vanno solo agli indirizzi indicati:
 
 ```dotenv title=".env"
-MAIL_TO_OVERRIDE=qa@negozio.it, sviluppo@negozio.it
+MAIL_TO_OVERRIDE=qa@shop.com, dev@shop.com
 ```
 
 `to`, `cc` e `bcc` vengono sostituiti; i destinatari originali restano visibili nelle
@@ -809,9 +809,9 @@ andata. Vale anche per le email in coda: l'override si applica quando il worker 
 Con il modulo [Eventi](events.md) attivo (`EventsProvider`) il `Mailer` lancia due eventi:
 
 - **`MailSending`**, prima dell'invio: un listener può **cambiare** l'email
-  (`evento.message = replace(evento.message, ...)`) o **fermarla** (`evento.cancel()`, e
+  (`event.message = replace(event.message, ...)`) o **fermarla** (`event.cancel()`, e
   `send()` restituisce `None`);
-- **`MailSent`**, dopo: `evento.message` è l'email partita, `evento.refused` i destinatari
+- **`MailSent`**, dopo: `event.message` è l'email partita, `event.refused` i destinatari
   rifiutati dal server mentre accettava gli altri.
 
 Usi tipici: aggiungere `[STAGING]` all'oggetto fuori dalla produzione, bloccare le email verso
@@ -824,48 +824,48 @@ from dataclasses import replace
 from remige import Application, Config, EventsProvider, MailProvider, ServiceProvider
 from remige.modules.mail import Mailer, MailSending, MailSent, Message, Transport
 
-BLOCCATI = {"non-scrivermi@example.com"}
+BLOCKED = {"dont-write-me@example.com"}
 
 
-class Stampa(Transport):
+class Print(Transport):
     def send(self, message: Message) -> None:
-        print(f"inviata: {message.subject}")
+        print(f"sent: {message.subject}")
 
 
-class PrefissoStaging:
-    def handle(self, evento: MailSending) -> None:
-        evento.message = replace(evento.message, subject=f"[STAGING] {evento.message.subject}")
+class StagingPrefix:
+    def handle(self, event: MailSending) -> None:
+        event.message = replace(event.message, subject=f"[STAGING] {event.message.subject}")
 
 
-class Blocca:
-    def handle(self, evento: MailSending) -> None:
-        if set(evento.message.recipients) & BLOCCATI:
-            evento.cancel()
+class Block:
+    def handle(self, event: MailSending) -> None:
+        if set(event.message.recipients) & BLOCKED:
+            event.cancel()
 
 
-class Registra:
-    def handle(self, evento: MailSent) -> None:
-        print(f"registrata: {evento.message.message_id is not None}, rifiutati: {list(evento.refused)}")
+class Record:
+    def handle(self, event: MailSent) -> None:
+        print(f"recorded: {event.message.message_id is not None}, refused: {list(event.refused)}")
 
 
-class MailProviderApp(ServiceProvider):
-    listen = {MailSending: [Blocca, PrefissoStaging], MailSent: [Registra]}
+class AppMailProvider(ServiceProvider):
+    listen = {MailSending: [Block, StagingPrefix], MailSent: [Record]}
 
 
 # le righe di log senza la data, così l'output qui sotto è sempre lo stesso
 config = Config({"LOG_FORMAT": "%(levelname)-8s %(name)s: %(message)s"})
-app = Application(providers=[EventsProvider, MailProvider, MailProviderApp], config=config)
-app.instance(Mailer, Mailer(Stampa(), sender="noreply@negozio.it", app=app))
+app = Application(providers=[EventsProvider, MailProvider, AppMailProvider], config=config)
+app.instance(Mailer, Mailer(Print(), sender="noreply@shop.com", app=app))
 
 mailer = app.resolve(Mailer)
-mailer.send(Message(to="ada@example.com", subject="Benvenuta!", text="Ciao"))
-print(mailer.send(Message(to="non-scrivermi@example.com", subject="Offerte", text="...")))
+mailer.send(Message(to="ada@example.com", subject="Welcome!", text="Hi"))
+print(mailer.send(Message(to="dont-write-me@example.com", subject="Offers", text="...")))
 ```
 
 ```text
-inviata: [STAGING] Benvenuta!
-registrata: True, rifiutati: []
-INFO     remige.mail: Email "Offerte": fermata da un listener di MailSending, non inviata
+sent: [STAGING] Welcome!
+recorded: True, refused: []
+INFO     remige.mail: Email "Offers": stopped by a MailSending listener, not sent
 None
 ```
 
@@ -880,17 +880,17 @@ Con `send_async`, i listener `async` vengono attesi.
 Dopo aver configurato SMTP, o dopo un deploy, il primo controllo:
 
 ```text
-$ remige mail:test tu@example.com
-Invio a tu@example.com con smtp (smtp.example.com:587)...
-2026-12-15 10:30:00,412 INFO     remige.mail: Email "Email di prova da Negozio": inviata con smtp (smtp.example.com:587) in 230 ms, 1 destinatario
-Inviata. Se non arriva, guarda anche nello spam.
-Message-ID: <4f0c9e2b8a1d4c7e9f3a6b5d2c1e0f9a@negozio.it>
+$ remige mail:test you@example.com
+Sending to you@example.com with smtp (smtp.example.com:587)...
+2026-12-15 10:30:00,412 INFO     remige.mail: Email "Test email from Shop": sent with smtp (smtp.example.com:587) in 230 ms, 1 recipient
+Sent. If it does not arrive, check the spam folder too.
+Message-ID: <4f0c9e2b8a1d4c7e9f3a6b5d2c1e0f9a@shop.com>
 ```
 
 Invia **subito**, senza coda, un'email con il nome dell'applicazione, l'ambiente e il trasporto
-usato. `--subject` cambia l'oggetto. Con `MAIL_DRIVER=log` o `file` lo dice ("non è partita
-davvero"), e con `MAIL_TO_OVERRIDE` dice dove è andata. Se l'invio non riesce scrive il
-`MailError` nel log (`Command mail:test failed: smtp (...): utente e password rifiutati...`)
+usato. `--subject` cambia l'oggetto. Con `MAIL_DRIVER=log` o `file` lo dice ("it did not
+really leave"), e con `MAIL_TO_OVERRIDE` dice dove è andata. Se l'invio non riesce scrive il
+`MailError` nel log (`Command mail:test failed: smtp (...): username and password refused...`)
 ed esce con codice `1`.
 
 Per un controllo continuo, il server SMTP può entrare nei controlli di
@@ -907,43 +907,43 @@ from remige import Application, Config, MailProvider
 from remige.modules.mail import Attachment, FakeMailer, Mailer, Message
 
 
-class Registrazione:
+class SignUp:
     def __init__(self, mailer: Mailer) -> None:
         self.mailer = mailer
 
-    def registra(self, email: str, nome: str) -> None:
+    def register(self, email: str, name: str) -> None:
         self.mailer.send(
             Message(
-                to=f"{nome} <{email}>",
-                subject="Benvenuta!",
-                html=f"<p>Ciao {nome}!</p>",
-                attachments=[Attachment("guida.pdf", b"%PDF-1.7")],
+                to=f"{name} <{email}>",
+                subject="Welcome!",
+                html=f"<p>Hi {name}!</p>",
+                attachments=[Attachment("guide.pdf", b"%PDF-1.7")],
             )
         )
-        self.mailer.queue(Message(to=email, subject="Come va?", text="..."), delay=86400)
+        self.mailer.queue(Message(to=email, subject="How's it going?", text="..."), delay=86400)
 
 
-def test_registrazione() -> None:
+def test_sign_up() -> None:
     app = Application(providers=[MailProvider], config=Config({}))
-    mailer = FakeMailer(sender="noreply@negozio.it")
+    mailer = FakeMailer(sender="noreply@shop.com")
     app.instance(Mailer, mailer)
 
-    app.resolve(Registrazione).registra("ada@example.com", "Ada")
+    app.resolve(SignUp).register("ada@example.com", "Ada")
 
-    [benvenuto] = mailer.assert_sent(to="ada@example.com", subject="Benvenuta!")
-    assert benvenuto.text == "Ciao Ada!"  # ricavato dall'HTML, come nell'invio vero
-    assert [a.filename for a in benvenuto.attachments] == ["guida.pdf"]
-    mailer.assert_queued(subject="Come va?", times=1)
+    [welcome] = mailer.assert_sent(to="ada@example.com", subject="Welcome!")
+    assert welcome.text == "Hi Ada!"  # ricavato dall'HTML, come nell'invio vero
+    assert [a.filename for a in welcome.attachments] == ["guide.pdf"]
+    mailer.assert_queued(subject="How's it going?", times=1)
     assert mailer.queued[0].delay == 86400
 
 
-test_registrazione()
+test_sign_up()
 ```
 
 | Metodo / attributo | Cosa |
 |---|---|
 | `sent`, `queued` | le email inviate (`Message`) e messe in coda (`QueuedMail`: `message`, `delay`, `queue`) |
-| `sent_to(indirizzo)` | le email inviate a un indirizzo (in `to`, `cc` o `bcc`) |
+| `sent_to(address)` | le email inviate a un indirizzo (in `to`, `cc` o `bcc`) |
 | `assert_sent(to=, subject=, where=, times=)` | almeno una (o esattamente `times`) che corrisponde; le restituisce |
 | `assert_queued(...)` | lo stesso, per le email in coda |
 | `assert_nothing_sent()`, `assert_nothing_queued()` | nessuna email |
@@ -952,7 +952,7 @@ Le email del `FakeMailer` sono **preparate** come quelle vere (mittente predefin
 `message_id`, testo dall'HTML), così il test vede quello che vedrebbe chi le riceve; gli
 allegati da file e Storage non vengono letti. Quando un controllo fallisce, il messaggio elenca
 le email che ci sono:
-`Un'email inviata a bob@example.com con oggetto 'Ciao': nessuna. Ci sono: 'Benvenuta!' a ada@example.com.`
+`Expected an email sent to bob@example.com with subject 'Hi': found none. There are: 'Welcome!' to ada@example.com.`
 Vedi anche [Testare un'applicazione](../testing/index.md).
 
 ## Le API HTTP dei provider
@@ -963,10 +963,10 @@ con il loro server, l'applicazione manda una richiesta HTTPS con l'email in JSON
 
 ```text
 POST https://api.provider-x.com/v1/email
-Authorization: Bearer <chiave>
+Authorization: Bearer <key>
 Content-Type: application/json
 
-{"from": "noreply@negozio.it", "to": ["ada@example.com"], "subject": "Benvenuta!", "html": "<p>Ciao</p>"}
+{"from": "noreply@shop.com", "to": ["ada@example.com"], "subject": "Welcome!", "html": "<p>Hi</p>"}
 ```
 
 **Cosa danno in più rispetto a SMTP:**
@@ -1009,14 +1009,14 @@ from remige.modules.mail import MailError, Message, Transport
 
 
 class ProviderXTransport(Transport):
-    """Invia con l'API HTTP del provider X."""
+    """Sends with provider X's HTTP API."""
 
     def __init__(self, api_key: str, endpoint: str = "https://api.provider-x.com/v1/email") -> None:
         self.api_key = api_key
         self.endpoint = endpoint
 
     def payload(self, message: Message) -> dict[str, object]:
-        """Il Message nei campi dell'API."""
+        """The Message in the API's fields."""
         return {
             "from": str(message.sender),
             "to": [str(a) for a in message.to],
@@ -1049,16 +1049,16 @@ class ProviderXTransport(Transport):
         try:
             with urllib.request.urlopen(request, timeout=10):
                 pass
-        except urllib.error.HTTPError as errore:
-            dettaglio = errore.read().decode(errors="replace")[:300]
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode(errors="replace")[:300]
             # 429 (troppe richieste) e 5xx (errore loro): riprovare ha senso; 4xx: dati sbagliati
-            riprova = errore.code == 429 or errore.code >= 500
-            raise MailError(f"provider X: {errore.code} {dettaglio}", temporary=riprova) from errore
-        except OSError as errore:  # rete, DNS, timeout
-            raise MailError(f"provider X non raggiungibile: {errore}", temporary=True) from errore
+            retry = error.code == 429 or error.code >= 500
+            raise MailError(f"provider X: {error.code} {detail}", temporary=retry) from error
+        except OSError as error:  # rete, DNS, timeout
+            raise MailError(f"provider X unreachable: {error}", temporary=True) from error
 
     def describe(self) -> str:
-        return "provider X (API HTTP)"
+        return "provider X (HTTP API)"
 ```
 
 **3. Gli errori**: trasforma quelli del provider in `MailError`, con `temporary=True` solo
@@ -1075,7 +1075,7 @@ from remige import Application, Config, ServiceProvider
 from remige.modules.mail import Address, Mailer, parse_addresses
 
 
-def mailer_provider_x(config: Config, app: Application) -> Mailer:
+def provider_x_mailer(config: Config, app: Application) -> Mailer:
     return Mailer(
         ProviderXTransport(api_key=config.require("PROVIDER_X_API_KEY")),
         sender=Address.parse(config.require("MAIL_FROM")),
@@ -1085,16 +1085,16 @@ def mailer_provider_x(config: Config, app: Application) -> Mailer:
     )
 
 
-class MailProviderX(ServiceProvider):
+class ProviderXMailProvider(ServiceProvider):
     def register(self) -> None:
-        self.app.singleton(Mailer, mailer_provider_x)
+        self.app.singleton(Mailer, provider_x_mailer)
 ```
 
 ```python title="bootstrap/app.py"
 ENABLED_PROVIDERS = [
-    MailProvider,   # il modulo: comandi, impostazioni, e il Mailer che MailProviderX sostituisce
+    MailProvider,          # il modulo: comandi, impostazioni, e il Mailer sostituito qui sotto
     QueueProvider,
-    MailProviderX,
+    ProviderXMailProvider,
     AppProvider,
 ]
 ```
@@ -1132,24 +1132,24 @@ class ProviderXTransport(Transport):  # come sopra, solo payload() per l'esempio
         raise NotImplementedError
 
 
-pronta = Mailer(ProviderXTransport(), sender="Negozio <noreply@negozio.it>").prepare(
-    Message(to="Ada <ada@example.com>", subject="Fattura", html="<p>Eccola</p>",
-            attachments=[Attachment("f.pdf", b"%PDF")])
+ready = Mailer(ProviderXTransport(), sender="Shop <noreply@shop.com>").prepare(
+    Message(to="Ada <ada@example.com>", subject="Invoice", html="<p>Here it is</p>",
+            attachments=[Attachment("i.pdf", b"%PDF")])
 )
-print(json.dumps(ProviderXTransport().payload(pronta), indent=2, ensure_ascii=False))
+print(json.dumps(ProviderXTransport().payload(ready), indent=2, ensure_ascii=False))
 ```
 
 ```text
 {
-  "from": "Negozio <noreply@negozio.it>",
+  "from": "Shop <noreply@shop.com>",
   "to": [
     "Ada <ada@example.com>"
   ],
-  "subject": "Fattura",
-  "text": "Eccola",
+  "subject": "Invoice",
+  "text": "Here it is",
   "attachments": [
     {
-      "filename": "f.pdf",
+      "filename": "i.pdf",
       "content_type": "application/pdf",
       "content": "JVBERg=="
     }
@@ -1161,7 +1161,7 @@ print(json.dumps(ProviderXTransport().payload(pronta), indent=2, ensure_ascii=Fa
 `message_id`, testo), tranne gli allegati da file e Storage, che legge solo l'invio vero.
 
 **6. Una prova vera**, con la chiave di prova del provider (quasi tutti ne hanno una che non
-consegna davvero): `remige mail:test tu@example.com`.
+consegna davvero): `remige mail:test you@example.com`.
 
 ## Arrivare nella posta in arrivo
 
@@ -1175,7 +1175,7 @@ del mittente e nel pannello del provider:
   provider; tu pubblichi i record che ti dà;
 - **DMARC**: un record DNS che dice cosa fare delle email che non passano SPF e DKIM (si parte
   da `p=none`, solo per ricevere i rapporti);
-- **un mittente del tuo dominio** (`noreply@negozio.it`), lo stesso verificato dal provider:
+- **un mittente del tuo dominio** (`noreply@shop.com`), lo stesso verificato dal provider:
   è anche il motivo per cui `MAIL_FROM` va sempre impostato.
 
 Dal 2024 Gmail e Yahoo li chiedono a chi invia molte email (Gmail: più di 5.000 al giorno verso

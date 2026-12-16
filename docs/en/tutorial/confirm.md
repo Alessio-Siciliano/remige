@@ -270,13 +270,13 @@ curl -X POST http://127.0.0.1:8000/subscribers \
   -d '{"email": "ada@example.com"}'
 ```
 
-In the terminal of `uvicorn` the email appears ("non inviata" means "not sent"):
+In the terminal of `uvicorn` the email appears:
 
 ```text
-2026-12-14 12:52:44,293 INFO     Newsletter: Email (non inviata, MAIL_DRIVER=log)
-  Da:         Newsletter <newsletter@example.com>
-  A:          ada@example.com
-  Oggetto:    Confirm your subscription
+2026-12-14 12:52:44,293 INFO     Newsletter: Email (not sent, MAIL_DRIVER=log)
+  From:       Newsletter <newsletter@example.com>
+  To:         ada@example.com
+  Subject:    Confirm your subscription
   Message-ID: <084bd3498cb641f1859257a161c336a2@example.com>
 
 To confirm, open this link:

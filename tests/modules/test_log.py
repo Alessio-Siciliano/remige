@@ -53,8 +53,8 @@ def test_senza_log_provider_l_email_si_vede(capsys: pytest.CaptureFixture[str]) 
         email(app)
 
     righe = capsys.readouterr().out.splitlines()
-    assert re.fullmatch(r"[\d:, -]+ INFO     app: Email \(non inviata, MAIL_DRIVER=log\)", righe[0])
-    assert "  A:          ada@example.com" in righe
+    assert re.fullmatch(r"[\d:, -]+ INFO     app: Email \(not sent, MAIL_DRIVER=log\)", righe[0])
+    assert "  To:         ada@example.com" in righe
     assert righe[-1] == "Il link: http://x"
 
 

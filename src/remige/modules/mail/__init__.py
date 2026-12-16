@@ -1,45 +1,45 @@
-"""Mail: email con testo e HTML, allegati, immagini inline, in coda o subito, con trasporti intercambiabili.
+"""Mail: emails with text and HTML, attachments, inline images, queued or right away, swappable transports.
 
-Attivala con :class:`MailProvider` e chiedi un :class:`Mailer` nel costruttore::
+Turn it on with :class:`MailProvider` and ask for a :class:`Mailer` in the constructor::
 
-    class Benvenuto:
+    class Welcome:
         def __init__(self, mailer: Mailer) -> None:
             self.mailer = mailer
 
-        def invia(self, utente: Utente) -> None:
+        def send(self, user: User) -> None:
             self.mailer.queue(
                 Message(
-                    to=f"{utente.nome} <{utente.email}>",
-                    subject="Benvenuto!",
-                    html=f"<p>Ciao {utente.nome}, il tuo account è pronto.</p>",
+                    to=f"{user.name} <{user.email}>",
+                    subject="Welcome!",
+                    html=f"<p>Hi {user.name}, your account is ready.</p>",
                 )
             )
 
-Il servizio non sa come parte l'email: lo decide ``MAIL_DRIVER``.
+The service does not know how the email leaves: ``MAIL_DRIVER`` decides.
 
     ===============  =============================================================
-    ``MAIL_DRIVER``  Trasporto
+    ``MAIL_DRIVER``  Transport
     ===============  =============================================================
-    ``log``          :class:`LogTransport`: scrive l'email nel log (default, per lo sviluppo)
-    ``file``         :class:`FileTransport`: salva ogni email in un ``.eml`` (``MAIL_PATH``)
-    ``smtp``         :class:`SmtpTransport`: invia davvero, via SMTP
-    ``failover``     :class:`FailoverTransport`: i trasporti di ``MAIL_FAILOVER``, in ordine
+    ``log``          :class:`LogTransport`: writes the email to the log (default, for development)
+    ``file``         :class:`FileTransport`: saves each email to a ``.eml`` file (``MAIL_PATH``)
+    ``smtp``         :class:`SmtpTransport`: really sends, via SMTP
+    ``failover``     :class:`FailoverTransport`: the transports in ``MAIL_FAILOVER``, in order
     ===============  =============================================================
 
-Impostazioni: ``MAIL_FROM``, ``MAIL_REPLY_TO``, ``MAIL_TO_OVERRIDE``, ``MAIL_QUEUE``; per SMTP
+Settings: ``MAIL_FROM``, ``MAIL_REPLY_TO``, ``MAIL_TO_OVERRIDE``, ``MAIL_QUEUE``; for SMTP
 ``MAIL_HOST``, ``MAIL_PORT`` (587), ``MAIL_USERNAME``, ``MAIL_PASSWORD``, ``MAIL_STARTTLS`` (true),
 ``MAIL_SSL`` (false), ``MAIL_TIMEOUT`` (10), ``MAIL_KEEPALIVE`` (0), ``MAIL_INSECURE_LOGIN`` (false).
 
-Nei test usa :class:`FakeMailer`: ``app.instance(Mailer, FakeMailer())``.
+In tests use :class:`FakeMailer`: ``app.instance(Mailer, FakeMailer())``.
 
-Il pacchetto:
+The package:
 
 - ``address.py``: :class:`Address`;
-- ``message.py``: :class:`Message`, :class:`Attachment`, la conversione in MIME e i tipi dei file;
-- ``html.py``: :func:`html_to_text`, il testo di un'email HTML;
-- ``mailer.py``: :class:`Mailer` e gli eventi :class:`MailSending`, :class:`MailSent`;
-- ``transport.py`` e ``smtp.py``: i trasporti;
-- ``job.py``: :class:`SendMail`, il job di ``mailer.queue()``;
+- ``message.py``: :class:`Message`, :class:`Attachment`, the conversion to MIME and the file types;
+- ``html.py``: :func:`html_to_text`, the text of an HTML email;
+- ``mailer.py``: :class:`Mailer` and the :class:`MailSending`, :class:`MailSent` events;
+- ``transport.py`` and ``smtp.py``: the transports;
+- ``job.py``: :class:`SendMail`, the job of ``mailer.queue()``;
 - ``fake.py``: :class:`FakeMailer`;
 - ``commands.py``: ``remige mail:test``.
 """
@@ -68,23 +68,23 @@ _NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
 class MailProvider(ServiceProvider):
-    """Registra il :class:`Mailer` (singleton) con il trasporto di ``MAIL_DRIVER``, e ``remige mail:test``."""
+    """Registers the :class:`Mailer` (a singleton with the ``MAIL_DRIVER`` transport) and ``mail:test``."""
 
     def register(self) -> None:
         self.app.singleton(Mailer, mailer_from_config)
 
     def boot(self) -> None:
-        # Crea subito il servizio: un'impostazione sbagliata ferma l'avvio, non la prima email.
+        # Create the service right away: a wrong setting stops the startup, not the first email.
         self.app.resolve(Mailer)
         self.app.console.add(*MAIL_COMMANDS)
 
 
 def mailer_from_config(config: Config, app: Application) -> Mailer:
-    """Crea il :class:`Mailer` dalle impostazioni ``MAIL_*``.
+    """Creates the :class:`Mailer` from the ``MAIL_*`` settings.
 
     Raises:
-        ConfigError: per un ``MAIL_DRIVER`` sconosciuto, un ``MAIL_HOST`` mancante con ``smtp``,
-            un indirizzo non valido in ``MAIL_FROM``, ``MAIL_REPLY_TO`` o ``MAIL_TO_OVERRIDE``.
+        ConfigError: for an unknown ``MAIL_DRIVER``, a missing ``MAIL_HOST`` with ``smtp``,
+            an invalid address in ``MAIL_FROM``, ``MAIL_REPLY_TO`` or ``MAIL_TO_OVERRIDE``.
     """
     transport = transport_from_config(config, app, config.get_str("MAIL_DRIVER", "log").lower())
     return Mailer(
@@ -100,16 +100,16 @@ def mailer_from_config(config: Config, app: Application) -> Mailer:
 
 
 def transport_from_config(config: Config, app: Application | None, driver: str) -> Transport:
-    """Il trasporto ``driver`` (``log``, ``file``, ``smtp``, ``failover``) dalle impostazioni."""
+    """The ``driver`` transport (``log``, ``file``, ``smtp``, ``failover``) from the settings."""
     if driver == "failover":
         names = [
             name.strip().lower() for name in config.get_str("MAIL_FAILOVER", "").split(",") if name.strip()
         ]
         if len(names) < 2:
             raise ConfigError(
-                "MAIL_DRIVER=failover vuole MAIL_FAILOVER con almeno due trasporti, nell'ordine in cui "
-                "provarli: es. MAIL_FAILOVER=smtp,riserva (riserva: un secondo server SMTP, con "
-                "MAIL_RISERVA_HOST, MAIL_RISERVA_PORT...)."
+                "MAIL_DRIVER=failover needs MAIL_FAILOVER with at least two transports, in the order to "
+                "try them: e.g. MAIL_FAILOVER=smtp,backup (backup: a second SMTP server, with "
+                "MAIL_BACKUP_HOST, MAIL_BACKUP_PORT...)."
             )
         return FailoverTransport([_one(config, app, name) for name in names])
     return _one(config, app, driver, top=True)
@@ -128,17 +128,17 @@ def _one(config: Config, app: Application | None, name: str, top: bool = False) 
     if name == "smtp":
         return smtp_from_config(config)
     if top:
-        raise ConfigError(f"MAIL_DRIVER '{name}' non valido. Ammessi: log, smtp, file, failover.")
+        raise ConfigError(f"Invalid MAIL_DRIVER '{name}'. Allowed: log, smtp, file, failover.")
     if name == "failover" or not _NAME.match(name):
         raise ConfigError(
-            f"MAIL_FAILOVER: '{name}' non va bene. Usa log, file, smtp, o il nome di un altro server SMTP "
-            "(lettere minuscole, numeri e _), es. riserva con MAIL_RISERVA_HOST."
+            f"MAIL_FAILOVER: '{name}' is not valid. Use log, file, smtp, or the name of another SMTP server "
+            "(lowercase letters, digits and _), e.g. backup with MAIL_BACKUP_HOST."
         )
     return smtp_from_config(config, f"MAIL_{name.upper()}_", name)
 
 
 def smtp_from_config(config: Config, prefix: str = "MAIL_", name: str = "smtp") -> SmtpTransport:
-    """Un :class:`SmtpTransport` dalle impostazioni ``MAIL_HOST``, ``MAIL_PORT``... (o un altro prefisso)."""
+    """An :class:`SmtpTransport` from the ``MAIL_HOST``, ``MAIL_PORT``... settings (or another prefix)."""
     return SmtpTransport(
         host=config.require(f"{prefix}HOST"),
         port=config.get_int(f"{prefix}PORT", 587),
@@ -154,7 +154,7 @@ def smtp_from_config(config: Config, prefix: str = "MAIL_", name: str = "smtp") 
 
 
 def smtp_transports(transport: Transport) -> list[SmtpTransport]:
-    """I server SMTP di un trasporto: lui stesso, o quelli di un failover (per il controllo di salute)."""
+    """The SMTP servers of a transport: itself, or those of a failover (for the health check)."""
     if isinstance(transport, SmtpTransport):
         return [transport]
     if isinstance(transport, FailoverTransport):
@@ -169,7 +169,7 @@ def _setting[T](config: Config, key: str, parse: Callable[[str], T]) -> T | None
     try:
         return parse(value)
     except InvalidMessage as exc:
-        raise ConfigError(f"{key} non valido: {exc}") from None
+        raise ConfigError(f"Invalid {key}: {exc}") from None
 
 
 __all__ = [

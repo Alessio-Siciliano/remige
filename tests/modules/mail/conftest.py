@@ -1,4 +1,4 @@
-"""Fixture dei test della mail: il server SMTP finto."""
+"""Fixtures for the mail tests: the fake SMTP server."""
 
 from __future__ import annotations
 

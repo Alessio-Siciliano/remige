@@ -1,4 +1,4 @@
-"""Gli errori della mail: :class:`InvalidMessage` (email scritta male) e :class:`MailError` (invio)."""
+"""Mail errors: :class:`InvalidMessage` (a badly written email) and :class:`MailError` (sending)."""
 
 from __future__ import annotations
 
@@ -8,31 +8,31 @@ from ...exceptions import RemigeError
 
 
 class InvalidMessage(RemigeError, ValueError):
-    """Un'email scritta male: un indirizzo non valido, un oggetto su due righe, un allegato senza contenuto...
+    """A badly written email: an invalid address, a subject on two lines, an attachment without content...
 
-    Arriva **subito**, quando crei il :class:`Message`, non all'invio: è un errore nel codice o nei
-    dati, e riprovare non serve.
+    It is raised **right away**, when you create the :class:`Message`, not when sending: it is a bug in
+    the code or the data, and retrying does not help.
     """
 
 
 class MailError(RemigeError):
-    """L'invio non è riuscito: il server non risponde, rifiuta le credenziali o i destinatari.
+    """Sending failed: the server does not answer, or it refuses the credentials or the recipients.
 
-    ``temporary`` dice se ha senso riprovare più tardi:
+    ``temporary`` says whether retrying later makes sense:
 
-    - ``True``: il server non risponde, è sovraccarico, ha risposto con un codice ``4xx``
-      ("riprova più tardi"). Un'email messa in coda con ``mailer.queue()`` viene riprovata;
-    - ``False``: un codice ``5xx`` (indirizzo inesistente, mittente non permesso, credenziali
-      sbagliate). Riprovare darebbe lo stesso errore: l'email in coda passa subito tra i job falliti.
+    - ``True``: the server does not answer, is overloaded, or replied with a ``4xx`` code
+      ("try again later"). An email queued with ``mailer.queue()`` is retried;
+    - ``False``: a ``5xx`` code (address does not exist, sender not allowed, wrong credentials).
+      Retrying would give the same error: the queued email goes straight to the failed jobs.
 
-    Il messaggio non contiene mai gli indirizzi dei destinatari, perché finisce nel log: nella
-    risposta del server diventano ``<destinatario>``. Se il server li rifiuta tutti, gli indirizzi
-    sono in ``refused``.
+    The message never contains the recipients' addresses, because it ends up in the log: in the
+    server's reply they become ``<recipient>``. If the server refuses all of them, the addresses
+    are in ``refused``.
     """
 
     def __init__(self, message: str, *, temporary: bool, refused: Sequence[str] = ()) -> None:
         super().__init__(message)
-        #: ``True`` se riprovare più tardi può funzionare.
+        #: ``True`` if retrying later may work.
         self.temporary = temporary
-        #: Gli indirizzi rifiutati dal server quando li ha rifiutati tutti (``()`` per gli altri errori).
+        #: The addresses refused by the server when it refused all of them (``()`` for other errors).
         self.refused = tuple(refused)
