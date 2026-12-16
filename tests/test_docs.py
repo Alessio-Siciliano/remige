@@ -57,8 +57,6 @@ COMMENT = {
     "python": HASH_COMMENT,  # only for the blocks that are not valid Python
     "sql": SQL_COMMENT,
 }
-# Still with Italian code until issue #16 (storage) is done: compare it again then.
-NOT_COMPARED = frozenset({Path("digging-deeper/storage.md")})
 
 
 @dataclass
@@ -203,8 +201,6 @@ def _first_difference(lines: list[str], other: list[str]) -> str:
 
 @pytest.mark.parametrize("page", pages(LANGUAGES[0]), ids=lambda page: str(page.relative_to(DOCS)))
 def test_translations_have_the_same_code(page: Path) -> None:
-    if page.relative_to(DOCS / LANGUAGES[0]) in NOT_COMPARED:
-        pytest.skip("its examples are still in Italian until issue #16")
     for language in LANGUAGES[1:]:
         translated = DOCS / language / page.relative_to(DOCS / LANGUAGES[0])
         if not translated.exists():

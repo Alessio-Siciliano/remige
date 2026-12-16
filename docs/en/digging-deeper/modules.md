@@ -1,10 +1,9 @@
 # Included modules
 
-Remige includes the services almost every application needs: database, mail, storage, zip
-archives, cache, logging, events, queues, the scheduler, passwords and signing. They use only
-Python's standard library, so they add no dependencies (the only exception, optional, is
-encryption), and **none of them is on until you choose it**: see
-[Enabling modules](#enabling-modules).
+Remige includes the services almost every application needs: database, mail, storage, cache,
+logging, events, queues, the scheduler, passwords and signing. They use only Python's standard
+library, so they add no dependencies (the only exception, optional, is encryption), and **none
+of them is on until you choose it**: see [Enabling modules](#enabling-modules).
 
 ## The same shape for all
 
@@ -21,7 +20,6 @@ Every module has:
 | `remige.modules.database` | `Connection`, `AsyncConnection` | SQLite, PostgreSQL (`DATABASE_URL`) | [Connections and queries](../database/getting-started.md) |
 | `remige.modules.mail` | `Mailer` | transports `SmtpTransport`, `LogTransport`, `FileTransport`, `FailoverTransport`; `FakeMailer` | [Mail](mail.md) |
 | `remige.modules.storage` | `Storage` | `LocalStorage`, `MemoryStorage` | [Storage](storage.md) |
-| `remige.modules.archive` | `ZipArchiver` | zip files in the storage | [Storage](storage.md#zip-archives) |
 | `remige.modules.cache` | `Cache` | `MemoryCache`, `DatabaseCache` | [Cache](cache.md) |
 | `remige.modules.log` | `logging.Logger` | standard output or file | [Logging](logging.md) |
 | `remige.modules.events` | `Events` | `Events`, `FakeEvents` | [Events](events.md) |
@@ -77,7 +75,7 @@ module's service (see [Adding an implementation](#adding-an-implementation)).
 |---|---|---|---|
 | database | `DatabaseProvider` | `Connection`, `AsyncConnection`, `Database`, `Schema`; the migration, seeder, import and export commands | [Connections and queries](../database/getting-started.md#enabling-it) |
 | mail | `MailProvider` | `Mailer` | [Mail](mail.md#enabling-it) |
-| storage | `StorageProvider` | `Storage` (and so `ZipArchiver`) | [Storage](storage.md#enabling-it) |
+| storage | `StorageProvider` | `Storage` | [Storage](storage.md#enabling-it) |
 | cache | `CacheProvider` | `Cache`; `cache:table`, `cache:clear`, `cache:prune` | [Cache](cache.md#enabling-it) |
 | events | `EventsProvider` | `Events`; the providers' `listen` dict; `event:list`, `make:event`, `make:listener` | [Events](events.md#enabling-it) |
 | queue | `QueueProvider` | `Queue`; `queue:*`, `make:job` | [Queues and jobs](queues.md#enabling-it) |
@@ -146,7 +144,6 @@ To turn it on, add ScheduleProvider to the application's providers, in bootstrap
 | `schedule.job(...)` | `QueueProvider` | when the task runs |
 | a listener with `queued = True` | `QueueProvider` | on `dispatch` |
 | `health_app()`, `--health-port` | `HealthProvider` | when you use them |
-| `ZipArchiver` | `StorageProvider` | when it is built |
 
 Configuration errors are `ConfigError`s, with a message that says what to do, without a
 traceback: `Error: ...` if they come at startup, an `ERROR` line in the log if they come
@@ -169,7 +166,7 @@ wrong `LOG_LEVEL` stop `Application(...)` with a `ConfigError`. All the settings
 
 ## All together
 
-A service exports the users to CSV, compresses them into a zip and sends them by email. It asks
+A service exports the users to CSV and sends the file by email. It asks
 for everything in its constructor, and does not know how it is configured: the database could be
 a file or in memory, the email could really be sent or end up in the log. The settings decide.
 
@@ -186,7 +183,6 @@ from remige import (
     StorageProvider,
     transactional,
 )
-from remige.modules.archive import ZipArchiver
 from remige.modules.cache import Cache
 from remige.modules.database import Connection
 from remige.modules.mail import Attachment, Mailer, Message
@@ -198,14 +194,12 @@ class UsersExport:
         self,
         db: Connection,          # this request's connection
         storage: Storage,        # where to save the files
-        archiver: ZipArchiver,   # for the zip (works on the same Storage)
         mailer: Mailer,          # for the email
         cache: Cache,            # to avoid recomputing the count
         log: logging.Logger,     # the application log
     ) -> None:
         self.db = db
         self.storage = storage
-        self.archiver = archiver
         self.mailer = mailer
         self.cache = cache
         self.log = log
@@ -223,14 +217,12 @@ class UsersExport:
         self.storage.put("export/users.csv", "\n".join(rows))
         self.log.info("Exported %d users to export/users.csv", len(users))
 
-        zip_path = self.archiver.create("export/users.zip", ["export/users.csv"], base="export")
-
         self.mailer.send(
             Message(
                 to=recipient,
                 subject="Users export",
                 text=f"Attached is the export of {len(users)} users.",
-                attachments=[Attachment.from_storage(zip_path)],  # read from Storage when sending
+                attachments=[Attachment.from_storage("export/users.csv")],  # read from Storage when sending
             )
         )
 
@@ -252,7 +244,7 @@ config = Config(
         "MAIL_FROM": "Example <noreply@example.com>",
     }
 )
-# the modules it uses: database, storage (for the zip too), mail and cache; the log is always on
+# the modules it uses: database, storage, mail and cache; the log is always on
 providers = [DatabaseProvider, StorageProvider, MailProvider, CacheProvider]
 app = Application(providers=providers, config=config)
 
@@ -271,7 +263,7 @@ app.shutdown()
   From:       Example <noreply@example.com>
   To:         boss@example.com
   Subject:    Users export
-  Attachment: users.zip (application/zip, 169 B)
+  Attachment: users.csv (text/csv, 76 B)
   Message-ID: <711ab21f603e41fc9029e0a2e5ae432a@example.com>
 
 Attached is the export of 3 users.

@@ -16,8 +16,8 @@ lanciato con `remige` come `migrate`, nello stesso progetto e con gli stessi ser
 
 Il comando legge il file dallo **storage**, non con `open()`. Sul tuo computer lo storage è la
 cartella `storage/` del progetto. In produzione l'applicazione gira in un container, dove sul
-disco non c'è nessun file tuo: lì lo storage può essere un bucket nel cloud, e lo stesso comando
-legge il file che ci hai caricato.
+disco non c'è nessun file tuo: lì lo storage è una cartella su un volume
+([il deploy](deploy.md)), e lo stesso comando legge il file che ci hai copiato.
 
 ## Accendere lo storage
 

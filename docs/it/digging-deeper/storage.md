@@ -1,7 +1,7 @@
-# Storage e archivi zip
+# Storage
 
 Lo storage salva e legge i file dell'applicazione (report, caricamenti, esportazioni) con
-un'interfaccia sola: oggi su disco o in memoria, domani su un servizio cloud, senza cambiare il
+un'interfaccia sola: su disco o in memoria, lo scelgono le impostazioni, senza cambiare il
 codice che lo usa.
 
 ## Attivarlo
@@ -22,11 +22,10 @@ app = Application(providers=ENABLED_PROVIDERS)
 ```
 
 Con `StorageProvider` puoi chiedere `Storage`, scelto da `STORAGE_DRIVER` (`local`, una
-cartella su disco, o `memory`), e `ZipArchiver`, che lavora sullo stesso storage e non va
-registrato. Senza, un servizio che chiede `Storage` o `ZipArchiver` si ferma con un messaggio
-che dice di aggiungere `StorageProvider`.
+cartella su disco, o `memory`). Senza, un servizio che chiede `Storage` si ferma con un
+messaggio che dice di aggiungere `StorageProvider`.
 
-## Lo storage
+## Usarlo
 
 ```python
 from remige.modules.storage import Storage
@@ -36,8 +35,8 @@ class Report:
     def __init__(self, storage: Storage) -> None:
         self.storage = storage
 
-    def salva(self, mese: str, righe: list[str]) -> None:
-        self.storage.put(f"report/{mese}.csv", "\n".join(righe))   # crea le cartelle intermedie
+    def save(self, month: str, rows: list[str]) -> None:
+        self.storage.put(f"reports/{month}.csv", "\n".join(rows))   # crea le cartelle intermedie
 ```
 
 | Chiedi | Scope | Provider |
@@ -46,19 +45,19 @@ class Report:
 
 | Metodo | Cosa fa |
 |---|---|
-| `put(percorso, contenuto)` | scrive un file (`str` o `bytes`), creando le cartelle |
-| `get(percorso)` | il contenuto in `bytes` |
-| `get_text(percorso, encoding="utf-8")` | il contenuto come testo |
-| `exists(percorso)` | se il file c'è |
-| `delete(percorso)` | elimina il file; `True` se c'era |
-| `files(cartella="")` | i file della cartella e delle sottocartelle, in ordine |
+| `put(path, content)` | scrive un file (`str` o `bytes`), creando le cartelle |
+| `get(path)` | il contenuto in `bytes` |
+| `get_text(path, encoding="utf-8")` | il contenuto come testo |
+| `exists(path)` | se il file c'è |
+| `delete(path)` | elimina il file; `True` se c'era |
+| `files(folder="")` | i file della cartella e delle sottocartelle, in ordine |
 
 ```python
-storage.put("report/gennaio.csv", "nome;totale\nAda;3")
-storage.get_text("report/gennaio.csv")        # "nome;totale\nAda;3"
-storage.files("report")                       # ["report/gennaio.csv"]
-storage.exists("report/febbraio.csv")         # False
-storage.delete("report/gennaio.csv")          # True
+storage.put("reports/january.csv", "name;total\nAda;3")
+storage.get_text("reports/january.csv")       # "name;total\nAda;3"
+storage.files("reports")                      # ["reports/january.csv"]
+storage.exists("reports/february.csv")        # False
+storage.delete("reports/january.csv")         # True
 ```
 
 ### I driver
@@ -71,7 +70,7 @@ storage.delete("report/gennaio.csv")          # True
 ### Percorsi sicuri
 
 I percorsi sono **relativi** alla cartella dello storage e usano `/`. Un percorso che prova a
-uscirne (`../segreti`, `/etc/passwd`, un link simbolico verso l'esterno) solleva
+uscirne (`../secrets`, `/etc/passwd`, un link simbolico verso l'esterno) solleva
 `UnsafePathError` prima di toccare il disco: un nome di file scelto da un utente non può
 leggere o scrivere fuori dallo storage.
 
@@ -79,43 +78,38 @@ leggere o scrivere fuori dallo storage.
 storage.get("../../etc/passwd")   # UnsafePathError
 ```
 
-## Archivi zip
+## Più istanze
 
-`ZipArchiver` crea ed estrae archivi zip nello storage. È una classe concreta: non va
-registrata, basta lo storage attivo.
+Con `local` i file stanno sul disco della macchina, o del container, che esegue l'applicazione.
+Va bene finché ce n'è una sola. Quando sono di più, ognuna ha il suo disco, e un file scritto da
+una non lo vedono le altre. Succede quando:
 
-```python
-from remige.modules.archive import ZipArchiver
-from remige.modules.storage import Storage
+- l'applicazione web e il worker della coda girano separati;
+- la stessa applicazione gira in più copie (più pod su Kubernetes, più istanze su Cloud Run).
 
+Il caso tipico è un'email in coda con `Attachment.from_storage(...)`: l'applicazione web scrive
+il file, il worker lo legge al momento dell'invio ([Mail](mail.md#allegati)). Se non
+condividono lo storage, il worker non lo trova.
 
-class Backup:
-    def __init__(self, storage: Storage, archiver: ZipArchiver) -> None:
-        self.storage = storage
-        self.archiver = archiver
+La soluzione è una **cartella condivisa**: ogni istanza monta lo stesso volume, e
+`STORAGE_ROOT` punta lì. Il codice non cambia.
 
-    def report(self) -> str:
-        # base="report": nell'archivio "report/gennaio.csv" diventa "gennaio.csv"
-        return self.archiver.create("backup/report.zip", self.storage.files("report"), base="report")
-```
-
-| Metodo | Cosa fa |
+| Dove | La cartella condivisa |
 |---|---|
-| `create(destinazione, files, base="")` | crea lo zip con i file dello storage; restituisce il percorso |
-| `names(archivio)` | i nomi dei file nell'archivio |
-| `extract(archivio, destinazione="", max_bytes=100 MB)` | estrae nello storage; restituisce i percorsi scritti |
+| Docker Compose | un volume con nome, montato in ogni servizio ([tutorial](../tutorial/deploy.md#provarla-con-docker-compose)) |
+| Kubernetes | un `PersistentVolumeClaim` con modalità di accesso `ReadWriteMany`, montato in ogni pod |
+| Cloud Run | un volume NFS (per esempio Filestore), montato nel servizio |
+| Un server | una cartella di rete (per esempio NFS) montata su ogni macchina |
 
-```python
-archiver.names("backup/report.zip")                     # ["gennaio.csv", "febbraio.csv"]
-archiver.extract("backup/report.zip", "ripristino")     # ["ripristino/gennaio.csv", ...]
+```ini title=".env.production"
+STORAGE_DRIVER=local
+STORAGE_ROOT=/mnt/shared/storage
 ```
 
-!!! success "Estrazioni sicure"
+!!! warning "`memory` non è mai condiviso"
 
-    `extract` è protetto contro i due attacchi classici degli zip: i nomi che escono dalla
-    cartella di destinazione (*zip slip*) e gli archivi che si espandono a dismisura (*zip
-    bomb*, oltre `max_bytes`). In entrambi i casi solleva `UnsafePathError` **senza scrivere
-    nulla**. Puoi estrarre anche zip caricati dagli utenti.
+    `MemoryStorage` vive nella memoria di un solo processo: un altro processo, anche sulla
+    stessa macchina, non vede niente. Usalo solo nei test e nei prototipi.
 
 ## Nei test
 
@@ -129,13 +123,12 @@ from remige.modules.storage import MemoryStorage, Storage
 def test_report(app: Application) -> None:
     storage = MemoryStorage()
     with app.override(Storage, storage), app.scope():
-        app.resolve(Report).salva("gennaio", ["nome;totale", "Ada;3"])
-    assert storage.get_text("report/gennaio.csv") == "nome;totale\nAda;3"
+        app.resolve(Report).save("january", ["name;total", "Ada;3"])
+    assert storage.get_text("reports/january.csv") == "name;total\nAda;3"
 ```
 
 ## Un altro storage
 
-Per S3, Google Cloud Storage o un altro servizio implementa `Storage` (`put`, `get`, `exists`,
-`delete`, `files`) e registralo al posto di quello incluso, come in
-[Moduli inclusi](modules.md#aggiungere-unimplementazione). `ZipArchiver` funziona con qualsiasi
-storage.
+Per tenere i file da un'altra parte implementa `Storage` (`put`, `get`, `exists`, `delete`,
+`files`) e registralo al posto di quello incluso, come in
+[Moduli inclusi](modules.md#aggiungere-unimplementazione).

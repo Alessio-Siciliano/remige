@@ -232,7 +232,8 @@ class Attachment:
         """A file in the Storage (``StorageProvider``), read **when sending**.
 
         It's the right way for a queued email: only the path goes into the job, not the file, and the
-        worker reads it from the same Storage (with several pods: a shared one, e.g. a bucket).
+        worker reads it from the same Storage (with several instances: a shared folder, see the
+        Storage guide).
         """
         name = filename or PureWindowsPath(PurePosixPath(path).name).name
         return cls(name, storage_path=path, mimetype=mimetype, content_id=content_id)

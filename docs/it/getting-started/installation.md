@@ -71,7 +71,7 @@ fa la stessa cosa.
 
 | Pacchetto | Cosa aggiunge |
 |---|---|
-| `remige` | container, scope, provider, CLI, moduli inclusi (database SQLite, mail, storage, zip, cache, log), middleware ASGI |
+| `remige` | container, scope, provider, CLI, moduli inclusi (database SQLite, mail, storage, cache, log), middleware ASGI |
 | `remige[postgres]` | `psycopg[binary,pool]`: PostgreSQL, sincrono e asincrono, con il pool |
 | `remige[crypto]` | `cryptography`: la cifratura dei dati con [`Encrypter`](../digging-deeper/security.md#5-dati-cifrati-encrypter) |
 

@@ -353,8 +353,9 @@ Altri dettagli fatti per te:
     Un'email messa in coda viene inviata dal worker, che può girare su un'altra macchina o in un
     altro pod. Un `Attachment.from_path("export/march.xlsx")` lì potrebbe non esserci; i byte in
     memoria (`Attachment("a.pdf", data)`) invece finiscono interi nella tabella della coda. Per
-    le email in coda usa `Attachment.from_storage(...)`, con uno Storage condiviso: nel job va
-    solo il percorso, e il worker legge il file quando invia.
+    le email in coda usa `Attachment.from_storage(...)`, con uno
+    [Storage condiviso](storage.md#piu-istanze): nel job va solo il percorso, e il worker legge
+    il file quando invia.
 
 ### Immagini dentro l'HTML
 

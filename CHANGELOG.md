@@ -79,6 +79,16 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   errori dei comandi `cache:*`, `schedule:*`, `key:generate` e `health --only` iniziano con
   `Error:`. `cache:prune` scrive `Deleted 318 expired keys.` invece di
   `Chiavi scadute cancellate: 318.`.
+- Tolto il modulo `remige.modules.archive` con `ZipArchiver`
+  ([#16](https://github.com/Alessio-Siciliano/remige/issues/16)): niente in Remige lo usava.
+  Chi crea o estrae zip usa `zipfile` della libreria standard, leggendo e scrivendo i file con
+  lo `Storage`. Archivi in più formati, anche con password, sono in
+  [#101](https://github.com/Alessio-Siciliano/remige/issues/101).
+- Lo storage parla inglese: `Path not allowed: '../x'. Use relative paths, without '..'.`
+  invece di `Percorso non consentito: '../x'. Usa percorsi relativi, senza '..'.`;
+  `Invalid STORAGE_DRIVER 'ftp'. Allowed: local, memory.` invece di
+  `STORAGE_DRIVER 'ftp' non valido. Ammessi: local, memory.`. Con questo tutto il codice di
+  Remige è in inglese ([#12](https://github.com/Alessio-Siciliano/remige/issues/12)).
 
 ### Cambiato
 - `remige new` e i comandi `make:*` scrivono file in inglese: commenti, docstring, nomi dei test
@@ -92,6 +102,11 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   quelle inglesi; nelle pagine italiane si traducono solo i commenti. I diagrammi
   dell'architettura e del ciclo di vita di uno scope hanno una versione per lingua
   ([#91](https://github.com/Alessio-Siciliano/remige/issues/91)).
+- La guida dello storage ha una sezione nuova, "Più istanze": quando web e worker girano
+  separati, o l'applicazione gira in più copie, `STORAGE_ROOT` deve puntare a una cartella
+  condivisa da tutte (un volume Docker, un `PersistentVolumeClaim` `ReadWriteMany`, un volume
+  NFS). Tolte dalla guida e dal docstring di `Attachment.from_storage` le frasi su un bucket nel
+  cloud: Remige non ha un driver per i bucket.
 
 ## [0.1.0a11] - 2026-12-16
 
