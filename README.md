@@ -3,7 +3,6 @@
 </p>
 
 <p align="center">
-  <strong>A modular, lightweight Python framework.</strong><br>
   Class-based dependency injection with context-isolated scopes.
 </p>
 
