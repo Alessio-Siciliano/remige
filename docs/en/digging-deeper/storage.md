@@ -1,8 +1,7 @@
 # Storage
 
-Storage saves and reads the application's files (reports, uploads, exports) through a single
-interface: on disk or in memory, chosen by the settings, without changing the code that uses
-it.
+Storage saves and reads the application's files (reports, uploads, exports) in one folder on
+disk, `STORAGE_ROOT`, and refuses any path that would leave it.
 
 ## Enabling it
 
@@ -21,9 +20,9 @@ ENABLED_PROVIDERS = [
 app = Application(providers=ENABLED_PROVIDERS)
 ```
 
-With `StorageProvider` you can ask for `Storage`, chosen by `STORAGE_DRIVER` (`local`, a
-folder on disk, or `memory`). Without it, a service asking for `Storage` stops with a message
-saying to add `StorageProvider`.
+With `StorageProvider` you can ask for `Storage`, which works on the `STORAGE_ROOT` folder.
+Without it, a service asking for `Storage` stops with a message saying to add
+`StorageProvider`.
 
 ## Using it
 
@@ -43,14 +42,16 @@ class Report:
 |---|---|---|
 | `Storage` | `app_singleton` | `StorageProvider` |
 
-| Method | What it does |
+| Function | What it does |
 |---|---|
-| `put(path, content)` | writes a file (`str` or `bytes`), creating the folders |
-| `get(path)` | the content as `bytes` |
-| `get_text(path, encoding="utf-8")` | the content as text |
-| `exists(path)` | whether the file exists |
-| `delete(path)` | deletes the file; `True` if it existed |
-| `files(folder="")` | the files in the folder and its subfolders, sorted |
+| `Storage(root)` | creates the storage on the `root` folder (the provider does it for you, with `STORAGE_ROOT`) |
+| `put(path, content)` | creates or overwrites a file with that content (`str` or `bytes`), creating the folders |
+| `get_bytes(path)` | reads the file, as `bytes` |
+| `get_text(path, encoding="utf-8")` | reads the file, as text |
+| `exists(path)` | says whether the file is there |
+| `delete(path)` | deletes the file; `True` if it was there |
+| `files(directory="")` | lists the files of a folder and its subfolders, sorted |
+| `path(path)` | the real path on disk, after checking that it doesn't leave the folder: all the others go through it |
 
 ```python
 storage.put("reports/january.csv", "name;total\nAda;3")
@@ -60,12 +61,19 @@ storage.exists("reports/february.csv")        # False
 storage.delete("reports/january.csv")         # True
 ```
 
-### Drivers
+### The folder
 
-| `STORAGE_DRIVER` | Implementation |
-|---|---|
-| `local` (default) | `LocalStorage`: files in the `STORAGE_ROOT` folder (default `storage`) |
-| `memory` | `MemoryStorage`: in memory, for tests and prototypes |
+`STORAGE_ROOT` is the folder on disk where the storage keeps the files.
+
+- The default is `storage`.
+- A relative path starts from the folder you run the application from, which is the project
+  folder. It's the same rule as the other settings with a path, such as `MAIL_PATH`.
+- An absolute path, for example `/srv/shop/storage`, is used as it is.
+- It doesn't need to exist first: `put` creates it the first time it writes.
+
+```ini title=".env"
+STORAGE_ROOT=storage
+```
 
 ### Safe paths
 
@@ -74,12 +82,12 @@ Paths are **relative** to the storage folder and use `/`. A path that tries to e
 touching the disk: a file name chosen by a user cannot read or write outside the storage.
 
 ```python
-storage.get("../../etc/passwd")   # UnsafePathError
+storage.get_bytes("../../etc/passwd")   # UnsafePathError
 ```
 
 ## More than one instance
 
-With `local` the files are on the disk of the machine, or of the container, running the
+The files are on the disk of the machine, or of the container, running the
 application. That's fine as long as there is one. When there are more, each has its own disk,
 and a file written by one is not seen by the others. It happens when:
 
@@ -102,33 +110,32 @@ points there. The code doesn't change.
 | A server | a network folder (e.g. NFS) mounted on every machine |
 
 ```ini title=".env.production"
-STORAGE_DRIVER=local
 STORAGE_ROOT=/mnt/shared/storage
 ```
 
-!!! warning "`memory` is never shared"
-
-    `MemoryStorage` lives in the memory of a single process: another process, even on the same
-    machine, sees nothing. Use it only in tests and prototypes.
-
 ## In tests
 
-With `STORAGE_DRIVER=memory` (or `app.override(Storage, MemoryStorage())`) files stay in memory
-and disappear at the end of the test:
+The tests use the real files, in a temporary folder: the `tests/conftest.py` of
+`remige new` sets `STORAGE_ROOT` to a new empty folder for every test, which pytest deletes
+later (`tmp_path`).
+
+```python title="tests/conftest.py"
+config = Config(
+    {
+        # ... the other test settings
+        "STORAGE_ROOT": str(tmp_path / "storage"),  # an empty folder for every test
+    }
+)
+```
+
+A test writes and reads with the same `Storage` as the application:
 
 ```python
-from remige.modules.storage import MemoryStorage, Storage
+from remige.modules.storage import Storage
 
 
 def test_report(app: Application) -> None:
-    storage = MemoryStorage()
-    with app.override(Storage, storage), app.scope():
+    with app.scope():
         app.resolve(Report).save("january", ["name;total", "Ada;3"])
-    assert storage.get_text("reports/january.csv") == "name;total\nAda;3"
+    assert app.resolve(Storage).get_text("reports/january.csv") == "name;total\nAda;3"
 ```
-
-## Another storage
-
-To keep the files somewhere else, implement `Storage` (`put`, `get`, `exists`, `delete`,
-`files`) and register it in place of the included one, as in
-[Included modules](modules.md#adding-an-implementation).

@@ -45,7 +45,7 @@ def app(tmp_path: Path) -> Application:
             "APP_ENV": "testing",
             "DATABASE_URL": f"sqlite:///{tmp_path / 'database.sqlite3'}",
             "MAIL_DRIVER": "log",
-            "STORAGE_DRIVER": "memory",
+            "STORAGE_ROOT": str(tmp_path / "storage"),
         }
     )
     application = Application(providers=ENABLED_PROVIDERS, config=config)
@@ -53,7 +53,7 @@ def app(tmp_path: Path) -> Application:
     application.shutdown()
 ```
 
-Every test gets a new application: singletons, cache and in-memory storage do not leak from one
+Every test gets a new application: singletons, cache and storage files do not leak from one
 test to the next. The providers are the same as in `bootstrap/app.py` (`ENABLED_PROVIDERS`), so
 the tests have the same modules as the application; the settings of a module that isn't enabled
 are simply ignored. A project created with [`remige new`](../getting-started/installation.md#creating-a-project-remige-new)
@@ -87,7 +87,7 @@ def test_sign_up_sends_the_email(app: Application) -> None:
 | Module | For tests | What you check |
 |---|---|---|
 | Mail | `FakeMailer` | `sent`, `queued`, `sent_to(address)`, `assert_sent(...)`, `assert_queued(...)` ([details](../digging-deeper/mail.md#in-tests)) |
-| Storage | `MemoryStorage`, or `STORAGE_DRIVER=memory` | `get_text(...)`, `files(...)` |
+| Storage | `STORAGE_ROOT` in `tmp_path`: real files, in a new folder for every test | `get_text(...)`, `files(...)` ([details](../digging-deeper/storage.md#in-tests)) |
 | Cache | `MemoryCache(clock=...)`; `DatabaseCache` on SQLite for `add` and locks across processes | time passing, without waiting ([details](../digging-deeper/cache.md#in-tests)) |
 | Log | `app.override(logging.Logger, logging.getLogger("test"))` + `caplog` | the lines written ([details](../digging-deeper/logging.md#in-tests)) |
 | Database | a SQLite file in `tmp_path` | the rows, with `fetch_all` |

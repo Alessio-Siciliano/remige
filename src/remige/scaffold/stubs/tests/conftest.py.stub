@@ -21,7 +21,7 @@ def app(tmp_path: Path) -> Iterator[Application]:
             # (API requests and commands each open their own)
             "DATABASE_URL": f"sqlite:///{tmp_path / 'database.sqlite3'}",
             "MAIL_DRIVER": "log",  # no real emails
-            "STORAGE_DRIVER": "memory",  # no files on disk
+            "STORAGE_ROOT": str(tmp_path / "storage"),  # an empty folder for every test
             "CACHE_DRIVER": "memory",
             "QUEUE_DRIVER": "sync",  # jobs run right away
         }

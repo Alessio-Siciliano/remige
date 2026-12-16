@@ -1,8 +1,7 @@
 # Storage
 
-Lo storage salva e legge i file dell'applicazione (report, caricamenti, esportazioni) con
-un'interfaccia sola: su disco o in memoria, lo scelgono le impostazioni, senza cambiare il
-codice che lo usa.
+Lo storage salva e legge i file dell'applicazione (report, caricamenti, esportazioni) in una
+cartella sul disco, `STORAGE_ROOT`, e rifiuta qualsiasi percorso che ne uscirebbe.
 
 ## Attivarlo
 
@@ -21,9 +20,9 @@ ENABLED_PROVIDERS = [
 app = Application(providers=ENABLED_PROVIDERS)
 ```
 
-Con `StorageProvider` puoi chiedere `Storage`, scelto da `STORAGE_DRIVER` (`local`, una
-cartella su disco, o `memory`). Senza, un servizio che chiede `Storage` si ferma con un
-messaggio che dice di aggiungere `StorageProvider`.
+Con `StorageProvider` puoi chiedere `Storage`, che lavora sulla cartella `STORAGE_ROOT`.
+Senza, un servizio che chiede `Storage` si ferma con un messaggio che dice di aggiungere
+`StorageProvider`.
 
 ## Usarlo
 
@@ -43,14 +42,16 @@ class Report:
 |---|---|---|
 | `Storage` | `app_singleton` | `StorageProvider` |
 
-| Metodo | Cosa fa |
+| Funzione | Cosa fa |
 |---|---|
-| `put(path, content)` | scrive un file (`str` o `bytes`), creando le cartelle |
-| `get(path)` | il contenuto in `bytes` |
-| `get_text(path, encoding="utf-8")` | il contenuto come testo |
-| `exists(path)` | se il file c'è |
-| `delete(path)` | elimina il file; `True` se c'era |
-| `files(folder="")` | i file della cartella e delle sottocartelle, in ordine |
+| `Storage(root)` | crea lo storage sulla cartella `root` (lo fa il provider per te, con `STORAGE_ROOT`) |
+| `put(path, content)` | crea o sovrascrive un file con quel contenuto (`str` o `bytes`), creando le cartelle |
+| `get_bytes(path)` | legge il file, in `bytes` |
+| `get_text(path, encoding="utf-8")` | legge il file come testo |
+| `exists(path)` | dice se il file c'è |
+| `delete(path)` | cancella il file; `True` se c'era |
+| `files(directory="")` | elenca i file di una cartella e delle sottocartelle, in ordine |
+| `path(path)` | il percorso vero sul disco, dopo aver controllato che non esca dalla cartella: tutte le altre ci passano |
 
 ```python
 storage.put("reports/january.csv", "name;total\nAda;3")
@@ -60,12 +61,19 @@ storage.exists("reports/february.csv")        # False
 storage.delete("reports/january.csv")         # True
 ```
 
-### I driver
+### La cartella
 
-| `STORAGE_DRIVER` | Implementazione |
-|---|---|
-| `local` (default) | `LocalStorage`: file nella cartella `STORAGE_ROOT` (default `storage`) |
-| `memory` | `MemoryStorage`: in memoria, per test e prototipi |
+`STORAGE_ROOT` è la cartella sul disco dove lo storage tiene i file.
+
+- Il default è `storage`.
+- Un percorso relativo parte dalla cartella da cui lanci l'app, cioè quella del progetto. È la
+  stessa regola delle altre impostazioni con un percorso, come `MAIL_PATH`.
+- Un percorso assoluto, per esempio `/srv/shop/storage`, vale così com'è.
+- Non serve crearla prima: la crea `put` la prima volta che scrive.
+
+```ini title=".env"
+STORAGE_ROOT=storage
+```
 
 ### Percorsi sicuri
 
@@ -75,12 +83,12 @@ uscirne (`../secrets`, `/etc/passwd`, un link simbolico verso l'esterno) solleva
 leggere o scrivere fuori dallo storage.
 
 ```python
-storage.get("../../etc/passwd")   # UnsafePathError
+storage.get_bytes("../../etc/passwd")   # UnsafePathError
 ```
 
 ## Più istanze
 
-Con `local` i file stanno sul disco della macchina, o del container, che esegue l'applicazione.
+I file stanno sul disco della macchina, o del container, che esegue l'applicazione.
 Va bene finché ce n'è una sola. Quando sono di più, ognuna ha il suo disco, e un file scritto da
 una non lo vedono le altre. Succede quando:
 
@@ -102,33 +110,32 @@ La soluzione è una **cartella condivisa**: ogni istanza monta lo stesso volume,
 | Un server | una cartella di rete (per esempio NFS) montata su ogni macchina |
 
 ```ini title=".env.production"
-STORAGE_DRIVER=local
 STORAGE_ROOT=/mnt/shared/storage
 ```
 
-!!! warning "`memory` non è mai condiviso"
-
-    `MemoryStorage` vive nella memoria di un solo processo: un altro processo, anche sulla
-    stessa macchina, non vede niente. Usalo solo nei test e nei prototipi.
-
 ## Nei test
 
-Con `STORAGE_DRIVER=memory` (o `app.override(Storage, MemoryStorage())`) i file restano in
-memoria e spariscono alla fine del test:
+I test usano i file veri, in una cartella temporanea: il `tests/conftest.py` di `remige new`
+imposta `STORAGE_ROOT` su una cartella nuova e vuota per ogni test, che pytest poi cancella
+(`tmp_path`).
+
+```python title="tests/conftest.py"
+config = Config(
+    {
+        # ... le altre impostazioni dei test
+        "STORAGE_ROOT": str(tmp_path / "storage"),  # una cartella vuota per ogni test
+    }
+)
+```
+
+Un test scrive e legge con lo stesso `Storage` dell'applicazione:
 
 ```python
-from remige.modules.storage import MemoryStorage, Storage
+from remige.modules.storage import Storage
 
 
 def test_report(app: Application) -> None:
-    storage = MemoryStorage()
-    with app.override(Storage, storage), app.scope():
+    with app.scope():
         app.resolve(Report).save("january", ["name;total", "Ada;3"])
-    assert storage.get_text("reports/january.csv") == "name;total\nAda;3"
+    assert app.resolve(Storage).get_text("reports/january.csv") == "name;total\nAda;3"
 ```
-
-## Un altro storage
-
-Per tenere i file da un'altra parte implementa `Storage` (`put`, `get`, `exists`, `delete`,
-`files`) e registralo al posto di quello incluso, come in
-[Moduli inclusi](modules.md#aggiungere-unimplementazione).

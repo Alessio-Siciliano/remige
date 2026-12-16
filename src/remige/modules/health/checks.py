@@ -72,7 +72,7 @@ class StorageCheck:
         path = f".remige-health/{uuid.uuid4().hex}"
         self.storage.put(path, "ok")
         try:
-            if self.storage.get(path) != b"ok":
+            if self.storage.get_bytes(path) != b"ok":
                 return Result.fail("reads back a different file from the one written")
         finally:
             self.storage.delete(path)

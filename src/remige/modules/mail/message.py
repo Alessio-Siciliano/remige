@@ -267,7 +267,7 @@ class Attachment:
     def load(self, storage: Callable[[str], bytes] | None = None) -> Attachment:
         """The same attachment with its content in memory, read from disk or from the Storage.
 
-        ``storage`` is the function that reads a file from the Storage (``storage.get``).
+        ``storage`` is the function that reads a file from the Storage (``storage.get_bytes``).
         """
         if self.content is not None:
             return self

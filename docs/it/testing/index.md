@@ -45,7 +45,7 @@ def app(tmp_path: Path) -> Application:
             "APP_ENV": "testing",
             "DATABASE_URL": f"sqlite:///{tmp_path / 'database.sqlite3'}",
             "MAIL_DRIVER": "log",
-            "STORAGE_DRIVER": "memory",
+            "STORAGE_ROOT": str(tmp_path / "storage"),
         }
     )
     application = Application(providers=ENABLED_PROVIDERS, config=config)
@@ -53,7 +53,7 @@ def app(tmp_path: Path) -> Application:
     application.shutdown()
 ```
 
-Ogni test riceve un'applicazione nuova: singleton, cache e storage in memoria non passano da un
+Ogni test riceve un'applicazione nuova: singleton, cache e file dello storage non passano da un
 test all'altro. I provider sono gli stessi di `bootstrap/app.py` (`ENABLED_PROVIDERS`), quindi i
 test hanno gli stessi moduli dell'applicazione; le impostazioni di un modulo non attivo vengono
 semplicemente ignorate. Un progetto creato con [`remige new`](../getting-started/installation.md#creare-un-progetto-remige-new)
@@ -87,7 +87,7 @@ def test_sign_up_sends_the_email(app: Application) -> None:
 | Modulo | Per i test | Cosa controlli |
 |---|---|---|
 | Mail | `FakeMailer` | `sent`, `queued`, `sent_to(address)`, `assert_sent(...)`, `assert_queued(...)` ([dettagli](../digging-deeper/mail.md#nei-test)) |
-| Storage | `MemoryStorage`, o `STORAGE_DRIVER=memory` | `get_text(...)`, `files(...)` |
+| Storage | `STORAGE_ROOT` in `tmp_path`: file veri, in una cartella nuova per ogni test | `get_text(...)`, `files(...)` ([dettagli](../digging-deeper/storage.md#nei-test)) |
 | Cache | `MemoryCache(clock=...)`; `DatabaseCache` su SQLite per `add` e lucchetti tra processi | il tempo che passa, senza aspettare ([dettagli](../digging-deeper/cache.md#nei-test)) |
 | Log | `app.override(logging.Logger, logging.getLogger("test"))` + `caplog` | le righe scritte ([dettagli](../digging-deeper/logging.md#nei-test)) |
 | Database | un file SQLite in `tmp_path` | le righe, con `fetch_all` |

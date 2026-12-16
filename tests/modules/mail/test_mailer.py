@@ -490,8 +490,8 @@ def test_send_mail_should_retry() -> None:
 # -- attachments from the Storage ----------------------------------------------------------------------
 
 
-def test_attachment_from_the_storage() -> None:
-    app = app_with(StorageProvider, STORAGE_DRIVER="memory")
+def test_attachment_from_the_storage(tmp_path: Path) -> None:
+    app = app_with(StorageProvider, STORAGE_ROOT=str(tmp_path))
     app.resolve(Storage).put("invoices/march.pdf", PDF)
     transport = Recorder()
     Mailer(transport, app=app).send(email(attachments=[Attachment.from_storage("invoices/march.pdf")]))
