@@ -835,7 +835,7 @@ abbastanza, e il costo minimo per le password.
 ```python title="tests/conftest.py"
 config = Config(
     {
-        "APP_KEY": "chiave-solo-per-i-test-lunga-almeno-32-caratteri",
+        "APP_KEY": "a-key-only-for-tests-at-least-32-characters-long",
         "HASH_SCRYPT_N": "1024",  # password veloci da calcolare
         # ... le altre impostazioni dei test
     }

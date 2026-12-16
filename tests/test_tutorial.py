@@ -1,17 +1,17 @@
-"""Il tutorial (``docs/<lingua>/tutorial/``) costruisce un'app vera: qui la si ricompone e la si prova.
+"""The tutorial (``docs/<language>/tutorial/``) builds a real app: here it is put back together and tried out.
 
-Il codice della newsletter sta solo nelle pagine. Due marcatori, invisibili sul sito, dicono
-al test cosa farne:
+The newsletter code lives only in the pages. Two markers, invisible on the site, tell the
+test what to do with it:
 
-- ``<!-- test: create the project -->`` prima del blocco ``bash`` con il comando ``remige new``:
-  il test lo esegue davvero, in una cartella temporanea;
-- ``<!-- test: file app/services/subscriptions.py -->`` prima di un blocco di codice: il blocco
-  è quel file del progetto. Se lo stesso file compare più volte (cresce di pagina in pagina),
-  vale l'ultima: per questo, quando una pagina mostra solo le righe nuove, il file completo
-  segue in un riquadro chiuso, con il marcatore.
+- ``<!-- test: create the project -->`` before the ``bash`` block with the ``remige new``
+  command: the test really runs it, in a temporary folder;
+- ``<!-- test: file app/services/subscriptions.py -->`` before a code block: the block is that
+  file of the project. If the same file shows up more than once (it grows from page to page),
+  the last one wins: that's why, when a page shows only the new lines, the full file follows
+  in a collapsed box, with the marker.
 
-Poi lancia ``pytest`` nel progetto: i test della newsletter, scritti anche loro nelle pagine.
-Ogni lingua si ricompone per conto suo, così anche i commenti tradotti restano codice valido.
+Then it runs ``pytest`` in the project: the newsletter tests, also written in the pages.
+Each language is put together on its own, so the translated comments must be valid code too.
 """
 
 from __future__ import annotations
@@ -36,15 +36,15 @@ FILE = re.compile(r"<!-- test: file (?P<path>\S+) -->")
 
 @dataclass
 class Tutorial:
-    """Quello che le pagine di una lingua dicono di fare, nell'ordine delle pagine."""
+    """What the pages of one language say to do, in the order of the pages."""
 
     language: str
-    command: list[str] = field(default_factory=list)  # gli argomenti dopo `remige new`
-    files: dict[str, str] = field(default_factory=dict)  # percorso → contenuto (l'ultimo vince)
-    where: dict[str, str] = field(default_factory=dict)  # percorso → pagina:riga, per gli errori
+    command: list[str] = field(default_factory=list)  # the arguments after `remige new`
+    files: dict[str, str] = field(default_factory=dict)  # path → content (the last one wins)
+    where: dict[str, str] = field(default_factory=dict)  # path → page:line, for the errors
 
 
-#: le pagine nell'ordine del menu del sito, in mkdocs.yml: è l'ordine in cui le legge chi segue il tutorial
+#: the pages in the order of the site menu, in mkdocs.yml: the order in which readers follow the tutorial
 MENU = re.findall(r"\btutorial/[\w-]+\.md\b", (ROOT / "mkdocs.yml").read_text(encoding="utf-8"))
 
 
@@ -74,8 +74,8 @@ def read(language: str) -> Tutorial:
             where = f"{page.relative_to(DOCS)}:{start}"
             if marker == CREATE:
                 commands = [shlex.split(line) for line in code.splitlines() if line.startswith("remige new ")]
-                assert len(commands) == 1, f"{where}: serve un solo comando `remige new`"
-                assert not tutorial.command, f"{where}: il progetto si crea una volta sola"
+                assert len(commands) == 1, f"{where}: there must be exactly one `remige new` command"
+                assert not tutorial.command, f"{where}: the project is created only once"
                 tutorial.command = commands[0][2:]
             elif marker is not None:
                 path = FILE.fullmatch(marker)["path"]  # type: ignore[index]
@@ -92,24 +92,24 @@ TUTORIALS = {language: read(language) for language in LANGUAGES}
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
-def test_tutte_le_pagine_sono_nel_menu(language: str) -> None:
-    assert MENU, "il tutorial non è nel menu di mkdocs.yml"
+def test_every_page_is_in_the_menu(language: str) -> None:
+    assert MENU, "the tutorial is not in the menu of mkdocs.yml"
     on_disk = sorted(
         page.relative_to(DOCS / language).as_posix() for page in (DOCS / language / "tutorial").glob("*.md")
     )
     assert on_disk == sorted(MENU)
 
 
-def test_le_lingue_creano_lo_stesso_progetto() -> None:
+def test_the_languages_create_the_same_project() -> None:
     reference = TUTORIALS[LANGUAGES[0]]
-    assert reference.command, "nessuna pagina crea il progetto (<!-- test: create the project -->)"
+    assert reference.command, "no page creates the project (<!-- test: create the project -->)"
     for language in LANGUAGES[1:]:
         assert TUTORIALS[language].command == reference.command
         assert sorted(TUTORIALS[language].files) == sorted(reference.files)
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
-def test_il_progetto_del_tutorial_funziona(language: str, tmp_path: Path) -> None:
+def test_the_tutorial_project_works(language: str, tmp_path: Path) -> None:
     tutorial = TUTORIALS[language]
     created = subprocess.run(
         [sys.executable, "-m", "remige", "new", *tutorial.command],
@@ -133,11 +133,9 @@ def test_il_progetto_del_tutorial_funziona(language: str, tmp_path: Path) -> Non
         timeout=300,
     )
     files = "\n".join(f"  {path}  ({where})" for path, where in tutorial.where.items())
-    assert result.returncode == 0, f"i file dalle pagine:\n{files}\n\n{result.stdout}{result.stderr}"
-    # ogni file di test scritto nelle pagine deve aver girato: un test non raccolto (un nome
-    # sbagliato, un file fuori da tests/) passerebbe in silenzio
+    assert result.returncode == 0, f"the files from the pages:\n{files}\n\n{result.stdout}{result.stderr}"
+    # every test file written in the pages must have run: a test that isn't collected (a wrong
+    # name, a file outside tests/) would pass silently
     for path in tutorial.files:
         if PurePosixPath(path).name.startswith("test_"):
-            assert f"{path}::" in result.stdout and " PASSED" in result.stdout, (
-                f"{path}: nessun test eseguito"
-            )
+            assert f"{path}::" in result.stdout and " PASSED" in result.stdout, f"{path}: no test was run"

@@ -18,14 +18,14 @@ I servizi stanno in `app/services/`. Crea la cartella, con il suo `__init__.py`:
 
 <!-- test: file app/services/__init__.py -->
 ```python title="app/services/__init__.py"
-"""I servizi dell'applicazione: la logica, con le dipendenze nel costruttore."""
+"""The application's services: the logic, with their dependencies in the constructor."""
 ```
 
 e il servizio:
 
 <!-- test: file app/services/subscriptions.py -->
 ```python title="app/services/subscriptions.py"
-"""L'iscrizione alla newsletter."""
+"""Subscribing to the newsletter."""
 
 from datetime import UTC, datetime
 
@@ -34,7 +34,7 @@ from remige.modules.database import Connection, UniqueViolation
 
 
 class AlreadySubscribed(Exception):
-    """L'indirizzo è già nella lista."""
+    """The address is already on the list."""
 
 
 class Subscriptions:
@@ -43,7 +43,7 @@ class Subscriptions:
 
     @transactional(Connection)  # (2)!
     def subscribe(self, email: str, name: str | None = None) -> int:
-        """Aggiunge un iscritto, in attesa di conferma, e ne restituisce l'id."""
+        """Adds a subscriber, waiting for confirmation, and returns their id."""
         email = email.strip().lower()  # (3)!
         try:
             return int(
@@ -89,7 +89,7 @@ L'API riceve l'indirizzo e chiama il servizio. Aggiungi a `main.py` le righe evi
 
 <!-- test: file main.py -->
 ```python title="main.py" hl_lines="6 8 16 21-25 33-39"
-"""L'avvio web, con FastAPI: uvicorn main:api --reload"""
+"""The web entry point, with FastAPI: uvicorn main:api --reload"""
 
 from typing import Annotated
 
@@ -103,22 +103,22 @@ from remige.asgi import RemigeMiddleware
 
 # Il ponte tra FastAPI e Remige: "per questo parametro, chiedi Config al container".
 # Allo stesso modo si chiedono i servizi dell'applicazione.
-Impostazioni = Annotated[Config, Depends(lambda: resolve(Config))]
+Settings = Annotated[Config, Depends(lambda: resolve(Config))]
 SubscriptionsService = Annotated[Subscriptions, Depends(lambda: resolve(Subscriptions))]
 
 router = APIRouter()  # gli endpoint dell'API
 
 
 class SubscribeRequest(BaseModel):
-    """Quello che l'API riceve per iscrivere."""
+    """What the API receives to subscribe."""
 
     email: str
     name: str | None = None
 
 
 @router.get("/")
-def index(config: Impostazioni) -> dict[str, str]:
-    return {"app": config.get_str("APP_NAME", "Newsletter"), "stato": "ok"}
+def index(config: Settings) -> dict[str, str]:
+    return {"app": config.get_str("APP_NAME", "Newsletter"), "status": "ok"}
 
 
 @router.post("/subscribers", status_code=202)
@@ -127,11 +127,11 @@ def subscribe(request: SubscribeRequest, subscriptions: SubscriptionsService) ->
         subscriptions.subscribe(request.email, request.name)
     except AlreadySubscribed:
         pass  # la stessa risposta: chi è nella lista resta privato
-    return {"message": "Controlla la tua casella per confermare l'iscrizione."}
+    return {"message": "Check your inbox to confirm the subscription."}
 
 
 def create_api(application: Application) -> FastAPI:
-    """L'API, con uno scope Remige per richiesta: i test la creano con la loro applicazione."""
+    """The API, with a Remige scope per request: the tests create it with their own application."""
     api = FastAPI(title="Newsletter")
     api.add_middleware(RemigeMiddleware, application=application)
     api.include_router(router)
@@ -141,7 +141,7 @@ def create_api(application: Application) -> FastAPI:
 api = create_api(app)
 ```
 
-- `SubscriptionsService` è il ponte, come `Impostazioni` sopra di lui: "per questo parametro,
+- `SubscriptionsService` è il ponte, come `Settings` sopra di lui: "per questo parametro,
   chiedi `Subscriptions` a Remige". Viene costruito nello scope della richiesta, con la
   connessione della richiesta.
 - `SubscribeRequest` descrive il corpo della richiesta: FastAPI lo legge dal JSON e risponde
@@ -164,7 +164,7 @@ curl -X POST http://127.0.0.1:8000/subscribers \
 ```
 
 ```text
-{"message":"Controlla la tua casella per confermare l'iscrizione."}
+{"message":"Check your inbox to confirm the subscription."}
 ```
 
 Lancialo due volte: la risposta non cambia, e nella tabella c'è sempre una riga sola.

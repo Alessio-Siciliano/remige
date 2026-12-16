@@ -1,40 +1,40 @@
 # {{ title }}
 
-Un progetto [Remige](https://alessio-siciliano.github.io/remige/it/).
+A [Remige](https://alessio-siciliano.github.io/remige/) project.
 
-## Avvio
+## Getting started
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate        # su Windows: .venv\Scripts\activate
+source .venv/bin/activate        # on Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 {{ readme_steps }}pytest
 ```
 
-Le impostazioni sono in `.env` (fuori da git); `.env.example` ne elenca le chiavi.
+The settings are in `.env` (kept out of git); `.env.example` lists their keys.
 {{ readme_extra }}
-## I moduli
+## Modules
 
-I moduli attivi sono nella lista `ENABLED_PROVIDERS` di `bootstrap/app.py`: nessun modulo di
-Remige è acceso da solo. Per usarne uno (database, mail, storage, cache, eventi, coda,
-scheduler, sicurezza, controlli di salute) aggiungi il suo provider a quella lista, come
-spiega la [guida del modulo](https://alessio-siciliano.github.io/remige/it/digging-deeper/modules/).
-Se il codice usa un modulo spento, l'errore dice quale provider aggiungere.
+The modules turned on are in the `ENABLED_PROVIDERS` list in `bootstrap/app.py`: no Remige
+module is on by default. To use one (database, mail, storage, cache, events, queue,
+scheduler, security, health checks), add its provider to that list, as the
+[modules guide](https://alessio-siciliano.github.io/remige/digging-deeper/modules/) explains.
+If your code uses a module that is turned off, the error tells you which provider to add.
 
-## I comandi
+## Commands
 
-| Comando | Cosa fa |
+| Command | What it does |
 |---|---|
-| `remige --help` | tutti i comandi: quelli dei moduli attivi e quelli del progetto |
-{{ readme_commands }}| `pytest` | i test |
+| `remige --help` | every command: those of the modules turned on and those of the project |
+{{ readme_commands }}| `pytest` | runs the tests |
 
-## Le cartelle
+## Folders
 
-| Cartella | Cosa contiene |
+| Folder | What it holds |
 |---|---|
-| `app/` | il codice dell'applicazione: servizi, comandi, eventi, job |
-| `bootstrap/app.py` | dove nasce l'applicazione e quali moduli usa: `remige` la trova da solo |
-| `providers/` | i tuoi provider: servizi e comandi del progetto |
-| `tests/` | i test, con un'applicazione nuova per ognuno (`tests/conftest.py`) |
+| `app/` | the application code: services, commands, events, jobs |
+| `bootstrap/app.py` | where the application is created and which modules it uses: `remige` finds it on its own |
+| `providers/` | your providers: the project's services and commands |
+| `tests/` | the tests, with a fresh application for each one (`tests/conftest.py`) |
 
-Le altre (`database/migrations/`, `storage/`, ...) nascono da sole quando servono.
+The other folders (`database/migrations/`, `storage/`, ...) are created when they are needed.

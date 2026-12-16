@@ -1,20 +1,20 @@
-"""Il provider dell'applicazione: i servizi e i comandi del progetto."""
+"""The application provider: the project's services and commands."""
 
 from remige import ServiceProvider
 
 
 class AppProvider(ServiceProvider):
     def register(self) -> None:
-        """Registra i servizi nel container.
+        """Registers the services in the container.
 
-        Le classi concrete non vanno registrate: Remige le costruisce da solo, con le
-        dipendenze del costruttore. Qui servono le interfacce e i servizi condivisi.
+        Concrete classes don't need registering: Remige builds them on its own, with the
+        dependencies of their constructor. Register interfaces and shared services here.
         """
-        # self.app.singleton(Pagamenti, PagamentiConCarta)
+        # self.app.singleton(Payments, CardPayments)
 
     def boot(self) -> None:
-        """Chiamato quando tutti i provider hanno registrato i loro servizi."""
+        """Called once every provider has registered its services."""
         # self.app.console.add(ReportCommand)
 
-    # Con i moduli eventi e scheduler attivi, qui vanno anche gli eventi (listen = {...}) e le
-    # attività pianificate (def schedule(self, schedule): ...): lo spiegano le loro guide.
+    # With the events and scheduler modules turned on, the events (listen = {...}) and the
+    # scheduled tasks (def schedule(self, schedule): ...) go here too: their guides explain how.

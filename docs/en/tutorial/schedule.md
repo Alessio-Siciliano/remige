@@ -21,7 +21,7 @@ One more module in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
 ```python title="bootstrap/app.py" hl_lines="10 25"
-"""Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
+"""The application is created here: the remige command, the web server and the workers use this `app`."""
 
 from providers.app_provider import AppProvider
 from remige import (
@@ -34,19 +34,19 @@ from remige import (
     SecurityProvider,
 )
 
-# I moduli attivi. Nessun modulo di Remige è acceso da solo: per usarne uno (database, mail,
-# cache, coda, scheduler...) aggiungi qui il suo provider, come spiega la guida del modulo:
-# https://alessio-siciliano.github.io/remige/it/digging-deeper/modules/
-# I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
-# l'ultimo, così AppProvider può sostituirne uno con il tuo.
+# The modules turned on. No Remige module is on by default: to use one (database, mail,
+# cache, queue, scheduler...) add its provider here, as the modules guide explains:
+# https://alessio-siciliano.github.io/remige/digging-deeper/modules/
+# Module providers go before AppProvider: if two register the same service the last one wins,
+# so AppProvider can replace one with your own.
 ENABLED_PROVIDERS = [
-    DatabaseProvider,  # il database di DATABASE_URL (SQLite)
+    DatabaseProvider,  # the database of DATABASE_URL (SQLite)
     SecurityProvider,  # the signed links
     EventsProvider,  # the events, and who reacts to them
     MailProvider,  # the emails
     QueueProvider,  # the queue the emails leave from
     ScheduleProvider,  # the tasks that start on time
-    AppProvider,  # il tuo: i servizi e i comandi del progetto
+    AppProvider,  # yours: the project's services and commands
 ]
 
 app = Application(providers=ENABLED_PROVIDERS)
@@ -126,7 +126,7 @@ chapter 7:
 
 <!-- test: file providers/app_provider.py -->
 ```python title="providers/app_provider.py" hl_lines="6 8 32-34"
-"""Il provider dell'applicazione: i servizi e i comandi del progetto."""
+"""The application provider: the project's services and commands."""
 
 from app.events.subscription_confirmed import SubscriptionConfirmed
 from app.listeners.log_new_subscriber import LogNewSubscriber
@@ -143,19 +143,19 @@ class AppProvider(ServiceProvider):
     }
 
     def register(self) -> None:
-        """Registra i servizi nel container.
+        """Registers the services in the container.
 
-        Le classi concrete non vanno registrate: Remige le costruisce da solo, con le
-        dipendenze del costruttore. Qui servono le interfacce e i servizi condivisi.
+        Concrete classes don't need registering: Remige builds them on its own, with the
+        dependencies of their constructor. Register interfaces and shared services here.
         """
-        # self.app.singleton(Pagamenti, PagamentiConCarta)
+        # self.app.singleton(Payments, CardPayments)
 
     def boot(self) -> None:
-        """Chiamato quando tutti i provider hanno registrato i loro servizi."""
+        """Called once every provider has registered its services."""
         # self.app.console.add(ReportCommand)
 
-    # Con i moduli eventi e scheduler attivi, qui vanno anche gli eventi (listen = {...}) e le
-    # attività pianificate (def schedule(self, schedule): ...): lo spiegano le loro guide.
+    # With the events and scheduler modules turned on, the events (listen = {...}) and the
+    # scheduled tasks (def schedule(self, schedule): ...) go here too: their guides explain how.
 
     def schedule(self, schedule: Schedule) -> None:
         """The tasks that start by themselves, at their time."""
@@ -182,26 +182,26 @@ The file is ready, there is nothing to add:
 
 <!-- test: file database/migrations/2026_12_14_110000_create_scheduled_tasks_table.py -->
 ```python title="database/migrations/2026_12_14_110000_create_scheduled_tasks_table.py"
-"""Migrazione: la tabella delle attività pianificate (remige schedule:table)."""
+"""Migration: the scheduled tasks table (remige schedule:table)."""
 
 from remige.modules.database import Connection, Migration
 
 
 class CreateScheduledTasksTable(Migration):
     def up(self, db: Connection) -> None:
-        # una riga per attività: il suo stato e il lucchetto di without_overlapping()
+        # one row per task: its state and the lock of without_overlapping()
         with self.schema.create("scheduled_tasks") as table:
-            table.string("task_key").primary()  # chi è: cosa fa e quando, uguale su ogni server
-            table.string("title")  # il nome leggibile
-            table.string("expression")  # l'orario, in formato cron
-            table.big_integer("created_at")  # quando è comparsa la prima volta
-            table.big_integer("last_due_at").nullable()  # l'ultima volta che toccava a lei
-            table.big_integer("last_run_at").nullable()  # l'ultima volta che è partita
-            table.string("last_status").nullable()  # in corso, fatta o fallita
-            table.integer("last_duration_ms").nullable()  # quanto è durata
-            table.text("last_error").nullable()  # perché è fallita
-            table.string("locked_by").nullable()  # chi la sta eseguendo (without_overlapping)
-            table.big_integer("locked_until").nullable()  # fino a quando il lucchetto è chiuso
+            table.string("task_key").primary()  # which task: what it does and when, the same on every server
+            table.string("title")  # the readable name
+            table.string("expression")  # the schedule, in cron format
+            table.big_integer("created_at")  # when it first appeared
+            table.big_integer("last_due_at").nullable()  # the last time it was due
+            table.big_integer("last_run_at").nullable()  # the last time it started
+            table.string("last_status").nullable()  # running, done or failed
+            table.integer("last_duration_ms").nullable()  # how long it took
+            table.text("last_error").nullable()  # why it failed
+            table.string("locked_by").nullable()  # who is running it (without_overlapping)
+            table.big_integer("locked_until").nullable()  # until when the lock is held
 
     def down(self, db: Connection) -> None:
         with self.schema.table("scheduled_tasks") as table:
@@ -267,7 +267,7 @@ file, the team's address for the tests:
 
 <!-- test: file tests/conftest.py -->
 ```python title="tests/conftest.py" hl_lines="13 31 48-52"
-"""Un'applicazione nuova per ogni test, con gli stessi moduli di bootstrap/app.py."""
+"""A fresh application for each test, with the same modules as bootstrap/app.py."""
 
 from collections.abc import Iterator
 from pathlib import Path
@@ -284,19 +284,19 @@ from remige.modules.mail import FakeMailer, Mailer
 
 @pytest.fixture
 def app(tmp_path: Path) -> Iterator[Application]:
-    # Le impostazioni dei test, al posto di .env: valgono per i moduli che attivi.
+    # The test settings, instead of .env: they apply to the modules you turn on.
     config = Config(
         {
             "APP_ENV": "testing",
-            "APP_KEY": "chiave-solo-per-i-test-lunga-almeno-32-caratteri",
-            "HASH_SCRYPT_N": "1024",  # password veloci da calcolare: solo nei test
-            # un database nuovo per ogni test, in un file: lo vedono tutte le connessioni del
-            # test (le richieste all'API e i comandi aprono ognuno la sua)
+            "APP_KEY": "a-key-only-for-tests-at-least-32-characters-long",
+            "HASH_SCRYPT_N": "1024",  # passwords that are quick to hash: only in tests
+            # a fresh database for each test, in a file: every connection of the test sees it
+            # (API requests and commands each open their own)
             "DATABASE_URL": f"sqlite:///{tmp_path / 'database.sqlite3'}",
-            "MAIL_DRIVER": "log",  # niente email vere
-            "STORAGE_DRIVER": "memory",  # niente file su disco
+            "MAIL_DRIVER": "log",  # no real emails
+            "STORAGE_DRIVER": "memory",  # no files on disk
             "CACHE_DRIVER": "memory",
-            "QUEUE_DRIVER": "sync",  # i job partono subito
+            "QUEUE_DRIVER": "sync",  # jobs run right away
             "TEAM_EMAIL": "team@example.com",  # who receives the weekly summary
         }
     )
@@ -307,9 +307,9 @@ def app(tmp_path: Path) -> Iterator[Application]:
 
 @pytest.fixture
 def client(app: Application) -> Iterator[TestClient]:
-    """L'API, con l'applicazione e il database di questo test."""
+    """The API, with the application and the database of this test."""
     with app.scope():
-        app.resolve(Migrator).migrate()  # le tabelle del progetto, dalle migrazioni
+        app.resolve(Migrator).migrate()  # the project's tables, from the migrations
     with TestClient(create_api(app)) as client:
         yield client
 

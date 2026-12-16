@@ -23,7 +23,7 @@ One more module in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
 ```python title="bootstrap/app.py" hl_lines="6 22"
-"""Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
+"""The application is created here: the remige command, the web server and the workers use this `app`."""
 
 from providers.app_provider import AppProvider
 from remige import (
@@ -37,20 +37,20 @@ from remige import (
     SecurityProvider,
 )
 
-# I moduli attivi. Nessun modulo di Remige è acceso da solo: per usarne uno (database, mail,
-# cache, coda, scheduler...) aggiungi qui il suo provider, come spiega la guida del modulo:
-# https://alessio-siciliano.github.io/remige/it/digging-deeper/modules/
-# I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
-# l'ultimo, così AppProvider può sostituirne uno con il tuo.
+# The modules turned on. No Remige module is on by default: to use one (database, mail,
+# cache, queue, scheduler...) add its provider here, as the modules guide explains:
+# https://alessio-siciliano.github.io/remige/digging-deeper/modules/
+# Module providers go before AppProvider: if two register the same service the last one wins,
+# so AppProvider can replace one with your own.
 ENABLED_PROVIDERS = [
-    DatabaseProvider,  # il database di DATABASE_URL (SQLite)
+    DatabaseProvider,  # the database of DATABASE_URL (SQLite)
     CacheProvider,  # the cache: CACHE_DRIVER=database, shared by every process
     SecurityProvider,  # the signed links
     EventsProvider,  # the events, and who reacts to them
     MailProvider,  # the emails
     QueueProvider,  # the queue the emails leave from
     ScheduleProvider,  # the tasks that start on time
-    AppProvider,  # il tuo: i servizi e i comandi del progetto
+    AppProvider,  # yours: the project's services and commands
 ]
 
 app = Application(providers=ENABLED_PROVIDERS)
@@ -79,18 +79,18 @@ The file is ready, there is nothing to add:
 
 <!-- test: file database/migrations/2026_12_14_120000_create_cache_table.py -->
 ```python title="database/migrations/2026_12_14_120000_create_cache_table.py"
-"""Migrazione: la tabella della cache (remige cache:table)."""
+"""Migration: the cache table (remige cache:table)."""
 
 from remige.modules.database import Connection, Migration
 
 
 class CreateCacheTable(Migration):
     def up(self, db: Connection) -> None:
-        # una riga per chiave: CACHE_DRIVER=database, condivisa da tutti i processi e i pod
+        # one row per key: CACHE_DRIVER=database, shared by every process and pod
         with self.schema.create("cache") as table:
-            table.string("key").primary()  # la chiave: trovarla è immediato
-            table.long_text("value")  # il valore, come testo JSON
-            table.big_integer("expires_at").nullable()  # quando scade, in millisecondi Unix (NULL: mai)
+            table.string("key").primary()  # the key: finding it is instant
+            table.long_text("value")  # the value, as JSON text
+            table.big_integer("expires_at").nullable()  # when it expires, in Unix milliseconds (NULL: never)
 
     def down(self, db: Connection) -> None:
         with self.schema.table("cache") as table:
@@ -146,7 +146,7 @@ class SubscriberCount:
 
 <!-- test: file main.py -->
 ```python title="main.py" hl_lines="9 20 55-57"
-"""L'avvio web, con FastAPI: uvicorn main:api --reload"""
+"""The web entry point, with FastAPI: uvicorn main:api --reload"""
 
 from typing import Annotated
 
@@ -160,14 +160,14 @@ from bootstrap.app import app
 from remige import Application, Config, resolve
 from remige.asgi import RemigeMiddleware
 
-# Il ponte tra FastAPI e Remige: "per questo parametro, chiedi Config al container".
-# Allo stesso modo si chiedono i servizi dell'applicazione.
-Impostazioni = Annotated[Config, Depends(lambda: resolve(Config))]
+# The bridge between FastAPI and Remige: "for this parameter, ask the container for Config".
+# You ask for the application's services the same way.
+Settings = Annotated[Config, Depends(lambda: resolve(Config))]
 SubscriptionsService = Annotated[Subscriptions, Depends(lambda: resolve(Subscriptions))]
 ConfirmationsService = Annotated[Confirmations, Depends(lambda: resolve(Confirmations))]
 SubscriberCountService = Annotated[SubscriberCount, Depends(lambda: resolve(SubscriberCount))]
 
-router = APIRouter()  # gli endpoint dell'API
+router = APIRouter()  # the API endpoints
 
 
 class SubscribeRequest(BaseModel):
@@ -178,8 +178,8 @@ class SubscribeRequest(BaseModel):
 
 
 @router.get("/")
-def index(config: Impostazioni) -> dict[str, str]:
-    return {"app": config.get_str("APP_NAME", "Newsletter"), "stato": "ok"}
+def index(config: Settings) -> dict[str, str]:
+    return {"app": config.get_str("APP_NAME", "Newsletter"), "status": "ok"}
 
 
 @router.post("/subscribers", status_code=202)
@@ -206,7 +206,7 @@ def count(subscriber_count: SubscriberCountService) -> dict[str, int]:
 
 
 def create_api(application: Application) -> FastAPI:
-    """L'API, con uno scope Remige per richiesta: i test la creano con la loro applicazione."""
+    """The API, with a Remige scope per request: the tests create it with their own application."""
     api = FastAPI(title="Newsletter")
     api.add_middleware(RemigeMiddleware, application=application)
     api.include_router(router)
@@ -265,7 +265,7 @@ In the provider, the listener joins the other two. In `schedule` there's one mor
 
 <!-- test: file providers/app_provider.py -->
 ```python title="providers/app_provider.py" hl_lines="4 15 36"
-"""Il provider dell'applicazione: i servizi e i comandi del progetto."""
+"""The application provider: the project's services and commands."""
 
 from app.events.subscription_confirmed import SubscriptionConfirmed
 from app.listeners.forget_subscriber_count import ForgetSubscriberCount
@@ -283,19 +283,19 @@ class AppProvider(ServiceProvider):
     }
 
     def register(self) -> None:
-        """Registra i servizi nel container.
+        """Registers the services in the container.
 
-        Le classi concrete non vanno registrate: Remige le costruisce da solo, con le
-        dipendenze del costruttore. Qui servono le interfacce e i servizi condivisi.
+        Concrete classes don't need registering: Remige builds them on its own, with the
+        dependencies of their constructor. Register interfaces and shared services here.
         """
-        # self.app.singleton(Pagamenti, PagamentiConCarta)
+        # self.app.singleton(Payments, CardPayments)
 
     def boot(self) -> None:
-        """Chiamato quando tutti i provider hanno registrato i loro servizi."""
+        """Called once every provider has registered its services."""
         # self.app.console.add(ReportCommand)
 
-    # Con i moduli eventi e scheduler attivi, qui vanno anche gli eventi (listen = {...}) e le
-    # attività pianificate (def schedule(self, schedule): ...): lo spiegano le loro guide.
+    # With the events and scheduler modules turned on, the events (listen = {...}) and the
+    # scheduled tasks (def schedule(self, schedule): ...) go here too: their guides explain how.
 
     def schedule(self, schedule: Schedule) -> None:
         """The tasks that start by themselves, at their time."""

@@ -24,7 +24,7 @@ Un modulo in più in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
 ```python title="bootstrap/app.py" hl_lines="7 21"
-"""Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
+"""The application is created here: the remige command, the web server and the workers use this `app`."""
 
 from providers.app_provider import AppProvider
 from remige import (
@@ -67,14 +67,14 @@ Un evento è una piccola classe con i dati di quello che è successo. Riempi il 
 
 <!-- test: file app/events/subscription_confirmed.py -->
 ```python title="app/events/subscription_confirmed.py"
-"""Evento: SubscriptionConfirmed."""
+"""Event: SubscriptionConfirmed."""
 
 from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)
 class SubscriptionConfirmed:
-    """Un iscritto ha aperto il link dell'email di conferma."""
+    """A subscriber opened the link in the confirmation email."""
 
     subscriber_id: int  # (1)!
 ```
@@ -118,12 +118,12 @@ class SendWelcomeEmail:
         subscriber = self.db.table("subscribers").where("id", event.subscriber_id).first()
         if subscriber is None:
             return  # cancellato nel frattempo: nessuno da accogliere
-        greeting = f"Ciao {subscriber['name']}," if subscriber["name"] else "Ciao,"
+        greeting = f"Hi {subscriber['name']}," if subscriber["name"] else "Hi,"
         self.mailer.queue(
             Message(
                 to=subscriber["email"],
-                subject="Benvenuto nella newsletter",
-                text=f"{greeting}\n\nil primo numero arriva lunedì.",
+                subject="Welcome to the newsletter",
+                text=f"{greeting}\n\nthe first issue arrives on Monday.",
             )
         )
 ```
@@ -144,7 +144,7 @@ class LogNewSubscriber:
         self.log = log
 
     def handle(self, event: SubscriptionConfirmed) -> None:
-        self.log.info("Nuovo iscritto confermato: %s", event.subscriber_id)
+        self.log.info("New confirmed subscriber: %s", event.subscriber_id)
 ```
 
 `logging.Logger` è il log dell'applicazione, sempre acceso: la riga finisce dove
@@ -157,7 +157,7 @@ I legami tra eventi e listener si scrivono nel provider, in un dizionario che si
 
 <!-- test: file providers/app_provider.py -->
 ```python title="providers/app_provider.py" hl_lines="3-5 10-13"
-"""Il provider dell'applicazione: i servizi e i comandi del progetto."""
+"""The application provider: the project's services and commands."""
 
 from app.events.subscription_confirmed import SubscriptionConfirmed
 from app.listeners.log_new_subscriber import LogNewSubscriber
@@ -172,15 +172,15 @@ class AppProvider(ServiceProvider):
     }
 
     def register(self) -> None:
-        """Registra i servizi nel container.
+        """Registers the services in the container.
 
-        Le classi concrete non vanno registrate: Remige le costruisce da solo, con le
-        dipendenze del costruttore. Qui servono le interfacce e i servizi condivisi.
+        Concrete classes don't need registering: Remige builds them on its own, with the
+        dependencies of their constructor. Register interfaces and shared services here.
         """
-        # self.app.singleton(Pagamenti, PagamentiConCarta)
+        # self.app.singleton(Payments, CardPayments)
 
     def boot(self) -> None:
-        """Chiamato quando tutti i provider hanno registrato i loro servizi."""
+        """Called once every provider has registered its services."""
         # self.app.console.add(ReportCommand)
 
     # Con i moduli eventi e scheduler attivi, qui vanno anche gli eventi (listen = {...}) e le
@@ -202,7 +202,7 @@ SubscriptionConfirmed
 
 <!-- test: file app/services/confirmations.py -->
 ```python title="app/services/confirmations.py" hl_lines="5 8 20-22 26 48-52 54-55"
-"""L'email di conferma, e il link che conferma."""
+"""The confirmation email, and the link that confirms."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -217,7 +217,7 @@ PURPOSE = "confirm-subscription"
 
 
 class InvalidLink(Exception):
-    """Il link è stato cambiato, o è scaduto."""
+    """The link was changed, or it has expired."""
 
 
 class Confirmations:
@@ -231,20 +231,20 @@ class Confirmations:
         self.app_url = config.get_str("APP_URL", "http://127.0.0.1:8000")
 
     def send(self, subscriber_id: int, email: str) -> None:
-        """Mette in coda l'email con il link, valido sette giorni."""
+        """Queues the email with the link, valid for seven days."""
         token = self.signer.dumps({"id": subscriber_id}, purpose=PURPOSE, expires_in=timedelta(days=7))
         link = f"{self.app_url}/subscribers/confirm?token={token}"
         self.mailer.queue(
             Message(
                 to=email,
-                subject="Conferma l'iscrizione",
-                text=f"Per confermare, apri questo link:\n\n{link}\n\nSe non ti sei iscritto, ignora questa email.",
+                subject="Confirm your subscription",
+                text=f"To confirm, open this link:\n\n{link}\n\nIf you didn't subscribe, ignore this email.",
             )
         )
 
     @transactional(Connection)
     def confirm(self, token: str) -> None:
-        """Conferma l'iscritto del link: confermare due volte non cambia niente."""
+        """Confirms the subscriber of the link; confirming twice changes nothing."""
         try:
             subscriber_id = self.signer.loads(token, purpose=PURPOSE)["id"]
         except BadSignature as error:
@@ -286,7 +286,7 @@ from remige.modules.mail import FakeMailer, Mailer, Message
 
 @pytest.fixture
 def mailer(app: Application) -> Iterator[FakeMailer]:
-    """Le email restano qui, invece di partire."""
+    """The emails stay here, instead of leaving."""
     with app.override(Mailer, FakeMailer(sender="newsletter@example.com")) as fake:
         yield fake
 
@@ -303,7 +303,7 @@ def confirmed_at(app: Application) -> object:
 def test_the_link_in_the_email_confirms(app: Application, client: TestClient, mailer: FakeMailer) -> None:
     client.post("/subscribers", json={"email": "ada@example.com"})
 
-    [email] = mailer.assert_queued(to="ada@example.com", subject="Conferma l'iscrizione")
+    [email] = mailer.assert_queued(to="ada@example.com", subject="Confirm your subscription")
     response = client.get(link_in(email))
 
     assert response.status_code == 200
@@ -329,22 +329,22 @@ def test_subscribing_again_sends_no_other_email(client: TestClient, mailer: Fake
 
 def test_whoever_confirms_is_welcomed(client: TestClient, mailer: FakeMailer) -> None:
     client.post("/subscribers", json={"email": "ada@example.com", "name": "Ada"})
-    [email] = mailer.assert_queued(subject="Conferma l'iscrizione")
+    [email] = mailer.assert_queued(subject="Confirm your subscription")
 
     client.get(link_in(email))
 
-    [welcome] = mailer.assert_queued(to="ada@example.com", subject="Benvenuto nella newsletter")
-    assert welcome.text is not None and welcome.text.startswith("Ciao Ada,")
+    [welcome] = mailer.assert_queued(to="ada@example.com", subject="Welcome to the newsletter")
+    assert welcome.text is not None and welcome.text.startswith("Hi Ada,")
 
 
 def test_the_link_opened_twice_welcomes_once(client: TestClient, mailer: FakeMailer) -> None:
     client.post("/subscribers", json={"email": "ada@example.com"})
-    [email] = mailer.assert_queued(subject="Conferma l'iscrizione")
+    [email] = mailer.assert_queued(subject="Confirm your subscription")
 
     client.get(link_in(email))
     client.get(link_in(email))
 
-    mailer.assert_queued(subject="Benvenuto nella newsletter", times=1)
+    mailer.assert_queued(subject="Welcome to the newsletter", times=1)
 ```
 
 I test controllano quello che vede l'utente, le email, non come vengono prodotte: resterebbero

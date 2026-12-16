@@ -22,7 +22,7 @@ Un modulo in più in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
 ```python title="bootstrap/app.py" hl_lines="6 22"
-"""Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
+"""The application is created here: the remige command, the web server and the workers use this `app`."""
 
 from providers.app_provider import AppProvider
 from remige import (
@@ -78,7 +78,7 @@ Il file è pronto, non c'è niente da aggiungere:
 
 <!-- test: file database/migrations/2026_12_14_120000_create_cache_table.py -->
 ```python title="database/migrations/2026_12_14_120000_create_cache_table.py"
-"""Migrazione: la tabella della cache (remige cache:table)."""
+"""Migration: the cache table (remige cache:table)."""
 
 from remige.modules.database import Connection, Migration
 
@@ -107,7 +107,7 @@ Eseguita: 2026_12_14_120000_create_cache_table
 
 <!-- test: file app/services/subscriber_count.py -->
 ```python title="app/services/subscriber_count.py"
-"""Quanti sono gli iscritti confermati: contati una volta, poi letti dalla cache."""
+"""How many confirmed subscribers there are: counted once, then read from the cache."""
 
 from remige.modules.cache import Cache
 from remige.modules.database import Connection
@@ -124,11 +124,11 @@ class SubscriberCount:
         return int(self.cache.remember(KEY, self.count, ttl=3600))  # (1)!
 
     def count(self) -> int:
-        """La query, eseguita solo quando la cache non ha il numero."""
+        """The query, run only when the cache doesn't have the number."""
         return self.db.table("subscribers").where_not_null("confirmed_at").count()
 
     def forget(self) -> None:
-        """Il numero è cambiato: il prossimo get() conta di nuovo."""
+        """The number has changed: the next get() counts again."""
         self.cache.delete(KEY)
 ```
 
@@ -145,7 +145,7 @@ class SubscriberCount:
 
 <!-- test: file main.py -->
 ```python title="main.py" hl_lines="9 20 55-57"
-"""L'avvio web, con FastAPI: uvicorn main:api --reload"""
+"""The web entry point, with FastAPI: uvicorn main:api --reload"""
 
 from typing import Annotated
 
@@ -161,7 +161,7 @@ from remige.asgi import RemigeMiddleware
 
 # Il ponte tra FastAPI e Remige: "per questo parametro, chiedi Config al container".
 # Allo stesso modo si chiedono i servizi dell'applicazione.
-Impostazioni = Annotated[Config, Depends(lambda: resolve(Config))]
+Settings = Annotated[Config, Depends(lambda: resolve(Config))]
 SubscriptionsService = Annotated[Subscriptions, Depends(lambda: resolve(Subscriptions))]
 ConfirmationsService = Annotated[Confirmations, Depends(lambda: resolve(Confirmations))]
 SubscriberCountService = Annotated[SubscriberCount, Depends(lambda: resolve(SubscriberCount))]
@@ -170,15 +170,15 @@ router = APIRouter()  # gli endpoint dell'API
 
 
 class SubscribeRequest(BaseModel):
-    """Quello che l'API riceve per iscrivere."""
+    """What the API receives to subscribe."""
 
     email: str
     name: str | None = None
 
 
 @router.get("/")
-def index(config: Impostazioni) -> dict[str, str]:
-    return {"app": config.get_str("APP_NAME", "Newsletter"), "stato": "ok"}
+def index(config: Settings) -> dict[str, str]:
+    return {"app": config.get_str("APP_NAME", "Newsletter"), "status": "ok"}
 
 
 @router.post("/subscribers", status_code=202)
@@ -187,7 +187,7 @@ def subscribe(request: SubscribeRequest, subscriptions: SubscriptionsService) ->
         subscriptions.subscribe(request.email, request.name)
     except AlreadySubscribed:
         pass  # la stessa risposta: chi è nella lista resta privato
-    return {"message": "Controlla la tua casella per confermare l'iscrizione."}
+    return {"message": "Check your inbox to confirm the subscription."}
 
 
 @router.get("/subscribers/confirm")
@@ -195,8 +195,8 @@ def confirm(token: str, confirmations: ConfirmationsService) -> dict[str, str]:
     try:
         confirmations.confirm(token)
     except InvalidLink:
-        raise HTTPException(400, "Il link non è valido, o è scaduto.") from None
-    return {"message": "Iscrizione confermata: benvenuto!"}
+        raise HTTPException(400, "The link isn't valid, or it has expired.") from None
+    return {"message": "Subscription confirmed: welcome!"}
 
 
 @router.get("/subscribers/count")
@@ -205,7 +205,7 @@ def count(subscriber_count: SubscriberCountService) -> dict[str, int]:
 
 
 def create_api(application: Application) -> FastAPI:
-    """L'API, con uno scope Remige per richiesta: i test la creano con la loro applicazione."""
+    """The API, with a Remige scope per request: the tests create it with their own application."""
     api = FastAPI(title="Newsletter")
     api.add_middleware(RemigeMiddleware, application=application)
     api.include_router(router)
@@ -264,7 +264,7 @@ Nel provider il listener si aggiunge agli altri due. In `schedule` c'è anche un
 
 <!-- test: file providers/app_provider.py -->
 ```python title="providers/app_provider.py" hl_lines="4 15 36"
-"""Il provider dell'applicazione: i servizi e i comandi del progetto."""
+"""The application provider: the project's services and commands."""
 
 from app.events.subscription_confirmed import SubscriptionConfirmed
 from app.listeners.forget_subscriber_count import ForgetSubscriberCount
@@ -282,22 +282,22 @@ class AppProvider(ServiceProvider):
     }
 
     def register(self) -> None:
-        """Registra i servizi nel container.
+        """Registers the services in the container.
 
-        Le classi concrete non vanno registrate: Remige le costruisce da solo, con le
-        dipendenze del costruttore. Qui servono le interfacce e i servizi condivisi.
+        Concrete classes don't need registering: Remige builds them on its own, with the
+        dependencies of their constructor. Register interfaces and shared services here.
         """
-        # self.app.singleton(Pagamenti, PagamentiConCarta)
+        # self.app.singleton(Payments, CardPayments)
 
     def boot(self) -> None:
-        """Chiamato quando tutti i provider hanno registrato i loro servizi."""
+        """Called once every provider has registered its services."""
         # self.app.console.add(ReportCommand)
 
     # Con i moduli eventi e scheduler attivi, qui vanno anche gli eventi (listen = {...}) e le
     # attività pianificate (def schedule(self, schedule): ...): lo spiegano le loro guide.
 
     def schedule(self, schedule: Schedule) -> None:
-        """Le attività che partono da sole, alla loro ora."""
+        """The tasks that start by themselves, at their time."""
         schedule.call(SendWeeklySummary).weekly_on("monday", "08:00").without_overlapping()
         schedule.command("cache:prune").hourly()  # cancella dalla tabella i valori scaduti
 ```
@@ -353,7 +353,7 @@ def test_a_confirmation_updates_the_number(client: TestClient, mailer: FakeMaile
     client.post("/subscribers", json={"email": "ada@example.com"})
     assert subscribers(client) == 0  # non ancora confermato
 
-    [email] = mailer.assert_queued(subject="Conferma l'iscrizione")
+    [email] = mailer.assert_queued(subject="Confirm your subscription")
     client.get(link_in(email))
 
     assert subscribers(client) == 1  # il listener ha dimenticato il numero vecchio
@@ -382,7 +382,7 @@ MONDAY_8 = datetime(2026, 12, 14, 8, 0)
 
 
 def due_at(app: Application, moment: datetime) -> list[str]:
-    """I titoli delle attività che partono in quel minuto."""
+    """The titles of the tasks that start at that minute."""
     return [task.title for task in app.resolve(Schedule).due(moment)]
 
 
@@ -409,11 +409,11 @@ def test_the_summary_counts_the_week(app: Application, mailer: FakeMailer) -> No
     [task] = [task for task in app.resolve(Schedule).due(MONDAY_8) if task.title == "SendWeeklySummary"]
     task.run(app)  # (2)!
 
-    [email] = mailer.assert_queued(to="team@example.com", subject="La newsletter questa settimana")
+    [email] = mailer.assert_queued(to="team@example.com", subject="The newsletter this week")
     assert (email.text or "").splitlines() == [
-        "Nuovi iscritti questa settimana: 1",
-        "Iscritti confermati in tutto: 2",
-        "Ancora da confermare: 1",
+        "New subscribers this week: 1",
+        "Confirmed subscribers in all: 2",
+        "Still to confirm: 1",
     ]
 ```
 

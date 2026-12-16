@@ -51,7 +51,7 @@ from providers.app_provider import AppProvider
 from remige import Application, CacheProvider, DatabaseProvider, MailProvider
 
 ENABLED_PROVIDERS = [
-    DatabaseProvider,  # the DATABASE_URL database
+    DatabaseProvider,  # the database of DATABASE_URL
     MailProvider,  # email
     CacheProvider,  # the cache
     AppProvider,  # yours: the project's services and commands

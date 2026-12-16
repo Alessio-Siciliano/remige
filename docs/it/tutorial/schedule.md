@@ -21,7 +21,7 @@ Un modulo in più in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
 ```python title="bootstrap/app.py" hl_lines="10 25"
-"""Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
+"""The application is created here: the remige command, the web server and the workers use this `app`."""
 
 from providers.app_provider import AppProvider
 from remige import (
@@ -68,7 +68,7 @@ cartella `app/tasks` e lì dentro il file:
 
 <!-- test: file app/tasks/send_weekly_summary.py -->
 ```python title="app/tasks/send_weekly_summary.py"
-"""I numeri della settimana, per email a chi cura la newsletter."""
+"""The week's numbers, by email to whoever runs the newsletter."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -91,11 +91,11 @@ class SendWeeklySummary:
         self.mailer.queue(
             Message(
                 to=self.team,
-                subject="La newsletter questa settimana",
+                subject="The newsletter this week",
                 text=(
-                    f"Nuovi iscritti questa settimana: {new}\n"
-                    f"Iscritti confermati in tutto: {confirmed}\n"
-                    f"Ancora da confermare: {waiting}"
+                    f"New subscribers this week: {new}\n"
+                    f"Confirmed subscribers in all: {confirmed}\n"
+                    f"Still to confirm: {waiting}"
                 ),
             )
         )
@@ -126,7 +126,7 @@ capitolo 7:
 
 <!-- test: file providers/app_provider.py -->
 ```python title="providers/app_provider.py" hl_lines="6 8 32-34"
-"""Il provider dell'applicazione: i servizi e i comandi del progetto."""
+"""The application provider: the project's services and commands."""
 
 from app.events.subscription_confirmed import SubscriptionConfirmed
 from app.listeners.log_new_subscriber import LogNewSubscriber
@@ -143,22 +143,22 @@ class AppProvider(ServiceProvider):
     }
 
     def register(self) -> None:
-        """Registra i servizi nel container.
+        """Registers the services in the container.
 
-        Le classi concrete non vanno registrate: Remige le costruisce da solo, con le
-        dipendenze del costruttore. Qui servono le interfacce e i servizi condivisi.
+        Concrete classes don't need registering: Remige builds them on its own, with the
+        dependencies of their constructor. Register interfaces and shared services here.
         """
-        # self.app.singleton(Pagamenti, PagamentiConCarta)
+        # self.app.singleton(Payments, CardPayments)
 
     def boot(self) -> None:
-        """Chiamato quando tutti i provider hanno registrato i loro servizi."""
+        """Called once every provider has registered its services."""
         # self.app.console.add(ReportCommand)
 
     # Con i moduli eventi e scheduler attivi, qui vanno anche gli eventi (listen = {...}) e le
     # attività pianificate (def schedule(self, schedule): ...): lo spiegano le loro guide.
 
     def schedule(self, schedule: Schedule) -> None:
-        """Le attività che partono da sole, alla loro ora."""
+        """The tasks that start by themselves, at their time."""
         schedule.call(SendWeeklySummary).weekly_on("monday", "08:00").without_overlapping()
 ```
 
@@ -182,7 +182,7 @@ Il file è pronto, non c'è niente da aggiungere:
 
 <!-- test: file database/migrations/2026_12_14_110000_create_scheduled_tasks_table.py -->
 ```python title="database/migrations/2026_12_14_110000_create_scheduled_tasks_table.py"
-"""Migrazione: la tabella delle attività pianificate (remige schedule:table)."""
+"""Migration: the scheduled tasks table (remige schedule:table)."""
 
 from remige.modules.database import Connection, Migration
 
@@ -265,7 +265,7 @@ Nello stesso file, l'indirizzo del team per i test:
 
 <!-- test: file tests/conftest.py -->
 ```python title="tests/conftest.py" hl_lines="13 31 48-52"
-"""Un'applicazione nuova per ogni test, con gli stessi moduli di bootstrap/app.py."""
+"""A fresh application for each test, with the same modules as bootstrap/app.py."""
 
 from collections.abc import Iterator
 from pathlib import Path
@@ -286,7 +286,7 @@ def app(tmp_path: Path) -> Iterator[Application]:
     config = Config(
         {
             "APP_ENV": "testing",
-            "APP_KEY": "chiave-solo-per-i-test-lunga-almeno-32-caratteri",
+            "APP_KEY": "a-key-only-for-tests-at-least-32-characters-long",
             "HASH_SCRYPT_N": "1024",  # password veloci da calcolare: solo nei test
             # un database nuovo per ogni test, in un file: lo vedono tutte le connessioni del
             # test (le richieste all'API e i comandi aprono ognuno la sua)
@@ -305,7 +305,7 @@ def app(tmp_path: Path) -> Iterator[Application]:
 
 @pytest.fixture
 def client(app: Application) -> Iterator[TestClient]:
-    """L'API, con l'applicazione e il database di questo test."""
+    """The API, with the application and the database of this test."""
     with app.scope():
         app.resolve(Migrator).migrate()  # le tabelle del progetto, dalle migrazioni
     with TestClient(create_api(app)) as client:
@@ -314,7 +314,7 @@ def client(app: Application) -> Iterator[TestClient]:
 
 @pytest.fixture
 def mailer(app: Application) -> Iterator[FakeMailer]:
-    """Le email restano qui, invece di partire."""
+    """The emails stay here, instead of leaving."""
     with app.override(Mailer, FakeMailer(sender="newsletter@example.com")) as fake:
         yield fake
 ```
@@ -343,7 +343,7 @@ def confirmed_at(app: Application) -> object:
 def test_the_link_in_the_email_confirms(app: Application, client: TestClient, mailer: FakeMailer) -> None:
     client.post("/subscribers", json={"email": "ada@example.com"})
 
-    [email] = mailer.assert_queued(to="ada@example.com", subject="Conferma l'iscrizione")
+    [email] = mailer.assert_queued(to="ada@example.com", subject="Confirm your subscription")
     response = client.get(link_in(email))
 
     assert response.status_code == 200
@@ -369,22 +369,22 @@ def test_subscribing_again_sends_no_other_email(client: TestClient, mailer: Fake
 
 def test_whoever_confirms_is_welcomed(client: TestClient, mailer: FakeMailer) -> None:
     client.post("/subscribers", json={"email": "ada@example.com", "name": "Ada"})
-    [email] = mailer.assert_queued(subject="Conferma l'iscrizione")
+    [email] = mailer.assert_queued(subject="Confirm your subscription")
 
     client.get(link_in(email))
 
-    [welcome] = mailer.assert_queued(to="ada@example.com", subject="Benvenuto nella newsletter")
-    assert welcome.text is not None and welcome.text.startswith("Ciao Ada,")
+    [welcome] = mailer.assert_queued(to="ada@example.com", subject="Welcome to the newsletter")
+    assert welcome.text is not None and welcome.text.startswith("Hi Ada,")
 
 
 def test_the_link_opened_twice_welcomes_once(client: TestClient, mailer: FakeMailer) -> None:
     client.post("/subscribers", json={"email": "ada@example.com"})
-    [email] = mailer.assert_queued(subject="Conferma l'iscrizione")
+    [email] = mailer.assert_queued(subject="Confirm your subscription")
 
     client.get(link_in(email))
     client.get(link_in(email))
 
-    mailer.assert_queued(subject="Benvenuto nella newsletter", times=1)
+    mailer.assert_queued(subject="Welcome to the newsletter", times=1)
 ```
 
 I test nuovi: quando parte il riepilogo, e cosa dice.
@@ -426,11 +426,11 @@ def test_the_summary_counts_the_week(app: Application, mailer: FakeMailer) -> No
     [task] = app.resolve(Schedule).due(MONDAY_8)
     task.run(app)  # (2)!
 
-    [email] = mailer.assert_queued(to="team@example.com", subject="La newsletter questa settimana")
+    [email] = mailer.assert_queued(to="team@example.com", subject="The newsletter this week")
     assert (email.text or "").splitlines() == [
-        "Nuovi iscritti questa settimana: 1",
-        "Iscritti confermati in tutto: 2",
-        "Ancora da confermare: 1",
+        "New subscribers this week: 1",
+        "Confirmed subscribers in all: 2",
+        "Still to confirm: 1",
     ]
 ```
 

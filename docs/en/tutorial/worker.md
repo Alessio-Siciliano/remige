@@ -30,14 +30,14 @@ Ora: remige migrate
 
 <!-- test: file database/migrations/2026_12_14_100000_create_jobs_table.py -->
 ```python title="database/migrations/2026_12_14_100000_create_jobs_table.py"
-"""Migrazione: le tabelle della coda (remige queue:table)."""
+"""Migration: the queue tables (remige queue:table)."""
 
 from remige.modules.database import Connection, Migration
 
 
 class CreateJobsTable(Migration):
     def up(self, db: Connection) -> None:
-        # i job in attesa: QUEUE_DRIVER=database, eseguiti da `remige queue:work`
+        # the waiting jobs: QUEUE_DRIVER=database, run by `remige queue:work`
         with self.schema.create("jobs") as table:
             table.big_increments("id")
             table.string("queue").index()
@@ -47,7 +47,7 @@ class CreateJobsTable(Migration):
             table.big_integer("available_at")
             table.big_integer("created_at")
 
-        # i job falliti dopo l'ultimo tentativo: `remige queue:failed`, `queue:retry`
+        # the jobs that failed after their last attempt: `remige queue:failed`, `queue:retry`
         with self.schema.create("failed_jobs") as table:
             table.big_increments("id")
             table.string("queue")

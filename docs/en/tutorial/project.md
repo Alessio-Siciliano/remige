@@ -76,7 +76,7 @@ Now start the API:
 uvicorn main:api --reload
 ```
 
-and open <http://127.0.0.1:8000/>: it answers with the application name and `"stato": "ok"`.
+and open <http://127.0.0.1:8000/>: it answers with the application name and `"status": "ok"`.
 At <http://127.0.0.1:8000/docs> FastAPI shows the API, which for now has only that page.
 
 ## What you have

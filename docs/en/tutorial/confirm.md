@@ -23,7 +23,7 @@ The chapter uses three more modules. Add them to `ENABLED_PROVIDERS`, in `bootst
 
 <!-- test: file bootstrap/app.py -->
 ```python title="bootstrap/app.py" hl_lines="7-9 19-21"
-"""Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
+"""The application is created here: the remige command, the web server and the workers use this `app`."""
 
 from providers.app_provider import AppProvider
 from remige import (
@@ -34,17 +34,17 @@ from remige import (
     SecurityProvider,
 )
 
-# I moduli attivi. Nessun modulo di Remige è acceso da solo: per usarne uno (database, mail,
-# cache, coda, scheduler...) aggiungi qui il suo provider, come spiega la guida del modulo:
-# https://alessio-siciliano.github.io/remige/it/digging-deeper/modules/
-# I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
-# l'ultimo, così AppProvider può sostituirne uno con il tuo.
+# The modules turned on. No Remige module is on by default: to use one (database, mail,
+# cache, queue, scheduler...) add its provider here, as the modules guide explains:
+# https://alessio-siciliano.github.io/remige/digging-deeper/modules/
+# Module providers go before AppProvider: if two register the same service the last one wins,
+# so AppProvider can replace one with your own.
 ENABLED_PROVIDERS = [
-    DatabaseProvider,  # il database di DATABASE_URL (SQLite)
+    DatabaseProvider,  # the database of DATABASE_URL (SQLite)
     SecurityProvider,  # the signed links
     MailProvider,  # the emails
     QueueProvider,  # the queue the emails leave from
-    AppProvider,  # il tuo: i servizi e i comandi del progetto
+    AppProvider,  # yours: the project's services and commands
 ]
 
 app = Application(providers=ENABLED_PROVIDERS)
@@ -190,7 +190,7 @@ the email: it doesn't receive a second one.
 
 <!-- test: file main.py -->
 ```python title="main.py" hl_lines="5 8 18 44-50"
-"""L'avvio web, con FastAPI: uvicorn main:api --reload"""
+"""The web entry point, with FastAPI: uvicorn main:api --reload"""
 
 from typing import Annotated
 
@@ -203,13 +203,13 @@ from bootstrap.app import app
 from remige import Application, Config, resolve
 from remige.asgi import RemigeMiddleware
 
-# Il ponte tra FastAPI e Remige: "per questo parametro, chiedi Config al container".
-# Allo stesso modo si chiedono i servizi dell'applicazione.
-Impostazioni = Annotated[Config, Depends(lambda: resolve(Config))]
+# The bridge between FastAPI and Remige: "for this parameter, ask the container for Config".
+# You ask for the application's services the same way.
+Settings = Annotated[Config, Depends(lambda: resolve(Config))]
 SubscriptionsService = Annotated[Subscriptions, Depends(lambda: resolve(Subscriptions))]
 ConfirmationsService = Annotated[Confirmations, Depends(lambda: resolve(Confirmations))]
 
-router = APIRouter()  # gli endpoint dell'API
+router = APIRouter()  # the API endpoints
 
 
 class SubscribeRequest(BaseModel):
@@ -220,8 +220,8 @@ class SubscribeRequest(BaseModel):
 
 
 @router.get("/")
-def index(config: Impostazioni) -> dict[str, str]:
-    return {"app": config.get_str("APP_NAME", "Newsletter"), "stato": "ok"}
+def index(config: Settings) -> dict[str, str]:
+    return {"app": config.get_str("APP_NAME", "Newsletter"), "status": "ok"}
 
 
 @router.post("/subscribers", status_code=202)
@@ -243,7 +243,7 @@ def confirm(token: str, confirmations: ConfirmationsService) -> dict[str, str]:
 
 
 def create_api(application: Application) -> FastAPI:
-    """L'API, con uno scope Remige per richiesta: i test la creano con la loro applicazione."""
+    """The API, with a Remige scope per request: the tests create it with their own application."""
     api = FastAPI(title="Newsletter")
     api.add_middleware(RemigeMiddleware, application=application)
     api.include_router(router)

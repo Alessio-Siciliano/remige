@@ -283,7 +283,7 @@ from remige.asgi import RemigeMiddleware, health_app
 
 
 def create_api(application: Application) -> FastAPI:
-    api = FastAPI(title="Negozio")
+    api = FastAPI(title="Shop")
     api.add_middleware(RemigeMiddleware, application=application)
     api.mount("/health", health_app(application))  # (1)!
     api.include_router(router)

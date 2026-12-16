@@ -25,7 +25,7 @@ Un modulo in più in `bootstrap/app.py`:
 
 <!-- test: file bootstrap/app.py -->
 ```python title="bootstrap/app.py" hl_lines="13 29"
-"""Qui nasce l'applicazione: il comando remige, il server web e i worker usano questa `app`."""
+"""The application is created here: the remige command, the web server and the workers use this `app`."""
 
 from providers.app_provider import AppProvider
 from remige import (
@@ -83,7 +83,7 @@ da `subscribe` e diventa una funzione, usata da tutti e due:
 
 <!-- test: file app/services/subscriptions.py -->
 ```python title="app/services/subscriptions.py" hl_lines="15-17 28"
-"""L'iscrizione alla newsletter."""
+"""Subscribing to the newsletter."""
 
 from datetime import UTC, datetime
 
@@ -94,11 +94,11 @@ from .confirmations import Confirmations
 
 
 class AlreadySubscribed(Exception):
-    """L'indirizzo è già nella lista."""
+    """The address is already on the list."""
 
 
 def normalize(email: str) -> str:
-    """Una forma sola per ogni indirizzo: senza spazi intorno, in minuscolo."""
+    """One form for every address: without spaces around it, in lowercase."""
     return email.strip().lower()
 
 
@@ -109,7 +109,7 @@ class Subscriptions:
 
     @transactional(Connection)
     def subscribe(self, email: str, name: str | None = None) -> int:
-        """Aggiunge un iscritto, in attesa di conferma, e ne restituisce l'id."""
+        """Adds a subscriber, waiting for confirmation, and returns their id."""
         email = normalize(email)
         try:
             subscriber_id = int(
@@ -129,7 +129,7 @@ Il lavoro sta in un servizio, come tutto il resto; il comando si limiterà a chi
 
 <!-- test: file app/services/subscriber_import.py -->
 ```python title="app/services/subscriber_import.py"
-"""Iscritti da un file CSV: la lista di una newsletter che esisteva già."""
+"""Subscribers from a CSV file: the list of a newsletter that already existed."""
 
 import csv
 import io
@@ -158,11 +158,11 @@ class SubscriberImport:
         self.count = count
 
     def run(self, path: str) -> ImportResult:
-        """Importa il file `path`, nello storage, e dice com'è andata."""
+        """Imports the file at `path`, in the storage, and says how it went."""
         result = ImportResult()
         rows = csv.DictReader(io.StringIO(self.storage.get_text(path)))  # (1)!
         if "email" not in (rows.fieldnames or []):
-            raise ValueError("il file deve avere una colonna 'email'")
+            raise ValueError("the file needs an 'email' column")
         subscribers: dict[str, str | None] = {}  # email → nome, una volta per indirizzo
         for line, row in enumerate(rows, start=2):  # la riga 1 è l'intestazione
             email = normalize(row["email"] or "")
@@ -178,7 +178,7 @@ class SubscriberImport:
 
     @transactional(Connection)
     def save(self, subscribers: dict[str, str | None]) -> int:
-        """Salva gli indirizzi che non ci sono ancora, già confermati; restituisce quanti."""
+        """Saves the addresses that aren't there yet, already confirmed; returns how many."""
         existing = set(self.db.table("subscribers").where_in("email", list(subscribers)).pluck("email"))
         now = datetime.now(UTC)
         new = [
@@ -225,28 +225,28 @@ from remige import Command
 
 class ImportSubscribersCommand(Command):
     name = "subscribers:import"
-    help = "Importa iscritti confermati da un file CSV nello storage"
+    help = "Imports confirmed subscribers from a CSV file in the storage"
 
     def __init__(self, importer: SubscriberImport) -> None:
         self.importer = importer
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("path", metavar="FILE", help="il file CSV, nello storage: imports/old.csv")
+        parser.add_argument("path", metavar="FILE", help="the CSV file, in the storage: imports/old.csv")
 
     def handle(self, args: argparse.Namespace) -> int:
         try:
             result = self.importer.run(args.path)
         except FileNotFoundError:
-            print(f"Niente importato: '{args.path}' non è nello storage.")
+            print(f"Nothing imported: '{args.path}' isn't in the storage.")
             return 1  # (1)!
         except ValueError as error:
-            print(f"Niente importato: {error}.")
+            print(f"Nothing imported: {error}.")
             return 1
-        print(f"Importati: {result.imported}")
-        print(f"Già iscritti: {result.already_subscribed}")
+        print(f"Imported: {result.imported}")
+        print(f"Already subscribed: {result.already_subscribed}")
         for line, written in result.invalid:
-            print(f"Riga {line}, non è un'email: {written!r}")
+            print(f"Line {line}, not an email: {written!r}")
         return 0
 ```
 
@@ -264,7 +264,7 @@ I comandi del progetto si aggiungono nel `boot` del provider:
 
 <!-- test: file providers/app_provider.py -->
 ```python title="providers/app_provider.py" hl_lines="3 29"
-"""Il provider dell'applicazione: i servizi e i comandi del progetto."""
+"""The application provider: the project's services and commands."""
 
 from app.commands.import_subscribers import ImportSubscribersCommand
 from app.events.subscription_confirmed import SubscriptionConfirmed
@@ -283,22 +283,22 @@ class AppProvider(ServiceProvider):
     }
 
     def register(self) -> None:
-        """Registra i servizi nel container.
+        """Registers the services in the container.
 
-        Le classi concrete non vanno registrate: Remige le costruisce da solo, con le
-        dipendenze del costruttore. Qui servono le interfacce e i servizi condivisi.
+        Concrete classes don't need registering: Remige builds them on its own, with the
+        dependencies of their constructor. Register interfaces and shared services here.
         """
-        # self.app.singleton(Pagamenti, PagamentiConCarta)
+        # self.app.singleton(Payments, CardPayments)
 
     def boot(self) -> None:
-        """Chiamato quando tutti i provider hanno registrato i loro servizi."""
+        """Called once every provider has registered its services."""
         self.app.console.add(ImportSubscribersCommand)  # remige subscribers:import FILE
 
     # Con i moduli eventi e scheduler attivi, qui vanno anche gli eventi (listen = {...}) e le
     # attività pianificate (def schedule(self, schedule): ...): lo spiegano le loro guide.
 
     def schedule(self, schedule: Schedule) -> None:
-        """Le attività che partono da sole, alla loro ora."""
+        """The tasks that start by themselves, at their time."""
         schedule.call(SendWeeklySummary).weekly_on("monday", "08:00").without_overlapping()
         schedule.command("cache:prune").hourly()  # cancella dalla tabella i valori scaduti
 ```
@@ -310,27 +310,28 @@ prefisso:
 $ remige --help
 ...
  subscribers
-  subscribers:import    Importa iscritti confermati da un file CSV nello storage
+  subscribers:import    Imports confirmed subscribers from a CSV file in the
+                        storage
 ```
 
 ## Lanciarlo
 
 ```text
 $ remige subscribers:import imports/old-newsletter.csv
-Importati: 2
-Già iscritti: 0
-Riga 4, non è un'email: 'not-an-email'
+Imported: 2
+Already subscribed: 0
+Line 4, not an email: 'not-an-email'
 ```
 
 Lanciarlo di nuovo non fa danni: chi c'è già non si importa due volte.
 
 ```text
 $ remige subscribers:import imports/old-newsletter.csv
-Importati: 0
-Già iscritti: 2
-Riga 4, non è un'email: 'not-an-email'
+Imported: 0
+Already subscribed: 2
+Line 4, not an email: 'not-an-email'
 $ remige subscribers:import imports/missing.csv
-Niente importato: 'imports/missing.csv' non è nello storage.
+Nothing imported: 'imports/missing.csv' isn't in the storage.
 ```
 
 `remige subscribers:import --help` mostra l'argomento, con la sua descrizione.
@@ -361,9 +362,9 @@ def test_the_valid_addresses_are_imported(
     assert app.console.run(["subscribers:import", "imports/old.csv"]) == 0  # (2)!
 
     assert capsys.readouterr().out.splitlines() == [
-        "Importati: 2",
-        "Già iscritti: 0",
-        "Riga 4, non è un'email: 'not-an-email'",
+        "Imported: 2",
+        "Already subscribed: 0",
+        "Line 4, not an email: 'not-an-email'",
     ]
     assert subscribers(client) == 2  # già confermati
 
@@ -377,13 +378,13 @@ def test_whoever_is_already_there_stays_as_they_are(
 
     app.console.run(["subscribers:import", "imports/old.csv"])
 
-    assert capsys.readouterr().out.splitlines() == ["Importati: 1", "Già iscritti: 1"]
+    assert capsys.readouterr().out.splitlines() == ["Imported: 1", "Already subscribed: 1"]
     assert subscribers(client) == 1  # Bob; Ada deve ancora confermare
 
 
 def test_a_missing_file_imports_nothing(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
     assert app.console.run(["subscribers:import", "imports/old.csv"]) == 1
-    assert capsys.readouterr().out == "Niente importato: 'imports/old.csv' non è nello storage.\n"
+    assert capsys.readouterr().out == "Nothing imported: 'imports/old.csv' isn't in the storage.\n"
 ```
 
 1.  `tests/conftest.py` ha `STORAGE_DRIVER=memory`: il file esiste solo in memoria, per questo

@@ -31,7 +31,7 @@ columns:
 
 <!-- test: file database/migrations/2026_12_14_090000_create_subscribers_table.py -->
 ```python title="database/migrations/2026_12_14_090000_create_subscribers_table.py" hl_lines="10-12"
-"""Migrazione: create_subscribers_table."""
+"""Migration: create_subscribers_table."""
 
 from remige.modules.database import Connection, Migration
 
