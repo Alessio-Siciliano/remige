@@ -58,7 +58,7 @@ jobs:
     # Integration tests: Remige against a real PostgreSQL and SMTP server (tests/integration).
     # The unit tests above use no real services and already cover 100% of the code.
     # This name is a required status check in the `main` ruleset: change both together.
-    name: Integrazione con PostgreSQL e SMTP
+    name: Integration with PostgreSQL and SMTP
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -113,7 +113,7 @@ jobs:
     # The code examples in the pages are run by tests/test_docs.py, in the "test" job.
     # Runs only if test and integration passed: if the code is broken, the site is left alone.
     # This name is a required status check in the `main` ruleset: change both together.
-    name: Documentazione
+    name: Docs
     needs: [test, integration]
     runs-on: ubuntu-latest
     steps:
