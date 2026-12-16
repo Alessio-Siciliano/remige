@@ -1,8 +1,8 @@
-"""``@transactional``: il decoratore che resta, perché aggiunge un *comportamento*.
+"""``@transactional``: the decorator that stays, because it adds a *behaviour*.
 
-Le dipendenze si dichiarano nel costruttore. Commit e rollback invece sono un
-aspetto trasversale: avvolgono il metodo dall'esterno, ed è il caso in cui un
-decoratore serve davvero::
+Dependencies are declared in the constructor. Commit and rollback, instead, are a
+cross-cutting concern: they wrap the method from the outside, which is the case where
+a decorator really helps::
 
     class UserService:
         def __init__(self, db: Connection, users: UserRepository) -> None:
@@ -10,15 +10,14 @@ decoratore serve davvero::
             self.users = users
 
         @transactional(Connection)
-        def registra(self, nome: str) -> User:
-            return self.users.crea(nome)    # commit a fine metodo, rollback su eccezione
+        def register(self, name: str) -> User:
+            return self.users.create(name)    # commit at the end of the method, rollback on exception
 
-La connessione deve essere registrata come ``scoped``: così il decoratore e il
-servizio ricevono la **stessa** istanza, quella della richiesta corrente.
+The connection must be registered as ``scoped``: that way the decorator and the
+service get the **same** instance, the one of the current request.
 
-Le transazioni annidate si uniscono a quella esterna: se un metodo
-``@transactional`` ne chiama un altro, il commit avviene una volta sola, alla
-fine del più esterno.
+Nested transactions join the outer one: if a ``@transactional`` method calls
+another one, the commit happens only once, at the end of the outermost.
 """
 
 from __future__ import annotations
@@ -36,16 +35,16 @@ F = TypeVar("F", bound=Callable[..., Any])
 
 
 def transactional(connection: Callable[..., Any]) -> Callable[[F], F]:
-    """Esegue la funzione in una transazione sulla connessione ``scoped`` indicata.
+    """Runs the function in a transaction on the given ``scoped`` connection.
 
-    - ``commit()`` al termine, ``rollback()`` e rilancio dell'eccezione in caso di errore;
-    - ``commit``/``rollback`` sono chiamati solo se la connessione li espone;
-    - con driver async decora un ``async def``: i due metodi vengono attesi. Su un ``def``
-      con connessione async solleva :class:`~remige.exceptions.AsyncResourceError` prima
-      di eseguirlo, invece di perdere il commit in silenzio.
+    - ``commit()`` at the end; ``rollback()`` and the exception re-raised on error;
+    - ``commit``/``rollback`` are called only if the connection has them;
+    - with async drivers, decorate an ``async def``: both methods are awaited. On a ``def``
+      with an async connection it raises :class:`~remige.exceptions.AsyncResourceError`
+      before running it, instead of silently losing the commit.
 
     Args:
-        connection: la classe con cui la connessione è registrata nel Container.
+        connection: the class the connection is registered with in the Container.
     """
 
     def decorator(func: F) -> F:
@@ -82,8 +81,8 @@ def transactional(connection: Callable[..., Any]) -> Callable[[F], F]:
             scope, conn = _connection(connection)
             if has_async_method(conn, "commit") or has_async_method(conn, "rollback"):
                 raise AsyncResourceError(
-                    f"La connessione '{connection.__qualname__}' è asincrona: `{func.__qualname__}` "
-                    "deve essere una funzione `async def` per poter attendere commit/rollback."
+                    f"The connection '{connection.__qualname__}' is asynchronous: `{func.__qualname__}` "
+                    "must be an `async def` function to await commit/rollback."
                 )
             if _enter(scope, connection):
                 try:
@@ -109,31 +108,31 @@ def transactional(connection: Callable[..., Any]) -> Callable[[F], F]:
 
 
 def _run_after_commit(scope: Scope, func: Callable[..., Any]) -> None:
-    """Le azioni rimandate a dopo il commit, in un metodo sincrono: non possono essere async."""
+    """Runs the actions deferred until after the commit, in a synchronous method: they can't be async."""
     for callback in scope.take_after_commit():
         outcome = callback()
         if inspect.isawaitable(outcome):
-            getattr(outcome, "close", lambda: None)()  # non partirà: niente avviso "never awaited"
+            getattr(outcome, "close", lambda: None)()  # it will never run: no "never awaited" warning
             raise AsyncResourceError(
-                f"Dopo il commit di `{func.__qualname__}` c'è un'azione async (un listener "
-                "`async def handle`): il metodo @transactional deve essere `async def`."
+                f"After the commit of `{func.__qualname__}` there is an async action (an "
+                "`async def handle` listener): the @transactional method must be `async def`."
             )
 
 
 def _connection(key: Callable[..., Any]) -> tuple[Scope, Any]:
-    """Lo scope attivo e la sua connessione ``scoped`` registrata come ``key``."""
+    """The active scope and its ``scoped`` connection registered as ``key``."""
     scope = get_active_scope()
     container = scope.app.container
     if not container.is_registered(key) or container.scope_of(key) != "scoped":
         raise ScopeMismatchError(
-            f"@transactional({key.__qualname__}) richiede che '{key.__qualname__}' sia registrato "
-            "come scoped: solo così il servizio e la transazione usano la stessa connessione."
+            f"@transactional({key.__qualname__}) needs '{key.__qualname__}' to be registered "
+            "as scoped: only then do the service and the transaction use the same connection."
         )
     return scope, scope.resolve(key)
 
 
 def _enter(scope: Scope, key: Callable[..., Any]) -> bool:
-    """Apre un livello di transazione; ``True`` se è il più esterno (quello che fa commit)."""
+    """Opens a transaction level; ``True`` if it is the outermost (the one that commits)."""
     depth = scope.transaction_depth.get(key, 0)
     scope.transaction_depth[key] = depth + 1
     return depth == 0

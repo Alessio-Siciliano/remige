@@ -1,12 +1,12 @@
-"""Quali moduli sono attivi, e il messaggio da mostrare quando ne serve uno spento.
+"""Which modules are active, and the message to show when one that is off is needed.
 
-Nessun modulo è attivo da solo: lo attiva il suo provider, nella lista dei provider
-dell'applicazione (``ENABLED_PROVIDERS`` in ``bootstrap/app.py``, nei progetti creati con
-``remige new``). Quando il codice usa un modulo spento, l'errore dice quale provider aggiungere,
-in quale file e dov'è la guida.
+No module is active by itself: its provider turns it on, in the application's provider list
+(``ENABLED_PROVIDERS`` in ``bootstrap/app.py``, in projects created with ``remige new``).
+When the code uses a module that is off, the error says which provider to add, in which
+file, and where the guide is.
 
-Questo file non importa nessun modulo: i servizi sono scritti come testo (``modulo.Classe``),
-così controllare non carica niente.
+This file imports no module: the services are written as text (``module.Class``), so
+checking loads nothing.
 """
 
 from __future__ import annotations
@@ -17,20 +17,20 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from ..application import Application
 
-#: il sito della documentazione (in italiano, come i messaggi).
-DOCS_URL = "https://alessio-siciliano.github.io/remige/it/"
+#: the documentation site (the English edition: messages are in English).
+DOCS_URL = "https://alessio-siciliano.github.io/remige/"
 
 
 @dataclass(frozen=True)
 class Module:
-    """Un modulo incluso: il suo nome, il provider che lo attiva e la sua guida."""
+    """An included module: its name, the provider that turns it on, and its guide."""
 
     name: str
     provider: str
     guide: str
-    #: le classi che si chiedono nel costruttore, come ``modulo.Classe``.
+    #: the classes you ask for in the constructor, as ``module.Class``.
     services: tuple[str, ...] = ()
-    #: l'attributo dei provider che il modulo legge (``schedule``, ``listen``, ``health``).
+    #: the provider attribute the module reads (``schedule``, ``listen``, ``health``).
     hook: str | None = None
 
     @property
@@ -56,13 +56,13 @@ MODULES: dict[str, Module] = {
         Module("storage", "StorageProvider", "digging-deeper/storage/", ("remige.modules.storage.Storage",)),
         Module("cache", "CacheProvider", "digging-deeper/cache/", ("remige.modules.cache.base.Cache",)),
         Module(
-            "eventi",
+            "events",
             "EventsProvider",
             "digging-deeper/events/",
             ("remige.modules.events.events.Events",),
             "listen",
         ),
-        Module("coda", "QueueProvider", "digging-deeper/queues/", ("remige.modules.queue.queues.Queue",)),
+        Module("queue", "QueueProvider", "digging-deeper/queues/", ("remige.modules.queue.queues.Queue",)),
         Module(
             "scheduler",
             "ScheduleProvider",
@@ -71,7 +71,7 @@ MODULES: dict[str, Module] = {
             "schedule",
         ),
         Module(
-            "sicurezza",
+            "security",
             "SecurityProvider",
             "digging-deeper/security/",
             (
@@ -81,7 +81,7 @@ MODULES: dict[str, Module] = {
             ),
         ),
         Module(
-            "salute",
+            "health",
             "HealthProvider",
             "digging-deeper/health/",
             ("remige.modules.health.health.Health",),
@@ -94,12 +94,12 @@ _BY_SERVICE = {service: module for module in MODULES.values() for service in mod
 
 
 def module_of(key: Any) -> Module | None:
-    """Il modulo a cui appartiene il servizio ``key`` (es. ``Cache``), o ``None``."""
+    """The module the service ``key`` (e.g. ``Cache``) belongs to, or ``None``."""
     return _BY_SERVICE.get(f"{getattr(key, '__module__', '')}.{getattr(key, '__qualname__', '')}")
 
 
 def is_active(app: Application, module: Module) -> bool:
-    """``True`` se tra i provider dell'applicazione c'è quello del modulo (o una sua sottoclasse)."""
+    """``True`` if the application's providers include the module's one (or a subclass of it)."""
     return any(
         cls.__name__ == module.provider and cls.__module__.startswith("remige.modules.")
         for provider in app.providers
@@ -108,41 +108,41 @@ def is_active(app: Application, module: Module) -> bool:
 
 
 def inactive(app: Application | None, name: str, reason: str | None = None) -> str:
-    """Il messaggio per il modulo ``name`` spento: cosa aggiungere, dove, e la guida.
+    """The message for the module ``name`` that is off: what to add, where, and the guide.
 
     Args:
-        app: l'applicazione, per dire in quale file è stata creata.
-        name: il modulo (una chiave di :data:`MODULES`).
-        reason: perché serve, es. "'Cache' si chiede nel costruttore di 'Cambi'".
+        app: the application, to say which file created it.
+        name: the module (a key of :data:`MODULES`).
+        reason: why it's needed, e.g. "'Cache' is required by 'Rates'".
     """
     module = MODULES[name]
     where = app.defined_in if app is not None else None
-    reason = reason or f"Serve il modulo {module.name}"
+    reason = reason or f"The {module.name} module is needed"
     file = f", in {where}" if where else ""
     return (
-        f"{reason}, ma il modulo {module.name} non è attivo.\n"
-        f"Per attivarlo aggiungi {module.provider} ai provider dell'applicazione{file}:\n\n"
+        f"{reason}, but the {module.name} module is not active.\n"
+        f"To turn it on, add {module.provider} to the application's providers{file}:\n\n"
         f"    from remige import {module.provider}\n\n"
         f"    ENABLED_PROVIDERS = [\n"
         f"        ...,\n"
         f"        {module.provider},\n"
         f"    ]\n\n"
-        f"Guida: {module.url}"
+        f"Guide: {module.url}"
     )
 
 
 def missing_service(app: Application, key: Any, requested_by: str | None = None) -> str | None:
-    """Il messaggio per un servizio di un modulo spento chiesto al container, o ``None``."""
+    """The message for a service of a module that is off, asked of the container, or ``None``."""
     module = module_of(key)
     if module is None:
         return None
     name = getattr(key, "__qualname__", repr(key))
-    reason = f"'{name}' è richiesto da '{requested_by}'" if requested_by else f"È stato chiesto '{name}'"
+    reason = f"'{name}' is required by '{requested_by}'" if requested_by else f"'{name}' was requested"
     return inactive(app, module.name, reason)
 
 
 def check_hooks(app: Application) -> str | None:
-    """Un provider usa un modulo spento (``schedule()``, ``listen``, ``health()``)? Il messaggio."""
+    """Does a provider use a module that is off (``schedule()``, ``listen``, ``health()``)? The message."""
     for provider in app.providers:
         for module in MODULES.values():
             if module.hook is None or is_active(app, module):
@@ -150,6 +150,6 @@ def check_hooks(app: Application) -> str | None:
             value = getattr(provider, module.hook, None)
             used = callable(value) if module.hook != "listen" else bool(value)
             if used:
-                what = f"{module.hook}()" if module.hook != "listen" else "il dizionario listen"
-                return inactive(app, module.name, f"{type(provider).__qualname__} ha {what}")
+                what = f"{module.hook}()" if module.hook != "listen" else "a listen dictionary"
+                return inactive(app, module.name, f"{type(provider).__qualname__} has {what}")
     return None

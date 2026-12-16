@@ -9,7 +9,7 @@ ASGI (FastAPI, Starlette, Litestar, ...) e non aggiunge dipendenze a Remige.
 
 !!! tip "Un progetto nuovo, già con FastAPI"
 
-    `remige new negozio --fastapi` crea un progetto con `main.py` già collegato a Remige e un
+    `remige new shop --fastapi` crea un progetto con `main.py` già collegato a Remige e un
     test per l'API: vedi [Creare un progetto](../getting-started/installation.md#con-fastapi).
 
 Un'API completa, in un file:
@@ -24,13 +24,13 @@ from remige import Application, resolve
 from remige.asgi import RemigeMiddleware
 
 
-class StatoService:
+class StatusService:
     """Riceve nel costruttore la connessione della richiesta corrente."""
 
     def __init__(self, db: sqlite3.Connection) -> None:
         self.db = db
 
-    def tabelle(self) -> int:
+    def tables(self) -> int:
         return int(self.db.execute("SELECT count(*) FROM sqlite_master").fetchone()[0])
 
 
@@ -42,17 +42,17 @@ app.scoped(sqlite3.Connection, lambda: sqlite3.connect("app.db", check_same_thre
 api = FastAPI(title="Remige + FastAPI")
 api.add_middleware(RemigeMiddleware, application=app)  # (1)!
 
-Stato = Annotated[StatoService, Depends(lambda: resolve(StatoService))]  # (2)!
+Status = Annotated[StatusService, Depends(lambda: resolve(StatusService))]  # (2)!
 
 
 @api.get("/")
-def index(stato: Stato) -> dict[str, int]:
-    return {"tabelle": stato.tabelle()}
+def index(status: Status) -> dict[str, int]:
+    return {"tables": status.tables()}
 ```
 
 1.  Uno scope Remige per ogni richiesta: aperto all'arrivo, chiuso a fine risposta (anche se
     l'endpoint solleva un'eccezione).
-2.  Il ponte tra FastAPI e Remige: "per questo parametro, chiedi `StatoService` al container".
+2.  Il ponte tra FastAPI e Remige: "per questo parametro, chiedi `StatusService` al container".
     `resolve()` lo prende dallo scope che il middleware ha aperto per **questa** richiesta.
 
 ```bash
@@ -60,7 +60,7 @@ pip install fastapi uvicorn
 uvicorn main:api --reload
 ```
 
-Apri `http://127.0.0.1:8000/`: risponde `{"tabelle": 0}`.
+Apri `http://127.0.0.1:8000/`: risponde `{"tables": 0}`.
 
 ### Un alias per ogni servizio
 
@@ -72,13 +72,13 @@ from typing import Annotated
 from fastapi import Depends
 from remige import resolve
 
-Catalogo = Annotated[CatalogoService, Depends(lambda: resolve(CatalogoService))]
-Ordini = Annotated[OrdiniService, Depends(lambda: resolve(OrdiniService))]
+Catalog = Annotated[CatalogService, Depends(lambda: resolve(CatalogService))]
+Orders = Annotated[OrderService, Depends(lambda: resolve(OrderService))]
 ```
 
 ```python
-@api.post("/ordini")
-def crea_ordine(ordini: Ordini, catalogo: Catalogo) -> dict[str, int]:
+@api.post("/orders")
+def create_order(orders: Orders, catalog: Catalog) -> dict[str, int]:
     ...
 ```
 
@@ -100,13 +100,13 @@ from remige import resolve
 from remige.asgi import RemigeMiddleware
 
 
-async def prodotti(request: Request) -> JSONResponse:
-    catalogo = resolve(CatalogoService)
-    return JSONResponse(await catalogo.tutti())
+async def products(request: Request) -> JSONResponse:
+    catalog = resolve(CatalogService)
+    return JSONResponse(await catalog.all())
 
 
 web = Starlette(
-    routes=[Route("/prodotti", prodotti)],
+    routes=[Route("/products", products)],
     middleware=[Middleware(RemigeMiddleware, application=app)],
 )
 ```
@@ -138,12 +138,12 @@ chiusa da un thread diverso da quello che l'ha aperta: il driver SQLite di Remig
 from remige.modules.database import AsyncConnection
 
 
-class CatalogoService:
+class CatalogService:
     def __init__(self, db: AsyncConnection) -> None:
         self.db = db
 
-    async def tutti(self) -> list[dict[str, object]]:
-        return await self.db.fetch_all("SELECT nome, prezzo FROM prodotti")
+    async def all(self) -> list[dict[str, object]]:
+        return await self.db.fetch_all("SELECT name, price FROM products")
 ```
 
 !!! danger "Una `Connection` sincrona in un `async def`"

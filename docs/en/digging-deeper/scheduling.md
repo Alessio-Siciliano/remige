@@ -61,7 +61,7 @@ Three tasks and a few moments of a Monday and a Tuesday: for each moment, which 
 Normally `schedule:run` asks this question every minute; here we ask it ourselves, to see the
 answer straight away. Copy the code into `app.py` and run it with `python app.py`.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python title="app.py"
 from datetime import datetime
 

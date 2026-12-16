@@ -1,20 +1,20 @@
-"""Container delle dipendenze, con autowiring per tipo.
+"""Dependency container, with autowiring by type.
 
-I servizi si registrano **per classe** e si risolvono leggendo le annotazioni di
-tipo del costruttore (o della factory)::
+Services are registered **by class** and resolved by reading the type annotations
+of the constructor (or of the factory)::
 
     class UserRepository:
         def __init__(self, db: Connection) -> None: ...
 
-    container.register(Connection, crea_connessione, scope="scoped")
+    container.register(Connection, create_connection, scope="scoped")
     container.register(UserRepository, scope="scoped")
-    repo = container.resolve(UserRepository)        # tipo: UserRepository
+    repo = container.resolve(UserRepository)        # type: UserRepository
 
-Il Container è **condiviso** per tutta l'``Application`` e contiene solo stato
-sicuro da condividere: le registrazioni (sola lettura dopo il bootstrap) e gli
-``app_singleton``. Lo stato ``scoped`` NON vive qui: vive nello
-:class:`~remige.container.scope.Scope` legato al contesto di esecuzione corrente
-(vedi :mod:`remige.container.scope`).
+The Container is **shared** by the whole ``Application`` and holds only state that is
+safe to share: the registrations (read-only after bootstrap) and the ``app_singleton``
+instances. ``scoped`` state does NOT live here: it lives in the
+:class:`~remige.container.scope.Scope` bound to the current execution context
+(see :mod:`remige.container.scope`).
 """
 
 from __future__ import annotations
@@ -41,10 +41,10 @@ if TYPE_CHECKING:
     from .scope import Scope
 
 T = TypeVar("T")
-#: il tipo dell'oggetto passato a ``override`` (es. ``FakeMailer`` al posto di ``Mailer``).
+#: the type of the object passed to ``override`` (e.g. ``FakeMailer`` in place of ``Mailer``).
 S = TypeVar("S")
 
-#: I tre cicli di vita supportati da una dipendenza.
+#: The three lifetimes a dependency can have.
 ScopeType = Literal["transient", "scoped", "app_singleton"]
 
 VALID_SCOPES: tuple[str, ...] = ("transient", "scoped", "app_singleton")
@@ -52,40 +52,41 @@ VALID_SCOPES: tuple[str, ...] = ("transient", "scoped", "app_singleton")
 
 @dataclass
 class Binding:
-    """Una registrazione: come creare il servizio e quanto deve vivere."""
+    """A registration: how to create the service and how long it lives."""
 
     key: type[Any]
     factory: Callable[..., Any]
     scope: ScopeType
-    #: ``False`` per le istanze passate con :meth:`Container.instance`: le possiede chi le ha create,
-    #: quindi Remige non le chiude allo ``shutdown``.
+    #: ``False`` for instances passed with :meth:`Container.instance`: whoever created them owns them,
+    #: so Remige does not close them at ``shutdown``.
     owned: bool = True
-    #: firma della factory, letta alla prima risoluzione e poi riusata.
+    #: the factory's signature, read on first resolution and then reused.
     signature: inspect.Signature | None = field(default=None, repr=False)
 
 
 @dataclass
 class _Resolution:
-    """Stato di una singola risoluzione: catena delle dipendenze e singleton in costruzione."""
+    """State of a single resolution: the dependency chain and the singleton being built."""
 
     chain: list[type[Any]] = field(default_factory=list[type[Any]])
-    #: l'``app_singleton`` in costruzione, se c'è: non può dipendere da servizi ``scoped``.
+    #: the ``app_singleton`` being built, if any: it cannot depend on ``scoped`` services.
     singleton_owner: type[Any] | None = None
 
 
 class Container:
-    """Container di dipendenze istanziabile, con autowiring e gestione esplicita degli scope."""
+    """Instantiable dependency container, with autowiring and explicit scope handling."""
 
     def __init__(self) -> None:
         self._bindings: dict[type[Any], Binding] = {}
         self._app_singletons: dict[type[Any], Any] = {}
-        #: spiega un servizio non registrato (es. di un modulo non attivo): ``(tipo, chi lo chiede)
-        #: -> messaggio`` o ``None``. Lo imposta l'``Application``; un messaggio blocca l'autowiring.
+        #: explains a service that is not registered (e.g. from a module that is not active):
+        #: ``(type, requested by) -> message`` or ``None``. Set by the ``Application``; a message stops
+        #: autowiring.
         self.explain_missing: Callable[[Any, str | None], str | None] | None = None
-        # RLock: costruire un singleton può richiedere altri singleton nello stesso thread.
+        # RLock: building a singleton may need other singletons in the same thread.
         self._lock = threading.RLock()
 
-    # -- registrazione -------------------------------------------------------
+    # -- registration --------------------------------------------------------
 
     def register(
         self,
@@ -93,43 +94,43 @@ class Container:
         factory: Callable[..., T] | None = None,
         scope: ScopeType = "transient",
     ) -> Container:
-        """Registra un servizio.
+        """Register a service.
 
         Args:
-            key: la classe con cui il servizio viene richiesto (anche astratta o ``Protocol``).
-            factory: come crearlo. Può essere una classe concreta (es. l'implementazione di
-                un'interfaccia) o una funzione; i suoi parametri annotati vengono risolti dal
-                Container. Se omessa, si usa ``key`` stessa.
-            scope: ``transient``, ``scoped`` o ``app_singleton``.
+            key: the class the service is requested by (can be abstract or a ``Protocol``).
+            factory: how to create it. Either a concrete class (e.g. the implementation of an
+                interface) or a function; its annotated parameters are resolved by the
+                Container. If omitted, ``key`` itself is used.
+            scope: ``transient``, ``scoped`` or ``app_singleton``.
 
         Returns:
-            Il Container stesso, per permettere il concatenamento.
+            The Container itself, so calls can be chained.
         """
         cls = _as_key(key)
         if scope not in VALID_SCOPES:
             raise InvalidScopeError(
-                f"Scope '{scope}' non valido per '{_name(cls)}'. Ammessi: {', '.join(VALID_SCOPES)}."
+                f"Invalid scope '{scope}' for '{_name(cls)}'. Allowed: {', '.join(VALID_SCOPES)}."
             )
         target: Callable[..., Any] = factory if factory is not None else cls
         if not callable(target):
-            raise TypeError(f"La factory di '{_name(cls)}' deve essere callable.")
+            raise TypeError(f"The factory of '{_name(cls)}' must be callable.")
         if isinstance(target, type) and target is not cls and not _is_protocol(cls):
             if not issubclass(target, cls):
-                raise TypeError(f"'{_name(target)}' non è una sottoclasse di '{_name(cls)}'.")
+                raise TypeError(f"'{_name(target)}' is not a subclass of '{_name(cls)}'.")
         self._bindings[cls] = Binding(cls, target, scope)
         return self
 
     def instance(self, key: Callable[..., Any], obj: object) -> Container:
-        """Registra un oggetto già creato come ``app_singleton``.
+        """Register an already created object as an ``app_singleton``.
 
-        Remige non lo chiude allo ``shutdown``: lo possiede chi lo ha creato.
+        Remige does not close it at ``shutdown``: whoever created it owns it.
 
         Raises:
-            TypeError: se ``obj`` non è un'istanza di ``key`` (salvo i ``Protocol``).
+            TypeError: if ``obj`` is not an instance of ``key`` (except for ``Protocol`` keys).
         """
         cls = _as_key(key)
         if not _is_protocol(cls) and not isinstance(obj, cls):
-            raise TypeError(f"{obj!r} non è un'istanza di '{_name(cls)}'.")
+            raise TypeError(f"{obj!r} is not an instance of '{_name(cls)}'.")
         with self._lock:
             self._bindings[cls] = Binding(cls, lambda: obj, "app_singleton", owned=False)
             self._app_singletons[cls] = obj
@@ -137,22 +138,22 @@ class Container:
 
     @contextmanager
     def override(self, key: Callable[..., Any], obj: S) -> Generator[S, None, None]:
-        """Sostituisce un servizio con ``obj`` dentro il blocco ``with``, poi ripristina l'originale.
+        """Replace a service with ``obj`` inside the ``with`` block, then restore the original.
 
-        Pensato per i test: ``with container.override(Mailer, FakeMailer()) as fake: ...``.
-        La sostituzione vale subito, anche nello scope già aperto, e mantiene lo scope della
-        registrazione originale (così ``@transactional`` continua a funzionare su una connessione
-        finta). ``obj`` non viene chiuso da Remige: lo possiede chi l'ha creato.
+        Meant for tests: ``with container.override(Mailer, FakeMailer()) as fake: ...``.
+        The replacement applies at once, even in a scope that is already open, and keeps the scope
+        of the original registration (so ``@transactional`` keeps working on a fake connection).
+        Remige does not close ``obj``: whoever created it owns it.
 
-        Vale per tutta l'applicazione, non solo per il contesto corrente; i singleton già creati
-        che dipendono dal servizio continuano a usare quello che avevano ricevuto.
+        It applies to the whole application, not just the current context; singletons already
+        created that depend on the service keep using the one they received.
 
         Raises:
-            TypeError: se ``obj`` non è un'istanza di ``key`` (salvo i ``Protocol``).
+            TypeError: if ``obj`` is not an instance of ``key`` (except for ``Protocol`` keys).
         """
         cls = _as_key(key)
         if not _is_protocol(cls) and not isinstance(obj, cls):
-            raise TypeError(f"{obj!r} non è un'istanza di '{_name(cls)}'.")
+            raise TypeError(f"{obj!r} is not an instance of '{_name(cls)}'.")
         with self._lock:
             previous = self._bindings.get(cls)
             scope = previous.scope if previous is not None else "app_singleton"
@@ -167,29 +168,29 @@ class Container:
                     self._bindings[cls] = previous
 
     def is_registered(self, key: Callable[..., Any]) -> bool:
-        """``True`` se il servizio è registrato."""
+        """``True`` if the service is registered."""
         return key in self._bindings
 
     def scope_of(self, key: Callable[..., Any]) -> ScopeType:
-        """Lo scope con cui è registrato il servizio."""
+        """The scope the service is registered with."""
         binding = self._bindings.get(cast(type[Any], key))
         if binding is None:
-            raise ServiceNotRegisteredError(f"'{_name(key)}' non è registrato nel Container.")
+            raise ServiceNotRegisteredError(f"'{_name(key)}' is not registered in the Container.")
         return binding.scope
 
-    # -- risoluzione ---------------------------------------------------------
+    # -- resolution ----------------------------------------------------------
 
     def resolve(self, key: Callable[..., T], scope: Scope | None = None) -> T:
-        """Restituisce il servizio richiesto, creando le sue dipendenze secondo il loro scope.
+        """Return the requested service, creating its dependencies according to their scope.
 
         Args:
-            key: la classe del servizio.
-            scope: lo scope attivo (necessario per i servizi ``scoped``). Se ``None``
-                viene preso quello del contesto corrente.
+            key: the service class.
+            scope: the active scope (needed for ``scoped`` services). If ``None``, the one of
+                the current context is used.
 
-        Le classi concrete non registrate vengono costruite comunque (come ``transient``),
-        risolvendo il loro costruttore: registrale solo se ti serve un altro scope o
-        un'implementazione diversa.
+        Concrete classes that are not registered are built anyway (as ``transient``), by
+        resolving their constructor: register them only if you need another scope or a
+        different implementation.
         """
         return cast(T, self._resolve(_as_key(key), scope, _Resolution()))
 
@@ -198,17 +199,17 @@ class Container:
 
         if key in resolution.chain:
             cycle = " -> ".join(_name(k) for k in [*resolution.chain, key])
-            raise CircularDependencyError(f"Dipendenza circolare: {cycle}.")
+            raise CircularDependencyError(f"Circular dependency: {cycle}.")
 
         if binding.scope == "scoped" and resolution.singleton_owner is not None:
             raise ScopeMismatchError(
-                f"'{_name(resolution.singleton_owner)}' è app_singleton ma dipende da "
-                f"'{_name(key)}', che è scoped: lo terrebbe vivo oltre la fine della richiesta. "
-                f"Registra '{_name(resolution.singleton_owner)}' come scoped."
+                f"'{_name(resolution.singleton_owner)}' is app_singleton but depends on "
+                f"'{_name(key)}', which is scoped: it would keep it alive past the end of the request. "
+                f"Register '{_name(resolution.singleton_owner)}' as scoped."
             )
 
         if not binding.owned:
-            # istanza fornita da fuori (instance/override): nessuna cache, nessuna chiusura
+            # instance supplied from outside (instance/override): no caching, no closing
             return binding.factory()
 
         resolution.chain.append(key)
@@ -217,7 +218,7 @@ class Container:
                 return self._resolve_singleton(binding, scope, resolution)
             if binding.scope == "scoped":
                 if scope is None:
-                    from .scope import get_active_scope  # import pigro: evita cicli
+                    from .scope import get_active_scope  # lazy import: avoids an import cycle
 
                     scope = get_active_scope()
                 active = scope
@@ -244,15 +245,15 @@ class Container:
         self._raise_if_explained(key, _name(resolution.chain[-1]) if resolution.chain else None)
         if _is_autowirable(key):
             return Binding(key, key, "transient")
-        requested_by = f" (richiesto da '{_name(resolution.chain[-1])}')" if resolution.chain else ""
+        requested_by = f" (requested by '{_name(resolution.chain[-1])}')" if resolution.chain else ""
         raise ServiceNotRegisteredError(
-            f"'{_name(key)}' non è registrato nel Container{requested_by}. "
-            f"Le classi astratte, i Protocol e i tipi predefiniti vanno registrati con "
-            f"`register({_name(key)}, implementazione)`."
+            f"'{_name(key)}' is not registered in the Container{requested_by}. "
+            f"Abstract classes, Protocols and built-in types must be registered with "
+            f"`register({_name(key)}, implementation)`."
         )
 
     def _build(self, binding: Binding, scope: Scope | None, resolution: _Resolution) -> Any:
-        """Chiama la factory risolvendo i suoi parametri annotati."""
+        """Call the factory, resolving its annotated parameters."""
         signature = self._signature_of(binding)
         if signature is None:
             return binding.factory()
@@ -279,15 +280,15 @@ class Container:
             if has_default:
                 return _USE_DEFAULT
             raise UnresolvableDependencyError(
-                f"Il parametro '{param.name}' di '{_name(binding.factory)}' non ha un'annotazione di "
-                "tipo: il Container non sa cosa passargli."
+                f"Parameter '{param.name}' of '{_name(binding.factory)}' has no type annotation: "
+                "the Container does not know what to pass to it."
             )
 
         dependency, optional = _unwrap_optional(param.annotation)
         if dependency is not None and dependency in self._bindings:
             return self._resolve(dependency, scope, resolution)
-        # Un parametro con default riceve un servizio solo se è registrato: così un default
-        # (es. `logger: Logger | None = None`) resta valido finché nessuno registra quel tipo.
+        # A parameter with a default gets a service only if it is registered: so a default
+        # (e.g. `logger: Logger | None = None`) stays in effect until someone registers that type.
         if has_default:
             return _USE_DEFAULT
         if dependency is not None and not optional:
@@ -297,12 +298,12 @@ class Container:
         if optional:
             return None
         raise UnresolvableDependencyError(
-            f"Impossibile risolvere il parametro '{param.name}: {_name(param.annotation)}' di "
-            f"'{_name(binding.factory)}': registra il tipo nel Container o dai al parametro un default."
+            f"Cannot resolve parameter '{param.name}: {_name(param.annotation)}' of "
+            f"'{_name(binding.factory)}': register the type in the Container or give the parameter a default."
         )
 
     def _raise_if_explained(self, key: Any, requested_by: str | None) -> None:
-        """Un servizio con una spiegazione (es. il modulo non è attivo) non si costruisce da solo."""
+        """A service with an explanation (e.g. its module is not active) is not built automatically."""
         if self.explain_missing is not None:
             message = self.explain_missing(key, requested_by)
             if message is not None:
@@ -313,28 +314,28 @@ class Container:
             try:
                 binding.signature = inspect.signature(binding.factory, eval_str=True)
             except (ValueError, TypeError):
-                return None  # factory senza firma leggibile (es. builtin): chiamata senza argomenti
+                return None  # factory without a readable signature (e.g. a builtin): called with no arguments
             except NameError as exc:
                 raise UnresolvableDependencyError(
-                    f"Le annotazioni di '{_name(binding.factory)}' non sono risolvibili ({exc}). "
-                    "Definisci le classi usate nelle annotazioni a livello di modulo."
+                    f"The annotations of '{_name(binding.factory)}' cannot be resolved ({exc}). "
+                    "Define the classes used in annotations at module level."
                 ) from exc
         return binding.signature
 
     # -- teardown ------------------------------------------------------------
 
     def close_singletons(self) -> None:
-        """Chiude gli ``app_singleton`` che espongono ``close()`` (fine vita Application)."""
+        """Close the ``app_singleton`` instances that have a ``close()`` (end of the Application's life)."""
         for key, instance in self._pop_singletons():
             close_sync(_name(key), instance)
 
     async def aclose_singletons(self) -> None:
-        """Versione ``async`` di :meth:`close_singletons`, per i client con chiusura asincrona."""
+        """``async`` version of :meth:`close_singletons`, for clients that close asynchronously."""
         for key, instance in self._pop_singletons():
             await close_async(_name(key), instance)
 
     def _pop_singletons(self) -> list[tuple[type[Any], Any]]:
-        """Svuota gli ``app_singleton`` creati da Remige e li restituisce in ordine inverso."""
+        """Remove the ``app_singleton`` instances created by Remige and return them in reverse order."""
         with self._lock:
             owned = [
                 (key, instance) for key, instance in self._app_singletons.items() if self._bindings[key].owned
@@ -345,7 +346,7 @@ class Container:
 
 
 class _UseDefault:
-    """Segnaposto: il parametro non va passato, vale il suo default."""
+    """Placeholder: do not pass the parameter, let its default apply."""
 
 
 _USE_DEFAULT = _UseDefault()
@@ -353,7 +354,7 @@ _USE_DEFAULT = _UseDefault()
 
 def _as_key(key: Callable[..., Any]) -> type[Any]:
     if not isinstance(key, type):
-        raise TypeError(f"La chiave di un servizio deve essere una classe, non {key!r}.")
+        raise TypeError(f"A service key must be a class, not {key!r}.")
     return key
 
 
@@ -362,7 +363,7 @@ def _is_protocol(cls: type[Any]) -> bool:
 
 
 def _is_autowirable(cls: object) -> bool:
-    """Una classe concreta, definita dall'utente: si può costruire senza registrarla."""
+    """A concrete, user-defined class: it can be built without registering it."""
     return (
         isinstance(cls, type)
         and cls.__module__ != builtins.__name__
@@ -372,7 +373,7 @@ def _is_autowirable(cls: object) -> bool:
 
 
 def _unwrap_optional(annotation: Any) -> tuple[type[Any] | None, bool]:
-    """``X | None`` -> ``(X, True)``; ``X`` -> ``(X, False)``; altro -> ``(None, ...)``."""
+    """``X | None`` -> ``(X, True)``; ``X`` -> ``(X, False)``; anything else -> ``(None, ...)``."""
     if isinstance(annotation, type):
         return annotation, False
     if get_origin(annotation) in (Union, types.UnionType):

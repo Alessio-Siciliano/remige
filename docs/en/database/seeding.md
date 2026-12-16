@@ -132,7 +132,7 @@ end, and if a seeder fails nothing is left, not even what earlier seeders wrote.
 
 ```text
 $ remige db:seed
-2026-12-15 10:12:40,551 ERROR    remige: Comando db:seed fallito: Il seeder 'OrdersSeeder' è fallito: UNIQUE constraint failed: orders.id
+2026-12-15 10:12:40,551 ERROR    remige: Command db:seed failed: Il seeder 'OrdersSeeder' è fallito: UNIQUE constraint failed: orders.id
 ```
 
 So seeders don't need `commit()`, and an error never leaves the database half-filled.

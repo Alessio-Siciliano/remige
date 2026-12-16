@@ -19,7 +19,7 @@ class SignUp:
 dependencies, recursively) and builds the service. The return type is exactly `SignUp`: mypy
 and your editor know it, with no string keys and no casts.
 
-<!-- test: esegui -->
+<!-- test: run -->
 ```python
 from remige import Application
 

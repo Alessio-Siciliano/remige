@@ -1,4 +1,4 @@
-"""``app.override()``: sostituire un servizio dentro un blocco."""
+"""``app.override()``: replacing a service inside a block."""
 
 from __future__ import annotations
 
@@ -13,43 +13,43 @@ from ..helpers import FakeResource
 
 class Mailer(ABC):
     @abstractmethod
-    def invia(self, a: str) -> str: ...
+    def send(self, to: str) -> str: ...
 
 
 class SmtpMailer(Mailer):
-    def invia(self, a: str) -> str:
-        return f"smtp:{a}"
+    def send(self, to: str) -> str:
+        return f"smtp:{to}"
 
 
 class FakeMailer(Mailer):
     def __init__(self) -> None:
-        self.inviate: list[str] = []
+        self.sent: list[str] = []
 
-    def invia(self, a: str) -> str:
-        self.inviate.append(a)
-        return f"finto:{a}"
+    def send(self, to: str) -> str:
+        self.sent.append(to)
+        return f"fake:{to}"
 
 
-class Registrazione:
+class Signup:
     def __init__(self, mailer: Mailer) -> None:
         self.mailer = mailer
 
 
-class Connessione(FakeResource):
+class Connection(FakeResource):
     pass
 
 
-class Conti:
-    def __init__(self, db: Connessione) -> None:
+class Accounts:
+    def __init__(self, db: Connection) -> None:
         self.db = db
 
-    @transactional(Connessione)
-    def versa(self) -> None:
+    @transactional(Connection)
+    def deposit(self) -> None:
         pass
 
 
 class Cache:
-    def __init__(self, db: Connessione) -> None:
+    def __init__(self, db: Connection) -> None:
         self.db = db
 
 
@@ -57,56 +57,56 @@ class Cache:
 def app() -> Application:
     app = Application()
     app.singleton(Mailer, SmtpMailer)
-    app.scoped(Connessione)
+    app.scoped(Connection)
     return app
 
 
-def test_sostituisce_dentro_il_blocco_e_ripristina_dopo(app: Application) -> None:
-    vero = app.resolve(Mailer)
-    with app.override(Mailer, FakeMailer()) as finto:
-        assert app.resolve(Registrazione).mailer is finto
-        app.resolve(Registrazione).mailer.invia("ada@example.com")
-    assert finto.inviate == ["ada@example.com"]
-    assert app.resolve(Mailer) is vero
+def test_replaces_inside_the_block_and_restores_after(app: Application) -> None:
+    real = app.resolve(Mailer)
+    with app.override(Mailer, FakeMailer()) as fake:
+        assert app.resolve(Signup).mailer is fake
+        app.resolve(Signup).mailer.send("ada@example.com")
+    assert fake.sent == ["ada@example.com"]
+    assert app.resolve(Mailer) is real
 
 
-def test_override_annidati(app: Application) -> None:
-    with app.override(Mailer, FakeMailer()) as esterno:
-        with app.override(Mailer, FakeMailer()) as interno:
-            assert app.resolve(Mailer) is interno
-        assert app.resolve(Mailer) is esterno
+def test_nested_overrides(app: Application) -> None:
+    with app.override(Mailer, FakeMailer()) as outer:
+        with app.override(Mailer, FakeMailer()) as inner:
+            assert app.resolve(Mailer) is inner
+        assert app.resolve(Mailer) is outer
     assert isinstance(app.resolve(Mailer), SmtpMailer)
 
 
-def test_servizio_non_registrato_torna_non_registrato(app: Application) -> None:
-    class Orologio:
+def test_unregistered_service_goes_back_to_unregistered(app: Application) -> None:
+    class Clock:
         pass
 
-    with app.override(Orologio, Orologio()):
-        assert app.container.is_registered(Orologio)
-    assert not app.container.is_registered(Orologio)
+    with app.override(Clock, Clock()):
+        assert app.container.is_registered(Clock)
+    assert not app.container.is_registered(Clock)
 
 
-def test_vale_subito_anche_nello_scope_aperto_e_non_viene_chiuso(app: Application) -> None:
-    finta = Connessione()
+def test_applies_at_once_in_the_open_scope_and_is_not_closed(app: Application) -> None:
+    fake = Connection()
     with app.scope():
-        vera = app.resolve(Connessione)
-        with app.override(Connessione, finta):
-            assert app.resolve(Connessione) is finta
-            app.resolve(Conti).versa()  # @transactional funziona: resta scoped
-        assert app.resolve(Connessione) is vera
-    assert finta.commits == 1
-    assert not finta.is_closed  # la possiede il test, non Remige
-    assert vera.is_closed
+        real = app.resolve(Connection)
+        with app.override(Connection, fake):
+            assert app.resolve(Connection) is fake
+            app.resolve(Accounts).deposit()  # @transactional works: it stays scoped
+        assert app.resolve(Connection) is real
+    assert fake.commits == 1
+    assert not fake.is_closed  # the test owns it, not Remige
+    assert real.is_closed
 
 
-def test_mantiene_il_controllo_sugli_scope(app: Application) -> None:
+def test_keeps_the_scope_checks(app: Application) -> None:
     app.singleton(Cache)
-    with app.override(Connessione, Connessione()), pytest.raises(ScopeMismatchError):
+    with app.override(Connection, Connection()), pytest.raises(ScopeMismatchError):
         app.resolve(Cache)
 
 
-def test_rifiuta_un_oggetto_del_tipo_sbagliato(app: Application) -> None:
-    with pytest.raises(TypeError, match="non è un'istanza"), app.override(Mailer, object()):
+def test_rejects_an_object_of_the_wrong_type(app: Application) -> None:
+    with pytest.raises(TypeError, match="is not an instance"), app.override(Mailer, object()):
         pass
     assert isinstance(app.resolve(Mailer), SmtpMailer)

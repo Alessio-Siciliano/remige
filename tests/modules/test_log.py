@@ -21,7 +21,7 @@ from remige.modules import log as modules_log
 from remige.modules.log import configure_logging
 from remige.modules.mail import Mailer, Message
 
-from ..helpers import righe_del_log, senza_configurazione
+from ..helpers import log_lines, unconfigured_logging
 
 
 @pytest.fixture(autouse=True)
@@ -36,7 +36,7 @@ def email(app: Application) -> None:
 
 
 def test_il_logger_si_chiede_senza_attivare_niente(capsys: pytest.CaptureFixture[str]) -> None:
-    with senza_configurazione():
+    with unconfigured_logging():
         app = Application(config=Config({"APP_NAME": "negozio"}))
         log = app.resolve(logging.Logger)
         log.info("Ordine %s confermato", 42)
@@ -48,7 +48,7 @@ def test_il_logger_si_chiede_senza_attivare_niente(capsys: pytest.CaptureFixture
 
 
 def test_senza_log_provider_l_email_si_vede(capsys: pytest.CaptureFixture[str]) -> None:
-    with senza_configurazione():
+    with unconfigured_logging():
         app = Application(providers=[MailProvider], config=Config({"MAIL_FROM": "noreply@example.com"}))
         email(app)
 
@@ -59,7 +59,7 @@ def test_senza_log_provider_l_email_si_vede(capsys: pytest.CaptureFixture[str]) 
 
 
 def test_anche_le_righe_di_remige_hanno_livello_e_nome(capsys: pytest.CaptureFixture[str]) -> None:
-    with senza_configurazione():
+    with unconfigured_logging():
         Application(config=Config({"LOG_FORMAT": "%(levelname)s %(name)s: %(message)s"}))
         logging.getLogger("remige.queue").warning("Job SendMail: fallito, riprovo tra 60 s: timeout")
         logging.getLogger("remige.mail").info("Email salvata in storage/mail/1.eml")
@@ -94,7 +94,7 @@ def test_un_logging_configurato_dopo_prende_il_posto_di_remige(capsys: pytest.Ca
         def emit(self, record: logging.LogRecord) -> None:
             righe.append(f"mio: {record.getMessage()}")
 
-    with senza_configurazione():
+    with unconfigured_logging():
         app = Application(config=Config({}))
         logging.getLogger().addHandler(Mio())  # come un basicConfig() dopo l'Application
         app.resolve(logging.Logger).warning("una volta sola")
@@ -108,7 +108,7 @@ def test_log_level_e_log_file_valgono_anche_per_remige(tmp_path: Path) -> None:
     config = Config(
         {"LOG_LEVEL": "error", "LOG_FILE": str(file_log), "LOG_FORMAT": "%(levelname)s %(message)s"}
     )
-    with senza_configurazione():
+    with unconfigured_logging():
         app = Application(config=config)
         app.resolve(logging.Logger).warning("ignorata")
         app.resolve(logging.Logger).error("dall'applicazione")
@@ -120,7 +120,7 @@ def test_log_level_e_log_file_valgono_anche_per_remige(tmp_path: Path) -> None:
 
 
 def test_piu_applicazioni_non_duplicano_le_righe(capsys: pytest.CaptureFixture[str]) -> None:
-    with senza_configurazione():
+    with unconfigured_logging():
         Application(config=Config({}))
         app = Application(config=Config({}))
         app.resolve(logging.Logger).info("una")
@@ -138,7 +138,7 @@ def test_un_livello_sbagliato_ferma_l_avvio(tmp_path: Path) -> None:
 
 
 def test_log_provider_c_e_ancora_ma_non_serve(capsys: pytest.CaptureFixture[str]) -> None:
-    with senza_configurazione():
+    with unconfigured_logging():
         app = Application(providers=[LogProvider], config=Config({"LOG_NAME": "negozio"}))
         app.resolve(logging.Logger).info("come prima")
 
@@ -166,7 +166,7 @@ def test_senza_log_level_debug_in_sviluppo_e_info_in_produzione(
 
 
 def test_in_sviluppo_si_vedono_anche_le_righe_debug(capsys: pytest.CaptureFixture[str]) -> None:
-    with senza_configurazione():
+    with unconfigured_logging():
         app = Application(config=Config({"APP_ENV": "local", "LOG_FORMAT": "%(levelname)s %(message)s"}))
         app.resolve(logging.Logger).debug("dettaglio")
         Application(config=Config({"APP_ENV": "production", "LOG_FORMAT": "%(levelname)s %(message)s"}))
@@ -207,7 +207,7 @@ def _thread_che_si_rompe() -> None:
 def test_un_thread_con_un_errore_non_gestito_lo_scrive_nel_log(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(threading, "excepthook", threading.__excepthook__)  # pytest mette il suo
     configure_logging(Config({}))
-    with righe_del_log("remige") as righe:
+    with log_lines("remige") as righe:
         thread = threading.Thread(target=_thread_che_si_rompe, name="importa")
         thread.start()
         thread.join()
@@ -221,7 +221,7 @@ def test_l_errore_di_un_thread_ha_il_suo_evento(caplog: pytest.LogCaptureFixture
 
 
 def test_un_thread_che_esce_con_sys_exit_non_e_un_errore() -> None:
-    with righe_del_log("remige") as righe:
+    with log_lines("remige") as righe:
         modules_log._unhandled_in_thread(threading.ExceptHookArgs((SystemExit, SystemExit(), None, None)))
         modules_log._unhandled_in_thread(threading.ExceptHookArgs((KeyError, None, None, None)))
     assert righe == ['ERROR Errore non gestito nel thread "?": KeyError']
@@ -230,7 +230,7 @@ def test_un_thread_che_esce_con_sys_exit_non_e_un_errore() -> None:
 def test_ctrl_c_resta_quello_di_python(monkeypatch: pytest.MonkeyPatch) -> None:
     visti: list[type[BaseException]] = []
     monkeypatch.setattr(sys, "__excepthook__", lambda tipo, errore, tb: visti.append(tipo))
-    with righe_del_log("remige") as righe:
+    with log_lines("remige") as righe:
         modules_log._unhandled(KeyboardInterrupt, KeyboardInterrupt(), None)
     assert visti == [KeyboardInterrupt] and righe == []
 
@@ -299,7 +299,7 @@ def test_console_e_daily_con_il_loro_livello(tmp_path: Path, capsys: pytest.Capt
         "LOG_FILE": str(file),
         "LOG_FORMAT": FORMATO,
     }
-    with senza_configurazione():
+    with unconfigured_logging():
         app = Application(config=Config(impostazioni))
         scrivi(app)
     configure_logging(Config({}))  # chiude il file
@@ -323,7 +323,7 @@ def test_il_livello_di_un_canale_puo_essere_piu_basso_di_log_level(
         "LOG_FILE": str(file),
         "LOG_FORMAT": FORMATO,
     }
-    with senza_configurazione():
+    with unconfigured_logging():
         app = Application(config=Config(impostazioni))
         scrivi(app)
     configure_logging(Config({}))
@@ -340,7 +340,7 @@ def test_il_livello_di_un_canale_puo_essere_piu_basso_di_log_level(
 
 def test_le_impostazioni_vuote_valgono_come_non_scritte(capsys: pytest.CaptureFixture[str]) -> None:
     vuote = {"LOG_CHANNELS": "", "LOG_FILE": "", "LOG_LEVEL": "", "LOG_FORMAT": "", "LOG_RETENTION_DAYS": ""}
-    with senza_configurazione():
+    with unconfigured_logging():
         app = Application(config=Config({"APP_NAME": "negozio", **vuote}))
         app.resolve(logging.Logger).debug("come senza le righe")
 
@@ -350,7 +350,7 @@ def test_le_impostazioni_vuote_valgono_come_non_scritte(capsys: pytest.CaptureFi
 
 
 def test_null_spegne_il_log(capsys: pytest.CaptureFixture[str]) -> None:
-    with senza_configurazione():
+    with unconfigured_logging():
         app = Application(config=Config({"LOG_CHANNELS": "null"}))
         scrivi(app)
     # niente, nemmeno sullo standard error: senza un'uscita Python stamperebbe gli errori lì
@@ -358,7 +358,7 @@ def test_null_spegne_il_log(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_una_virgola_in_piu_non_fa_danni(capsys: pytest.CaptureFixture[str]) -> None:
-    with senza_configurazione():
+    with unconfigured_logging():
         app = Application(config=Config({"LOG_CHANNELS": "console,,", "LOG_FORMAT": FORMATO}))
         app.resolve(logging.Logger).info("una volta")
     assert capsys.readouterr().out == "INFO app: una volta\n"
@@ -387,7 +387,7 @@ def test_una_virgola_in_piu_non_fa_danni(capsys: pytest.CaptureFixture[str]) -> 
         ({"LOG_RETENTION_DAYS": "0"}, "LOG_RETENTION_DAYS deve essere almeno 1 (il file di oggi)."),
         (
             {"LOG_RETENTION_DAYS": "un mese"},
-            "'LOG_RETENTION_DAYS' deve essere un numero intero, non 'un mese'.",
+            "'LOG_RETENTION_DAYS' must be an integer, not 'un mese'.",
         ),
     ],
 )
@@ -495,7 +495,7 @@ def righe_json(capsys: pytest.CaptureFixture[str]) -> list[dict[str, Any]]:
 
 def test_in_json_una_riga_ha_i_campi_di_opentelemetry(capsys: pytest.CaptureFixture[str]) -> None:
     impostazioni = {"APP_NAME": "negozio", "APP_ENV": "production", "LOG_FORMAT": "json"}
-    with senza_configurazione():
+    with unconfigured_logging():
         app = Application(config=Config(impostazioni))
         app.resolve(logging.Logger).warning("Scorte basse: %s pezzi", 3)
 
@@ -522,7 +522,7 @@ def test_in_json_una_riga_ha_i_campi_di_opentelemetry(capsys: pytest.CaptureFixt
 
 
 def test_in_json_i_campi_di_extra_vanno_negli_attributi(capsys: pytest.CaptureFixture[str]) -> None:
-    with senza_configurazione():
+    with unconfigured_logging():
         app = Application(config=Config({"LOG_FORMAT": "JSON"}))  # maiuscole o minuscole
         app.resolve(logging.Logger).info(
             "Ordine confermato", extra={"order_id": 42, "total": 99.9, "giorno": date(2026, 12, 15)}
@@ -538,7 +538,7 @@ def test_in_json_i_campi_di_extra_vanno_negli_attributi(capsys: pytest.CaptureFi
 
 
 def test_in_json_l_errore_e_il_traceback_stanno_nella_stessa_riga(capsys: pytest.CaptureFixture[str]) -> None:
-    with senza_configurazione():
+    with unconfigured_logging():
         app = Application(config=Config({"LOG_FORMAT": "json"}))
         try:
             raise ConfigError("Manca APP_KEY.")
@@ -576,7 +576,7 @@ def test_il_numero_di_gravita_di_opentelemetry(livello: int, numero: int) -> Non
 
 
 def test_text_e_il_formato_di_default(capsys: pytest.CaptureFixture[str]) -> None:
-    with senza_configurazione():
+    with unconfigured_logging():
         app = Application(config=Config({"LOG_FORMAT": " Text "}))
         app.resolve(logging.Logger).info("Ordine confermato", extra={"order_id": 42})
     # extra non si vede nel testo: chi non usa JSON non nota niente

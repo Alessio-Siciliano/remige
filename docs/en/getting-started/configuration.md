@@ -16,8 +16,7 @@ MAIL_DRIVER=log
   of a line, after a space) and values in single or double quotes are all allowed.
 - **Real environment variables take precedence** over the file: in production you set them on
   the server or in the container, and `.env` is for development.
-- A malformed line stops startup (Remige's messages are in Italian; "riga 3: atteso" means
-  "line 3: expected"): `.env, riga 3: atteso CHIAVE=valore, trovato '...'`.
+- A malformed line stops startup: `.env, line 3: expected KEY=value, found '...'`.
 
 !!! warning "Keep `.env` out of git"
 
@@ -46,7 +45,7 @@ class Welcome:
 | `require(key)` | the text; `ConfigError` if missing |
 | `get_str(key, default)` | the text |
 | `get_int(key, default)` / `get_float(key, default)` | the number; `ConfigError` if it isn't a number |
-| `get_bool(key, default)` | `True` for `1`, `true`, `yes`, `on`, `si`, `sì`; `False` for `0`, `false`, `no`, `off` or empty; otherwise `ConfigError` |
+| `get_bool(key, default)` | `True` for `1`, `true`, `yes`, `on` (any case); `False` for `0`, `false`, `no`, `off` or empty; otherwise `ConfigError` |
 | `get_path(key, default)` | a `Path` |
 | `key in config` | whether the setting is present |
 
@@ -90,7 +89,7 @@ Database connections, on the other hand, are only opened when needed.
 
     ```console
     $ remige migrate
-    Errore: 'MAIL_PORT' deve essere un numero intero, non '25x'.
+    Error: 'MAIL_PORT' must be an integer, not '25x'.
     $ echo $?
     1
     ```

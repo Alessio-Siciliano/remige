@@ -61,7 +61,7 @@ def test_valori_che_non_vanno_in_coda() -> None:
     class Locale:
         x: int
 
-    with pytest.raises(PayloadError, match="dentro una funzione"):
+    with pytest.raises(PayloadError, match="inside a function"):
         encode(Locale(1), "job")
 
 
@@ -70,7 +70,7 @@ def test_testi_non_validi() -> None:
         loads("{rotto")
     with pytest.raises(PayloadError, match="sconosciuto"):
         loads(json.dumps({TAG: "marziano"}))
-    with pytest.raises(PayloadError, match="non esiste nel modulo"):
+    with pytest.raises(PayloadError, match="doesn't exist in the module"):
         loads(json.dumps({TAG: "dataclass", "class": "tests.modules.queue.sample:Sparita", "fields": {}}))
     with pytest.raises(PayloadError, match="non è una dataclass"):
         loads(json.dumps({TAG: "dataclass", "class": "tests.modules.queue.sample:Livello", "fields": {}}))
@@ -82,9 +82,9 @@ def test_percorsi_delle_classi() -> None:
     assert class_path(Saluta) == "tests.modules.queue.sample:Saluta"
     assert load_class("tests.modules.queue.sample:Saluta") is Saluta
     assert load_class("tests.modules.queue.sample:Livello.ALTO".replace(".ALTO", "")) is Livello
-    with pytest.raises(ImportError, match="percorso di classe"):
+    with pytest.raises(ImportError, match="is not a class path"):
         load_class("senza_due_punti")
-    with pytest.raises(ImportError, match="non è una classe"):
+    with pytest.raises(ImportError, match="is not a class"):
         load_class("tests.modules.queue.sample:LOG")
     with pytest.raises(ModuleNotFoundError):
         load_class("modulo.che.non.esiste:Classe")

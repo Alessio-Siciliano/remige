@@ -8,17 +8,17 @@ aggiunge i comandi. Anche i moduli inclusi in Remige sono provider.
 
 Un provider è una sottoclasse di `ServiceProvider`, con due metodi facoltativi:
 
-```python title="providers/negozio_provider.py"
+```python title="providers/shop_provider.py"
 from remige import ServiceProvider
 
 
-class NegozioProvider(ServiceProvider):
+class ShopProvider(ServiceProvider):
     def register(self) -> None:
-        self.app.singleton(Pagamenti, StripePagamenti)
-        self.app.scoped(Carrello, crea_carrello)
+        self.app.singleton(Payments, StripePayments)
+        self.app.scoped(Cart, make_cart)
 
     def boot(self) -> None:
-        self.app.console.add(ChiudiOrdiniCommand)
+        self.app.console.add(CloseOrdersCommand)
 ```
 
 `self.app` è l'`Application`; `self.app.config` sono le [impostazioni](../getting-started/configuration.md).
@@ -37,12 +37,12 @@ preparare qualcosa all'avvio.
 ```python
 class ReportProvider(ServiceProvider):
     def register(self) -> None:
-        self.app.singleton(Esportatore)
+        self.app.singleton(Exporter)
 
     def boot(self) -> None:
         if self.app.config.get_str("APP_ENV", "local") == "production":
             self.app.config.require("REPORT_BUCKET")  # ConfigError all'avvio, se manca
-        self.app.console.add(EsportaReportCommand)
+        self.app.console.add(ExportReportCommand)
 ```
 
 ## Registrare i provider
@@ -56,7 +56,7 @@ from remige import Application, DatabaseProvider
 
 ENABLED_PROVIDERS = [
     DatabaseProvider,  # un modulo di Remige
-    NegozioProvider,   # i tuoi
+    ShopProvider,      # i tuoi
     ReportProvider,
 ]
 
@@ -72,7 +72,7 @@ L'avvio fa:
 1. `register()` di ogni provider, nell'ordine della lista;
 2. `boot()` di ogni provider, nello stesso ordine.
 
-Un provider registrato più tardi, con `app.register_provider(MioProvider)`, esegue subito sia
+Un provider registrato più tardi, con `app.register_provider(MyProvider)`, esegue subito sia
 `register()` sia `boot()`.
 
 ### Sostituire un servizio di un altro provider
@@ -81,15 +81,15 @@ Se due provider registrano la stessa chiave, vince l'**ultimo**. Così un tuo pr
 sostituire un'implementazione inclusa:
 
 ```python
-class CacheRedisProvider(ServiceProvider):
+class RedisCacheProvider(ServiceProvider):
     def register(self) -> None:
         self.app.singleton(Cache, RedisCache)   # al posto della MemoryCache inclusa
 
 
-app = Application(providers=[CacheProvider, CacheRedisProvider])
+app = Application(providers=[CacheProvider, RedisCacheProvider])
 ```
 
-`CacheRedisProvider` viene dopo `CacheProvider`, quindi la sua `Cache` vince. Per questo i
+`RedisCacheProvider` viene dopo `CacheProvider`, quindi la sua `Cache` vince. Per questo i
 provider dei moduli vanno prima dei tuoi.
 
 Vedi [Moduli inclusi](../digging-deeper/modules.md#aggiungere-unimplementazione).
@@ -114,14 +114,14 @@ Vedi [Moduli inclusi](../digging-deeper/modules.md#aggiungere-unimplementazione)
 ```python
 from remige import Application, DatabaseProvider, MailProvider
 
-app = Application(providers=[DatabaseProvider, MailProvider])               # solo questi due
-app = Application(providers=[DatabaseProvider, MailProvider, MioProvider])  # più i tuoi
-app = Application()                                                         # nessun modulo
+app = Application(providers=[DatabaseProvider, MailProvider])              # solo questi due
+app = Application(providers=[DatabaseProvider, MailProvider, MyProvider])  # più i tuoi
+app = Application()                                                        # nessun modulo
 ```
 
 ## Come organizzarli
 
-- Un provider per **area**, non per classe: `NegozioProvider`, `PagamentiProvider`,
+- Un provider per **area**, non per classe: `ShopProvider`, `PaymentsProvider`,
   `ReportProvider`.
 - In un progetto piccolo basta un `AppProvider`.
 - Le classi concrete non vanno registrate: il provider contiene solo quello che il container non

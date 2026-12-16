@@ -61,7 +61,7 @@ L'esempio mette in coda un job e lancia un [evento](events.md) il cui listener h
 `queued = True`: finiscono in coda tutti e due. Copialo in `app.py` e lancialo con
 `python app.py`.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python title="app.py"
 from dataclasses import dataclass
 

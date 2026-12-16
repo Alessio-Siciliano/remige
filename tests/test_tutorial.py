@@ -3,7 +3,7 @@
 Il codice della newsletter sta solo nelle pagine. Due marcatori, invisibili sul sito, dicono
 al test cosa farne:
 
-- ``<!-- test: crea il progetto -->`` prima del blocco ``bash`` con il comando ``remige new``:
+- ``<!-- test: create the project -->`` prima del blocco ``bash`` con il comando ``remige new``:
   il test lo esegue davvero, in una cartella temporanea;
 - ``<!-- test: file app/services/subscriptions.py -->`` prima di un blocco di codice: il blocco
   è quel file del progetto. Se lo stesso file compare più volte (cresce di pagina in pagina),
@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 LANGUAGES = ("en", "it")
 FENCE = re.compile(r"^(?P<indent> *)```(?P<lang>[\w-]*)[^\n]*$")
-CREATE = "<!-- test: crea il progetto -->"
+CREATE = "<!-- test: create the project -->"
 FILE = re.compile(r"<!-- test: file (?P<path>\S+) -->")
 
 
@@ -102,7 +102,7 @@ def test_tutte_le_pagine_sono_nel_menu(language: str) -> None:
 
 def test_le_lingue_creano_lo_stesso_progetto() -> None:
     reference = TUTORIALS[LANGUAGES[0]]
-    assert reference.command, "nessuna pagina crea il progetto (<!-- test: crea il progetto -->)"
+    assert reference.command, "nessuna pagina crea il progetto (<!-- test: create the project -->)"
     for language in LANGUAGES[1:]:
         assert TUTORIALS[language].command == reference.command
         assert sorted(TUTORIALS[language].files) == sorted(reference.files)

@@ -1,7 +1,7 @@
-"""Il percorso di una classe (``app.jobs.invia_report:InviaReport``) e il ritorno alla classe.
+"""A class's path (``app.jobs.send_report:SendReport``) and the way back to the class.
 
-Serve a salvare come testo un job o un listener in coda, o un valore nella cache, e a ritrovare
-la classe in un altro processo.
+It saves a queued job or listener, or a cached value, as text, and finds the class again
+in another process.
 """
 
 from __future__ import annotations
@@ -11,43 +11,45 @@ from typing import Any
 
 
 def class_path(cls: type[Any], same_process: bool = False) -> str:
-    """``modulo:NomeClasse``: il modo per ritrovare la classe in un altro processo.
+    """``module:ClassName``: the way to find the class again in another process.
 
-    Con ``same_process`` (la coda ``sync``, quella finta dei test) va bene anche una classe
-    dello script avviato: la ritrova lo stesso processo.
+    With ``same_process`` (the ``sync`` queue, the fake one in tests) a class of the running
+    script is fine too: the same process finds it again.
 
     Raises:
-        TypeError: se la classe non si può importare da un altro processo: definita dentro
-            una funzione o nello script lanciato con ``python file.py`` (``__main__``).
+        TypeError: if the class can't be imported from another process: defined inside a
+            function or in the script started with ``python file.py`` (``__main__``).
     """
     if "<locals>" in cls.__qualname__:
         raise TypeError(
-            f"{cls.__qualname__} è definita dentro una funzione: un altro processo (il worker, un "
-            "altro pod) non potrebbe importarla. Spostala al livello del modulo."
+            f"{cls.__qualname__} is defined inside a function: another process (the worker, another "
+            "pod) couldn't import it. Move it to module level."
         )
     if cls.__module__ == "__main__" and not same_process:
         raise TypeError(
-            f"{cls.__qualname__} è definita nello script avviato (__main__): un altro processo (il "
-            "worker, un altro pod) non potrebbe importarla. Spostala in un modulo, es. app/."
+            f"{cls.__qualname__} is defined in the running script (__main__): another process (the "
+            "worker, another pod) couldn't import it. Move it to a module, e.g. app/."
         )
     return f"{cls.__module__}:{cls.__qualname__}"
 
 
 def load_class(path: str) -> type[Any]:
-    """La classe di ``modulo:NomeClasse``.
+    """The class of ``module:ClassName``.
 
     Raises:
-        ImportError: se il modulo o la classe non esistono (più).
+        ImportError: if the module or the class doesn't exist (anymore).
     """
     module_name, _, qualname = path.partition(":")
     if not module_name or not qualname:
-        raise ImportError(f"'{path}' non è un percorso di classe (modulo:NomeClasse).")
+        raise ImportError(f"'{path}' is not a class path (module:ClassName).")
     target: Any = importlib.import_module(module_name)
     for part in qualname.split("."):
         try:
             target = getattr(target, part)
         except AttributeError:
-            raise ImportError(f"La classe '{qualname}' non esiste nel modulo '{module_name}'.") from None
+            raise ImportError(
+                f"The class '{qualname}' doesn't exist in the module '{module_name}'."
+            ) from None
     if not isinstance(target, type):
-        raise ImportError(f"'{path}' non è una classe.")
+        raise ImportError(f"'{path}' is not a class.")
     return target

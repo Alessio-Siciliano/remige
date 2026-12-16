@@ -21,7 +21,7 @@ from remige.modules.database import AsyncConnection, Connection
 from remige.modules.events import CallQueuedListener, Events, FakeEvents
 from remige.modules.queue import FakeQueue, Queue, Worker, WorkerOptions
 
-from ...helpers import righe_del_log
+from ...helpers import log_lines
 from ..queue.sample import (
     LOG,
     Audit,
@@ -213,7 +213,7 @@ def test_listener_in_coda_nel_worker(tmp_path: Path) -> None:
 
     queue = app.resolve(Queue)
     worker = Worker(app, queue)  # type: ignore[arg-type]
-    with righe_del_log("remige.queue") as righe:
+    with log_lines("remige.queue") as righe:
         assert worker.run(WorkerOptions(queues=["mail", "default"], stop_when_empty=True)) == 3
     assert LOG == ["in coda ada@example.com", "in coda async fallito: listener async rotto"]
     assert any(riga.startswith("ERROR Job InCodaSemplice (UtenteRegistrato): fallito") for riga in righe)

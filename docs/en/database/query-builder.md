@@ -21,7 +21,7 @@ are used together, even in the same service.
 Copy the code into `app.py` and run it with `python app.py`: it uses an in-memory SQLite
 database, nothing else is needed.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python title="app.py"
 from dataclasses import dataclass
 
@@ -154,7 +154,7 @@ your own class with the same names as the columns all work.
 An example with the three most common cases: **required** fields, **optional** fields and a
 column that has a **different name** in the class.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from dataclasses import FrozenInstanceError, dataclass, replace
 

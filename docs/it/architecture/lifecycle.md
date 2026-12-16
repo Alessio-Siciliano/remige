@@ -25,7 +25,7 @@ Remige e cosa succede dall'avvio dell'applicazione alla fine di una richiesta.
 ## 1. L'avvio
 
 ```python
-app = Application(providers=[DatabaseProvider, NegozioProvider])
+app = Application(providers=[DatabaseProvider, ShopProvider])
 ```
 
 1. Legge le impostazioni (`.env` e variabili d'ambiente) in una [`Config`](../getting-started/configuration.md).
@@ -46,7 +46,7 @@ Ogni unità di lavoro gira in uno scope:
 ```python
 with app.scope():                          # 1. apre lo scope e lo rende attivo
     db = app.resolve(Connection)           # 2. crea la connessione (una per scope)
-    servizio = app.resolve(UserService)    # 3. riceve la stessa connessione
+    service = app.resolve(UserService)     # 3. riceve la stessa connessione
 # 4. all'uscita: close() delle risorse scoped, poi lo scope non è più attivo
 ```
 
@@ -61,21 +61,21 @@ Chi apre lo scope:
 Per una funzione sola ci sono le scorciatoie:
 
 ```python
-app.run_in_context(funzione, *args)               # sincrona
+app.run_in_context(function, *args)               # sincrona
 await app.run_in_context_async(coroutine, *args)  # asincrona
 ```
 
 ### Dove non c'è un costruttore
 
 Un endpoint a funzione o uno script non hanno un costruttore in cui chiedere i servizi:
-`resolve(Tipo)` li prende dallo **scope attivo**.
+`resolve(Type)` li prende dallo **scope attivo**.
 
 ```python
 from remige import resolve
 
 
-def conta_utenti() -> int:
-    return resolve(UserService).conta()
+def count_users() -> int:
+    return resolve(UserService).count()
 ```
 
 ## 3. La fine dello scope

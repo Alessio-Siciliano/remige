@@ -27,7 +27,7 @@ from remige.modules.queue import commands as queue_commands
 from remige.modules.schedule import Schedule, Scheduler, ScheduleWorker
 from remige.modules.schedule import commands as schedule_commands
 
-from ...helpers import campi_del_log, righe_del_log
+from ...helpers import log_fields, log_lines
 
 
 def va() -> Result:
@@ -154,7 +154,7 @@ def test_queue_work_con_health_port(
 
     monkeypatch.setattr(Worker, "run", gira)
     porta_libera = 0
-    with righe_del_log("remige.health") as righe, campi_del_log("remige.health") as campi:
+    with log_lines("remige.health") as righe, log_fields("remige.health") as campi:
         assert app.console.run(["queue:work", "--health-port", str(porta_libera)]) == 0
     assert righe[0].startswith("INFO Controlli di salute su :")
     porta = int(righe[0].split(":")[1].split(" ")[0])
@@ -210,7 +210,7 @@ def test_schedule_work_con_health_port(segnali: list[Any], monkeypatch: pytest.M
         return 0
 
     monkeypatch.setattr(ScheduleWorker, "run", gira)
-    with righe_del_log("remige.health") as righe, righe_del_log("remige.schedule") as scheduler:
+    with log_lines("remige.health") as righe, log_lines("remige.schedule") as scheduler:
         assert app.console.run(["schedule:work", "--health-port", "0"]) == 0
     assert visto == [200, 503]
     assert scheduler[-1] == "INFO Scheduler fermato."
@@ -221,7 +221,7 @@ def test_senza_health_provider_lo_dice(tmp_path: Path, monkeypatch: pytest.Monke
 
     app = Application(providers=[ScheduleProvider, Attivita], config=Config({}))
     with pytest.raises(
-        ConfigError, match="ma il modulo salute non è attivo.\nPer attivarlo aggiungi HealthProvider"
+        ConfigError, match="but the health module is not active.\nTo turn it on, add HealthProvider"
     ):
         app.console.run(["schedule:work", "--health-port", "0"])
 

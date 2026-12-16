@@ -21,19 +21,19 @@ chiedono nel costruttore, come per qualsiasi servizio.
 import argparse
 from remige import Command
 
-class ReportUtentiCommand(Command):
-    name = "report:utenti"
-    help = "Mostra quanti utenti si sono registrati negli ultimi giorni"
+class ReportUsersCommand(Command):
+    name = "report:users"
+    help = "Show how many users signed up in the last few days"
 
-    def __init__(self, utenti: UtenteRepository) -> None:
-        self.utenti = utenti
+    def __init__(self, users: UserRepository) -> None:
+        self.users = users
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("--giorni", type=int, default=7, help="quanti giorni considerare")
+        parser.add_argument("--days", type=int, default=7, help="how many days to consider")
 
     def handle(self, args: argparse.Namespace) -> int:
-        print(f"Nuovi utenti: {self.utenti.registrati_negli_ultimi(args.giorni)}")
+        print(f"New users: {self.users.registered_in_last(args.days)}")
         return 0
 ```
 
@@ -52,7 +52,7 @@ from remige import ServiceProvider
 
 class AppProvider(ServiceProvider):
     def boot(self) -> None:
-        self.app.console.add(ReportUtentiCommand, ImportaCsvCommand)
+        self.app.console.add(ReportUsersCommand, ImportCsvCommand)
 ```
 
 ```python
@@ -77,10 +77,10 @@ progetto:
 
 ```text
 $ remige --help                  # tutti i comandi: i tuoi e quelli dei moduli attivi (anche solo `remige`)
-$ remige report:utenti --help    # argomenti e opzioni di un comando
+$ remige report:users --help     # argomenti e opzioni di un comando
 $ remige --version               # la versione di Remige (anche -V)
-$ remige report:utenti --giorni 30
-Nuovi utenti: 42
+$ remige report:users --days 30
+New users: 42
 ```
 
 `remige --help` mostra uso, opzioni e comandi, raggruppati per prefisso (`db:`, `make:`,
@@ -88,18 +88,18 @@ Nuovi utenti: 42
 
 ```text
 $ remige --help
-uso: remige <comando> [argomenti] [opzioni]
+usage: remige <command> [arguments] [options]
 
-Remige 0.1.0a6: i comandi dell'applicazione.
+Remige 0.1.0a6: the application's commands.
 
-opzioni:
-  -h, --help            mostra questo aiuto ed esce
-  -V, --version         mostra la versione ed esce
-  --app MODULO:VARIABILE
-                        l'applicazione da usare (default: bootstrap/app.py,
-                        app.py o main.py)
+options:
+  -h, --help            show this help message and exit
+  -V, --version         show the version and exit
+  --app MODULE:VARIABLE
+                        the application to use (default: bootstrap/app.py,
+                        app.py or main.py)
 
-comandi:
+commands:
  db
   db:export           Scrive schema e dati in SQL (un file, o uno per tabella),
                       per questo database o per un altro
@@ -114,41 +114,41 @@ comandi:
   migrate             Esegue le migrazioni in sospeso
   ...
  report
-  report:utenti       Mostra quanti utenti si sono registrati negli ultimi giorni
+  report:users        Show how many users signed up in the last few days
 
-Aiuto su un comando: remige <comando> --help
+Help on a command: remige <command> --help
 ```
 
 L'aiuto di un comando elenca i suoi argomenti e opzioni, con il testo di `help=` di
-`add_argument` (dagli anche un `metavar` leggibile, es. `metavar="GIORNI"`):
+`add_argument` (dagli anche un `metavar` leggibile, es. `metavar="DAYS"`):
 
 ```text
-$ remige report:utenti --help
-uso: remige report:utenti [-h] [--giorni GIORNI]
+$ remige report:users --help
+usage: remige report:users [-h] [--days DAYS]
 
-Mostra quanti utenti si sono registrati negli ultimi giorni
+Show how many users signed up in the last few days
 
-opzioni:
-  -h, --help       mostra questo aiuto ed esce
-  --giorni GIORNI  quanti giorni considerare
+options:
+  -h, --help   show this help message and exit
+  --days DAYS  how many days to consider
 ```
 
 Un comando scritto male riceve un suggerimento:
 
 ```text
 $ remige migrat
-Comando 'migrat' sconosciuto.
-Forse cercavi: migrate, migrate:reset, migrate:fresh
-I comandi disponibili: remige --help
+Unknown command 'migrat'.
+Did you mean: migrate, migrate:reset, migrate:fresh
+Available commands: remige --help
 ```
 
-I comandi senza prefisso (es. `serve`) finiscono nel gruppo `generali`; dare un prefisso ai
-tuoi (`report:utenti`, `report:vendite`) li tiene insieme nell'elenco.
+I comandi senza prefisso (es. `serve`) finiscono nel gruppo `general`; dare un prefisso ai
+tuoi (`report:users`, `report:sales`) li tiene insieme nell'elenco.
 
 `remige` trova da solo `bootstrap/app.py`. Cerca la variabile `app`, in ordine:
 
-1. dove indicato con `remige --app modulo:variabile ...`;
-2. nella variabile d'ambiente `REMIGE_APP` (stesso formato), es. `REMIGE_APP=mio_progetto.app:app`;
+1. dove indicato con `remige --app module:variable ...`;
+2. nella variabile d'ambiente `REMIGE_APP` (stesso formato), es. `REMIGE_APP=my_project.app:app`;
 3. in `bootstrap/app.py`, `app.py` o `main.py` della cartella corrente.
 
 **Se non la trova, non ne inventa una.** In una cartella che non è un progetto (o che non ha
@@ -157,8 +157,8 @@ l'aiuto mostra soltanto `new`. Ogni altro comando si ferma, senza toccare niente
 
 ```text
 $ remige migrate
-Errore: Nessuna applicazione trovata in questa cartella (cercate: bootstrap/app.py, app.py, main.py, con una variabile `app`).
-Crea un progetto con `remige new`, o indica la tua applicazione con `remige --app modulo:app`.
+Error: No application found in this folder (looked for: bootstrap/app.py, app.py, main.py, with an `app` variable).
+Create a project with `remige new`, or name your application with `remige --app module:app`.
 ```
 
 Così `remige migrate` lanciato nella cartella sbagliata non tocca mai un database per errore,
@@ -171,14 +171,14 @@ Se un comando fallisce, `remige` lo scrive nel log ed esce con codice `1`:
 
 ```text
 $ remige migrate
-2026-12-15 10:12:40,551 ERROR    remige: Comando migrate fallito: La migrazione '2026_03_01_000000_add_phone_to_users_table' (up) è fallita: ...
+2026-12-15 10:12:40,551 ERROR    remige: Command migrate failed: La migrazione '2026_03_01_000000_add_phone_to_users_table' (up) è fallita: ...
 ```
 
 Un errore di Remige ha un messaggio che dice cosa fare, senza traceback; ogni altro errore ha
 anche il traceback. Se il log va in un file e non sul terminale
 ([`LOG_CHANNELS`](../digging-deeper/logging.md#dove-va-il-log-i-canali)), il terminale dice dove
-guardare (`Comando fallito: i dettagli sono nel log (storage/logs/app-2026-12-15.log).`). Gli errori che arrivano
-prima che l'applicazione esista, come quello qui sopra, restano `Errore: ...` sullo standard
+guardare (`Command failed: the details are in the log (storage/logs/app-2026-12-15.log).`). Gli errori che arrivano
+prima che l'applicazione esista, come quello qui sopra, restano `Error: ...` sullo standard
 error. Tutti i casi sono in [Log](../digging-deeper/logging.md#errori-che-nessuno-gestisce).
 
 **Alla fine di ogni comando**, anche dopo un errore o un Ctrl+C, `remige` chiude i servizi
@@ -244,7 +244,7 @@ corrente.
 $ remige db:export backup.sql            # database/exports/backup.sql
 $ remige db:export ./backup.sql          # ./backup.sql
 $ remige db:export /tmp/backup.sql       # /tmp/backup.sql
-$ remige db:import ../altro/dati.sql     # ../altro/dati.sql
+$ remige db:import ../other/data.sql     # ../other/data.sql
 ```
 
 **`--dialect`** è il database per cui è (o deve essere) scritto l'SQL: `sqlite`,
@@ -252,7 +252,7 @@ $ remige db:import ../altro/dati.sql     # ../altro/dati.sql
 sconosciuto si ferma subito, prima di scrivere qualcosa.
 
 **Produzione e `--force`.** Con `APP_ENV=production` i comandi che modificano il database
-chiedono conferma (`[s/N]`). Senza un terminale (un deploy automatico) non possono chiedere:
+chiedono conferma (`[y/N]`). Senza un terminale (un deploy automatico) non possono chiedere:
 rifiutano, e serve `--force`. Fuori dalla produzione `--force` non cambia nulla.
 
 | Chiede conferma (ha `--force`) | Non chiede mai |
@@ -261,7 +261,7 @@ rifiutano, e serve `--force`. Fuori dalla produzione `--force` non cambia nulla.
 
 ```text
 $ APP_ENV=production remige migrate
-Siamo in produzione (APP_ENV=production). Procedere? [s/N] n
+This is production (APP_ENV=production). Go ahead? [y/N] n
 Comando annullato.
 $ APP_ENV=production remige migrate --force        # nel deploy
 Eseguita: 2026_12_10_090000_create_users_table
@@ -493,9 +493,9 @@ $ remige schema:import --table users --name create_users_table
 Creata: database/migrations/2026_12_11_120100_create_users_table.py (tabelle: users)
 Registrata come già eseguita: le tabelle ci sono già.
 $ remige schema:import --file legacy.sql --dialect postgresql --name import_legacy
-Creata: database/migrations/2026_12_11_120200_import_legacy.py (tabelle: clienti, ordini)
-$ remige schema:import --file legacy.sql --table clienti
-Creata: database/migrations/2026_12_11_120300_import_schema.py (tabelle: clienti)
+Creata: database/migrations/2026_12_11_120200_import_legacy.py (tabelle: customers, orders)
+$ remige schema:import --file legacy.sql --table customers
+Creata: database/migrations/2026_12_11_120300_import_schema.py (tabelle: customers)
 ```
 
 ### `make:seeder`
@@ -506,17 +506,17 @@ remige make:seeder NOME [--from-table TABELLA ...] [--path CARTELLA]
 
 | Argomento / opzione | Cosa fa |
 |---|---|
-| `NOME` | obbligatorio: il nome della classe, es. `UtentiSeeder` (il file sarà `utenti_seeder.py`) |
+| `NOME` | obbligatorio: il nome della classe, es. `UsersSeeder` (il file sarà `users_seeder.py`) |
 | `--from-table TABELLA` | il seeder contiene già le righe di questa tabella; si ripete per più tabelle, nell'ordine delle chiavi esterne |
 | `--path CARTELLA` | scrive in un'altra cartella invece di `SEEDERS_PATH` |
 
 ```text
-$ remige make:seeder UtentiSeeder
-Creato: database/seeders/utenti_seeder.py
-$ remige make:seeder StatiSeeder --from-table stati
-Creato: database/seeders/stati_seeder.py
-$ remige make:seeder CatalogoSeeder --from-table categorie --from-table prodotti
-Creato: database/seeders/catalogo_seeder.py
+$ remige make:seeder UsersSeeder
+Creato: database/seeders/users_seeder.py
+$ remige make:seeder CountriesSeeder --from-table countries
+Creato: database/seeders/countries_seeder.py
+$ remige make:seeder CatalogSeeder --from-table categories --from-table products
+Creato: database/seeders/catalog_seeder.py
 $ remige make:seeder DemoSeeder --path tests/seeders
 Creato: tests/seeders/demo_seeder.py
 ```
@@ -530,17 +530,17 @@ remige db:seed [--class CLASSE] [--force] [--path CARTELLA]
 | Opzione | Cosa fa |
 |---|---|
 | (nessuna) | esegue `DatabaseSeeder`, in una transazione |
-| `--class CLASSE` | esegue un altro seeder, es. `--class UtentiSeeder` |
+| `--class CLASSE` | esegue un altro seeder, es. `--class UsersSeeder` |
 | `--force` | in produzione, non chiede conferma |
 | `--path CARTELLA` | cerca i seeder in un'altra cartella |
 
 ```text
 $ remige db:seed
 Seeder eseguito: DatabaseSeeder
-$ remige db:seed --class StatiSeeder
-Seeder eseguito: StatiSeeder
+$ remige db:seed --class CountriesSeeder
+Seeder eseguito: CountriesSeeder
 $ remige db:seed --class DemoSeeder --path tests/seeders
-$ APP_ENV=production remige db:seed --class StatiSeeder --force
+$ APP_ENV=production remige db:seed --class CountriesSeeder --force
 ```
 
 ### `db:export`
@@ -572,7 +572,7 @@ Combinazioni rifiutate: `--schema-only` con `--data-only` (codice `2`), `--per-t
 | `remige db:export -` | tutto, sullo schermo |
 | `remige db:export - --schema-only \| less` | lo schema, da sfogliare |
 | `remige db:export prod.sql --dialect postgresql` | tutto, scritto per PostgreSQL |
-| `remige db:export stati.sql --table stati --data-only` | le righe di una tabella |
+| `remige db:export countries.sql --table countries --data-only` | le righe di una tabella |
 | `remige db:export --table users --table posts` | due tabelle, schema e righe |
 | `remige db:export schema.sql --schema-only --dialect sqlite` | solo lo schema, per SQLite |
 | `remige db:export --per-table` | `database/exports/export_<data>_<ora>/001_....sql` |
@@ -609,18 +609,18 @@ ferma prima di toccare il database.
 | Comando | Esegue |
 |---|---|
 | `remige db:import` | `database/imports/*.sql` |
-| `remige db:import catalogo` | `database/imports/catalogo/*.sql` |
-| `remige db:import clienti.sql` | `database/imports/clienti.sql` |
+| `remige db:import catalog` | `database/imports/catalog/*.sql` |
+| `remige db:import customers.sql` | `database/imports/customers.sql` |
 | `remige db:import ./database/exports/backup` | la cartella scritta da `db:export backup --per-table` (su un database vuoto: l'export completo crea le tabelle) |
 | `remige db:import ./dump.sql --dialect postgresql` | `./dump.sql`, scritto per PostgreSQL |
 | `remige db:import legacy.sql --force` | in produzione, senza domanda |
-| `remige db:import note.txt` | niente: `'database/imports/note.txt' non è un file .sql.` |
+| `remige db:import notes.txt` | niente: `'database/imports/notes.txt' non è un file .sql.` |
 
 ```text
 $ remige db:import
 Importato: database/imports (2 file, 14 istruzioni)
-$ remige db:import clienti.sql
-Importato: database/imports/clienti.sql (6 istruzioni)
+$ remige db:import customers.sql
+Importato: database/imports/customers.sql (6 istruzioni)
 ```
 
 ### Opzioni globali
@@ -629,9 +629,9 @@ Importato: database/imports/clienti.sql (6 istruzioni)
 |---|---|
 | `-h`, `--help` | l'aiuto di `remige`, o di un comando (`remige migrate --help`) |
 | `-V`, `--version` | la versione di Remige |
-| `--app MODULO:VARIABILE` | l'applicazione da usare, prima del comando |
+| `--app MODULE:VARIABLE` | l'applicazione da usare, prima del comando |
 
 ```text
-$ remige --app mio_progetto.app:app migrate:status
-$ REMIGE_APP=mio_progetto.app:app remige db:seed
+$ remige --app my_project.app:app migrate:status
+$ REMIGE_APP=my_project.app:app remige db:seed
 ```

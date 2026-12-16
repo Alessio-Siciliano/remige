@@ -82,9 +82,9 @@ Un servizio dice di cosa ha bisogno con i tipi dei parametri. Niente decoratori,
 registrazioni per le classi concrete.
 
 ```python
-class Registrazione:
-    def __init__(self, utenti: UtenteRepository, mailer: Mailer) -> None:
-        self.utenti = utenti
+class Registration:
+    def __init__(self, users: UserRepository, mailer: Mailer) -> None:
+        self.users = users
         self.mailer = mailer
 ```
 
@@ -96,7 +96,7 @@ class Registrazione:
 app = Application(providers=[DatabaseProvider, MailProvider])
 
 with app.scope():                                   # una "richiesta"
-    app.resolve(Registrazione).registra("ada@example.com")
+    app.resolve(Registration).register("ada@example.com")
 ```
 
 ### Ogni richiesta ha il suo scope
@@ -105,9 +105,9 @@ Dentro uno scope tutti ricevono la stessa connessione. Alla fine dello scope Rem
 anche se qualcosa è andato storto.
 
 ```python
-app.scoped(Connection, apri_connessione)    # una per richiesta, chiusa alla fine
-app.singleton(Pagamenti, PagamentiConCarta) # una per applicazione
-app.transient(Validatore)                   # nuova a ogni richiesta del servizio
+app.scoped(Connection, open_connection)     # una per richiesta, chiusa alla fine
+app.singleton(Payments, CardPayments)       # una per applicazione
+app.transient(Validator)                    # nuova a ogni richiesta del servizio
 ```
 
 </div>
@@ -179,14 +179,14 @@ app.transient(Validatore)                   # nuova a ogni richiesta del servizi
     from remige.modules.database import Connection
 
 
-    class ContiService:
+    class AccountService:
         def __init__(self, db: Connection) -> None:
             self.db = db
 
         @transactional(Connection)        # commit alla fine, rollback se fallisce
-        def trasferisci(self, da: int, a: int, importo: int) -> None:
-            self.db.execute("UPDATE conti SET saldo = saldo - ? WHERE id = ?", (importo, da))
-            self.db.execute("UPDATE conti SET saldo = saldo + ? WHERE id = ?", (importo, a))
+        def transfer(self, source: int, target: int, amount: int) -> None:
+            self.db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (amount, source))
+            self.db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (amount, target))
     ```
 
 === "Migrazione"
@@ -195,16 +195,16 @@ app.transient(Validatore)                   # nuova a ogni richiesta del servizi
     from remige.modules.database import Connection, Migration
 
 
-    class CreateContiTable(Migration):
+    class CreateAccountsTable(Migration):
         def up(self, db: Connection) -> None:
-            with self.schema.create("conti") as table:
+            with self.schema.create("accounts") as table:
                 table.id()
-                table.string("intestatario")
-                table.integer("saldo").default(0)
+                table.string("owner")
+                table.integer("balance").default(0)
                 table.timestamps()
 
         def down(self, db: Connection) -> None:
-            with self.schema.table("conti") as table:
+            with self.schema.table("accounts") as table:
                 table.drop()
     ```
 
@@ -220,22 +220,22 @@ app.transient(Validatore)                   # nuova a ogni richiesta del servizi
     api = FastAPI()
     api.add_middleware(RemigeMiddleware, application=app)   # uno scope per richiesta
 
-    Conti = Annotated[ContiService, Depends(lambda: resolve(ContiService))]
+    Accounts = Annotated[AccountService, Depends(lambda: resolve(AccountService))]
 
 
-    @api.post("/trasferimenti")
-    def trasferisci(conti: Conti) -> dict[str, str]:
-        conti.trasferisci(1, 2, 100)
-        return {"stato": "fatto"}
+    @api.post("/transfers")
+    def transfer(accounts: Accounts) -> dict[str, str]:
+        accounts.transfer(1, 2, 100)
+        return {"status": "done"}
     ```
 
 === "Terminale"
 
     ```text
-    $ remige make:migration create_conti_table
-    Creata: database/migrations/2026_12_11_090000_create_conti_table.py
+    $ remige make:migration create_accounts_table
+    Creata: database/migrations/2026_12_11_090000_create_accounts_table.py
     $ remige migrate --seed
-    Eseguita: 2026_12_11_090000_create_conti_table
+    Eseguita: 2026_12_11_090000_create_accounts_table
     Seeder eseguito: DatabaseSeeder
     ```
 

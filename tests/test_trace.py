@@ -1,4 +1,4 @@
-"""Trace id e span id: le righe dello stesso lavoro, legate nel log (W3C Trace Context)."""
+"""Trace id and span id: the lines of the same piece of work, tied together in the log (W3C Trace Context)."""
 
 from __future__ import annotations
 
@@ -18,63 +18,63 @@ from remige.modules.log import configure_logging
 from remige.modules.queue import DatabaseQueue, Job, Queue, Worker, WorkerOptions
 from remige.modules.schedule import Schedule, Scheduler
 
-from .helpers import senza_configurazione
+from .helpers import unconfigured_logging
 from .modules.queue.sample import Fallisce, Saluta
 
 TRACEPARENT = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
 
 
 @pytest.fixture(autouse=True)
-def log_come_prima() -> Iterator[None]:
+def restore_logging() -> Iterator[None]:
     yield
     configure_logging(Config({}))
 
 
-class Tracce(list[tuple[str, str, str]]):
-    """Le righe del log con il loro trace: ``(messaggio, trace_id, span_id)``."""
+class Traces(list[tuple[str, str, str]]):
+    """The log lines with their trace: ``(message, trace_id, span_id)``."""
 
 
 @pytest.fixture
-def tracce() -> Iterator[Tracce]:
-    """Le righe di ``remige`` e dell'applicazione, con il trace che aveva chi le ha scritte."""
+def traces() -> Iterator[Traces]:
+    """The lines of ``remige`` and of the application, with the trace their writer had."""
     import logging
 
-    righe = Tracce()
+    lines = Traces()
 
-    class Raccogli(logging.Handler):
+    class Collect(logging.Handler):
         def emit(self, record: logging.LogRecord) -> None:
             trace = _trace.current()
-            righe.append(
+            lines.append(
                 (record.getMessage(), trace.trace_id if trace else "", trace.span_id if trace else "")
             )
 
-    gestore = Raccogli()
+    handler = Collect()
     loggers = [logging.getLogger("remige"), logging.getLogger("app")]
-    livelli = [logger.level for logger in loggers]
+    levels = [logger.level for logger in loggers]
     for logger in loggers:
-        logger.addHandler(gestore)
+        logger.addHandler(handler)
         logger.setLevel(logging.DEBUG)
-    yield righe
-    for logger, livello in zip(loggers, livelli, strict=True):
-        logger.removeHandler(gestore)
-        logger.setLevel(livello)
+    yield lines
+    for logger, level in zip(loggers, levels, strict=True):
+        logger.removeHandler(handler)
+        logger.setLevel(level)
 
 
-# -- gli id ------------------------------------------------------------------------------------
+# -- the ids -----------------------------------------------------------------------------------
 
 
-def test_fuori_da_un_unita_di_lavoro_non_c_e_trace() -> None:
+def test_no_trace_outside_a_unit_of_work() -> None:
     assert _trace.current() is None
 
 
-def test_traced_crea_gli_id_e_li_toglie_alla_fine() -> None:
-    with _trace.traced() as fuori:
-        assert re.fullmatch(r"[0-9a-f]{32}", fuori.trace_id)
-        assert re.fullmatch(r"[0-9a-f]{16}", fuori.span_id)
-        with _trace.traced(fuori.trace_id) as dentro:  # un pezzo nuovo della stessa storia
-            assert _trace.current() == dentro
-            assert dentro.trace_id == fuori.trace_id and dentro.span_id != fuori.span_id
-        assert _trace.current() == fuori
+def test_traced_creates_the_ids_and_removes_them_at_the_end() -> None:
+    with _trace.traced() as outer:
+        assert re.fullmatch(r"[0-9a-f]{32}", outer.trace_id)
+        assert re.fullmatch(r"[0-9a-f]{16}", outer.span_id)
+        with _trace.traced(outer.trace_id) as inner:  # a new piece of the same story
+            assert _trace.current() == inner
+            assert inner.trace_id == outer.trace_id and inner.span_id != outer.span_id
+        assert _trace.current() == outer
     assert _trace.current() is None
 
 
@@ -85,30 +85,30 @@ def test_current_trace_id() -> None:
     assert current_trace_id() is None
 
 
-def test_gli_id_non_sono_mai_tutti_zero(monkeypatch: pytest.MonkeyPatch) -> None:
-    uscite = iter(["00000000", "0000000a"])
-    monkeypatch.setattr("remige._trace.secrets.token_hex", lambda size: next(uscite))
+def test_ids_are_never_all_zeros(monkeypatch: pytest.MonkeyPatch) -> None:
+    outputs = iter(["00000000", "0000000a"])
+    monkeypatch.setattr("remige._trace.secrets.token_hex", lambda size: next(outputs))
     assert _trace._random_id(4) == "0000000a"
 
 
 @pytest.mark.parametrize(
-    ("intestazione", "trace_id"),
+    ("header", "trace_id"),
     [
         (TRACEPARENT, "4bf92f3577b34da6a3ce929d0e0e4736"),
         (f" {TRACEPARENT} ", "4bf92f3577b34da6a3ce929d0e0e4736"),
-        ("01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-altro", "4bf92f3577b34da6a3ce929d0e0e4736"),
+        ("01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-extra", "4bf92f3577b34da6a3ce929d0e0e4736"),
         (None, None),
         ("", None),
-        ("non è un traceparent", None),
-        ("00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01", None),  # maiuscole: non valido
-        ("ff-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", None),  # versione vietata
-        (f"{TRACEPARENT}-altro", None),  # la versione 00 ha quattro parti
+        ("not a traceparent", None),
+        ("00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01", None),  # uppercase: invalid
+        ("ff-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", None),  # forbidden version
+        (f"{TRACEPARENT}-extra", None),  # version 00 has four parts
         ("00-00000000000000000000000000000000-00f067aa0ba902b7-01", None),
         ("00-4bf92f3577b34da6a3ce929d0e0e4736-0000000000000000-01", None),
     ],
 )
-def test_traceparent(intestazione: str | None, trace_id: str | None) -> None:
-    assert _trace.from_traceparent(intestazione) == trace_id
+def test_traceparent(header: str | None, trace_id: str | None) -> None:
+    assert _trace.from_traceparent(header) == trace_id
 
 
 @pytest.mark.parametrize(
@@ -118,47 +118,47 @@ def test_traceparent(intestazione: str | None, trace_id: str | None) -> None:
             '{"class": "x", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"}',
             "4bf92f3577b34da6a3ce929d0e0e4736",
         ),
-        ('{"class": "x"}', None),  # un job messo in coda prima di questa versione
-        ('{"trace_id": "corto"}', None),
+        ('{"class": "x"}', None),  # a job queued before this version
+        ('{"trace_id": "short"}', None),
         ('{"trace_id": 42}', None),
         ("[1, 2]", None),
-        ('{"rotto"', None),
+        ('{"broken"', None),
     ],
 )
-def test_il_trace_nel_payload_di_un_job(payload: str, trace_id: str | None) -> None:
+def test_the_trace_in_a_job_payload(payload: str, trace_id: str | None) -> None:
     assert _trace.from_payload(payload) == trace_id
 
 
-# -- nel log -----------------------------------------------------------------------------------
+# -- in the log --------------------------------------------------------------------------------
 
 
-def test_in_json_la_riga_ha_trace_id_e_span_id(capsys: pytest.CaptureFixture[str]) -> None:
-    with senza_configurazione():
+def test_in_json_the_line_has_trace_id_and_span_id(capsys: pytest.CaptureFixture[str]) -> None:
+    with unconfigured_logging():
         app = Application(config=Config({"LOG_FORMAT": "json"}))
-        app.resolve(__import__("logging").Logger).info("fuori")
+        app.resolve(__import__("logging").Logger).info("outside")
         with _trace.traced() as trace:
-            app.resolve(__import__("logging").Logger).info("dentro", extra={"ordine": 1})
+            app.resolve(__import__("logging").Logger).info("inside", extra={"order": 1})
 
-    fuori, dentro = (json.loads(riga) for riga in capsys.readouterr().out.splitlines())
-    assert "trace_id" not in fuori and "span_id" not in fuori  # uno script, l'avvio: niente trace
-    assert (dentro["trace_id"], dentro["span_id"]) == (trace.trace_id, trace.span_id)
-    assert "trace_id" not in dentro["attributes"]  # in cima alla riga, non tra gli attributi
-    assert dentro["attributes"]["ordine"] == 1
+    outside, inside = (json.loads(line) for line in capsys.readouterr().out.splitlines())
+    assert "trace_id" not in outside and "span_id" not in outside  # a script, startup: no trace
+    assert (inside["trace_id"], inside["span_id"]) == (trace.trace_id, trace.span_id)
+    assert "trace_id" not in inside["attributes"]  # at the top of the line, not in the attributes
+    assert inside["attributes"]["order"] == 1
 
 
-def test_un_formato_tuo_puo_mostrare_il_trace(capsys: pytest.CaptureFixture[str]) -> None:
-    with senza_configurazione():
+def test_your_own_format_can_show_the_trace(capsys: pytest.CaptureFixture[str]) -> None:
+    with unconfigured_logging():
         app = Application(config=Config({"LOG_FORMAT": "[%(trace_id)s] %(message)s"}))
-        app.resolve(__import__("logging").Logger).info("fuori")
+        app.resolve(__import__("logging").Logger).info("outside")
         with _trace.traced() as trace:
-            app.resolve(__import__("logging").Logger).info("dentro")
-    assert capsys.readouterr().out == f"[] fuori\n[{trace.trace_id}] dentro\n"
+            app.resolve(__import__("logging").Logger).info("inside")
+    assert capsys.readouterr().out == f"[] outside\n[{trace.trace_id}] inside\n"
 
 
-# -- le unità di lavoro ------------------------------------------------------------------------
+# -- the units of work ------------------------------------------------------------------------
 
 
-def app_con_coda(tmp_path: Path) -> Application:
+def app_with_queue(tmp_path: Path) -> Application:
     config = {
         "DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}",
         "QUEUE_DRIVER": "database",
@@ -170,119 +170,117 @@ def app_con_coda(tmp_path: Path) -> Application:
     return app
 
 
-ADESSO = [10**10]  # l'orologio del worker: lontano nel futuro, così ogni job è pronto
+NOW = [10**10]  # the worker's clock: far in the future, so every job is ready
 
 
-def lavora(app: Application) -> None:
-    """Un giro del worker; poi l'orologio va avanti di un minuto, e un job da riprovare è pronto."""
+def work(app: Application) -> None:
+    """One round of the worker; then the clock moves on by a minute, and a job to retry is ready."""
     queue = app.resolve(Queue)
     assert isinstance(queue, DatabaseQueue)
-    Worker(app, queue, clock=lambda: ADESSO[0], sleeper=lambda secondi: None).run(
+    Worker(app, queue, clock=lambda: NOW[0], sleeper=lambda seconds: None).run(
         WorkerOptions(stop_when_empty=True)
     )
-    ADESSO[0] += 60
+    NOW[0] += 60
 
 
-def test_un_job_continua_la_storia_di_chi_l_ha_messo_in_coda(tmp_path: Path, tracce: Tracce) -> None:
-    app = app_con_coda(tmp_path)
-    with _trace.traced() as richiesta:
+def test_a_job_continues_the_story_of_whoever_queued_it(tmp_path: Path, traces: Traces) -> None:
+    app = app_with_queue(tmp_path)
+    with _trace.traced() as request:
         app.resolve(Queue).push(Saluta("Ada"))
-    app.resolve(Queue).push(Saluta("Bob"))  # fuori da un'unità di lavoro
-    lavora(app)
+    app.resolve(Queue).push(Saluta("Bob"))  # outside a unit of work
+    work(app)
 
-    ada = [t for m, *t in tracce if m.startswith("Job Saluta")][:2]
-    bob = [t for m, *t in tracce if m.startswith("Job Saluta")][2:]
-    assert {trace_id for trace_id, _ in ada} == {richiesta.trace_id}  # la storia della richiesta
-    assert {span_id for _, span_id in ada} - {richiesta.span_id} == {ada[0][1]}  # un pezzo suo
-    assert bob[0][0] not in ("", richiesta.trace_id)  # una storia nuova
-
-
-def test_ogni_tentativo_e_un_pezzo_nuovo_della_stessa_storia(tmp_path: Path, tracce: Tracce) -> None:
-    app = app_con_coda(tmp_path)
-    with _trace.traced() as richiesta:
-        app.resolve(Queue).push(Fallisce("rotto"))
-    lavora(app)
-    lavora(app)
-    lavora(app)
-
-    tentativi = [t for m, *t in tracce if m.startswith("Job Fallisce: in corso")]
-    assert len(tentativi) == 3
-    assert {trace_id for trace_id, _ in tentativi} == {richiesta.trace_id}
-    assert len({span_id for _, span_id in tentativi}) == 3
+    ada = [t for m, *t in traces if m.startswith("Job Saluta")][:2]
+    bob = [t for m, *t in traces if m.startswith("Job Saluta")][2:]
+    assert {trace_id for trace_id, _ in ada} == {request.trace_id}  # the request's story
+    assert {span_id for _, span_id in ada} - {request.span_id} == {ada[0][1]}  # a piece of its own
+    assert bob[0][0] not in ("", request.trace_id)  # a new story
 
 
-VISTI: list[_trace.Trace | None] = []
+def test_every_attempt_is_a_new_piece_of_the_same_story(tmp_path: Path, traces: Traces) -> None:
+    app = app_with_queue(tmp_path)
+    with _trace.traced() as request:
+        app.resolve(Queue).push(Fallisce("broken"))
+    work(app)
+    work(app)
+    work(app)
+
+    attempts = [t for m, *t in traces if m.startswith("Job Fallisce: in corso")]
+    assert len(attempts) == 3
+    assert {trace_id for trace_id, _ in attempts} == {request.trace_id}
+    assert len({span_id for _, span_id in attempts}) == 3
+
+
+SEEN: list[_trace.Trace | None] = []
 
 
 @dataclass
-class GuardaTrace(Job):
+class WatchTrace(Job):
     def handle(self) -> None:
-        VISTI.append(_trace.current())
+        SEEN.append(_trace.current())
 
 
 @dataclass
-class GuardaTraceAsync(Job):
+class WatchTraceAsync(Job):
     async def handle(self) -> None:
-        VISTI.append(_trace.current())
+        SEEN.append(_trace.current())
 
 
-@pytest.mark.parametrize("asincrono", [False, True])
-async def test_con_la_coda_sync_il_job_ha_un_pezzo_suo(asincrono: bool) -> None:
-    VISTI.clear()
+@pytest.mark.parametrize("is_async", [False, True])
+async def test_with_the_sync_queue_the_job_has_its_own_piece(is_async: bool) -> None:
+    SEEN.clear()
     app = Application(providers=[QueueProvider], config=Config({"QUEUE_DRIVER": "sync"}))
-    with _trace.traced() as richiesta:
-        if asincrono:
-            await app.resolve(Queue).push_async(GuardaTraceAsync())
+    with _trace.traced() as request:
+        if is_async:
+            await app.resolve(Queue).push_async(WatchTraceAsync())
         else:
-            app.resolve(Queue).push(GuardaTrace())
-        assert _trace.current() == richiesta  # finito il job, chi chiama ha il suo trace
-    [nel_job] = VISTI
-    assert nel_job is not None
-    assert nel_job.trace_id == richiesta.trace_id and nel_job.span_id != richiesta.span_id
+            app.resolve(Queue).push(WatchTrace())
+        assert _trace.current() == request  # once the job is done, the caller has its own trace
+    [in_job] = SEEN
+    assert in_job is not None
+    assert in_job.trace_id == request.trace_id and in_job.span_id != request.span_id
 
 
-def test_ogni_attivita_e_una_storia_nuova(tracce: Tracce) -> None:
+def test_every_task_is_a_new_story(traces: Traces) -> None:
     from datetime import datetime
 
     schedule = Schedule()
-    schedule.call(lambda: None).every_minute().name("prima")
-    schedule.call(lambda: None).every_minute().name("seconda")
+    schedule.call(lambda: None).every_minute().name("first")
+    schedule.call(lambda: None).every_minute().name("second")
     Scheduler(Application(), schedule, None, clock=lambda: datetime(2026, 12, 14, 8, 0)).run()
 
-    prima = {tuple(t) for m, *t in tracce if m.startswith("Attività prima")}
-    seconda = {tuple(t) for m, *t in tracce if m.startswith("Attività seconda")}
-    assert len(prima) == 1 and len(seconda) == 1  # in corso e fatta: stesso pezzo
-    assert prima != seconda and "" not in next(iter(prima))
+    first = {tuple(t) for m, *t in traces if m.startswith("Attività first")}
+    second = {tuple(t) for m, *t in traces if m.startswith("Attività second")}
+    assert len(first) == 1 and len(second) == 1  # running and done: same piece
+    assert first != second and "" not in next(iter(first))
 
 
-APP_CHE_FALLISCE = """
+FAILING_APP = """
 from remige import Application, Command, Config
 
 
-class Rompe(Command):
-    name = "rompe"
+class Break(Command):
+    name = "break"
 
     def handle(self, args):
-        raise RuntimeError("rotto")
+        raise RuntimeError("broken")
 
 
 app = Application(config=Config({}))
-app.console.add(Rompe)
+app.console.add(Break)
 """
 
 
-def test_un_comando_remige_e_una_storia(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tracce: Tracce
-) -> None:
+def test_a_remige_command_is_a_story(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, traces: Traces) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.syspath_prepend(str(tmp_path))
-    (tmp_path / "app.py").write_text(APP_CHE_FALLISCE)
-    assert main(["rompe"]) == 1
-    [(_, trace_id, span_id)] = [riga for riga in tracce if riga[0].startswith("Comando rompe fallito")]
+    (tmp_path / "app.py").write_text(FAILING_APP)
+    assert main(["break"]) == 1
+    [(_, trace_id, span_id)] = [line for line in traces if line[0].startswith("Command break failed")]
     assert trace_id and span_id
 
 
-# -- le richieste web --------------------------------------------------------------------------
+# -- web requests -----------------------------------------------------------------------------
 
 
 async def _receive() -> Message:
@@ -293,30 +291,30 @@ async def _send(message: Message) -> None:
     pass
 
 
-def _richiesta(**intestazioni: str) -> ASGIScope:
-    headers = [(nome.encode(), valore.encode("latin-1")) for nome, valore in intestazioni.items()]
-    return {"type": "http", "method": "GET", "path": "/", "headers": [(b"accept", b"*/*"), *headers]}
+def _request(**headers: str) -> ASGIScope:
+    encoded = [(name.encode(), value.encode("latin-1")) for name, value in headers.items()]
+    return {"type": "http", "method": "GET", "path": "/", "headers": [(b"accept", b"*/*"), *encoded]}
 
 
-async def _richiedi(app: Application, asgi_scope: ASGIScope) -> _trace.Trace | None:
-    visto: list[_trace.Trace | None] = []
+async def _send_request(app: Application, asgi_scope: ASGIScope) -> _trace.Trace | None:
+    seen: list[_trace.Trace | None] = []
 
     async def endpoint(asgi_scope: ASGIScope, receive: Receive, send: Send) -> None:
-        visto.append(_trace.current())
+        seen.append(_trace.current())
 
     await RemigeMiddleware(endpoint, application=app)(asgi_scope, _receive, _send)
-    return visto[0]
+    return seen[0]
 
 
-async def test_una_richiesta_continua_la_storia_di_traceparent() -> None:
-    trace = await _richiedi(Application(), _richiesta(traceparent=TRACEPARENT))
+async def test_a_request_continues_the_traceparent_story() -> None:
+    trace = await _send_request(Application(), _request(traceparent=TRACEPARENT))
     assert trace is not None
     assert trace.trace_id == "4bf92f3577b34da6a3ce929d0e0e4736"
-    assert trace.span_id != "00f067aa0ba902b7"  # la richiesta è un pezzo suo
-    assert _trace.current() is None  # finita la richiesta, niente trace
+    assert trace.span_id != "00f067aa0ba902b7"  # the request is a piece of its own
+    assert _trace.current() is None  # once the request is over, no trace
 
 
-@pytest.mark.parametrize("asgi_scope", [_richiesta(), _richiesta(traceparent="rotto"), {"type": "http"}])
-async def test_senza_traceparent_valido_una_storia_nuova(asgi_scope: dict[str, Any]) -> None:
-    trace = await _richiedi(Application(), asgi_scope)
+@pytest.mark.parametrize("asgi_scope", [_request(), _request(traceparent="broken"), {"type": "http"}])
+async def test_without_a_valid_traceparent_a_new_story(asgi_scope: dict[str, Any]) -> None:
+    trace = await _send_request(Application(), asgi_scope)
     assert trace is not None and trace.trace_id != "4bf92f3577b34da6a3ce929d0e0e4736"

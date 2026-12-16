@@ -151,7 +151,7 @@ pytest tests/test_docs.py    # gli esempi di codice della documentazione
 
 - Una modifica a una pagina va fatta **in entrambe le lingue**.
 - Gli esempi sono nelle pagine, non in file a parte. Ogni blocco `python` deve essere codice
-  valido; un blocco preceduto da `<!-- test: esegui -->` è un programma completo, e il test lo
+  valido; un blocco preceduto da `<!-- test: run -->` è un programma completo, e il test lo
   esegue davvero.
 - Il menu e i titoli tradotti sono in `mkdocs.yml`; la homepage usa `docs/overrides/home.html`.
 

@@ -153,7 +153,7 @@ def test_impostazioni_del_pool() -> None:
         ({"DB_POOL_MAX": "0"}, "DB_POOL_MAX"),
         ({"DB_POOL_MIN": "-1"}, "DB_POOL_MIN"),
         ({"DB_POOL_TIMEOUT": "0"}, "DB_POOL_TIMEOUT"),
-        ({"DB_POOL_MAX": "tanti"}, "numero intero"),
+        ({"DB_POOL_MAX": "tanti"}, "must be an integer"),
     ],
 )
 def test_impostazioni_sbagliate_fermano_l_avvio(impostazioni: dict[str, str], errore: str) -> None:

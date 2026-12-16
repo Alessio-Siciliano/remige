@@ -358,7 +358,7 @@ What Remige doesn't know about, you check: an external service, a certificate ab
 expire, disk space. They go in a provider's `health()` method, like tasks in the `schedule()`
 method:
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from datetime import date
 

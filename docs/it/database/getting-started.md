@@ -211,7 +211,7 @@ e su PostgreSQL.
 | `NotNullViolation` | una colonna obbligatoria lasciata vuota |
 | `IntegrityError` | il padre di tutti e tre; da solo, ogni altro vincolo (un `CHECK`, ad esempio) |
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige.modules.database import Database, UniqueViolation
 

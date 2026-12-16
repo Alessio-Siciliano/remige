@@ -51,7 +51,7 @@ for when there are many processes, the async version, the database table and the
 
 ## A complete example
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python title="example.py"
 from dataclasses import dataclass
 from decimal import Decimal
@@ -158,7 +158,7 @@ The same value for everyone, a `delete` applies everywhere, and the atomic opera
 This example starts two "pods" (two `Application`s on the same SQLite database) and shows that
 they see each other:
 
-<!-- test: esegui -->
+<!-- test: run -->
 ```python title="two_pods.py"
 from remige import Application, CacheProvider, Config, DatabaseProvider
 from remige.modules.cache import Cache

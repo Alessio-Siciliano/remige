@@ -326,7 +326,7 @@ terminal: the lines go to your configuration.
 
 | `LOG_FORMAT` | For whom | A line |
 |---|---|---|
-| `text` (the default) | for you, reading | `2026-12-15 08:00:03,412 ERROR    remige: Comando newsletter:send fallito: timeout` |
+| `text` (the default) | for you, reading | `2026-12-15 08:00:03,412 ERROR    remige: Command newsletter:send failed: timeout` |
 | `json` | for a program that collects the logs | `{"timestamp": "2026-12-15T08:00:03.412+01:00", "severity_text": "ERROR", ...}` |
 | a format of your own | for you, your way | what you write, e.g. `%(levelname)s [%(name)s] %(message)s` |
 
@@ -343,7 +343,7 @@ A log line is a JSON line. Here it's "opened up" to read it better:
   "timestamp": "2026-12-15T08:00:03.412+01:00",
   "severity_text": "ERROR",
   "severity_number": 17,
-  "body": "Comando newsletter:send fallito: smtp (smtp.example.com:587): timeout",
+  "body": "Command newsletter:send failed: smtp (smtp.example.com:587): timeout",
   "attributes": {
     "logger": "remige",
     "code.function.name": "_failed",
@@ -671,7 +671,7 @@ LOG_FORMAT=%(levelname)s [%(name)s] %(message)s
 ```
 
 ```text
-ERROR [remige] Comando newsletter:send fallito: timeout
+ERROR [remige] Command newsletter:send failed: timeout
 ```
 
 A format that isn't `text`, `json` or a `logging` format with at least one `%(...)s` field
@@ -732,10 +732,10 @@ logger, with the traceback. So no error stays out of the log, and none ends up t
 
 ```text
 $ remige newsletter:send
-2026-12-15 08:00:03,412 ERROR    remige: Comando newsletter:send fallito: smtp (smtp.example.com:587): timeout
+2026-12-15 08:00:03,412 ERROR    remige: Command newsletter:send failed: smtp (smtp.example.com:587): timeout
 ```
 
-("Command newsletter:send failed".) A Remige error (`MailError`, `ConfigError`, ...) has a
+A Remige error (`MailError`, `ConfigError`, ...) has a
 message that already says what to do: one line. Any other error (a bug, the database) also has
 the traceback, to find the spot. `remige` exits with code `1` and closes the services, as
 always.
@@ -746,23 +746,22 @@ file:
 
 ```text
 $ remige newsletter:send
-Comando fallito: i dettagli sono nel log (storage/logs/app-2026-12-15.log).
+Command failed: the details are in the log (storage/logs/app-2026-12-15.log).
 ```
 
-("Command failed: the details are in the log".) With your own `logging` the line goes there, and
-the terminal only says `Comando fallito: i dettagli sono nel log.`: Remige doesn't know where you
-write.
+With your own `logging` the line goes there, and the terminal only says `Command failed: the
+details are in the log.`: Remige doesn't know where you write.
 
 If no channel writes the line (`LOG_CHANNELS=null`, or a channel from `CRITICAL`), the message
 goes to the standard error, so that a failed command never stays without an explanation:
 
 ```text
 $ remige newsletter:send
-Comando fallito: smtp (smtp.example.com:587): timeout
+Command failed: smtp (smtp.example.com:587): timeout
 ```
 
 The errors that come **before** the application exists stay a message on the standard error,
-`Errore: ...`: `remige` run outside a project, or a `.env` that doesn't work (e.g. a wrong
+`Error: ...`: `remige` run outside a project, or a `.env` that doesn't work (e.g. a wrong
 `LOG_LEVEL`). There the log isn't on yet.
 
 ### A script, a thread

@@ -1,18 +1,18 @@
-"""Fixture condivise da tutti i test.
+"""Fixtures shared by all the tests.
 
-Struttura: le cartelle rispecchiano i pacchetti di ``src/remige``, quindi si può
-testare un'area alla volta::
+Layout: the folders mirror the packages of ``src/remige``, so you can test one area at a
+time::
 
-    pytest                                  # tutti i test unitari
-    pytest tests/container                  # container, scope, autowiring
-    pytest tests/modules/database           # database, pool e migrazioni
-    pytest -k migrate                       # per nome
-    pytest --cov                            # con la copertura
-    pytest -m integration tests/integration # contro servizi veri (PostgreSQL), a parte
+    pytest                                  # all the unit tests
+    pytest tests/container                  # container, scopes, autowiring
+    pytest tests/modules/database           # database, pool and migrations
+    pytest -k migrate                       # by name
+    pytest --cov                            # with coverage
+    pytest -m integration tests/integration # against real services (PostgreSQL), separately
 
-I test unitari non usano servizi veri: SQLite in un file temporaneo, psycopg e
-psycopg_pool simulati. I test in ``tests/integration`` sì, e per questo non partono
-con ``pytest``: vanno chiesti con ``-m integration``.
+The unit tests use no real services: SQLite in a temporary file, psycopg and psycopg_pool
+faked. The tests in ``tests/integration`` do, and that's why ``pytest`` doesn't run them: ask
+for them with ``-m integration``.
 """
 
 from __future__ import annotations
@@ -28,12 +28,12 @@ from .helpers import FakeResource
 
 @pytest.fixture
 def app() -> Application:
-    """Un'``Application`` vuota, senza provider."""
+    """An empty ``Application``, without providers."""
     return Application()
 
 
 @pytest.fixture(autouse=True)
-def _azzera_fake_resource() -> Iterator[None]:
-    """Ogni test parte con i contatori di ``FakeResource`` azzerati."""
+def _reset_fake_resource() -> Iterator[None]:
+    """Every test starts with the ``FakeResource`` counters at zero."""
     FakeResource.reset()
     yield

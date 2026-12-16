@@ -1,9 +1,9 @@
-"""Test dei tre cicli di vita (scope), del teardown e dell'isolamento tra contesti concorrenti.
+"""Tests for the three lifetimes (scopes), teardown and isolation between concurrent contexts.
 
-La prova che conta: due task asincroni (e due thread) vengono forzati a stare
-*contemporaneamente* dentro il proprio scope tramite una barriera. Ciascuno deve vedere la
-propria istanza ``scoped``, mai quella dell'altro: è la race condition che un Singleton
-globale introdurrebbe e che Remige evita con i ``contextvars``.
+The test that matters: two async tasks (and two threads) are forced by a barrier to be
+*at the same time* inside their own scope. Each must see its own ``scoped`` instance, never
+the other's: that is the race condition a global Singleton would bring in, and that Remige
+avoids with ``contextvars``.
 """
 
 from __future__ import annotations
@@ -16,31 +16,31 @@ import pytest
 
 from remige import Application, NoActiveScopeError, get_active_app, get_active_scope, resolve
 
-from ..helpers import ChiusuraRotta, FakeResource, SenzaChiusura, SoloAclose
+from ..helpers import BrokenClose, FakeResource, NoClose, OnlyAclose
 
 
-class Connessione(FakeResource):
-    """Risorsa ``scoped``."""
+class Connection(FakeResource):
+    """``scoped`` resource."""
 
 
 class Cache(FakeResource):
-    """Risorsa ``app_singleton``."""
+    """``app_singleton`` resource."""
 
 
 class Dto(FakeResource):
-    """Risorsa ``transient``."""
+    """``transient`` resource."""
 
 
 @pytest.fixture
 def app(app: Application) -> Application:
-    """L'``Application`` vuota condivisa, con una risorsa per ciascun ciclo di vita."""
-    app.scoped(Connessione)
+    """The shared empty ``Application``, with one resource for each lifetime."""
+    app.scoped(Connection)
     app.singleton(Cache)
     app.transient(Dto)
     return app
 
 
-def test_transient_crea_sempre_una_nuova_istanza(app: Application) -> None:
+def test_transient_always_creates_a_new_instance(app: Application) -> None:
     with app.scope():
         a = app.resolve(Dto)
         b = app.resolve(Dto)
@@ -48,22 +48,22 @@ def test_transient_crea_sempre_una_nuova_istanza(app: Application) -> None:
     assert a.uid != b.uid
 
 
-def test_scoped_unico_dentro_lo_stesso_scope(app: Application) -> None:
+def test_scoped_is_unique_within_the_same_scope(app: Application) -> None:
     with app.scope():
-        a = app.resolve(Connessione)
-        b = app.resolve(Connessione)
+        a = app.resolve(Connection)
+        b = app.resolve(Connection)
         assert a is b
 
 
-def test_scoped_diverso_tra_scope_diversi(app: Application) -> None:
+def test_scoped_differs_between_scopes(app: Application) -> None:
     with app.scope():
-        a = app.resolve(Connessione)
+        a = app.resolve(Connection)
     with app.scope():
-        b = app.resolve(Connessione)
+        b = app.resolve(Connection)
     assert a is not b
 
 
-def test_app_singleton_unico_tra_scope_diversi(app: Application) -> None:
+def test_app_singleton_is_shared_between_scopes(app: Application) -> None:
     with app.scope():
         a = app.resolve(Cache)
     with app.scope():
@@ -71,132 +71,130 @@ def test_app_singleton_unico_tra_scope_diversi(app: Application) -> None:
     assert a is b
 
 
-def test_scoped_viene_chiuso_alla_fine_dello_scope(app: Application) -> None:
+def test_scoped_is_closed_at_the_end_of_the_scope(app: Application) -> None:
     with app.scope():
-        conn = app.resolve(Connessione)
+        conn = app.resolve(Connection)
         assert not conn.is_closed
     assert conn.is_closed
     assert conn.uid in FakeResource.closed
 
 
-def test_app_singleton_non_chiuso_a_fine_scope_ma_a_shutdown(app: Application) -> None:
+def test_app_singleton_closed_at_shutdown_not_at_end_of_scope(app: Application) -> None:
     with app.scope():
         cache = app.resolve(Cache)
-    assert not cache.is_closed  # sopravvive allo scope
+    assert not cache.is_closed  # outlives the scope
     app.shutdown()
     assert cache.is_closed
 
 
-def test_instance_non_viene_chiusa_allo_shutdown(app: Application) -> None:
-    esterna = Cache()
-    app.instance(Cache, esterna)
-    assert app.resolve(Cache) is esterna
+def test_instance_is_not_closed_at_shutdown(app: Application) -> None:
+    external = Cache()
+    app.instance(Cache, external)
+    assert app.resolve(Cache) is external
     app.shutdown()
-    assert not esterna.is_closed  # la possiede chi l'ha creata
+    assert not external.is_closed  # whoever created it owns it
 
 
-def test_scoped_fuori_da_uno_scope_solleva_errore(app: Application) -> None:
+def test_scoped_outside_a_scope_raises(app: Application) -> None:
     with pytest.raises(NoActiveScopeError):
-        app.resolve(Connessione)
+        app.resolve(Connection)
 
 
-def test_resolve_e_get_active_app_dentro_uno_scope(app: Application) -> None:
+def test_resolve_and_get_active_app_inside_a_scope(app: Application) -> None:
     with app.scope():
-        assert isinstance(resolve(Connessione), Connessione)
+        assert isinstance(resolve(Connection), Connection)
         assert get_active_app() is app
 
 
-def test_get_active_app_fuori_da_uno_scope() -> None:
+def test_get_active_app_outside_a_scope() -> None:
     with pytest.raises(NoActiveScopeError):
         get_active_app()
 
 
-def test_servizio_senza_close(app: Application) -> None:
-    app.scoped(SenzaChiusura)
+def test_service_without_close(app: Application) -> None:
+    app.scoped(NoClose)
     with app.scope():
-        app.resolve(SenzaChiusura)
+        app.resolve(NoClose)
 
 
-def test_solo_aclose_registra_un_warning(app: Application, caplog: pytest.LogCaptureFixture) -> None:
-    app.scoped(SoloAclose)
+def test_only_aclose_logs_a_warning(app: Application, caplog: pytest.LogCaptureFixture) -> None:
+    app.scoped(OnlyAclose)
     with caplog.at_level(logging.WARNING, logger="remige"), app.scope():
-        servizio = app.resolve(SoloAclose)
-    assert not servizio.chiuso
-    avvisi = [r for r in caplog.records if r.name.startswith("remige") and r.levelno >= logging.WARNING]
-    assert avvisi
-    assert "chiusura asincrona" in avvisi[0].getMessage()
-    assert avvisi[0].__dict__["event.name"] == "remige.service.not_closed"
-    assert avvisi[0].__dict__["remige.service.name"] == avvisi[0].args[0]  # type: ignore[index]
+        service = app.resolve(OnlyAclose)
+    assert not service.closed
+    warnings = [r for r in caplog.records if r.name.startswith("remige") and r.levelno >= logging.WARNING]
+    assert warnings
+    assert "asynchronous close" in warnings[0].getMessage()
+    assert warnings[0].__dict__["event.name"] == "remige.service.not_closed"
+    assert warnings[0].__dict__["remige.service.name"] == warnings[0].args[0]  # type: ignore[index]
 
 
-def test_close_che_fallisce_non_interrompe_lo_scope(
-    app: Application, caplog: pytest.LogCaptureFixture
-) -> None:
-    app.scoped(ChiusuraRotta)
+def test_failing_close_does_not_stop_the_scope(app: Application, caplog: pytest.LogCaptureFixture) -> None:
+    app.scoped(BrokenClose)
     with caplog.at_level(logging.WARNING, logger="remige"), app.scope():
-        app.resolve(ChiusuraRotta)
-    avvisi = [r for r in caplog.records if r.name.startswith("remige") and r.levelno >= logging.WARNING]
-    assert avvisi
-    assert "errore chiudendo" in avvisi[0].getMessage()
-    assert avvisi[0].__dict__["event.name"] == "remige.service.close_failed"
-    assert avvisi[0].__dict__["remige.service.name"] == avvisi[0].args[0]  # type: ignore[index]
+        app.resolve(BrokenClose)
+    warnings = [r for r in caplog.records if r.name.startswith("remige") and r.levelno >= logging.WARNING]
+    assert warnings
+    assert "error closing" in warnings[0].getMessage()
+    assert warnings[0].__dict__["event.name"] == "remige.service.close_failed"
+    assert warnings[0].__dict__["remige.service.name"] == warnings[0].args[0]  # type: ignore[index]
 
 
 @pytest.fixture
-def app_concorrente(app: Application) -> Application:
-    """L'``Application`` vuota condivisa, con ``FakeResource`` registrata come ``scoped``."""
+def concurrent_app(app: Application) -> Application:
+    """The shared empty ``Application``, with ``FakeResource`` registered as ``scoped``."""
     app.register(FakeResource, scope="scoped")
     return app
 
 
-async def test_due_task_concorrenti_hanno_scope_isolati(app_concorrente: Application) -> None:
+async def test_two_concurrent_tasks_have_isolated_scopes(concurrent_app: Application) -> None:
     barrier = asyncio.Barrier(2)
-    risultati: dict[str, tuple[int, int]] = {}
+    results: dict[str, tuple[int, int]] = {}
 
-    async def lavoro(chiave: str) -> None:
+    async def work(key: str) -> None:
         async def job() -> None:
-            primo = get_active_scope().resolve(FakeResource)
-            # Forza entrambi i task a essere dentro il proprio scope insieme.
+            first = get_active_scope().resolve(FakeResource)
+            # Force both tasks to be inside their own scope at the same time.
             await barrier.wait()
-            secondo = get_active_scope().resolve(FakeResource)
-            risultati[chiave] = (primo.uid, secondo.uid)
+            second = get_active_scope().resolve(FakeResource)
+            results[key] = (first.uid, second.uid)
 
-        await app_concorrente.run_in_context_async(job)
+        await concurrent_app.run_in_context_async(job)
 
-    # gather avvolge ogni coroutine in un task, con la propria copia del contesto
-    await asyncio.gather(lavoro("A"), lavoro("B"))
+    # gather wraps each coroutine in a task, with its own copy of the context
+    await asyncio.gather(work("A"), work("B"))
 
-    # Dentro lo stesso scope: stessa istanza (stesso uid).
-    assert risultati["A"][0] == risultati["A"][1]
-    assert risultati["B"][0] == risultati["B"][1]
-    # Tra scope concorrenti: istanze diverse -> nessuna contaminazione.
-    assert risultati["A"][0] != risultati["B"][0]
-    # Entrambe le connessioni sono state chiuse a fine scope.
+    # Within the same scope: same instance (same uid).
+    assert results["A"][0] == results["A"][1]
+    assert results["B"][0] == results["B"][1]
+    # Across concurrent scopes: different instances -> no leaking.
+    assert results["A"][0] != results["B"][0]
+    # Both connections were closed at the end of their scope.
     assert len(FakeResource.closed) == 2
 
 
-def test_due_thread_concorrenti_hanno_scope_isolati(app_concorrente: Application) -> None:
+def test_two_concurrent_threads_have_isolated_scopes(concurrent_app: Application) -> None:
     barrier = threading.Barrier(2)
-    risultati: dict[str, tuple[FakeResource, FakeResource]] = {}
+    results: dict[str, tuple[FakeResource, FakeResource]] = {}
 
-    def lavoro(chiave: str) -> None:
+    def work(key: str) -> None:
         def job() -> None:
-            primo = get_active_scope().resolve(FakeResource)
+            first = get_active_scope().resolve(FakeResource)
             barrier.wait()
-            secondo = get_active_scope().resolve(FakeResource)
-            risultati[chiave] = (primo, secondo)
+            second = get_active_scope().resolve(FakeResource)
+            results[key] = (first, second)
 
-        app_concorrente.run_in_context(job)
+        concurrent_app.run_in_context(job)
 
-    t1 = threading.Thread(target=lavoro, args=("A",))
-    t2 = threading.Thread(target=lavoro, args=("B",))
+    t1 = threading.Thread(target=work, args=("A",))
+    t2 = threading.Thread(target=work, args=("B",))
     t1.start()
     t2.start()
     t1.join()
     t2.join()
 
-    # Le verifiche stanno nel thread principale: un assert fallito in un thread non fa fallire il test.
-    assert risultati["A"][0] is risultati["A"][1]
-    assert risultati["B"][0] is risultati["B"][1]
-    assert risultati["A"][0].uid != risultati["B"][0].uid
+    # The checks run in the main thread: a failed assert in a thread does not fail the test.
+    assert results["A"][0] is results["A"][1]
+    assert results["B"][0] is results["B"][1]
+    assert results["A"][0].uid != results["B"][0].uid
     assert len(FakeResource.closed) == 2

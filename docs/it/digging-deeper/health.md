@@ -350,7 +350,7 @@ Quello che Remige non conosce, lo controlli tu: un servizio esterno, un certific
 lo spazio su disco. Si aggiungono nel metodo `health()` di un provider, come le attività nel
 metodo `schedule()`:
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from datetime import date
 

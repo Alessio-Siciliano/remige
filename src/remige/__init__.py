@@ -1,26 +1,26 @@
-"""Remige — framework Python modulare e leggero.
+"""Remige — a modular, lightweight Python framework.
 
-Dependency injection a classi: le dipendenze si dichiarano nel costruttore e il
-Container le risolve dai tipi, con scope isolati per contesto (``contextvars``).
+Class-based dependency injection: dependencies are declared in the constructor and the
+Container resolves them from their types, with scopes isolated per context (``contextvars``).
 
-Moduli inclusi in ``remige.modules`` (database, mail, storage, cache, log, eventi, code,
-scheduler, sicurezza, salute): nessuno è attivo da solo, si attivano con i loro provider
-(``Application(providers=[DatabaseProvider, ...])``).
+Modules included in ``remige.modules`` (database, mail, storage, cache, log, events, queues,
+scheduler, security, health): none is active on its own, you activate them with their
+providers (``Application(providers=[DatabaseProvider, ...])``).
 
-Esempio minimo::
+Minimal example::
 
     from remige import Application
 
-    class Saluto:
-        def testo(self) -> str:
-            return "Ciao da Remige!"
+    class Greeting:
+        def text(self) -> str:
+            return "Hello from Remige!"
 
-    class Benvenuto:
-        def __init__(self, saluto: Saluto) -> None:
-            self.saluto = saluto
+    class Welcome:
+        def __init__(self, greeting: Greeting) -> None:
+            self.greeting = greeting
 
     app = Application()
-    print(app.resolve(Benvenuto).saluto.testo())
+    print(app.resolve(Welcome).greeting.text())
 """
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ if TYPE_CHECKING:
         StorageProvider,
     )
 
-#: nomi dei moduli inclusi, caricati solo al primo uso (vedi ``remige.modules``).
+#: names of the included modules, loaded only on first use (see ``remige.modules``).
 _FROM_MODULES = frozenset(
     {
         "DatabaseProvider",

@@ -52,7 +52,7 @@ comandi.
 
 ## Un esempio completo
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python title="esempio.py"
 from dataclasses import dataclass
 from decimal import Decimal
@@ -158,7 +158,7 @@ Lo stesso valore per tutti, un `delete` vale ovunque, e le operazioni atomiche (
 Questo esempio avvia due "pod" (due `Application` sullo stesso database SQLite) e mostra che si
 vedono:
 
-<!-- test: esegui -->
+<!-- test: run -->
 ```python title="due_pod.py"
 from remige import Application, CacheProvider, Config, DatabaseProvider
 from remige.modules.cache import Cache

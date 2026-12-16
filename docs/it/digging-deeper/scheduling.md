@@ -61,7 +61,7 @@ Tre attività e qualche momento di un lunedì e di un martedì: per ogni momento
 partono. Di solito questa domanda la fa `schedule:run` a ogni minuto; qui la facciamo noi, per
 vedere subito la risposta. Copia il codice in `app.py` e lancialo con `python app.py`.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python title="app.py"
 from datetime import datetime
 

@@ -1,11 +1,11 @@
-"""Integrazione ASGI: uno scope Remige per ogni richiesta HTTP o connessione WebSocket.
+"""ASGI integration: a Remige scope for every HTTP request or WebSocket connection.
 
-:class:`RemigeMiddleware` avvolge qualsiasi applicazione ASGI (FastAPI, Starlette,
-Litestar, Quart, ...) senza dipendere da nessuna di esse. Per ogni richiesta apre
-uno scope isolato: i servizi ``scoped`` (connessioni, sessioni, ...) sono unici per
-la richiesta e vengono chiusi alla fine della risposta.
+:class:`RemigeMiddleware` wraps any ASGI application (FastAPI, Starlette,
+Litestar, Quart, ...) without depending on any of them. For every request it opens
+an isolated scope: ``scoped`` services (connections, sessions, ...) are unique to
+the request and are closed at the end of the response.
 
-Esempio con FastAPI::
+Example with FastAPI::
 
     from fastapi import FastAPI
     from remige.asgi import RemigeMiddleware
@@ -13,14 +13,14 @@ Esempio con FastAPI::
     api = FastAPI()
     api.add_middleware(RemigeMiddleware, application=app)
 
-Per i controlli di salute di Kubernetes (``/livez``, ``/readyz``, ``/healthz``) c'è
-:func:`health_app`, da montare nella tua app::
+For Kubernetes health checks (``/livez``, ``/readyz``, ``/healthz``) there is
+:func:`health_app`, to mount in your app::
 
     api.mount("/health", health_app(app))
 
-Attenzione al nome: in ASGI anche il dizionario della richiesta si chiama
-"scope". Qui lo chiamiamo ``asgi_scope`` per non confonderlo con lo
-:class:`~remige.container.Scope` di Remige.
+Mind the name: in ASGI the request dictionary is also called "scope". Here we
+call it ``asgi_scope`` so it is not confused with Remige's
+:class:`~remige.container.Scope`.
 """
 
 from __future__ import annotations
@@ -34,37 +34,37 @@ from . import _trace
 if TYPE_CHECKING:
     from .application import Application
 
-# Tipi ASGI minimi, compatibili con quelli di Starlette (nessuna dipendenza esterna).
+# Minimal ASGI types, compatible with Starlette's (no external dependency).
 ASGIScope = MutableMapping[str, Any]
 Message = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[Message]]
 Send = Callable[[Message], Awaitable[None]]
 ASGIApp = Callable[[ASGIScope, Receive, Send], Awaitable[None]]
 
-#: tipi di connessione ASGI per cui si apre uno scope Remige.
+#: the ASGI connection types for which a Remige scope is opened.
 SCOPED_CONNECTION_TYPES = frozenset({"http", "websocket"})
 
-# Messaggi con cui l'app interna chiude il lifespan: in entrambi i casi il server si sta
-# spegnendo, quindi chiudiamo comunque gli ``app_singleton``.
+# Messages with which the inner app ends the lifespan: in both cases the server is shutting
+# down, so we close the ``app_singleton`` services anyway.
 _SHUTDOWN_MESSAGES = frozenset({"lifespan.shutdown.complete", "lifespan.shutdown.failed"})
 
 
 class RemigeMiddleware:
-    """Middleware ASGI che apre uno scope Remige per ogni richiesta.
+    """ASGI middleware that opens a Remige scope for every request.
 
-    - ``http`` e ``websocket``: la richiesta (o l'intera connessione WebSocket)
-      gira dentro ``application.scope_async()``. A fine risposta le risorse
-      ``scoped`` vengono chiuse, anche se l'endpoint solleva un'eccezione.
-    - ``lifespan``: inoltrato all'applicazione interna. Quando questa chiude lo
-      spegnimento del server (``lifespan.shutdown.complete`` o ``.failed``), il
-      middleware chiama prima ``application.shutdown_async()``, così gli
-      ``app_singleton`` vengono chiusi (anche quelli con chiusura asincrona).
+    - ``http`` and ``websocket``: the request (or the whole WebSocket connection)
+      runs inside ``application.scope_async()``. At the end of the response the
+      ``scoped`` resources are closed, even if the endpoint raises an exception.
+    - ``lifespan``: forwarded to the inner application. When it completes the
+      server shutdown (``lifespan.shutdown.complete`` or ``.failed``), the
+      middleware first calls ``application.shutdown_async()``, so the
+      ``app_singleton`` services are closed (including those with an asynchronous close).
 
     Args:
-        app: l'applicazione ASGI da avvolgere.
-        application: l'``Application`` Remige con i servizi registrati.
-        shutdown_on_lifespan: se ``False``, non chiude gli ``app_singleton``
-            allo spegnimento (utile se lo gestisci tu).
+        app: the ASGI application to wrap.
+        application: the Remige ``Application`` with the registered services.
+        shutdown_on_lifespan: if ``False``, the ``app_singleton`` services are not
+            closed on shutdown (useful if you handle it yourself).
     """
 
     def __init__(self, app: ASGIApp, application: Application, *, shutdown_on_lifespan: bool = True) -> None:
@@ -76,7 +76,7 @@ class RemigeMiddleware:
         connection_type = asgi_scope["type"]
 
         if connection_type in SCOPED_CONNECTION_TYPES:
-            # ogni richiesta è un pezzo di storia nel log: continua quella di `traceparent`, se arriva
+            # every request is a piece of a story in the log: it continues the `traceparent` one, if any
             with _trace.traced(_trace.from_traceparent(_header(asgi_scope, b"traceparent"))):
                 async with self.application.scope_async():
                     await self.app(asgi_scope, receive, send)
@@ -89,7 +89,7 @@ class RemigeMiddleware:
         await self.app(asgi_scope, receive, send)
 
     def _lifespan_send(self, send: Send) -> Send:
-        """Avvolge ``send`` per chiudere gli ``app_singleton`` allo spegnimento del server."""
+        """Wraps ``send`` to close the ``app_singleton`` services when the server shuts down."""
 
         async def wrapped_send(message: Message) -> None:
             if message["type"] in _SHUTDOWN_MESSAGES:
@@ -100,7 +100,7 @@ class RemigeMiddleware:
 
 
 def _header(asgi_scope: ASGIScope, name: bytes) -> str | None:
-    """Il valore dell'intestazione ``name`` (in minuscolo, come in ASGI), o ``None``."""
+    """The value of the ``name`` header (lowercase, as in ASGI), or ``None``."""
     for key, value in asgi_scope.get("headers") or []:
         if key == name:
             return bytes(value).decode("latin-1")
@@ -108,18 +108,18 @@ def _header(asgi_scope: ASGIScope, name: bytes) -> str | None:
 
 
 def health_app(application: Application) -> ASGIApp:
-    """Un'app ASGI con ``/livez``, ``/readyz`` e ``/healthz``, da montare dove vuoi.
+    """An ASGI app with ``/livez``, ``/readyz`` and ``/healthz``, to mount wherever you like.
 
-    Con FastAPI o Starlette::
+    With FastAPI or Starlette::
 
         api.mount("/health", health_app(app))   # /health/livez, /health/readyz, /health/healthz
 
-    Conta solo l'ultimo pezzo del percorso, quindi funziona montata ovunque (anche da sola, come
-    app principale di un server). Accetta ``GET`` e ``HEAD``. I controlli girano in un thread,
-    senza fermare il ciclo di eventi; ``/livez`` risponde subito, senza controllare niente.
+    Only the last part of the path counts, so it works mounted anywhere (even on its own, as
+    a server's main app). It accepts ``GET`` and ``HEAD``. The checks run in a thread,
+    without blocking the event loop; ``/livez`` answers at once, without checking anything.
 
     Raises:
-        ConfigError: se manca ``HealthProvider``.
+        ConfigError: if ``HealthProvider`` is missing.
     """
     from .modules.health import health_of
     from .modules.health.http import HealthEndpoints, body
@@ -128,7 +128,7 @@ def health_app(application: Application) -> ASGIApp:
     endpoints = HealthEndpoints(health, application.config)
 
     async def app(asgi_scope: ASGIScope, receive: Receive, send: Send) -> None:
-        if asgi_scope["type"] == "lifespan":  # da sola, come app principale: si chiude e basta
+        if asgi_scope["type"] == "lifespan":  # on its own, as the main app: just shut down
             while (await receive())["type"] != "lifespan.shutdown":
                 await send({"type": "lifespan.startup.complete"})
             health.drain()
@@ -138,7 +138,7 @@ def health_app(application: Application) -> ASGIApp:
             return
         method = asgi_scope.get("method", "GET")
         if method not in ("GET", "HEAD"):
-            status, content = 405, {"status": "fail", "detail": "solo GET e HEAD"}
+            status, content = 405, {"status": "fail", "detail": "only GET and HEAD"}
         else:
             headers = dict(asgi_scope.get("headers") or [])
             raw = headers.get(b"authorization")
@@ -146,7 +146,7 @@ def health_app(application: Application) -> ASGIApp:
             path = str(asgi_scope.get("path", ""))
             if path.rstrip("/").endswith("livez"):
                 status, content = endpoints.respond(path)
-            else:  # i controlli possono bloccare (database, rete): in un thread
+            else:  # the checks may block (database, network): in a thread
                 status, content = await asyncio.to_thread(endpoints.respond, path, authorization)
         data = body(content)
         await send(

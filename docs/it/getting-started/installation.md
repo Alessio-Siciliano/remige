@@ -60,7 +60,7 @@ L'installazione aggiunge il comando `remige`:
 $ remige --version
 Remige 0.1.0a6
 $ remige --help
-uso: remige <comando> [argomenti] [opzioni]
+usage: remige <command> [arguments] [options]
 ...
 ```
 

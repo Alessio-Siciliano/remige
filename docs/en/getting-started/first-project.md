@@ -10,7 +10,7 @@ This page builds the same small application twice, one that registers users in a
 
 Copy this code into `app.py` and run it with `python app.py`.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python title="app.py"
 import sqlite3
 
@@ -169,12 +169,11 @@ DATABASE_URL=sqlite:///database.sqlite3
 
 From now on `remige --help` also shows the database commands (`make:migration`, `migrate`...)
 and services can ask for `Connection`. Had you forgotten `DatabaseProvider`, the first service
-asking for the connection would stop with a message saying what to do ("non è attivo" means
-"is not on"; Remige's messages are in Italian):
+asking for the connection would stop with a message saying what to do:
 
 ```text
-'Connection' è richiesto da 'Catalog', ma il modulo database non è attivo.
-Per attivarlo aggiungi DatabaseProvider ai provider dell'applicazione, in bootstrap/app.py:
+'Connection' is required by 'Catalog', but the database module is not active.
+To turn it on, add DatabaseProvider to the application's providers, in bootstrap/app.py:
 
     from remige import DatabaseProvider
 
@@ -183,7 +182,7 @@ Per attivarlo aggiungi DatabaseProvider ai provider dell'applicazione, in bootst
         DatabaseProvider,
     ]
 
-Guida: https://alessio-siciliano.github.io/remige/it/database/getting-started/
+Guide: https://alessio-siciliano.github.io/remige/database/getting-started/
 ```
 
 With `remige new shop --sqlite` (or `--postgres`) the database is already on, with SQLite (or

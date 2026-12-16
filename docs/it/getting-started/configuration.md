@@ -6,17 +6,17 @@ Le impostazioni di un'applicazione Remige stanno nelle **variabili d'ambiente** 
 in un file **`.env`** nella cartella da cui parte l'applicazione:
 
 ```ini title=".env"
-APP_NAME="Il mio negozio"
+APP_NAME="My shop"
 APP_ENV=local
 DATABASE_URL=sqlite:///database.sqlite3
 MAIL_DRIVER=log
 ```
 
-- Una riga per impostazione, `CHIAVE=valore`. Sono ammessi il prefisso `export`, i commenti con
+- Una riga per impostazione, `KEY=value`. Sono ammessi il prefisso `export`, i commenti con
   `#` (anche a fine riga, dopo uno spazio) e i valori tra virgolette singole o doppie.
 - Le **variabili d'ambiente vere hanno la precedenza** sul file: in produzione si impostano nel
   server o nel container, e `.env` serve in sviluppo.
-- Una riga scritta male ferma l'avvio: `.env, riga 3: atteso CHIAVE=valore, trovato '...'`.
+- Una riga scritta male ferma l'avvio: `.env, line 3: expected KEY=value, found '...'`.
 
 !!! warning "`.env` resta fuori da git"
 
@@ -31,22 +31,22 @@ Ogni `Application` ha una `Config`, che si chiede nel costruttore come qualsiasi
 from remige import Config
 
 
-class Benvenuto:
+class Welcome:
     def __init__(self, config: Config) -> None:
-        self.nome_app = config.get_str("APP_NAME", "La mia app")
-        self.giorni_prova = config.get_int("GIORNI_PROVA", 30)
+        self.app_name = config.get_str("APP_NAME", "My app")
+        self.trial_days = config.get_int("TRIAL_DAYS", 30)
         self.debug = config.get_bool("DEBUG", False)
 ```
 
 | Metodo | Restituisce |
 |---|---|
-| `get(chiave, default=None)` | il testo, o `default` |
-| `require(chiave)` | il testo; `ConfigError` se manca |
-| `get_str(chiave, default)` | il testo |
-| `get_int(chiave, default)` / `get_float(chiave, default)` | il numero; `ConfigError` se non è un numero |
-| `get_bool(chiave, default)` | `True` per `1`, `true`, `yes`, `on`, `si`, `sì`; `False` per `0`, `false`, `no`, `off` o vuoto; altrimenti `ConfigError` |
-| `get_path(chiave, default)` | un `Path` |
-| `chiave in config` | se l'impostazione c'è |
+| `get(key, default=None)` | il testo, o `default` |
+| `require(key)` | il testo; `ConfigError` se manca |
+| `get_str(key, default)` | il testo |
+| `get_int(key, default)` / `get_float(key, default)` | il numero; `ConfigError` se non è un numero |
+| `get_bool(key, default)` | `True` per `1`, `true`, `yes`, `on` (maiuscole o minuscole); `False` per `0`, `false`, `no`, `off` o vuoto; altrimenti `ConfigError` |
+| `get_path(key, default)` | un `Path` |
+| `key in config` | se l'impostazione c'è |
 
 Le tue impostazioni non vanno dichiarate da nessuna parte: aggiungile a `.env` e leggile.
 
@@ -73,7 +73,7 @@ sbagliato fermano `Application(...)` con un `ConfigError` chiaro, invece di far 
 prima richiesta di un utente:
 
 ```text
-ConfigError: DATABASE_URL=postgresql://utente@localhost/db richiede il pacchetto 'psycopg':
+ConfigError: DATABASE_URL=postgresql://user@localhost/db richiede il pacchetto 'psycopg':
 installalo con `pip install "remige[postgres]"`.
 ```
 
@@ -88,7 +88,7 @@ Le connessioni al database invece si aprono solo quando servono.
 
     ```console
     $ remige migrate
-    Errore: 'MAIL_PORT' deve essere un numero intero, non '25x'.
+    Error: 'MAIL_PORT' must be an integer, not '25x'.
     $ echo $?
     1
     ```
@@ -209,7 +209,7 @@ esempio, senza `MailProvider` le impostazioni `MAIL_*` non vengono lette né con
 | Impostazione | Default | Cosa fa |
 |---|---|---|
 | `MAIL_DRIVER` | `log` | `log` scrive le email nel log, `file` le salva in `.eml`, `smtp` le invia, `failover` prova più trasporti |
-| `MAIL_FROM` | nessuno | il mittente predefinito, es. `Negozio <noreply@negozio.it>` |
+| `MAIL_FROM` | nessuno | il mittente predefinito, es. `Shop <noreply@shop.com>` |
 | `MAIL_REPLY_TO` | nessuno | a chi vanno le risposte, se l'email non lo dice |
 | `MAIL_TO_OVERRIDE` | nessuno | in staging: tutte le email vanno solo a questi indirizzi |
 | `MAIL_QUEUE` | la coda predefinita | la coda delle email inviate con `queue()` |
@@ -308,25 +308,25 @@ Vedi [Salute dell'applicazione](../digging-deeper/health.md).
 
 | Variabile d'ambiente | Cosa fa |
 |---|---|
-| `REMIGE_APP` | dove `remige` trova l'applicazione, es. `mio_progetto.app:app` (vedi [Console](../basics/console.md)) |
+| `REMIGE_APP` | dove `remige` trova l'applicazione, es. `my_project.app:app` (vedi [Console](../basics/console.md)) |
 
 ## Un `.env.example` completo
 
 ```ini title=".env.example"
-APP_NAME="La mia app"
+APP_NAME="My app"
 APP_ENV=local
 # La chiave per firmare e cifrare: remige key:generate la crea in .env (mai in git)
 APP_KEY=
 
 # Database (PostgreSQL: pip install "remige[postgres]")
 DATABASE_URL=sqlite:///database.sqlite3
-# DATABASE_URL=postgresql://utente:password@localhost:5432/nome
+# DATABASE_URL=postgresql://user:password@localhost:5432/name
 # DB_POOL=true
 # DB_POOL_MAX=10
 
 # Mail: "log" o "file" in sviluppo, "smtp" in produzione
 MAIL_DRIVER=log
-MAIL_FROM="Negozio <noreply@example.com>"
+MAIL_FROM="Shop <noreply@example.com>"
 # MAIL_HOST=smtp.example.com
 # MAIL_PORT=587
 # MAIL_USERNAME=

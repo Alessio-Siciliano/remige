@@ -106,7 +106,7 @@ def test_impostazioni_sbagliate() -> None:
         cache_from_config(Config({"CACHE_DRIVER": "redis"}), app)
     with pytest.raises(
         ConfigError,
-        match="CACHE_DRIVER=database salva la cache nel database, ma il modulo database non è attivo",
+        match="CACHE_DRIVER=database salva la cache nel database, but the database module is not active",
     ):
         cache_from_config(Config({"CACHE_DRIVER": "database"}), app)
     with pytest.raises(ConfigError):

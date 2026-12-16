@@ -117,7 +117,7 @@ class Events:
         if not self.app.container.is_registered(Queue):
             from .._activation import inactive
 
-            raise TypeError(inactive(self.app, "coda", f"Il listener {_name(listener)} ha queued = True"))
+            raise TypeError(inactive(self.app, "queue", f"Il listener {_name(listener)} ha queued = True"))
         queue = self.app.resolve(Queue)
         queue.push(CallQueuedListener(class_path(listener, queue.same_process), event))
 

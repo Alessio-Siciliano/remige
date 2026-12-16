@@ -47,7 +47,7 @@ from remige.modules.queue.payload import dumps, loads
 from remige.modules.queue.queues import DatabaseQueue
 from remige.modules.storage import Storage
 
-from ...helpers import campi_del_log, righe_del_log
+from ...helpers import log_fields, log_lines
 from .smtp_server import FakeSmtpServer
 
 PDF = b"%PDF-1.7"
@@ -253,7 +253,7 @@ def test_send_legge_gli_allegati_e_restituisce_l_email(tmp_path: Path) -> None:
 
 def test_destinatari_rifiutati_un_error_solo() -> None:
     # nessuna eccezione (Ada l'ha avuta): l'unico a dirlo è il log, una volta sola
-    with righe_del_log("remige") as righe:
+    with log_lines("remige") as righe:
         Mailer(Registra()).send(email(to=["ada@example.com", "rifiutato@example.com"], subject="Fattura"))
     # quanti, non chi: gli indirizzi sono dati personali
     assert [riga for riga in righe if riga.startswith("ERROR")] == [
@@ -381,7 +381,9 @@ def test_queue_senza_coda_attiva() -> None:
     mailer = app_con().resolve(Mailer)
     with pytest.raises(
         ConfigError,
-        match="(?s)mailer.queue\\(\\) mette l'email in coda, ma il modulo coda non è attivo.*QueueProvider",
+        match=(
+            "(?s)mailer.queue\\(\\) mette l'email in coda, but the queue module is not active.*QueueProvider"
+        ),
     ):
         mailer.queue(email())
 
@@ -440,7 +442,7 @@ def lavora(app: Application, adesso: list[float]) -> list[str]:
     queue = app.resolve(Queue)
     assert isinstance(queue, DatabaseQueue)
     worker = Worker(app, queue, clock=lambda: adesso[0], sleeper=lambda s: None)
-    with righe_del_log("remige.queue") as righe:
+    with log_lines("remige.queue") as righe:
         worker.run(WorkerOptions(stop_when_empty=True, queues=("mail",)))
     return righe
 
@@ -469,7 +471,7 @@ def test_queue_nel_database_non_riprova_gli_errori_definitivi(
     trasporto = Registra([errore])
     app_coda.instance(Mailer, Mailer(trasporto, sender="noreply@negozio.it", queue="mail", app=app_coda))
     app_coda.resolve(Mailer).queue(email(subject="Fattura"))
-    with righe_del_log("remige") as tutte:
+    with log_lines("remige") as tutte:
         righe = lavora(app_coda, [time.time()])
     assert righe[-1].startswith('ERROR Job SendMail "Fattura": fallito definitivamente (tentativo 1 di 3')
     assert trasporto.inviate == []
@@ -571,7 +573,7 @@ def test_file_transport(tmp_path: Path) -> None:
 
 
 def test_ogni_riga_delle_email_ha_i_suoi_campi(tmp_path: Path) -> None:
-    with campi_del_log("remige.mail") as campi:
+    with log_fields("remige.mail") as campi:
         con_eventi(Ascoltatori, Registra()).send(email(subject="Dato segreto"))  # fermata
         Mailer(LogTransport()).send(email(subject="Nel log"))
         Mailer(FileTransport(tmp_path)).send(email(subject="Nel file"))
@@ -609,7 +611,7 @@ def test_un_email_non_partita_non_scrive_error_la_scrive_chi_la_riceve() -> None
     failover = FailoverTransport(
         [Registra([MailError("uno", temporary=True)]), Registra([MailError("due", temporary=True)])]
     )
-    with righe_del_log("remige") as righe, pytest.raises(MailError):
+    with log_lines("remige") as righe, pytest.raises(MailError):
         Mailer(failover).send(email(subject="Fattura"))
     assert righe == [
         'WARNING Email "Fattura": invio con Registra non riuscito, provo il successivo: uno',
@@ -689,7 +691,7 @@ def test_failover_dice_il_nome_del_server_una_volta(smtp_server: FakeSmtpServer)
     primo = SmtpTransport(smtp_server.host, smtp_server.port, starttls=False, timeout=5)
     riserva = SmtpTransport(smtp_server.host, smtp_server.port, starttls=False, timeout=5, name="riserva")
     server = f"{smtp_server.host}:{smtp_server.port}"
-    with righe_del_log("remige.mail") as righe, pytest.raises(MailError) as errore:
+    with log_lines("remige.mail") as righe, pytest.raises(MailError) as errore:
         FailoverTransport([primo, riserva, Registra([OSError("rete giù")])]).send(
             email(subject="Fattura", sender="noreply@negozio.it")
         )

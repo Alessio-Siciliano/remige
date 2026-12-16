@@ -62,7 +62,7 @@ transazione va in rollback, e nessuna mail parte.
 Copia il codice in `app.py` e lancialo con `python app.py`: usa un file SQLite, non serve
 altro.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python title="app.py"
 from dataclasses import dataclass
 

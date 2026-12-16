@@ -94,7 +94,7 @@ subject with a line break or a forbidden header give `InvalidMessage` right away
 saying what to fix. So the error comes out at the line of code that causes it, not in a worker
 five minutes later.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige.modules.mail import Attachment, Message
 
@@ -186,7 +186,7 @@ An email can have plain text, HTML or both. With both, the mail program shows th
 part still pays off: it's used by notification and smartwatch previews, screen readers, text-only
 mail programs, and some spam filters penalize HTML-only emails. The conversion:
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige.modules.mail import html_to_text
 
@@ -253,7 +253,7 @@ is. If missing, Remige derives it from the name; if the name has no extension it
 at the first bytes (PDF, PNG, JPEG, GIF, WebP); if it still doesn't know, it uses
 `application/octet-stream`, meaning "any data".
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige.modules.mail import Attachment
 
@@ -319,7 +319,7 @@ of the content (PDF, PNG, JPEG, GIF, WebP: useful for files without an extension
 For an extension Remige doesn't know, add it to the table once, for example in your own
 provider's `boot()`:
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige.modules.mail import MIME_TYPES, Attachment, guess_mimetype
 
@@ -459,7 +459,7 @@ return:
 in development, the job runs right away, but still goes through JSON as in production: data that
 can't be queued fails there too.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige import Application, Config, MailProvider, QueueProvider
 from remige.modules.mail import Mailer, Message, Transport
@@ -821,7 +821,7 @@ With the [Events](events.md) module enabled (`EventsProvider`) the `Mailer` fire
 Typical uses: adding `[STAGING]` to the subject outside production, blocking emails to addresses
 that asked not to receive any more, recording every send in the database.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from dataclasses import replace
 
@@ -896,7 +896,7 @@ It sends **right away**, without the queue, an email with the application name, 
 and the transport used. `--subject` changes the subject. With `MAIL_DRIVER=log` or `file` it
 says so ("non è partita davvero", it didn't really leave), and with `MAIL_TO_OVERRIDE` it says
 where it went. If sending fails it writes the `MailError` to the
-log (`Comando mail:test fallito: smtp (...): utente e password rifiutati...`) and exits with
+log (`Command mail:test failed: smtp (...): utente e password rifiutati...`) and exits with
 code `1`.
 
 For continuous checking, the SMTP server can join the [Health](health.md#mail) checks with
@@ -907,7 +907,7 @@ For continuous checking, the SMTP server can join the [Health](health.md#mail) c
 `FakeMailer` keeps emails instead of sending them. Put it in place of `Mailer` and check what
 was sent:
 
-<!-- test: esegui -->
+<!-- test: run -->
 ```python
 from remige import Application, Config, MailProvider
 from remige.modules.mail import Attachment, FakeMailer, Mailer, Message
@@ -1110,7 +1110,7 @@ To keep SMTP as a backup, a failover:
 **5. Test it without sending**: the part that matters is translating the `Message` into the
 API's fields, and it can be checked without a network:
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 import base64
 import json

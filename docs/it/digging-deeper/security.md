@@ -144,7 +144,7 @@ costante**: il confronto dura uguale, giusto o sbagliato che sia.
 
 ### Il primo esempio
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige import Application, Config, SecurityProvider
 from remige.modules.security import Hasher
@@ -176,7 +176,7 @@ False
 
 ### Com'è fatto l'hash salvato
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige.modules.security import Hasher
 
@@ -437,7 +437,7 @@ Ogni chiave più corta di 32 caratteri solleva `ConfigError`.
 
 ### Il primo esempio
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige import Application, Config, SecurityProvider
 from remige.modules.security import BadSignature, Signer
@@ -470,7 +470,7 @@ lettera, o usato per uno scopo diverso, viene rifiutato.
 
 ### Com'è fatto un token firmato
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 import base64
 
@@ -579,7 +579,7 @@ reset nella casella email potrebbe riusarlo. Per renderlo monouso, metti nei dat
 **cambia quando il link viene usato**: per un reset, la fine dell'hash della password attuale.
 Dopo il reset l'hash è diverso, e il vecchio link non corrisponde più.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige import Application, Config, SecurityProvider
 from remige.modules.security import Hasher, Signer
@@ -656,7 +656,7 @@ Senza, chiedere `Encrypter` dà l'errore `Encrypter usa cryptography: pip instal
 
 ### Il primo esempio
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige import Application, Config, SecurityProvider
 from remige.modules.security import DecryptionError, Encrypter
@@ -685,7 +685,7 @@ rifiutato: Impossibile decifrare: dato modificato, o cifrato con un'altra chiave
 
 ### Com'è fatto un dato cifrato
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 import base64
 
@@ -845,7 +845,7 @@ config = Config(
 Un progetto creato con `remige new` le ha già. Per provare la scadenza senza aspettare, costruisci
 un `Signer` con un orologio finto: una funzione che restituisce l'ora che decidi tu.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige.modules.security import Keys, SignatureExpired, Signer
 
@@ -1041,7 +1041,7 @@ Se il token non esce dalla tua applicazione, non serve un JWE: `Encrypter` dà g
 e autenticato, che nessuno legge e nessuno modifica. Non ha una scadenza propria come `Signer`:
 la metti nei dati e la controlli tu.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 import time
 

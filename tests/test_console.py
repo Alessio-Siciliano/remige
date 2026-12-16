@@ -1,5 +1,5 @@
-"""La CLI: i comandi a classi (argparse, DI nel costruttore, uno scope per comando), l'aiuto e
-il comando ``remige``, che trova l'applicazione ed esegue i comandi."""
+"""The CLI: class-based commands (argparse, DI in the constructor, one scope per command), the help
+and the ``remige`` command, which finds the application and runs the commands."""
 
 from __future__ import annotations
 
@@ -15,44 +15,44 @@ import pytest
 
 import remige
 from remige import Application, Command, Config
-from remige.console import ApplicationNotFound, load_app, main
+from remige.console import ApplicationNotFound, load_app, main, production_confirmed
 from remige.modules.database import DatabaseProvider
 from remige.modules.log import configure_logging
 
-from .helpers import FakeResource, senza_configurazione
+from .helpers import FakeResource, unconfigured_logging
 
 
-class Connessione(FakeResource):
+class Connection(FakeResource):
     pass
 
 
-class Registro:
-    """Raccoglie quello che fanno i comandi, per verificarlo nei test."""
+class Recorder:
+    """Collects what the commands do, to check it in the tests."""
 
     def __init__(self) -> None:
-        self.righe: list[str] = []
+        self.lines: list[str] = []
 
 
-class SalutaCommand(Command):
-    name = "saluta"
-    help = "Saluta qualcuno"
+class GreetCommand(Command):
+    name = "greet"
+    help = "Greet someone"
 
-    def __init__(self, registro: Registro, db: Connessione) -> None:
-        self.registro = registro
+    def __init__(self, recorder: Recorder, db: Connection) -> None:
+        self.recorder = recorder
         self.db = db
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("nome")
-        parser.add_argument("--volte", type=int, default=1)
+        parser.add_argument("name")
+        parser.add_argument("--times", type=int, default=1)
 
     def handle(self, args: argparse.Namespace) -> int:
-        self.registro.righe.extend([f"ciao {args.nome}"] * args.volte)
+        self.recorder.lines.extend([f"hello {args.name}"] * args.times)
         return 0
 
 
-class FallisceCommand(Command):
-    name = "fallisce"
+class FailsCommand(Command):
+    name = "fails"
 
     def handle(self, args: argparse.Namespace) -> int:
         return 3
@@ -61,110 +61,110 @@ class FallisceCommand(Command):
 class AsyncCommand(Command):
     name = "async"
 
-    def __init__(self, registro: Registro) -> None:
-        self.registro = registro
+    def __init__(self, recorder: Recorder) -> None:
+        self.recorder = recorder
 
     async def handle(self, args: argparse.Namespace) -> None:
         await asyncio.sleep(0)
-        self.registro.righe.append("async")
+        self.recorder.lines.append("async")
 
 
-class SenzaNome(Command):
+class NoName(Command):
     pass
 
 
-class SenzaHandle(Command):
-    name = "senza-handle"
+class NoHandle(Command):
+    name = "no-handle"
 
 
-class OmonimoDiSenzaHandle(Command):
-    name = "senza-handle"
-
-
-@pytest.fixture
-def registro() -> Registro:
-    return Registro()
+class SameNameAsNoHandle(Command):
+    name = "no-handle"
 
 
 @pytest.fixture
-def app(app: Application, registro: Registro) -> Application:
-    """L'``Application`` vuota condivisa, con il registro, la connessione scoped e i comandi di prova."""
-    app.instance(Registro, registro)
-    app.scoped(Connessione)
-    app.console.add(SalutaCommand, FallisceCommand, AsyncCommand)
+def recorder() -> Recorder:
+    return Recorder()
+
+
+@pytest.fixture
+def app(app: Application, recorder: Recorder) -> Application:
+    """The shared empty ``Application``, with the recorder, the scoped connection and the test commands."""
+    app.instance(Recorder, recorder)
+    app.scoped(Connection)
+    app.console.add(GreetCommand, FailsCommand, AsyncCommand)
     return app
 
 
 @pytest.fixture
-def esegui(app: Application, capsys: pytest.CaptureFixture[str]) -> Callable[..., int]:
-    """Esegue la console con gli argomenti dati; ``capsys`` tiene fuori stdout e stderr."""
+def run(app: Application, capsys: pytest.CaptureFixture[str]) -> Callable[..., int]:
+    """Runs the console with the given arguments; ``capsys`` keeps stdout and stderr out."""
 
-    def _esegui(*argv: str) -> int:
+    def _run(*argv: str) -> int:
         return app.console.run(list(argv))
 
-    return _esegui
+    return _run
 
 
-def test_comando_con_argomenti_e_opzioni(esegui: Callable[..., int], registro: Registro) -> None:
-    assert esegui("saluta", "Ada", "--volte", "2") == 0
-    assert registro.righe == ["ciao Ada", "ciao Ada"]
+def test_command_with_arguments_and_options(run: Callable[..., int], recorder: Recorder) -> None:
+    assert run("greet", "Ada", "--times", "2") == 0
+    assert recorder.lines == ["hello Ada", "hello Ada"]
 
 
-def test_comando_eseguito_dentro_uno_scope(esegui: Callable[..., int]) -> None:
-    esegui("saluta", "Ada")
-    assert FakeResource.closed == [1]  # la connessione scoped è chiusa a fine comando
+def test_command_runs_inside_a_scope(run: Callable[..., int]) -> None:
+    run("greet", "Ada")
+    assert FakeResource.closed == [1]  # the scoped connection is closed at the end of the command
 
 
-def test_exit_code_restituito_da_handle(esegui: Callable[..., int]) -> None:
-    assert esegui("fallisce") == 3
+def test_exit_code_returned_by_handle(run: Callable[..., int]) -> None:
+    assert run("fails") == 3
 
 
-def test_comando_async(esegui: Callable[..., int], registro: Registro) -> None:
-    assert esegui("async") == 0
-    assert registro.righe == ["async"]
+def test_async_command(run: Callable[..., int], recorder: Recorder) -> None:
+    assert run("async") == 0
+    assert recorder.lines == ["async"]
 
 
 @pytest.mark.parametrize(
     "argv",
-    [("inesistente",), ("saluta",)],  # comando sconosciuto; `saluta` senza `nome`
-    ids=["comando-sconosciuto", "argomento-mancante"],
+    [("missing",), ("greet",)],  # unknown command; `greet` without `name`
+    ids=["unknown-command", "missing-argument"],
 )
-def test_comando_sconosciuto_o_argomenti_mancanti_ritornano_2(
-    esegui: Callable[..., int], argv: tuple[str, ...]
+def test_unknown_command_or_missing_arguments_return_2(
+    run: Callable[..., int], argv: tuple[str, ...]
 ) -> None:
-    assert esegui(*argv) == 2
+    assert run(*argv) == 2
 
 
 @pytest.mark.parametrize(
-    "argv", [("--help",), (), ("saluta", "--help")], ids=["help", "vuoto", "help-comando"]
+    "argv", [("--help",), (), ("greet", "--help")], ids=["help", "empty", "command-help"]
 )
-def test_help_ritorna_0(esegui: Callable[..., int], argv: tuple[str, ...]) -> None:
-    assert esegui(*argv) == 0
+def test_help_returns_0(run: Callable[..., int], argv: tuple[str, ...]) -> None:
+    assert run(*argv) == 0
 
 
-def test_comando_senza_nome_rifiutato(app: Application) -> None:
+def test_command_without_name_is_rejected(app: Application) -> None:
     with pytest.raises(TypeError):
-        app.console.add(SenzaNome)
+        app.console.add(NoName)
 
 
-def test_comando_senza_handle() -> None:
+def test_command_without_handle() -> None:
     with pytest.raises(NotImplementedError):
-        SenzaHandle().handle(argparse.Namespace())
+        NoHandle().handle(argparse.Namespace())
 
 
-def test_due_comandi_con_lo_stesso_nome(app: Application) -> None:
-    app.console.add(SenzaHandle)
-    app.console.add(SenzaHandle)  # la stessa classe due volte è ammessa
+def test_two_commands_with_the_same_name(app: Application) -> None:
+    app.console.add(NoHandle)
+    app.console.add(NoHandle)  # the same class twice is allowed
     with pytest.raises(ValueError):
-        app.console.add(OmonimoDiSenzaHandle)
+        app.console.add(SameNameAsNoHandle)
 
 
-# -- l'aiuto ----------------------------------------------------------------------------------
+# -- the help ---------------------------------------------------------------------------------
 
 
 class MigrateCommand(Command):
     name = "migrate"
-    help = "Esegue le migrazioni"
+    help = "Run the migrations"
 
     def handle(self, args: argparse.Namespace) -> None:
         pass
@@ -172,104 +172,106 @@ class MigrateCommand(Command):
 
 class MigrateStatusCommand(MigrateCommand):
     name = "migrate:status"
-    help = "Mostra le migrazioni " + "eseguite e da eseguire, " * 6
+    help = "Show the migrations " + "that ran and that are still to run, " * 6
 
 
-def _aiuto(app: Application, capsys: pytest.CaptureFixture[str], *argv: str) -> str:
+def _help(app: Application, capsys: pytest.CaptureFixture[str], *argv: str) -> str:
     assert app.console.run(list(argv)) == 0
     return capsys.readouterr().out
 
 
-def test_aiuto_con_i_comandi_raggruppati(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
+def test_help_with_grouped_commands(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
     app.console.add(MigrateCommand, MigrateStatusCommand)
     app.console.prog = "remige"
-    uscita = _aiuto(app, capsys, "--help")
-    assert uscita.startswith("uso: remige <comando> [argomenti] [opzioni]\n\nRemige ")
-    assert "  -h, --help " in uscita and "  -V, --version " in uscita
-    assert "--app" not in uscita  # solo per il comando remige
-    righe = uscita[uscita.index("comandi:") :].splitlines()
-    # i comandi senza prefisso in "generali", "migrate" nel suo gruppo; le descrizioni lunghe vanno a capo
-    assert righe[:4] == [
-        "comandi:",
-        " generali",
+    output = _help(app, capsys, "--help")
+    assert output.startswith("usage: remige <command> [arguments] [options]\n\nRemige ")
+    assert "  -h, --help " in output and "  -V, --version " in output
+    assert "--app" not in output  # only for the remige command
+    lines = output[output.index("commands:") :].splitlines()
+    # commands without a prefix under "general", "migrate" in its own group; long descriptions wrap
+    assert lines[:4] == [
+        "commands:",
+        " general",
         "  async",
-        "  fallisce",
+        "  fails",
     ]
-    assert righe[righe.index(" migrate") + 1].startswith("  migrate           Esegue le migrazioni")
-    assert righe[righe.index(" migrate") + 3].startswith("                    ")
-    assert righe[-1] == "Aiuto su un comando: remige <comando> --help"
-    assert _aiuto(app, capsys) == uscita  # senza comando: l'aiuto
+    assert lines[lines.index(" migrate") + 1].startswith("  migrate           Run the migrations")
+    assert lines[lines.index(" migrate") + 3].startswith("                    ")
+    assert lines[-1] == "Help on a command: remige <command> --help"
+    assert _help(app, capsys) == output  # without a command: the help
 
 
-def test_aiuto_senza_comandi(capsys: pytest.CaptureFixture[str]) -> None:
+def test_help_without_commands(capsys: pytest.CaptureFixture[str]) -> None:
     from remige import Application as App
 
-    assert "Nessun comando registrato." in _aiuto(App(), capsys, "--help")
+    assert "No commands registered." in _help(App(), capsys, "--help")
 
 
-def test_versione(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
+def test_version(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
     from remige import __version__
 
-    assert _aiuto(app, capsys, "--version") == f"Remige {__version__}\n"
-    assert _aiuto(app, capsys, "-V") == f"Remige {__version__}\n"
+    assert _help(app, capsys, "--version") == f"Remige {__version__}\n"
+    assert _help(app, capsys, "-V") == f"Remige {__version__}\n"
 
 
-def test_aiuto_di_un_comando(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
+def test_help_of_a_command(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
     app.console.prog = "remige"
-    uscita = _aiuto(app, capsys, "saluta", "--help")
-    assert uscita.startswith("uso: remige saluta [-h] [--volte VOLTE] nome\n\nSaluta qualcuno\n")
-    assert "argomenti:\n  nome" in uscita and "opzioni:\n  -h, --help" in uscita
+    output = _help(app, capsys, "greet", "--help")
+    assert output.startswith("usage: remige greet [-h] [--times TIMES] name\n\nGreet someone\n")
+    assert "arguments:\n  name" in output and "options:\n  -h, --help" in output
 
 
-def test_comando_sconosciuto_con_suggerimento(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
+def test_unknown_command_with_suggestion(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
     app.console.prog = "remige"
-    assert app.console.run(["salutaa"]) == 2
+    assert app.console.run(["greett"]) == 2
     assert capsys.readouterr().err == (
-        "Comando 'salutaa' sconosciuto.\nForse cercavi: saluta\nI comandi disponibili: remige --help\n"
+        "Unknown command 'greett'.\nDid you mean: greet\nAvailable commands: remige --help\n"
     )
     assert app.console.run(["xyz"]) == 2
-    assert "Forse cercavi" not in capsys.readouterr().err
+    assert "Did you mean" not in capsys.readouterr().err
 
 
-def test_errori_di_argparse_in_italiano(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
+def test_argparse_errors(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
     app.console.prog = "remige"
-    assert app.console.run(["saluta"]) == 2
-    assert capsys.readouterr().err.endswith("remige saluta: errore: mancano gli argomenti: nome\n")
-    assert app.console.run(["saluta", "Ada", "--volte", "x"]) == 2
-    assert "l'opzione --volte: non è un numero intero: 'x'" in capsys.readouterr().err
-    assert app.console.run(["saluta", "Ada", "in più"]) == 2
-    assert "errore: argomenti non riconosciuti: in più" in capsys.readouterr().err
+    assert app.console.run(["greet"]) == 2
+    assert capsys.readouterr().err.endswith(
+        "remige greet: error: the following arguments are required: name\n"
+    )
+    assert app.console.run(["greet", "Ada", "--times", "x"]) == 2
+    assert "argument --times: invalid int value: 'x'" in capsys.readouterr().err
+    assert app.console.run(["greet", "Ada", "extra"]) == 2
+    assert "error: unrecognized arguments: extra" in capsys.readouterr().err
 
 
-def test_il_nome_del_programma_da_argv(
+def test_program_name_from_argv(
     app: Application, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("sys.argv", ["/usr/bin/mio-cli"])
+    monkeypatch.setattr("sys.argv", ["/usr/bin/my-cli"])
     assert app.console.run(["xyz"]) == 2
-    assert "I comandi disponibili: mio-cli --help" in capsys.readouterr().err
+    assert "Available commands: my-cli --help" in capsys.readouterr().err
 
 
 APP_PY = """
 from remige import Application, Command, Config
 
 
-class Ciao(Command):
-    name = "ciao"
+class Hello(Command):
+    name = "hello"
 
     def handle(self, args):
-        print("ciao da {dove}")
+        print("hello from {where}")
         return 3
 
 
 app = Application(config=Config({{}}))
-app.console.add(Ciao)
+app.console.add(Hello)
 """
 
-MIGRAZIONE = """
+MIGRATION = """
 from remige.modules.database import Connection, Migration
 
 
-class CreaUtenti(Migration):
+class CreateUsers(Migration):
     def up(self, db: Connection) -> None:
         db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY)")
 
@@ -279,70 +281,70 @@ class CreaUtenti(Migration):
 
 
 @pytest.fixture
-def progetto(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """Una cartella di progetto vuota come cartella corrente; i suoi moduli vengono dimenticati dopo."""
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """An empty project folder as the current folder; its modules are forgotten afterwards."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("REMIGE_APP", raising=False)
     monkeypatch.setattr(sys, "path", list(sys.path))
-    prima = set(sys.modules)
+    before = set(sys.modules)
     yield tmp_path
-    for nome in set(sys.modules) - prima:
-        if nome.split(".")[0] in ("app", "main", "bootstrap", "progetto"):
-            del sys.modules[nome]
+    for name in set(sys.modules) - before:
+        if name.split(".")[0] in ("app", "main", "bootstrap", "project"):
+            del sys.modules[name]
 
 
-def test_trova_bootstrap_app(progetto: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    (progetto / "bootstrap").mkdir()
-    (progetto / "bootstrap" / "__init__.py").write_text("")
-    (progetto / "bootstrap" / "app.py").write_text(APP_PY.format(dove="bootstrap"))
-    assert main(["ciao"]) == 3
-    assert capsys.readouterr().out == "ciao da bootstrap\n"
+def test_finds_bootstrap_app(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (project / "bootstrap").mkdir()
+    (project / "bootstrap" / "__init__.py").write_text("")
+    (project / "bootstrap" / "app.py").write_text(APP_PY.format(where="bootstrap"))
+    assert main(["hello"]) == 3
+    assert capsys.readouterr().out == "hello from bootstrap\n"
 
 
 @pytest.mark.parametrize("file", ["app.py", "main.py"])
-def test_trova_app_py_e_main_py(progetto: Path, capsys: pytest.CaptureFixture[str], file: str) -> None:
-    (progetto / file).write_text(APP_PY.format(dove=file))
-    assert main(["ciao"]) == 3
-    assert capsys.readouterr().out == f"ciao da {file}\n"
+def test_finds_app_py_and_main_py(project: Path, capsys: pytest.CaptureFixture[str], file: str) -> None:
+    (project / file).write_text(APP_PY.format(where=file))
+    assert main(["hello"]) == 3
+    assert capsys.readouterr().out == f"hello from {file}\n"
 
 
-@pytest.mark.parametrize("modo", ["--app", "--app=", "REMIGE_APP"])
-def test_applicazione_indicata(
-    progetto: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, modo: str
+@pytest.mark.parametrize("how", ["--app", "--app=", "REMIGE_APP"])
+def test_named_application(
+    project: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, how: str
 ) -> None:
-    (progetto / "progetto.py").write_text(APP_PY.format(dove="progetto").replace("app", "mia"))
-    if modo == "--app":
-        argv = ["--app", "progetto:mia", "ciao"]
-    elif modo == "--app=":
-        argv = ["--app=progetto:mia", "ciao"]
+    (project / "project.py").write_text(APP_PY.format(where="project").replace("app", "my_app"))
+    if how == "--app":
+        argv = ["--app", "project:my_app", "hello"]
+    elif how == "--app=":
+        argv = ["--app=project:my_app", "hello"]
     else:
-        monkeypatch.setenv("REMIGE_APP", "progetto:mia")
-        argv = ["ciao"]
+        monkeypatch.setenv("REMIGE_APP", "project:my_app")
+        argv = ["hello"]
     assert main(argv) == 3
-    assert capsys.readouterr().out == "ciao da progetto\n"
+    assert capsys.readouterr().out == "hello from project\n"
 
 
 @pytest.mark.parametrize(
-    ("target", "messaggio"),
-    [("non_esiste:app", "non trovata"), ("progetto:altro", "non è un'Application")],
+    ("target", "message"),
+    [("does_not_exist:app", "not found"), ("project:other", "is not a Remige Application")],
 )
-def test_applicazione_indicata_sbagliata(
-    progetto: Path, capsys: pytest.CaptureFixture[str], target: str, messaggio: str
+def test_wrong_named_application(
+    project: Path, capsys: pytest.CaptureFixture[str], target: str, message: str
 ) -> None:
-    (progetto / "progetto.py").write_text(APP_PY.format(dove="progetto"))
-    assert main(["--app", target, "ciao"]) == 1
-    assert messaggio in capsys.readouterr().err
+    (project / "project.py").write_text(APP_PY.format(where="project"))
+    assert main(["--app", target, "hello"]) == 1
+    assert message in capsys.readouterr().err
 
 
-def test_un_main_py_senza_application_viene_saltato(progetto: Path) -> None:
-    (progetto / "main.py").write_text("app = 'non sono un Application'\n")
+def test_a_main_py_without_application_is_skipped(project: Path) -> None:
+    (project / "main.py").write_text("app = 'not an Application'\n")
     with pytest.raises(ApplicationNotFound):
         load_app()
 
 
-def test_errore_vero_nel_file_dell_app_non_viene_nascosto(progetto: Path) -> None:
-    (progetto / "app.py").write_text("import modulo_che_non_esiste\n")
-    with pytest.raises(ModuleNotFoundError, match="modulo_che_non_esiste"):
+def test_a_real_error_in_the_app_file_is_not_hidden(project: Path) -> None:
+    (project / "app.py").write_text("import module_that_does_not_exist\n")
+    with pytest.raises(ModuleNotFoundError, match="module_that_does_not_exist"):
         load_app()
 
 
@@ -353,277 +355,282 @@ app = Application(providers=[DatabaseProvider])
 """
 
 
-def test_fuori_da_un_progetto_nessun_comando(progetto: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Senza un'applicazione remige non ne inventa una: anche con un .env, migrate non parte."""
-    (progetto / ".env").write_text(f"DATABASE_URL=sqlite:///{progetto / 'db.sqlite3'}\n")
+def test_outside_a_project_no_command(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Without an application remige doesn't make one up: even with a .env, migrate doesn't run."""
+    (project / ".env").write_text(f"DATABASE_URL=sqlite:///{project / 'db.sqlite3'}\n")
     assert main(["migrate"]) == 1
-    errore = capsys.readouterr().err
-    assert errore.startswith("Errore: Nessuna applicazione trovata in questa cartella")
-    assert "bootstrap/app.py, app.py, main.py" in errore
-    assert "remige new" in errore and "remige --app modulo:app" in errore
-    assert not (progetto / "db.sqlite3").exists()
+    error = capsys.readouterr().err
+    assert error.startswith("Error: No application found in this folder")
+    assert "bootstrap/app.py, app.py, main.py" in error
+    assert "remige new" in error and "remige --app module:app" in error
+    assert not (project / "db.sqlite3").exists()
 
 
-@pytest.mark.parametrize("argomenti", [[], ["--help"], ["-h"]])
-def test_fuori_da_un_progetto_l_aiuto_mostra_solo_new(
-    progetto: Path, capsys: pytest.CaptureFixture[str], argomenti: list[str]
+@pytest.mark.parametrize("arguments", [[], ["--help"], ["-h"]])
+def test_outside_a_project_the_help_shows_only_new(
+    project: Path, capsys: pytest.CaptureFixture[str], arguments: list[str]
 ) -> None:
-    assert main(argomenti) == 0
-    uscita = capsys.readouterr().out
-    assert "new    Crea un progetto nuovo" in uscita
-    assert "migrate" not in uscita
+    assert main(arguments) == 0
+    output = capsys.readouterr().out
+    assert "new    Crea un progetto nuovo" in output
+    assert "migrate" not in output
 
 
-def test_fuori_da_un_progetto_la_versione(progetto: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_outside_a_project_the_version(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--version"]) == 0
     assert remige.__version__ in capsys.readouterr().out
 
 
-def test_con_un_app_che_attiva_il_database_migrate_funziona(
-    progetto: Path, capsys: pytest.CaptureFixture[str]
+def test_with_an_app_that_enables_the_database_migrate_works(
+    project: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (progetto / ".env").write_text(f"DATABASE_URL=sqlite:///{progetto / 'db.sqlite3'}\n")
-    (progetto / "app.py").write_text(DB_APP_PY)
-    (progetto / "database" / "migrations").mkdir(parents=True)
-    (progetto / "database" / "migrations" / "2026_01_01_000000_crea_utenti.py").write_text(MIGRAZIONE)
+    (project / ".env").write_text(f"DATABASE_URL=sqlite:///{project / 'db.sqlite3'}\n")
+    (project / "app.py").write_text(DB_APP_PY)
+    (project / "database" / "migrations").mkdir(parents=True)
+    (project / "database" / "migrations" / "2026_01_01_000000_create_users.py").write_text(MIGRATION)
     assert any(isinstance(p, DatabaseProvider) for p in load_app().providers)
     assert main(["migrate"]) == 0
-    assert "Eseguita: 2026_01_01_000000_crea_utenti" in capsys.readouterr().out
+    assert "Eseguita: 2026_01_01_000000_create_users" in capsys.readouterr().out
     assert main(["migrate:status"]) == 0
     assert "batch 1" in capsys.readouterr().out
 
 
-def test_gli_errori_di_remige_sono_messaggi_senza_traceback(
-    progetto: Path, capsys: pytest.CaptureFixture[str]
+def test_remige_errors_are_messages_without_traceback(
+    project: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (progetto / ".env").write_text("DATABASE_URL=mysql://db/app\n")  # nessun driver: ConfigError all'avvio
-    (progetto / "app.py").write_text(DB_APP_PY)
+    (project / ".env").write_text("DATABASE_URL=mysql://db/app\n")  # no driver: ConfigError at startup
+    (project / "app.py").write_text(DB_APP_PY)
     assert main(["migrate"]) == 1
-    errore = capsys.readouterr().err
-    assert errore.startswith("Errore: ") and "mysql" in errore
+    error = capsys.readouterr().err
+    assert error.startswith("Error: ") and "mysql" in error
 
 
-def test_help_mostra_il_nome_remige(progetto: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    (progetto / "app.py").write_text(DB_APP_PY)
+def test_help_shows_the_name_remige(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (project / "app.py").write_text(DB_APP_PY)
     assert main(["--help"]) == 0
-    uscita = capsys.readouterr().out
-    assert uscita.startswith("uso: remige <comando> [argomenti] [opzioni]\n")
-    assert "--app MODULO:VARIABILE" in uscita  # solo per il comando remige
-    assert "migrate:fresh" in uscita
-    assert uscita.endswith("Aiuto su un comando: remige <comando> --help\n")
+    output = capsys.readouterr().out
+    assert output.startswith("usage: remige <command> [arguments] [options]\n")
+    assert "--app MODULE:VARIABLE" in output  # only for the remige command
+    assert "migrate:fresh" in output
+    assert output.endswith("Help on a command: remige <command> --help\n")
 
 
-def test_python_m_remige(progetto: Path) -> None:
-    (progetto / "app.py").write_text(DB_APP_PY)
-    risultato = subprocess.run(
-        [sys.executable, "-m", "remige", "--help"], capture_output=True, text=True, check=True, cwd=progetto
+def test_python_m_remige(project: Path) -> None:
+    (project / "app.py").write_text(DB_APP_PY)
+    result = subprocess.run(
+        [sys.executable, "-m", "remige", "--help"], capture_output=True, text=True, check=True, cwd=project
     )
-    assert "make:migration" in risultato.stdout
+    assert "make:migration" in result.stdout
 
 
-def test_load_app_restituisce_un_application(progetto: Path) -> None:
-    (progetto / "app.py").write_text(DB_APP_PY)
+def test_load_app_returns_an_application(project: Path) -> None:
+    (project / "app.py").write_text(DB_APP_PY)
     assert isinstance(load_app(), Application)
 
 
-APP_CON_RISORSE = """
+APP_WITH_RESOURCES = """
 import asyncio
 
 from remige import Application, Command, Config
 
 
-class Risorsa:
+class Resource:
     def close(self) -> None:
-        print("chiusa")
+        print("closed")
 
 
-class RisorsaAsync:
+class AsyncResource:
     def __init__(self) -> None:
         self.loop = asyncio.get_running_loop()
 
     async def aclose(self) -> None:
-        # nello stesso event loop in cui è stata creata, come un pool async del database
-        print("chiusa async", asyncio.get_running_loop() is self.loop)
+        # in the same event loop it was created in, like an async database pool
+        print("closed async", asyncio.get_running_loop() is self.loop)
 
 
-class Usa(Command):
-    name = "usa"
+class Use(Command):
+    name = "use"
 
-    def __init__(self, risorsa: Risorsa) -> None:
+    def __init__(self, resource: Resource) -> None:
         pass
 
     def handle(self, args):
-        print("fatto")
+        print("done")
 
 
-class UsaAsync(Command):
-    name = "usa-async"
+class UseAsync(Command):
+    name = "use-async"
 
     def __init__(self, app: Application) -> None:
         self.app = app
 
     async def handle(self, args):
-        self.app.resolve(RisorsaAsync)  # creata dentro l'event loop del comando
-        print("fatto")
+        self.app.resolve(AsyncResource)  # created inside the command's event loop
+        print("done")
 
 
-class Rompe(Command):
-    name = "rompe"
+class Crash(Command):
+    name = "crash"
 
-    def __init__(self, risorsa: Risorsa) -> None:
+    def __init__(self, resource: Resource) -> None:
         pass
 
     def handle(self, args):
-        raise RuntimeError("rotto")
+        raise RuntimeError("broken")
 
 
 app = Application(config=Config({}))
-app.singleton(Risorsa)
-app.singleton(RisorsaAsync)
-app.console.add(Usa, UsaAsync, Rompe)
+app.singleton(Resource)
+app.singleton(AsyncResource)
+app.console.add(Use, UseAsync, Crash)
 """
 
 
-def test_remige_chiude_i_servizi_alla_fine(progetto: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    (progetto / "app.py").write_text(APP_CON_RISORSE)
-    assert main(["usa"]) == 0
-    assert capsys.readouterr().out == "fatto\nchiusa\n"
+def test_remige_closes_the_services_at_the_end(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (project / "app.py").write_text(APP_WITH_RESOURCES)
+    assert main(["use"]) == 0
+    assert capsys.readouterr().out == "done\nclosed\n"
 
 
-def test_remige_chiude_i_servizi_async_nel_loop_del_comando(
-    progetto: Path, capsys: pytest.CaptureFixture[str]
+def test_remige_closes_async_services_in_the_command_loop(
+    project: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (progetto / "app.py").write_text(APP_CON_RISORSE)
-    assert main(["usa-async"]) == 0
-    assert capsys.readouterr().out == "fatto\nchiusa async True\n"
+    (project / "app.py").write_text(APP_WITH_RESOURCES)
+    assert main(["use-async"]) == 0
+    assert capsys.readouterr().out == "done\nclosed async True\n"
 
 
-def test_remige_chiude_i_servizi_anche_dopo_un_errore(
-    progetto: Path, capsys: pytest.CaptureFixture[str]
+def test_remige_closes_the_services_even_after_an_error(
+    project: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (progetto / "app.py").write_text(APP_CON_RISORSE)
-    assert main(["rompe"]) == 1
-    assert capsys.readouterr().out.endswith("chiusa\n")
+    (project / "app.py").write_text(APP_WITH_RESOURCES)
+    assert main(["crash"]) == 1
+    assert capsys.readouterr().out.endswith("closed\n")
 
 
-def test_un_comando_che_fallisce_scrive_nel_log_con_il_traceback(
-    progetto: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    (progetto / "app.py").write_text(APP_CON_RISORSE)
-    with senza_configurazione():  # come fuori da pytest: scrive l'uscita di Remige
-        assert main(["rompe"]) == 1
-    uscita = capsys.readouterr()
-    righe = uscita.out.splitlines()
-    assert righe[0].endswith(" ERROR    remige: Comando rompe fallito: RuntimeError: rotto")
-    assert righe[1] == "Traceback (most recent call last):"  # un errore qualunque: serve il punto
-    assert righe[-1] == "chiusa"
-    assert uscita.err == ""  # il log va già sul terminale: niente da aggiungere
+def test_a_failing_command_logs_with_the_traceback(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (project / "app.py").write_text(APP_WITH_RESOURCES)
+    with unconfigured_logging():  # as outside pytest: Remige's own output
+        assert main(["crash"]) == 1
+    output = capsys.readouterr()
+    lines = output.out.splitlines()
+    assert lines[0].endswith(" ERROR    remige: Command crash failed: RuntimeError: broken")
+    assert lines[1] == "Traceback (most recent call last):"  # an arbitrary error: the spot is needed
+    assert lines[-1] == "closed"
+    assert output.err == ""  # the log already goes to the terminal: nothing to add
 
 
-APP_CHE_FALLISCE = """
+FAILING_APP = """
 from remige import Application, Command, Config
 from remige.exceptions import ConfigError
 
 
-class Configura(Command):
-    name = "configura"
+class Configure(Command):
+    name = "configure"
 
     def handle(self, args):
-        raise ConfigError("Manca SERVIZIO_URL: aggiungilo al .env.")
+        raise ConfigError("SERVICE_URL is missing: add it to .env.")
 
 
 app = Application(config=Config({{"LOG_FILE": {file!r}, "LOG_FORMAT": "%(levelname)s %(message)s"}}))
-app.console.add(Configura)
+app.console.add(Configure)
 """
 
 
-def test_con_log_file_il_terminale_dice_dove_guardare(
-    progetto: Path, capsys: pytest.CaptureFixture[str]
+def test_with_a_log_file_the_terminal_says_where_to_look(
+    project: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    file = progetto / "app.log"
-    (progetto / "app.py").write_text(APP_CHE_FALLISCE.format(file=str(file)))
+    file = project / "app.log"
+    (project / "app.py").write_text(FAILING_APP.format(file=str(file)))
     try:
-        with senza_configurazione():
-            assert main(["configura"]) == 1
+        with unconfigured_logging():
+            assert main(["configure"]) == 1
     finally:
-        configure_logging(Config({}))  # il log torna sullo standard output, per gli altri test
-    assert capsys.readouterr() == ("", f"Comando fallito: i dettagli sono nel log ({file}).\n")
-    # un errore di Remige spiega già cosa fare: niente traceback
-    assert file.read_text() == "ERROR Comando configura fallito: Manca SERVIZIO_URL: aggiungilo al .env.\n"
+        configure_logging(Config({}))  # the log goes back to standard output, for the other tests
+    assert capsys.readouterr() == ("", f"Command failed: the details are in the log ({file}).\n")
+    # a Remige error already explains what to do: no traceback
+    assert file.read_text() == "ERROR Command configure failed: SERVICE_URL is missing: add it to .env.\n"
 
 
-APP_CON_CANALI = """
+APP_WITH_CHANNELS = """
 from remige import Application, Command, Config
 
 
-class Rompe(Command):
-    name = "rompe"
+class Crash(Command):
+    name = "crash"
 
     def handle(self, args):
-        raise RuntimeError("rotto")
+        raise RuntimeError("broken")
 
 
-app = Application(config=Config({{"LOG_CHANNELS": {canali!r}, "LOG_FILE": "logs/app.log"}}))
-app.console.add(Rompe)
+app = Application(config=Config({{"LOG_CHANNELS": {channels!r}, "LOG_FILE": "logs/app.log"}}))
+app.console.add(Crash)
 """
 
 
-def test_con_daily_il_terminale_dice_il_file_di_oggi(
-    progetto: Path, capsys: pytest.CaptureFixture[str]
+def test_with_daily_the_terminal_names_today_s_file(
+    project: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (progetto / "app.py").write_text(APP_CON_CANALI.format(canali="daily"))
+    (project / "app.py").write_text(APP_WITH_CHANNELS.format(channels="daily"))
     try:
-        with senza_configurazione():
-            assert main(["rompe"]) == 1
+        with unconfigured_logging():
+            assert main(["crash"]) == 1
     finally:
         configure_logging(Config({}))
-    oggi = f"logs/app-{date.today().isoformat()}.log"
-    assert capsys.readouterr() == ("", f"Comando fallito: i dettagli sono nel log ({oggi}).\n")
-    assert "Comando rompe fallito: RuntimeError: rotto" in (progetto / oggi).read_text()
+    today = f"logs/app-{date.today().isoformat()}.log"
+    assert capsys.readouterr() == ("", f"Command failed: the details are in the log ({today}).\n")
+    assert "Command crash failed: RuntimeError: broken" in (project / today).read_text()
 
 
-def test_con_il_log_spento_l_errore_va_sullo_standard_error(
-    progetto: Path, capsys: pytest.CaptureFixture[str]
+def test_with_the_log_off_the_error_goes_to_standard_error(
+    project: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (progetto / "app.py").write_text(APP_CON_CANALI.format(canali="null"))
-    with senza_configurazione():
-        assert main(["rompe"]) == 1
-    # nessun canale scrive la riga: il messaggio non va perso
-    assert capsys.readouterr() == ("", "Comando fallito: RuntimeError: rotto\n")
+    (project / "app.py").write_text(APP_WITH_CHANNELS.format(channels="null"))
+    with unconfigured_logging():
+        assert main(["crash"]) == 1
+    # no channel writes the line: the message isn't lost
+    assert capsys.readouterr() == ("", "Command failed: RuntimeError: broken\n")
 
 
-def test_con_il_tuo_logging_il_terminale_dice_di_guardare_il_log(
-    progetto: Path, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+def test_with_your_own_logging_the_terminal_says_to_check_the_log(
+    project: Path, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
 ) -> None:
-    (progetto / "app.py").write_text(APP_CON_RISORSE)  # pytest ha configurato il logger radice
-    assert main(["rompe"]) == 1
-    assert capsys.readouterr().err == "Comando fallito: i dettagli sono nel log.\n"
+    (project / "app.py").write_text(APP_WITH_RESOURCES)  # pytest has configured the root logger
+    assert main(["crash"]) == 1
+    assert capsys.readouterr().err == "Command failed: the details are in the log.\n"
     [record] = [r for r in caplog.records if r.levelname == "ERROR"]
-    assert record.getMessage() == "Comando rompe fallito: RuntimeError: rotto" and record.exc_info
+    assert record.getMessage() == "Command crash failed: RuntimeError: broken" and record.exc_info
     assert record.__dict__["event.name"] == "remige.command.failed"
-    assert record.__dict__["remige.command.name"] == "rompe"
+    assert record.__dict__["remige.command.name"] == "crash"
 
 
-def test_ctrl_c_in_un_comando_non_e_un_errore(progetto: Path) -> None:
-    (progetto / "app.py").write_text(
+def test_ctrl_c_in_a_command_is_not_an_error(project: Path) -> None:
+    (project / "app.py").write_text(
         "from remige import Application, Command, Config\n"
-        "class Ferma(Command):\n"
-        "    name = 'ferma'\n"
+        "class Stop(Command):\n"
+        "    name = 'stop'\n"
         "    def handle(self, args):\n"
         "        raise KeyboardInterrupt\n"
         "app = Application(config=Config({}))\n"
-        "app.console.add(Ferma)\n"
+        "app.console.add(Stop)\n"
     )
     with pytest.raises(KeyboardInterrupt):
-        main(["ferma"])
+        main(["stop"])
 
 
-def test_console_run_non_chiude_niente(progetto: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """``app.console.run`` (es. nei test) lascia i servizi aperti: li chiude solo il comando ``remige``."""
-    (progetto / "app.py").write_text(APP_CON_RISORSE)
+def test_console_run_closes_nothing(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """``app.console.run`` (e.g. in tests) leaves the services open: only ``remige`` closes them."""
+    (project / "app.py").write_text(APP_WITH_RESOURCES)
     from remige.console import load_app
 
     app = load_app()
-    assert app.console.run(["usa"]) == 0
-    assert app.console.run(["usa-async"]) == 0
-    assert capsys.readouterr().out == "fatto\nfatto\n"
+    assert app.console.run(["use"]) == 0
+    assert app.console.run(["use-async"]) == 0
+    assert capsys.readouterr().out == "done\ndone\n"
+
+
+@pytest.mark.parametrize(("answer", "confirmed"), [("y", True), ("YES", True), ("sì", False), ("", False)])
+def test_production_asks_for_y_or_yes(monkeypatch: pytest.MonkeyPatch, answer: str, confirmed: bool) -> None:
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda _prompt: answer)
+    assert production_confirmed(Config({"APP_ENV": "production"})) is confirmed

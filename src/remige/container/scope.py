@@ -1,16 +1,15 @@
-"""Lo :class:`Scope` e il contesto di esecuzione che lo rende attivo.
+"""The :class:`Scope` and the execution context that makes it active.
 
-Uno scope rappresenta una singola richiesta HTTP, un task asincrono o un comando CLI:
-contiene le istanze ``scoped`` vive solo per la durata di quel contesto, e le chiude
-ordinatamente all'uscita.
+A scope stands for a single HTTP request, an async task or a CLI command: it holds the
+``scoped`` instances that live only as long as that context, and closes them in order
+on exit.
 
-Il cuore di Remige: lo scope attivo non vive sul Container (che è condiviso), ma in un
-:class:`~contextvars.ContextVar`. Ogni task asincrono e ogni thread riceve la **propria
-copia** di questi ContextVar, quindi due richieste concorrenti non condividono mai le
-stesse istanze ``scoped``.
+The heart of Remige: the active scope does not live on the Container (which is shared), but in a
+:class:`~contextvars.ContextVar`. Every async task and every thread gets **its own copy** of
+these ContextVars, so two concurrent requests never share the same ``scoped`` instances.
 
-- asyncio copia il contesto alla creazione di ogni Task, quindi ogni task ha il proprio scope.
-- i ContextVar sono per-thread, quindi anche con i thread l'isolamento vale.
+- asyncio copies the context when it creates each Task, so each task has its own scope.
+- ContextVars are per-thread, so isolation holds with threads too.
 """
 
 from __future__ import annotations
@@ -30,26 +29,26 @@ T = TypeVar("T")
 
 
 class Scope:
-    """Contenitore delle istanze ``scoped`` di un singolo contesto di esecuzione."""
+    """Holds the ``scoped`` instances of a single execution context."""
 
     def __init__(self, app: Application) -> None:
         self.app = app
         self._instances: dict[type[Any], Any] = {}
-        #: profondità delle transazioni aperte da ``@transactional``, per connessione.
+        #: depth of the transactions opened by ``@transactional``, per connection.
         self.transaction_depth: dict[object, int] = {}
-        # le azioni rimandate a dopo il commit (listener ``after_commit``, job in coda)
+        # actions deferred until after the commit (``after_commit`` listeners, queued jobs)
         self._after_commit: list[Callable[[], Any]] = []
 
     @property
     def in_transaction(self) -> bool:
-        """``True`` dentro un metodo ``@transactional`` (di qualsiasi connessione)."""
+        """``True`` inside a ``@transactional`` method (of any connection)."""
         return bool(self.transaction_depth)
 
     def after_commit(self, callback: Callable[[], Any]) -> None:
-        """Esegue ``callback`` dopo il commit della transazione in corso; con il rollback la scarta.
+        """Run ``callback`` after the current transaction commits; drop it on rollback.
 
-        Fuori da una transazione la esegue subito. La usano i listener ``after_commit`` e la
-        coda: una mail o un job non partono per dati che il rollback ha annullato.
+        Outside a transaction it runs right away. Used by ``after_commit`` listeners and by the
+        queue: no mail or job goes out for data that a rollback has undone.
         """
         if self.in_transaction:
             self._after_commit.append(callback)
@@ -57,56 +56,56 @@ class Scope:
             callback()
 
     def take_after_commit(self) -> list[Callable[[], Any]]:
-        """Le azioni in attesa del commit, tolte dallo scope (le esegue ``@transactional``)."""
+        """The actions waiting for the commit, removed from the scope (``@transactional`` runs them)."""
         callbacks, self._after_commit = self._after_commit, []
         return callbacks
 
     def discard_after_commit(self) -> None:
-        """Scarta le azioni in attesa: la transazione è finita con un rollback."""
+        """Drop the waiting actions: the transaction ended with a rollback."""
         self._after_commit.clear()
 
     def get_or_create(self, key: type[Any], factory: Callable[[], Any]) -> Any:
-        """Restituisce l'istanza ``scoped`` del servizio, creandola alla prima richiesta."""
+        """Return the ``scoped`` instance of the service, creating it on first request."""
         if key not in self._instances:
             self._instances[key] = factory()
         return self._instances[key]
 
     def resolve(self, key: Callable[..., T]) -> T:
-        """Risolve un servizio usando questo scope come contesto ``scoped``."""
+        """Resolve a service using this scope as the ``scoped`` context."""
         return self.app.container.resolve(key, scope=self)
 
     def close(self) -> None:
-        """Chiude le risorse create nello scope, in ordine inverso di creazione.
+        """Close the resources created in the scope, in reverse order of creation.
 
-        Ogni istanza che espone ``close()`` viene chiusa; gli errori vengono
-        loggati ma non propagati, così la chiusura di una risorsa non impedisce
-        quella delle altre. Le risorse con chiusura asincrona non possono essere
-        chiuse qui: usa :meth:`aclose` (lo fa ``app.scope_async()``).
+        Every instance that has a ``close()`` is closed; errors are logged but not
+        raised, so one resource failing to close does not stop the others. Resources
+        that close asynchronously cannot be closed here: use :meth:`aclose`
+        (``app.scope_async()`` does).
         """
         for key, instance in self._pop_instances():
             close_sync(key.__qualname__, instance)
 
     async def aclose(self) -> None:
-        """Versione ``async`` di :meth:`close`: attende ``aclose()``/``close()`` se sono coroutine."""
+        """``async`` version of :meth:`close`: awaits ``aclose()``/``close()`` when they are coroutines."""
         for key, instance in self._pop_instances():
             await close_async(key.__qualname__, instance)
 
     def _pop_instances(self) -> list[tuple[type[Any], Any]]:
-        """Svuota lo scope e restituisce le istanze in ordine inverso di creazione."""
+        """Empty the scope and return the instances in reverse order of creation."""
         instances = list(reversed(self._instances.items()))
         self._instances.clear()
         return instances
 
 
-# Nessun valore di default condiviso: il default è `None`, e ogni scope viene
-# impostato esplicitamente da `Application.scope()`.
+# No shared default value: the default is `None`, and every scope is set
+# explicitly by `Application.scope()`.
 _active_app: ContextVar[Application | None] = ContextVar("remige_active_app", default=None)
 _active_scope: ContextVar[Scope | None] = ContextVar("remige_active_scope", default=None)
 
 
 @contextmanager
 def activate_scope(app: Application, scope: Scope) -> Generator[Scope, None, None]:
-    """Attiva ``app`` e ``scope`` nei ``ContextVar`` per la durata del blocco ``with``."""
+    """Activate ``app`` and ``scope`` in the ``ContextVar`` objects for the duration of the ``with`` block."""
     token_app = _active_app.set(app)
     token_scope = _active_scope.set(scope)
     try:
@@ -117,36 +116,36 @@ def activate_scope(app: Application, scope: Scope) -> Generator[Scope, None, Non
 
 
 def get_active_scope() -> Scope:
-    """Restituisce lo scope attivo nel contesto corrente.
+    """Return the scope active in the current context.
 
     Raises:
-        NoActiveScopeError: se non si è dentro ``app.scope()`` /
+        NoActiveScopeError: if not inside ``app.scope()`` /
             ``app.run_in_context(...)``.
     """
     scope = _active_scope.get()
     if scope is None:
         raise NoActiveScopeError(
-            "Nessuno scope attivo nel contesto corrente. "
-            "Esegui la funzione dentro `app.scope()` o `app.run_in_context(...)`."
+            "No active scope in the current context. "
+            "Run the function inside `app.scope()` or `app.run_in_context(...)`."
         )
     return scope
 
 
 def resolve[T](key: Callable[..., T]) -> T:
-    """Risolve un servizio nello scope attivo del contesto corrente.
+    """Resolve a service in the scope active in the current context.
 
-    Serve dove non c'è un costruttore in cui chiedere le dipendenze: un endpoint a
-    funzione, uno script. Nelle classi, preferisci dichiararle nel costruttore.
+    Useful where there is no constructor to ask for dependencies in: a function
+    endpoint, a script. In classes, prefer declaring them in the constructor.
 
     Raises:
-        NoActiveScopeError: se non si è dentro uno scope.
+        NoActiveScopeError: if not inside a scope.
     """
     return get_active_scope().resolve(key)
 
 
 def get_active_app() -> Application:
-    """Restituisce l'``Application`` attiva nel contesto corrente."""
+    """Return the ``Application`` active in the current context."""
     app = _active_app.get()
     if app is None:
-        raise NoActiveScopeError("Nessuna Application attiva nel contesto corrente.")
+        raise NoActiveScopeError("No active Application in the current context.")
     return app

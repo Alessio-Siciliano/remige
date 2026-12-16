@@ -61,7 +61,7 @@ transaction is rolled back, and no email goes out.
 Copy the code into `app.py` and run it with `python app.py`: it uses a SQLite file, nothing
 else is needed.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python title="app.py"
 from dataclasses import dataclass
 

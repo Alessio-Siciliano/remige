@@ -95,8 +95,7 @@ cheap: each module is loaded only when one of its names is used.
 
 If the code uses a module you haven't turned on, Remige stops with a message saying **which
 provider to add, in which file** and where the guide is. The file is the one where you created
-the `Application`: Remige remembers it (`app.defined_in`). Remige's messages are in Italian
-("non è attivo" means "is not on", "aggiungi" means "add"). It happens in three cases.
+the `Application`: Remige remembers it (`app.defined_in`). It happens in three cases.
 
 **1. A service asks for something from a module that is off**, in its constructor or with
 `app.resolve()`:
@@ -108,8 +107,8 @@ class Rates:
 ```
 
 ```text
-'Cache' è richiesto da 'Rates', ma il modulo cache non è attivo.
-Per attivarlo aggiungi CacheProvider ai provider dell'applicazione, in bootstrap/app.py:
+'Cache' is required by 'Rates', but the cache module is not active.
+To turn it on, add CacheProvider to the application's providers, in bootstrap/app.py:
 
     from remige import CacheProvider
 
@@ -118,7 +117,7 @@ Per attivarlo aggiungi CacheProvider ai provider dell'applicazione, in bootstrap
         CacheProvider,
     ]
 
-Guida: https://alessio-siciliano.github.io/remige/it/digging-deeper/cache/
+Guide: https://alessio-siciliano.github.io/remige/digging-deeper/cache/
 ```
 
 The error is a `ServiceNotRegisteredError` and comes when the service is built (at the first
@@ -132,8 +131,8 @@ raises no error: with `cache: Cache | None` the service gets `None`, with
 would never run and the listeners would listen to nothing, silently.
 
 ```text
-AppProvider ha schedule(), ma il modulo scheduler non è attivo.
-Per attivarlo aggiungi ScheduleProvider ai provider dell'applicazione, in bootstrap/app.py:
+AppProvider has schedule(), but the scheduler module is not active.
+To turn it on, add ScheduleProvider to the application's providers, in bootstrap/app.py:
 ...
 ```
 
@@ -150,7 +149,7 @@ Per attivarlo aggiungi ScheduleProvider ai provider dell'applicazione, in bootst
 | `ZipArchiver` | `StorageProvider` | when it is built |
 
 Configuration errors are `ConfigError`s, with a message that says what to do, without a
-traceback: `Errore: ...` if they come at startup, an `ERROR` line in the log if they come
+traceback: `Error: ...` if they come at startup, an `ERROR` line in the log if they come
 during a command.
 
 Some modules instead **adapt** to the ones that are on, without errors: `remige health` checks
@@ -174,7 +173,7 @@ A service exports the users to CSV, compresses them into a zip and sends them by
 for everything in its constructor, and does not know how it is configured: the database could be
 a file or in memory, the email could really be sent or end up in the log. The settings decide.
 
-<!-- test: esegui -->
+<!-- test: run -->
 ```python
 import logging
 
