@@ -1,6 +1,6 @@
-"""Gli errori di integrità su un PostgreSQL vero: gli stessi di SQLite, con più dettagli.
+"""Integrity errors on a real PostgreSQL: the same as SQLite, with more details.
 
-Ogni test lavora in uno schema PostgreSQL tutto suo (``search_path``), eliminato alla fine.
+Every test works in a PostgreSQL schema of its own (``search_path``), dropped at the end.
 """
 
 from __future__ import annotations
@@ -37,20 +37,20 @@ SCHEMA = [
 
 @pytest.fixture
 def pg_url(postgres_url: str) -> Iterator[str]:
-    """L'URL di uno schema PostgreSQL nuovo, con le tabelle del test, eliminato alla fine."""
-    nome = f"remige_{uuid.uuid4().hex[:8]}"
-    amministratore = psycopg.connect(postgres_url, autocommit=True)
-    amministratore.execute(f'CREATE SCHEMA "{nome}"')
-    amministratore.execute(f'SET search_path TO "{nome}"')
+    """The URL of a new PostgreSQL schema, with the test's tables, dropped at the end."""
+    name = f"remige_{uuid.uuid4().hex[:8]}"
+    admin = psycopg.connect(postgres_url, autocommit=True)
+    admin.execute(f'CREATE SCHEMA "{name}"')
+    admin.execute(f'SET search_path TO "{name}"')
     for sql in SCHEMA:
-        amministratore.execute(sql)
-    amministratore.execute("INSERT INTO subscribers (email, last) VALUES ('ada@example.com', 'Lovelace')")
-    separatore = "&" if "?" in postgres_url else "?"
+        admin.execute(sql)
+    admin.execute("INSERT INTO subscribers (email, last) VALUES ('ada@example.com', 'Lovelace')")
+    separator = "&" if "?" in postgres_url else "?"
     try:
-        yield f"{postgres_url}{separatore}options=-csearch_path%3D{nome}"
+        yield f"{postgres_url}{separator}options=-csearch_path%3D{name}"
     finally:
-        amministratore.execute(f'DROP SCHEMA "{nome}" CASCADE')
-        amministratore.close()
+        admin.execute(f'DROP SCHEMA "{name}" CASCADE')
+        admin.close()
 
 
 @pytest.fixture
@@ -61,7 +61,7 @@ def pg(pg_url: str) -> Iterator[Connection]:
     db.raw.close()
 
 
-def test_un_valore_gia_presente(pg: Connection) -> None:
+def test_a_duplicate_value(pg: Connection) -> None:
     with pytest.raises(UniqueViolation) as caught:
         pg.insert("subscribers", {"email": "ada@example.com"})
     error = caught.value
@@ -70,13 +70,13 @@ def test_un_valore_gia_presente(pg: Connection) -> None:
         ("email",),
         "subscribers_email_unique",
     )
-    assert str(error) == "Valore già presente in subscribers.email (vincolo subscribers_email_unique)."
-    assert "ada@example.com" in str(error.__cause__)  # il messaggio di PostgreSQL ha il valore...
-    assert "ada@example.com" not in str(error)  # ...il nostro no
+    assert str(error) == "Duplicate value in subscribers.email (constraint subscribers_email_unique)."
+    assert "ada@example.com" in str(error.__cause__)  # PostgreSQL's message has the value...
+    assert "ada@example.com" not in str(error)  # ...ours doesn't
     assert isinstance(error.__cause__, psycopg.errors.UniqueViolation)
 
 
-def test_piu_colonne_e_un_indice_su_un_espressione(pg: Connection) -> None:
+def test_several_columns_and_an_index_on_an_expression(pg: Connection) -> None:
     pg.insert("subscribers", {"email": "bob@example.com", "first": "Bob", "last": "Rossi"})
     pg.commit()
     with pytest.raises(UniqueViolation) as caught:
@@ -88,32 +88,32 @@ def test_piu_colonne_e_un_indice_su_un_espressione(pg: Connection) -> None:
     assert (caught.value.columns, caught.value.constraint) == ((), "subscribers_lower_last")
 
 
-def test_obbligatorio_chiave_esterna_e_check(pg: Connection) -> None:
-    with pytest.raises(NotNullViolation) as vuoto:
+def test_required_foreign_key_and_check(pg: Connection) -> None:
+    with pytest.raises(NotNullViolation) as empty:
         pg.insert("subscribers", {"email": None})
-    assert (vuoto.value.table, vuoto.value.columns) == ("subscribers", ("email",))
+    assert (empty.value.table, empty.value.columns) == ("subscribers", ("email",))
     pg.rollback()
-    with pytest.raises(ForeignKeyViolation) as chiave:
+    with pytest.raises(ForeignKeyViolation) as foreign:
         pg.insert("subscribers", {"email": "bob@example.com", "list_id": 9})
-    assert (chiave.value.table, chiave.value.columns) == ("subscribers", ("list_id",))
+    assert (foreign.value.table, foreign.value.columns) == ("subscribers", ("list_id",))
     pg.rollback()
     with pytest.raises(IntegrityError) as check:
         pg.insert("subscribers", {"email": "e"})
     assert type(check.value) is IntegrityError and check.value.constraint == "email_length"
 
 
-def test_al_commit_un_vincolo_rimandato(pg: Connection) -> None:
-    pg.insert("later", {"list_id": 9})  # DEFERRABLE INITIALLY DEFERRED: per ora passa
+def test_a_deferred_constraint_at_commit(pg: Connection) -> None:
+    pg.insert("later", {"list_id": 9})  # DEFERRABLE INITIALLY DEFERRED: it passes for now
     with pytest.raises(ForeignKeyViolation):
         pg.commit()
 
 
-def test_gli_altri_errori_restano_quelli_di_psycopg(pg: Connection) -> None:
+def test_the_other_errors_stay_psycopg_s(pg: Connection) -> None:
     with pytest.raises(psycopg.errors.UndefinedTable):
-        pg.execute("SELECT * FROM non_esiste")
+        pg.execute("SELECT * FROM missing")
 
 
-async def test_con_la_connessione_async(pg_url: str) -> None:
+async def test_with_the_async_connection(pg_url: str) -> None:
     db: AsyncConnection = Database(pg_url).connect_async()
     try:
         with pytest.raises(UniqueViolation) as caught:

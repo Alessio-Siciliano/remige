@@ -1,4 +1,4 @@
-"""Il :class:`Table`: colonne, opzioni e modifiche raccolte senza toccare il database."""
+"""The :class:`Table`: columns, options and changes collected without touching the database."""
 
 from __future__ import annotations
 
@@ -9,24 +9,24 @@ from remige.modules.database import Expression, Table
 from remige.modules.database.schema.table import index_name
 
 
-def test_le_colonne_hanno_tipo_parametri_e_opzioni() -> None:
+def test_columns_have_type_params_and_options() -> None:
     table = Table("users", creating=True)
-    email = table.string("email", 100).unique().nullable().comment("contatto").collation("NOCASE")
+    email = table.string("email", 100).unique().nullable().comment("contact").collation("NOCASE")
     assert (email.type, email.params, email.unique_index, email.is_nullable) == (
         "string",
         {"length": 100},
         True,
         True,
     )
-    assert (email.comment_text, email.collation_name) == ("contatto", "NOCASE")
-    assert table.decimal("prezzo", 10, 3).params == {"precision": 10, "scale": 3}
+    assert (email.comment_text, email.collation_name) == ("contact", "NOCASE")
+    assert table.decimal("price", 10, 3).params == {"precision": 10, "scale": 3}
     assert table.id().auto_increment and table.increments("n").auto_increment
     assert table.integer("x").index("ix").plain_index == "ix"
     assert not table.integer("y").has_default
     assert table.integer("z").default(None).has_default
 
 
-def test_le_scorciatoie() -> None:
+def test_the_shortcuts() -> None:
     table = Table("t", creating=True)
     table.timestamps()
     table.timestamps_tz()
@@ -36,15 +36,15 @@ def test_le_scorciatoie() -> None:
         ("created_at", "datetime_tz", True),
         ("updated_at", "datetime_tz", True),
     ]
-    adesso = table.datetime("visto").use_current()
-    assert adesso.default_value == Expression("CURRENT_TIMESTAMP")
-    assert table.integer("doppio").stored_as("x * 2").generated == ("x * 2", True)
-    assert table.integer("triplo").virtual_as("x * 3").generated == ("x * 3", False)
-    cambiata = table.integer("prezzo").change().using("trim(prezzo)")
-    assert cambiata.is_change and cambiata.using_expression == "trim(prezzo)"
+    now = table.datetime("seen").use_current()
+    assert now.default_value == Expression("CURRENT_TIMESTAMP")
+    assert table.integer("double").stored_as("x * 2").generated == ("x * 2", True)
+    assert table.integer("triple").virtual_as("x * 3").generated == ("x * 3", False)
+    changed = table.integer("price").change().using("trim(price)")
+    assert changed.is_change and changed.using_expression == "trim(price)"
 
 
-def test_le_chiavi_esterne() -> None:
+def test_foreign_keys() -> None:
     table = Table("users", creating=False)
     key = table.foreign_id("team_id").references("teams").null_on_delete()
     assert (key.columns, key.on_table, key.on_columns, key.delete_action) == (
@@ -53,36 +53,36 @@ def test_le_chiavi_esterne() -> None:
         ["id"],
         "set null",
     )
-    key = table.foreign(["a", "b"], "fk").references("altra", ["x", "y"]).on_update("NO_ACTION")
+    key = table.foreign(["a", "b"], "fk").references("other", ["x", "y"]).on_update("NO_ACTION")
     assert (key.name, key.on_columns, key.update_action) == ("fk", ["x", "y"], "no action")
     assert key.cascade_on_delete().delete_action == "cascade"
     assert key.restrict_on_delete().delete_action == "restrict"
-    with pytest.raises(MigrationError, match="non valida"):
-        key.on_delete("drop table users")  # finisce nell'SQL: solo le azioni ammesse
+    with pytest.raises(MigrationError, match="Invalid action"):
+        key.on_delete("drop table users")  # it ends up in the SQL: only the allowed actions
 
 
-def test_i_nomi_automatici_di_indici_e_chiavi() -> None:
+def test_automatic_names_of_indexes_and_keys() -> None:
     table = Table("users", creating=False)
     table.drop_unique(["email"])
     table.drop_index(["a", "b"])
-    table.drop_index("mio_indice")
+    table.drop_index("my_index")
     table.drop_foreign(["team_id"])
-    table.drop_foreign("mia_chiave")
+    table.drop_foreign("my_key")
     assert [(c.kind, c.name, c.columns) for c in table.operations] == [
         ("drop_index", "users_email_unique", []),
         ("drop_index", "users_a_b_index", []),
-        ("drop_index", "mio_indice", []),
+        ("drop_index", "my_index", []),
         ("drop_foreign", "users_team_id_foreign", ["team_id"]),
-        ("drop_foreign", "mia_chiave", []),
+        ("drop_foreign", "my_key", []),
     ]
-    lungo = index_name("una_tabella_dal_nome_davvero_molto_lungo", ["colonna_altrettanto_lunga"], "unique")
-    assert len(lungo) == 63 and lungo == index_name(
-        "una_tabella_dal_nome_davvero_molto_lungo", ["colonna_altrettanto_lunga"], "unique"
+    long = index_name("a_table_with_a_really_very_long_name", ["an_equally_long_column"], "unique")
+    assert len(long) == 63 and long == index_name(
+        "a_table_with_a_really_very_long_name", ["an_equally_long_column"], "unique"
     )
     assert index_name("Schema.Tab-1", ["A"], "index") == "schema_tab_1_a_index"
 
 
-def test_le_modifiche_in_ordine() -> None:
+def test_changes_in_order() -> None:
     table = Table("users", creating=False)
     table.drop_timestamps()
     table.rename_column("a", "b")
@@ -91,7 +91,7 @@ def test_le_modifiche_in_ordine() -> None:
     table.primary(["a", "b"], "pk")
     table.unique("email")
     table.index(["a"])
-    table.comment("utenti")
+    table.comment("users")
     assert [c.kind for c in table.operations] == [
         "drop_column",
         "rename_column",
@@ -102,31 +102,31 @@ def test_le_modifiche_in_ordine() -> None:
         "index",
     ]
     assert table.operations[0].columns == ["created_at", "updated_at"]
-    assert table.table_comment == "utenti"
+    assert table.table_comment == "users"
 
 
 @pytest.mark.parametrize(
-    ("azione", "messaggio"),
+    ("action", "message"),
     [
         (lambda t: t.string("x", 0), "length"),
         (lambda t: t.char("x", -1), "length"),
         (lambda t: t.decimal("x", 0, 0), "precision"),
         (lambda t: t.decimal("x", 4, 5), "scale"),
         (lambda t: t.decimal("x", 4, -1), "scale"),
-        (lambda t: t.drop_column(), "almeno una colonna"),
-        (lambda t: t.unique([]), "almeno una colonna"),
-        (lambda t: t.primary([]), "almeno una colonna"),
-        (lambda t: t.datetime("x", 7), "tra 0 e 6"),
-        (lambda t: t.time("x", -1), "tra 0 e 6"),
-        (lambda t: t.enum("x", []), "almeno un valore"),
-        (lambda t: t.index(Expression("lower(a)")), "vuole un nome"),
-        (lambda t: t.integer("x").starting_value(10), "chiavi che si incrementano"),
-        (lambda t: t.drop(), "si usano in schema.table"),
+        (lambda t: t.drop_column(), "at least one column"),
+        (lambda t: t.unique([]), "At least one column"),
+        (lambda t: t.primary([]), "At least one column"),
+        (lambda t: t.datetime("x", 7), "between 0 and 6"),
+        (lambda t: t.time("x", -1), "between 0 and 6"),
+        (lambda t: t.enum("x", []), "at least one value"),
+        (lambda t: t.index(Expression("lower(a)")), "needs a name"),
+        (lambda t: t.integer("x").starting_value(10), "auto-incrementing keys"),
+        (lambda t: t.drop(), "only work in schema.table"),
     ],
 )
-def test_le_definizioni_sbagliate_si_fermano_subito(azione: object, messaggio: str) -> None:
-    with pytest.raises(MigrationError, match=messaggio):
-        azione(Table("t", creating=True))  # type: ignore[operator]
+def test_wrong_definitions_stop_right_away(action: object, message: str) -> None:
+    with pytest.raises(MigrationError, match=message):
+        action(Table("t", creating=True))  # type: ignore[operator]
 
 
 def test_expression() -> None:
@@ -136,8 +136,8 @@ def test_expression() -> None:
     assert repr(Expression("now()")) == "Expression('now()')"
 
 
-def test_le_opzioni_di_tabella_valgono_solo_in_create() -> None:
-    with pytest.raises(MigrationError, match=r"strict\(\) si usa in schema.create"):
+def test_table_options_only_work_in_create() -> None:
+    with pytest.raises(MigrationError, match=r"strict\(\) only works in schema.create"):
         Table("t", creating=False).strict()
     table = Table("t", creating=True)
     table.temporary()
@@ -145,22 +145,22 @@ def test_le_opzioni_di_tabella_valgono_solo_in_create() -> None:
     assert table.options == {"temporary", "if_not_exists"}
 
 
-def test_check_e_indici_avanzati() -> None:
+def test_checks_and_advanced_indexes() -> None:
     table = Table("t", creating=False)
     table.check("a > 0")
-    table.check("b > 0", "b_positivo")
+    table.check("b > 0", "b_positive")
     table.check("c > 0")
-    table.drop_check("b_positivo")
+    table.drop_check("b_positive")
     table.unique("email", where="deleted_at IS NULL")
-    table.fulltext(["titolo", "testo"], language="italian")
-    table.spatial_index("posizione")
+    table.fulltext(["title", "body"], language="english")
+    table.spatial_index("location")
     assert [(c.kind, c.name, c.expression) for c in table.operations[:4]] == [
         ("check", "t_check_1", "a > 0"),
-        ("check", "b_positivo", "b > 0"),
+        ("check", "b_positive", "b > 0"),
         ("check", "t_check_3", "c > 0"),
-        ("drop_check", "b_positivo", None),
+        ("drop_check", "b_positive", None),
     ]
-    unico, testo, spaziale = table.operations[4:]
-    assert (unico.name, unico.where) == ("t_email_unique", "deleted_at IS NULL")
-    assert (testo.kind, testo.name, testo.expression) == ("fulltext", "t_titolo_testo_fulltext", "italian")
-    assert (spaziale.kind, spaziale.name, spaziale.algorithm) == ("index", "t_posizione_spatial", "gist")
+    unique, text, spatial = table.operations[4:]
+    assert (unique.name, unique.where) == ("t_email_unique", "deleted_at IS NULL")
+    assert (text.kind, text.name, text.expression) == ("fulltext", "t_title_body_fulltext", "english")
+    assert (spatial.kind, spatial.name, spatial.algorithm) == ("index", "t_location_spatial", "gist")

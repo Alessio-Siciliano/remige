@@ -1,9 +1,9 @@
-"""Il :class:`Dialect`: la classe base dei dialetti, con la parte comune a tutti i database.
+"""The :class:`Dialect`: the base class of the dialects, with the part shared by every database.
 
-Traduce una :class:`Table` in SQL e lo esegue: i nomi tra virgolette, i valori di default, la
-``CREATE TABLE``, l'ordine delle modifiche. Ogni database ha la sua sottoclasse
-(:class:`PostgresDialect`, :class:`SQLiteDialect`) per quello che cambia: i tipi, la
-definizione di una colonna, come si esegue ogni modifica.
+It translates a :class:`Table` into SQL and runs it: quoted names, default values, the
+``CREATE TABLE``, the order of the changes. Each database has its own subclass
+(:class:`PostgresDialect`, :class:`SQLiteDialect`) for what differs: the types, the
+definition of a column, how each change runs.
 """
 
 from __future__ import annotations
@@ -26,19 +26,19 @@ from ..table import Operation, Table, index_name
 
 
 class Dialect:
-    """L'SQL di un database per lo schema builder.
+    """The SQL of a database for the schema builder.
 
     Args:
-        db: la connessione su cui eseguire le modifiche.
-        reader: la connessione da cui leggere la struttura attuale (tabelle, colonne). È
-            ``db`` stessa, tranne in ``--pretend``, dove le modifiche sono solo registrate.
+        db: the connection the changes run on.
+        reader: the connection to read the current structure from (tables, columns). It's
+            ``db`` itself, except in ``--pretend``, where the changes are only recorded.
     """
 
-    #: il tipo SQL di ogni tipo astratto; ``{length}``, ``{precision}``, ``{scale}`` dai parametri.
+    #: the SQL type of each abstract type; ``{length}``, ``{precision}``, ``{scale}`` from the parameters.
     types: ClassVar[dict[str, str]] = {}
-    #: con ``True`` una colonna aggiunta porta con sé la sua chiave esterna (SQLite).
+    #: with ``True`` an added column brings its foreign key along (SQLite).
     add_includes_foreign: ClassVar[bool] = False
-    #: il nome del database nei file SQL (``-- remige: dialect=sqlite``, ``sqlite-schema.sql``).
+    #: the database name in SQL files (``-- remige: dialect=sqlite``, ``sqlite-schema.sql``).
     name: ClassVar[str] = ""
 
     def __init__(self, db: Connection, reader: Connection) -> None:
@@ -48,32 +48,32 @@ class Dialect:
     # -- schema:dump ----------------------------------------------------------
 
     def dump_schema(self, url: str) -> str:
-        """Le ``CREATE`` di tutto lo schema, per ``schema:dump`` (``url`` per i programmi esterni)."""
-        raise MigrationError(f"schema:dump non è supportato per il database '{self.name}'.")
+        """The ``CREATE`` statements of the whole schema, for ``schema:dump`` (``url`` for external tools)."""
+        raise MigrationError(f"schema:dump is not supported for the database '{self.name}'.")
 
     def load_schema(self, url: str, sql: str, file: str) -> None:
-        """Esegue il file dello schema in un'unica transazione (``migrate`` su un database vuoto)."""
-        raise MigrationError(f"Il caricamento dello schema non è supportato per il database '{self.name}'.")
+        """Run the schema file in a single transaction (``migrate`` on an empty database)."""
+        raise MigrationError(f"Loading the schema is not supported for the database '{self.name}'.")
 
     def schema_table(self, table: str) -> str:
-        """Il nome della tabella delle migrazioni negli ``INSERT`` del file dello schema."""
+        """The name of the migrations table in the ``INSERT`` statements of the schema file."""
         return table
 
-    # -- tabelle -------------------------------------------------------------
+    # -- tables --------------------------------------------------------------
 
     def create(self, definition: Table) -> None:
-        """``CREATE TABLE`` con colonne, chiave primaria e chiavi esterne; poi gli indici."""
+        """``CREATE TABLE`` with columns, primary key and foreign keys; then the indexes."""
         table = definition.name
         columns = definition.columns
         if not columns:
-            raise MigrationError(f"create('{table}'): la tabella non ha colonne.")
+            raise MigrationError(f"create('{table}'): the table has no columns.")
         changed = [c.name for c in columns if c.is_change]
         if changed:
             raise MigrationError(
-                f"create('{table}'): change() si usa solo in schema.table(...) (colonna '{changed[0]}')."
+                f"create('{table}'): change() only works in schema.table(...) (column '{changed[0]}')."
             )
         if "if_not_exists" in definition.options and self.has_table(table):
-            return  # niente da fare, nemmeno indici e commenti: la tabella c'è già
+            return  # nothing to do, not even indexes and comments: the table is already there
         items = [self.column_sql(column, creating=True) for column in columns]
         later: list[Operation] = []
         for column in columns:
@@ -103,21 +103,21 @@ class Dialect:
         self.comments(definition, table)
 
     def table_prefix(self, options: set[str]) -> list[str]:
-        """Le parole tra ``CREATE`` e ``TABLE`` per le opzioni della tabella (es. ``TEMPORARY``)."""
+        """The words between ``CREATE`` and ``TABLE`` for the table options (e.g. ``TEMPORARY``)."""
         return ["TEMPORARY"] if "temporary" in options else []
 
     def table_suffix(self, options: set[str]) -> list[str]:
-        """Le opzioni dopo la parentesi della ``CREATE TABLE`` (es. SQLite ``STRICT``)."""
+        """The options after the closing parenthesis of ``CREATE TABLE`` (e.g. SQLite ``STRICT``)."""
         return []
 
     def created(self, definition: Table, table: str) -> None:
-        """Dopo la ``CREATE TABLE``, prima degli indici: per i passi propri di un database."""
+        """After the ``CREATE TABLE``, before the indexes: for the steps specific to a database."""
 
     def alter(self, definition: Table) -> None:
-        """Le modifiche a una tabella esistente, nell'ordine in cui sono scritte.
+        """The changes to an existing table, in the order they're written.
 
-        ``rename()`` e ``drop()`` della tabella chiudono le modifiche scritte prima; dopo
-        ``rename()`` le altre valgono per il nuovo nome, dopo ``drop()`` non ce ne possono essere.
+        The table's ``rename()`` and ``drop()`` close the changes written before them; after
+        ``rename()`` the others apply to the new name, after ``drop()`` there can be none.
         """
         table = definition.name
         pending: list[Operation] = []
@@ -134,9 +134,7 @@ class Dialect:
                 table = operation.to
                 continue
             if position != len(operations) - 1:
-                raise MigrationError(
-                    f"table('{definition.name}'): dopo drop() non si può modificare la tabella."
-                )
+                raise MigrationError(f"table('{definition.name}'): the table can't be changed after drop().")
             self.drop(table, if_exists=operation.name == "if_exists")
             return
         self.run_operations(table, pending)
@@ -148,40 +146,40 @@ class Dialect:
     def rename(self, old: str, new: str) -> None:
         self.execute(f"ALTER TABLE {self.quote(old)} RENAME TO {self.quote(new)}")
 
-    # -- lettura -------------------------------------------------------------
+    # -- reading -------------------------------------------------------------
 
     def has_table(self, table: str) -> bool:
         raise NotImplementedError
 
     def columns(self, table: str) -> list[str]:
-        """I nomi delle colonne della tabella, in ordine (vuota se la tabella non esiste)."""
+        """The column names of the table, in order (empty if the table doesn't exist)."""
         raise NotImplementedError
 
     def has_column(self, table: str, column: str) -> bool:
         return column.lower() in {name.lower() for name in self.columns(table)}
 
     def tables(self) -> list[str]:
-        """I nomi delle tabelle del database (dello schema corrente), in ordine alfabetico."""
+        """The table names of the database (of the current schema), in alphabetical order."""
         raise NotImplementedError
 
     def inspect(self, table: str) -> TableInfo:
-        """La struttura della tabella com'è nel database (per ``schema:import`` e ``db:export``)."""
+        """The table structure as it is in the database (for ``schema:import`` and ``db:export``)."""
         raise NotImplementedError
 
     def abstract_type(self, column: ColumnInfo) -> tuple[str, dict[str, Any]]:
-        """Il tipo della :class:`Table` per una colonna letta dal database: ``("string", {"length": 80})``.
+        """The :class:`Table` type for a column read from the database: ``("string", {"length": 80})``.
 
-        Quello che non si riconosce diventa ``("custom", {"sql_type": ...})``.
+        What isn't recognized becomes ``("custom", {"sql_type": ...})``.
         """
         return "custom", {"sql_type": column.sql_type}
 
     def portable_expression(self, sql: str) -> str:
-        """Un'espressione letta da questo database (``CHECK``, colonne calcolate, indici), da
-        scrivere per un altro: toglie quello che esiste solo qui. Di default è uguale."""
+        """An expression read from this database (``CHECK``, generated columns, indexes), to
+        write for another one: it removes what exists only here. By default it's unchanged."""
         return sql
 
     def after_data_sql(self, info: TableInfo) -> list[str]:
-        """L'SQL da eseguire dopo aver inserito righe con il loro id: riallinea i contatori."""
+        """The SQL to run after inserting rows with their own id: it realigns the counters."""
         return [
             statement
             for column in info.columns
@@ -190,36 +188,36 @@ class Dialect:
         ]
 
     def sync_auto_increment_sql(self, table: str, column: str) -> list[str]:
-        """L'SQL che fa ripartire il contatore di ``column`` dopo il valore più alto.
+        """The SQL that restarts the counter of ``column`` after the highest value.
 
-        Di default nessuno: su SQLite il contatore guarda da solo il valore più alto.
+        None by default: on SQLite the counter looks at the highest value by itself.
         """
         return []
 
     def drop_all_tables(self) -> list[str]:
-        """Elimina tutte le tabelle; restituisce i nomi di quelle eliminate."""
+        """Drop every table; return the names of the dropped ones."""
         tables = self.tables()
         for table in tables:
             self.drop(table, if_exists=True)
         return tables
 
-    # -- modifiche: da sottoclassare -----------------------------------------
+    # -- changes: for subclasses ----------------------------------------------
 
     def run_operations(self, table: str, operations: list[Operation]) -> None:
-        """Esegue le modifiche, in ordine (``add``, ``change``, ``drop_column``, ...)."""
+        """Run the changes, in order (``add``, ``change``, ``drop_column``, ...)."""
         raise NotImplementedError
 
     def column_sql(self, column: Column, creating: bool = False) -> str:
-        """La definizione di una colonna, es. ``"email" VARCHAR(255) NOT NULL``."""
+        """The definition of a column, e.g. ``"email" VARCHAR(255) NOT NULL``."""
         raise NotImplementedError
 
     def comments(self, definition: Table, table: str) -> None:
-        """I commenti su tabella e colonne, dove il database li supporta (``table``: il nome finale)."""
+        """Table and column comments, where the database supports them (``table``: the final name)."""
 
-    # -- parti comuni --------------------------------------------------------
+    # -- shared parts --------------------------------------------------------
 
     def expand(self, operations: list[Operation]) -> Iterator[Operation]:
-        """Trasforma le colonne in ``add``/``change``, seguite dagli indici e dalle chiavi che chiedono."""
+        """Turn the columns into ``add``/``change``, followed by the indexes and keys they ask for."""
         for operation in operations:
             column = operation.column
             if column is None:
@@ -234,7 +232,7 @@ class Dialect:
             yield from self.index_operations(column)
 
     def index_operations(self, column: Column) -> Iterator[Operation]:
-        """Gli indici chiesti da ``unique()``/``index()`` su una colonna."""
+        """The indexes asked for by ``unique()``/``index()`` on a column."""
         for flag, kind in ((column.unique_index, "unique"), (column.plain_index, "index")):
             if flag:
                 yield Operation(kind, [column.name], flag if isinstance(flag, str) else None)
@@ -243,32 +241,32 @@ class Dialect:
         self.db.execute(sql, params)
 
     def quote(self, name: str) -> str:
-        """Un nome tra virgolette doppie, valido in SQLite e PostgreSQL: ``"users"``."""
+        """A name in double quotes, valid in SQLite and PostgreSQL: ``"users"``."""
         return '"' + name.replace('"', '""') + '"'
 
     def quote_list(self, names: list[str]) -> str:
         return ", ".join(self.quote(name) for name in names)
 
     def type_sql(self, column: Column) -> str:
-        """Il tipo SQL della colonna; ``{fsp}`` nei modelli è la precisione dei secondi, es. ``(3)``."""
+        """The SQL type of the column; ``{fsp}`` in the templates is the seconds precision, e.g. ``(3)``."""
         if column.type == "custom":
             return str(column.params["sql_type"])
         try:
             template = self.types[column.type]
         except KeyError:
             raise MigrationError(
-                f"Tipo '{column.type}' non disponibile per {type(self).__name__} (colonna '{column.name}')."
+                f"Type '{column.type}' is not available for {type(self).__name__} (column '{column.name}')."
             ) from None
         precision = column.params.get("precision")
         fsp = f"({precision})" if precision is not None else ""
         return template.format(**{**column.params, "fsp": fsp})
 
     def enum_check_name(self, column: Column) -> str:
-        """Il nome del vincolo ``CHECK`` di una colonna ``enum``: ``<tabella>_<colonna>_check``."""
+        """The name of the ``CHECK`` constraint of an ``enum`` column: ``<table>_<column>_check``."""
         return f"{column.table}_{column.name}_check"
 
     def enum_check_sql(self, column: Column) -> str:
-        """`` CONSTRAINT ... CHECK ("c" IN (...))`` per una colonna ``enum``, altrimenti vuota."""
+        """`` CONSTRAINT ... CHECK ("c" IN (...))`` for an ``enum`` column, otherwise empty."""
         if column.type != "enum":
             return ""
         values = ", ".join(self.literal(value) for value in column.params["values"])
@@ -278,7 +276,7 @@ class Dialect:
         )
 
     def check_sql(self, operation: Operation) -> str:
-        """``CONSTRAINT nome CHECK (espressione)``, come vincolo di tabella."""
+        """``CONSTRAINT name CHECK (expression)``, as a table constraint."""
         assert operation.name is not None
         return f"CONSTRAINT {self.quote(operation.name)} CHECK ({operation.expression})"
 
@@ -287,7 +285,7 @@ class Dialect:
         return f"CONSTRAINT {self.quote(name)} PRIMARY KEY ({self.quote_list(columns)})"
 
     def foreign_sql(self, key: ForeignKey) -> str:
-        """``CONSTRAINT nome FOREIGN KEY (colonne) REFERENCES ...``, come vincolo di tabella."""
+        """``CONSTRAINT name FOREIGN KEY (columns) REFERENCES ...``, as a table constraint."""
         return (
             f"CONSTRAINT {self.quote(self.foreign_name(key))} "
             f"FOREIGN KEY ({self.quote_list(key.columns)}) {self.references_sql(key)}"
@@ -297,11 +295,11 @@ class Dialect:
         return key.name or index_name(key.table, key.columns, "foreign")
 
     def references_sql(self, key: ForeignKey) -> str:
-        """``REFERENCES tabella (colonne)`` con le azioni ``ON DELETE``/``ON UPDATE``."""
+        """``REFERENCES table (columns)`` with the actions ``ON DELETE``/``ON UPDATE``."""
         if not key.on_table:
             raise MigrationError(
-                f"La chiave esterna su {key.columns} di '{key.table}' non dice quale tabella riferisce: "
-                "aggiungi .references('tabella')."
+                f"The foreign key on {key.columns} of '{key.table}' doesn't say which table it references: "
+                "add .references('table')."
             )
         sql = f"REFERENCES {self.quote(key.on_table)} ({self.quote_list(key.on_columns)})"
         if key.delete_action:
@@ -311,9 +309,9 @@ class Dialect:
         return sql
 
     def create_index(self, table: str, operation: Operation, columns: str | None = None) -> None:
-        """``CREATE [UNIQUE] INDEX``, con metodo (``USING``), espressioni e condizione (``WHERE``).
+        """``CREATE [UNIQUE] INDEX``, with method (``USING``), expressions and condition (``WHERE``).
 
-        ``columns``: l'SQL fra le parentesi, se non sono le colonne del comando (es. full-text).
+        ``columns``: the SQL between the parentheses, if it isn't the operation's columns (e.g. full-text).
         """
         unique = operation.kind == "unique"
         name = operation.name or index_name(table, operation.columns, operation.kind)
@@ -327,29 +325,29 @@ class Dialect:
         )
 
     def index_column(self, column: Any) -> str:
-        """Una colonna dell'indice tra virgolette, o un'espressione così com'è."""
+        """An index column in quotes, or an expression as it is."""
         return column.sql if isinstance(column, Expression) else self.quote(column)
 
     def index_algorithm(self, algorithm: str) -> str:
-        """Il metodo dell'indice (``USING ...``), se il database ne ha più di uno."""
+        """The index method (``USING ...``), if the database has more than one."""
         raise MigrationError(
-            f"{type(self).__name__} non ha metodi per gli indici (algorithm='{algorithm}', "
-            "spatial_index()): usa un indice normale."
+            f"{type(self).__name__} has no index methods (algorithm='{algorithm}', "
+            "spatial_index()): use a plain index."
         )
 
     def drop_index(self, name: str) -> None:
         self.execute(f"DROP INDEX {self.quote(name)}")
 
     def default_sql(self, column: Column) -> str:
-        """`` DEFAULT ...`` della colonna, o una stringa vuota se non ha default."""
+        """The column's `` DEFAULT ...``, or an empty string if it has no default."""
         if not column.has_default:
             return ""
         return f" DEFAULT {self.literal(column.default_value)}"
 
     def literal(self, value: Any) -> str:
-        """Un valore Python come letterale SQL (stringhe tra apici, con gli apici raddoppiati).
+        """A Python value as an SQL literal (strings in single quotes, with the quotes doubled).
 
-        Lo usano i default delle colonne, ``db:export`` e i file di ``migrate --pretend --output``.
+        Used by column defaults, ``db:export`` and the ``migrate --pretend --output`` files.
         """
         if isinstance(value, Expression):
             return self.expression(value.sql)
@@ -363,7 +361,7 @@ class Dialect:
             return str(value)
         if isinstance(value, float | Decimal):
             if not math.isfinite(value):
-                raise MigrationError(f"Valore non valido in SQL: {value!r}.")
+                raise MigrationError(f"Invalid value in SQL: {value!r}.")
             return str(value)
         if isinstance(value, str):
             return self.string(value)
@@ -379,7 +377,7 @@ class Dialect:
             return self.string(str(value))
         if isinstance(value, ipaddress.IPv4Network | ipaddress.IPv6Network):
             return self.string(str(value))
-        raise MigrationError(f"Non so scrivere {value!r} in SQL: usa Expression(...).")
+        raise MigrationError(f"Don't know how to write {value!r} in SQL: use Expression(...).")
 
     def string(self, value: str) -> str:
         return "'" + value.replace("'", "''") + "'"

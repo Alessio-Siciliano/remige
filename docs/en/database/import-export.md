@@ -18,9 +18,6 @@ the other way round.
 and any database [you add yourself](new-database.md). Without `--dialect`, the connection's
 database (`DATABASE_URL`) applies.
 
-Remige's command-line messages are in Italian (for example `Importato:`, `Esportato:`): the
-terminal output on this page shows them exactly as Remige prints them.
-
 ### The folders: `database/imports` and `database/exports`
 
 SQL files have two folders, next to those for migrations and seeders, so the files you load and
@@ -53,7 +50,7 @@ current folder), not inside the Remige package. At first they do not exist:
 - `database/exports` is created automatically on the first `db:export` (or
   `migrate --pretend --output`);
 - `database/imports` you create yourself when you add the first file: `mkdir -p database/imports`.
-  Until it exists, `remige db:import` replies `La cartella 'database/imports' non esiste.`
+  Until it exists, `remige db:import` replies `Error: The folder 'database/imports' doesn't exist.`
 
 A file to import is plain SQL, one statement after another:
 
@@ -66,7 +63,7 @@ INSERT INTO users (name, email) VALUES ('Edsger', 'edsger@example.com');
 ```text
 $ remige migrate
 $ remige db:import
-Importato: database/imports (1 file, 2 istruzioni)
+Imported: database/imports (1 file, 2 statements)
 ```
 
 | Command | Folder |
@@ -130,8 +127,8 @@ database yourself with `--dialect`.
 
 ```text
 $ DATABASE_URL=sqlite:///app.sqlite3 remige db:import backup-pg.sql
-2026-12-15 10:12:40,551 ERROR    remige: Command db:import failed: backup-pg.sql è SQL per postgresql, ma il database è sqlite: rigeneralo con
-`remige db:export FILE --dialect sqlite` (o `remige migrate --pretend --output FILE --dialect sqlite`).
+2026-12-15 10:12:40,551 ERROR    remige: Command db:import failed: backup-pg.sql is SQL for postgresql, but the database is sqlite: generate it again with
+`remige db:export FILE --dialect sqlite` (or `remige migrate --pretend --output FILE --dialect sqlite`).
 ```
 
 ## 2. `db:export`: schema and data in a file
@@ -177,7 +174,7 @@ with self.schema.create("posts") as table:
 
 ```sql
 -- remige: dialect=postgresql
--- remige db:export da sqlite: schema e dati, 2 tabelle.
+-- remige db:export from sqlite: schema and data, 2 tables.
 
 BEGIN;
 
@@ -255,7 +252,7 @@ single table.
 
 ```text
 $ remige db:export --per-table
-Esportato: database/exports/export_2026_12_11_160000 (4 file)
+Exported: database/exports/export_2026_12_11_160000 (4 files)
 $ remige db:export catalog --per-table --table categories --table products   # database/exports/catalog/
 $ remige db:export pg --per-table --dialect postgresql                       # for PostgreSQL
 $ remige db:export statuses --per-table --data-only                          # only the rows
@@ -285,7 +282,7 @@ just one file:
 ```text
 $ cp -r database/exports/export_2026_12_11_160000 database/imports/copy
 $ remige db:import copy                                         # all the files, all or nothing
-Importato: database/imports/copy (4 file, 31 istruzioni)
+Imported: database/imports/copy (4 files, 31 statements)
 $ remige db:import copy/003_users.sql                           # only users
 ```
 
@@ -293,17 +290,17 @@ $ remige db:import copy/003_users.sql                           # only users
 
 ```text
 $ remige db:import                                      # all the .sql files in database/imports
-Importato: database/imports (3 file, 42 istruzioni)
+Imported: database/imports (3 files, 42 statements)
 $ remige db:import backup.sql                           # database/imports/backup.sql
-Importato: database/imports/backup.sql (14 istruzioni)
+Imported: database/imports/backup.sql (14 statements)
 $ remige db:import catalog                              # a subfolder: its .sql files in name order
 $ remige db:import legacy.sql --dialect postgresql      # file without a header
 $ remige db:import backup.sql --force                   # in production, without confirmation
 ```
 
 - The file runs **in a single transaction**: if a statement fails, nothing is left behind and
-  the error says which one (`istruzione 7`). With a folder there is one transaction for all the
-  files, and the error also names the file (`Import di 003_users.sql fallito (istruzione 2)`).
+  the error says which one (`statement 7`). With a folder there is one transaction for all the
+  files, and the error also names the file (`Import of 003_users.sql failed (statement 2)`).
 - The file's `BEGIN`/`COMMIT` and `PRAGMA foreign_keys` are skipped: `db:import` manages the
   transaction.
 - On SQLite foreign keys are suspended during the import and **checked at the end**: a broken
@@ -323,12 +320,12 @@ record the migrations in the `migrations` table.
 
 ```text
 $ remige migrate --pretend --output deploy.sql
-SQL scritto: database/exports/deploy.sql
+SQL written: database/exports/deploy.sql
 ```
 
 ```sql
 -- remige: dialect=postgresql
--- remige migrate --pretend --output: 1 migrazione.
+-- remige migrate --pretend --output: 1 migration.
 
 BEGIN;
 CREATE TABLE IF NOT EXISTS migrations (migration VARCHAR(255) PRIMARY KEY, batch INTEGER NOT NULL);
@@ -390,8 +387,8 @@ migration that creates them, with the schema builder.
 
 ```text
 $ remige schema:import
-Creata: database/migrations/2026_12_10_164333_import_schema.py (tabelle: teams, users, posts, tags)
-Registrata come già eseguita: le tabelle ci sono già.
+Created: database/migrations/2026_12_10_164333_import_schema.py (tables: teams, users, posts, tags)
+Recorded as already run: the tables are already there.
 
 $ remige schema:import --table users --table posts --name create_blog_tables
 $ remige schema:import --file legacy.sql --name create_legacy_tables
@@ -401,7 +398,7 @@ $ remige schema:import --file dump-mysql-converted.sql --dialect sqlite
 The generated migration is ordinary code, to read and tidy up:
 
 ```python
-"""Le tabelle teams, users, posts, tags: generata da `remige schema:import`."""
+"""The tables teams, users, posts, tags: generated by `remige schema:import`."""
 
 from decimal import Decimal
 
@@ -499,13 +496,13 @@ it the same? `make:seeder --from-table` writes a seeder with its rows:
 
 ```text
 $ remige make:seeder StatusesSeeder --from-table statuses
-Creato: database/seeders/statuses_seeder.py
+Created: database/seeders/statuses_seeder.py
 
 $ remige make:seeder CatalogSeeder --from-table categories --from-table products
 ```
 
 ```python
-"""StatusesSeeder: le righe di statuses (`remige make:seeder --from-table`)."""
+"""StatusesSeeder: the rows of statuses (`remige make:seeder --from-table`)."""
 
 from remige.modules.database import Connection, Schema, Seeder
 

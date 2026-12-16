@@ -1,18 +1,18 @@
-"""Test di integrazione: contro un PostgreSQL e un server SMTP veri, non simulati.
+"""Integration tests: against a real PostgreSQL and a real SMTP server, not fakes.
 
-Non partono con ``pytest``: si chiedono con ``pytest -m integration tests/integration``.
-Per PostgreSQL servono l'extra ``remige[postgres]`` e un server in ``REMIGE_TEST_POSTGRES_URL``::
+They don't run with ``pytest``: ask for them with ``pytest -m integration tests/integration``.
+PostgreSQL needs the ``remige[postgres]`` extra and a server in ``REMIGE_TEST_POSTGRES_URL``::
 
     docker run -d --name remige-pg -e POSTGRES_PASSWORD=remige -p 55432:5432 postgres:17
     REMIGE_TEST_POSTGRES_URL=postgresql://postgres:remige@localhost:55432/postgres \
         pytest -m integration tests/integration
 
-Per la mail, Mailpit: come avviarlo è in ``test_smtp_mailpit.py``. Un test senza il suo
-server viene saltato.
+For mail, Mailpit: how to start it is in ``test_smtp_mailpit.py``. A test without its
+server is skipped.
 
-Verificano quello che i test unitari non possono: che l'SQL e i driver funzionino davvero su
-PostgreSQL, e che un server SMTP vero accetti e legga le email. In CI girano in un job a parte,
-con i container di PostgreSQL e Mailpit.
+They check what unit tests can't: that the SQL and the drivers really work on PostgreSQL,
+and that a real SMTP server accepts and reads the emails. In CI they run in a separate job,
+with the PostgreSQL and Mailpit containers.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ import pytest
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    """Ogni test di questa cartella è marcato ``integration``."""
+    """Every test in this folder is marked ``integration``."""
     for item in items:
         if "tests/integration/" in item.nodeid.replace("\\", "/"):
             item.add_marker(pytest.mark.integration)
@@ -31,8 +31,8 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 @pytest.fixture
 def postgres_url() -> str:
-    """L'URL del PostgreSQL di prova; salta il test se non è configurato."""
+    """The URL of the test PostgreSQL; skips the test if it isn't set."""
     url = os.environ.get("REMIGE_TEST_POSTGRES_URL")
     if not url:
-        pytest.skip("imposta REMIGE_TEST_POSTGRES_URL per i test su un PostgreSQL vero")
+        pytest.skip("set REMIGE_TEST_POSTGRES_URL for the tests on a real PostgreSQL")
     return url

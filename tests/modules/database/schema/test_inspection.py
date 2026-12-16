@@ -1,4 +1,4 @@
-"""La :class:`TableInfo` e i suoi aiuti: l'ordine delle tabelle e i default come valori Python."""
+"""The :class:`TableInfo` and its helpers: the table order and defaults as Python values."""
 
 from __future__ import annotations
 
@@ -15,90 +15,90 @@ from remige.modules.database.schema.inspection import (
 )
 
 
-def tabella(nome: str, *riferite: str) -> TableInfo:
-    """Una tabella con una chiave esterna verso ognuna delle ``riferite``."""
-    chiavi = [ForeignKeyInfo(None, [f"{altra}_id"], altra, ["id"]) for altra in riferite]
-    return TableInfo(nome, [ColumnInfo("id", "INTEGER")], foreign_keys=chiavi)
+def table(name: str, *referenced: str) -> TableInfo:
+    """A table with a foreign key to each of the ``referenced`` tables."""
+    keys = [ForeignKeyInfo(None, [f"{other}_id"], other, ["id"]) for other in referenced]
+    return TableInfo(name, [ColumnInfo("id", "INTEGER")], foreign_keys=keys)
 
 
-def test_i_default_di_una_tabella_vuota() -> None:
+def test_the_defaults_of_an_empty_table() -> None:
     info = TableInfo("t")
     assert (info.columns, info.primary, info.indexes, info.foreign_keys, info.checks) == ([], [], [], [], [])
     assert info.primary_name is None and info.comment is None
-    colonna = ColumnInfo("a", "TEXT")
-    assert colonna.nullable and colonna.default is None and not colonna.auto_increment
-    assert colonna.generated is None and colonna.collation is None and colonna.comment is None
+    column = ColumnInfo("a", "TEXT")
+    assert column.nullable and column.default is None and not column.auto_increment
+    assert column.generated is None and column.collation is None and column.comment is None
 
 
-def test_column_trova_la_colonna_per_nome() -> None:
+def test_column_finds_the_column_by_name() -> None:
     info = TableInfo("t", [ColumnInfo("a", "TEXT"), ColumnInfo("b", "INTEGER")])
     assert info.column("b").sql_type == "INTEGER"
     with pytest.raises(StopIteration):
         info.column("c")
 
 
-def test_stored_columns_esclude_le_colonne_calcolate() -> None:
+def test_stored_columns_leaves_out_generated_columns() -> None:
     info = TableInfo(
         "t",
         [
             ColumnInfo("a", "INTEGER"),
-            ColumnInfo("doppio", "INTEGER", generated=("a * 2", True)),
+            ColumnInfo("double", "INTEGER", generated=("a * 2", True)),
             ColumnInfo("b", "TEXT"),
         ],
     )
     assert info.stored_columns == ["a", "b"]
 
 
-def test_references_non_conta_la_tabella_stessa() -> None:
-    info = tabella("dipendenti", "reparti", "dipendenti", "reparti")
-    assert info.references == {"reparti"}
+def test_references_ignores_the_table_itself() -> None:
+    info = table("employees", "departments", "employees", "departments")
+    assert info.references == {"departments"}
 
 
-def test_dependency_order_mette_prima_le_tabelle_riferite() -> None:
-    tabelle = {
-        "commenti": tabella("commenti", "articoli", "utenti"),
-        "articoli": tabella("articoli", "utenti"),
-        "utenti": tabella("utenti"),
-        "tag": tabella("tag"),
+def test_dependency_order_puts_referenced_tables_first() -> None:
+    tables = {
+        "comments": table("comments", "posts", "users"),
+        "posts": table("posts", "users"),
+        "users": table("users"),
+        "tags": table("tags"),
     }
-    assert dependency_order(tabelle) == ["tag", "utenti", "articoli", "commenti"]
+    assert dependency_order(tables) == ["tags", "users", "posts", "comments"]
 
 
-def test_dependency_order_ignora_le_tabelle_fuori_elenco_e_i_riferimenti_a_se() -> None:
-    tabelle = {"b": tabella("b", "esterna", "b"), "a": tabella("a", "b")}
-    assert dependency_order(tabelle) == ["b", "a"]
+def test_dependency_order_ignores_unlisted_tables_and_self_references() -> None:
+    tables = {"b": table("b", "external", "b"), "a": table("a", "b")}
+    assert dependency_order(tables) == ["b", "a"]
 
 
-def test_dependency_order_spezza_un_ciclo_dalla_prima_tabella_in_ordine_alfabetico() -> None:
-    tabelle = {"users": tabella("users", "teams"), "teams": tabella("teams", "users")}
-    assert dependency_order(tabelle) == ["teams", "users"]
+def test_dependency_order_breaks_a_cycle_at_the_first_table_in_alphabetical_order() -> None:
+    tables = {"users": table("users", "teams"), "teams": table("teams", "users")}
+    assert dependency_order(tables) == ["teams", "users"]
 
 
-def test_dependency_order_spezza_il_ciclo_da_una_tabella_che_ne_fa_parte() -> None:
-    # "a" riferisce il ciclo b <-> c ma non ne fa parte: il ciclo si spezza da "b"
-    tabelle = {"a": tabella("a", "b"), "b": tabella("b", "c"), "c": tabella("c", "b")}
-    assert dependency_order(tabelle) == ["b", "a", "c"]
+def test_dependency_order_breaks_the_cycle_at_a_table_that_belongs_to_it() -> None:
+    # "a" references the cycle b <-> c but isn't part of it: the cycle is broken at "b"
+    tables = {"a": table("a", "b"), "b": table("b", "c"), "c": table("c", "b")}
+    assert dependency_order(tables) == ["b", "a", "c"]
 
 
-def test_dependency_order_con_un_ciclo_lungo() -> None:
-    tabelle = {"x": tabella("x", "y"), "y": tabella("y", "z"), "z": tabella("z", "x")}
-    ordine = dependency_order(tabelle)
-    assert ordine[0] == "x" and sorted(ordine) == ["x", "y", "z"]
+def test_dependency_order_with_a_long_cycle() -> None:
+    tables = {"x": table("x", "y"), "y": table("y", "z"), "z": table("z", "x")}
+    order = dependency_order(tables)
+    assert order[0] == "x" and sorted(order) == ["x", "y", "z"]
 
 
 @pytest.mark.parametrize(
-    ("sql", "atteso"),
+    ("sql", "expected"),
     [
         (None, (False, None)),
         ("NULL", (True, None)),
         ("null", (True, None)),
         ("true", (True, True)),
         ("FALSE", (True, False)),
-        ("'bozza'", (True, "bozza")),
-        ("'l''altro'", (True, "l'altro")),
+        ("'draft'", (True, "draft")),
+        ("'it''s'", (True, "it's")),
         ("''", (True, "")),
-        ("'bozza'::character varying", (True, "bozza")),
-        ("  'bozza' ", (True, "bozza")),
+        ("'draft'::character varying", (True, "draft")),
+        ("  'draft' ", (True, "draft")),
         ("(12)", (True, 12)),
         ("((-3))", (True, -3)),
         ("12", (True, 12)),
@@ -108,12 +108,12 @@ def test_dependency_order_con_un_ciclo_lungo() -> None:
         ("(CURRENT_TIMESTAMP)", (False, "CURRENT_TIMESTAMP")),
         ("now()", (False, "now()")),
         ("'a' || 'b'", (False, "'a' || 'b'")),
-        ("'senza fine", (False, "'senza fine")),
+        ("'no end", (False, "'no end")),
         ("(a) + (b)", (False, "(a) + (b)")),
         ("((1)", (False, "((1)")),
     ],
 )
-def test_plain_default(sql: str | None, atteso: tuple[bool, Any]) -> None:
-    risultato = plain_default(sql)
-    assert risultato == atteso
-    assert type(risultato[1]) is type(atteso[1])
+def test_plain_default(sql: str | None, expected: tuple[bool, Any]) -> None:
+    result = plain_default(sql)
+    assert result == expected
+    assert type(result[1]) is type(expected[1])

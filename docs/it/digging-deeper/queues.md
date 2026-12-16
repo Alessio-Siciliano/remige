@@ -152,7 +152,7 @@ $ remige queue:table                       # 1. la migrazione delle tabelle jobs
 Creato: database/migrations/2026_12_11_172901_create_jobs_table.py
 Ora: remige migrate
 $ remige migrate                           # 2. crea le tabelle
-Eseguita: 2026_12_11_172901_create_jobs_table
+Migrated: 2026_12_11_172901_create_jobs_table
 $ echo "QUEUE_DRIVER=database" >> .env     # 3. accende la coda vera
 $ remige queue:work                        # 4. avvia il worker (e lo lascia acceso)
 2026-12-11 17:29:01,204 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.

@@ -194,7 +194,7 @@ tutte le impostazioni sono in [Configurazione](configuration.md).
 
 ```text
 $ remige make:migration create_products_table
-Creata: database/migrations/2026_12_11_090000_create_products_table.py
+Created: database/migrations/2026_12_11_090000_create_products_table.py
 ```
 
 Il file è già pronto per creare la tabella: aggiungi le colonne.
@@ -218,7 +218,7 @@ class CreateProductsTable(Migration):
 
 ```text
 $ remige migrate
-Eseguita: 2026_12_11_090000_create_products_table
+Migrated: 2026_12_11_090000_create_products_table
 ```
 
 Le migrazioni sono spiegate in [Migrazioni](../database/migrations.md), le colonne in

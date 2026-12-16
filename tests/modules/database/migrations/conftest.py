@@ -1,4 +1,4 @@
-"""Fixture dei test delle migrazioni: ogni test ha il suo progetto e il suo database SQLite."""
+"""Fixtures of the migration tests: each test has its own project and its own SQLite database."""
 
 from __future__ import annotations
 
@@ -10,11 +10,11 @@ import pytest
 from remige import Application, Config, DatabaseProvider
 from remige.modules.database import Database, Migrator
 
-from .helpers import Progetto
+from .helpers import Project
 
 
 @pytest.fixture
-def progetto(tmp_path: Path) -> Progetto:
+def project(tmp_path: Path) -> Project:
     config = Config(
         {
             "DATABASE_URL": f"sqlite:///{tmp_path / 'test.db'}",
@@ -27,19 +27,19 @@ def progetto(tmp_path: Path) -> Progetto:
         }
     )
     app = Application(providers=[DatabaseProvider], config=config)
-    return Progetto(app, tmp_path / "migrations", "migrations")
+    return Project(app, tmp_path / "migrations", "migrations")
 
 
 @pytest.fixture
-def progetto_finto(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Progetto:
-    """Un progetto su un database senza dialetto né copia in memoria (non SQLite, non PostgreSQL).
+def fake_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Project:
+    """A project on a database with no dialect and no in-memory copy (not SQLite, not PostgreSQL).
 
-    Il driver ``finto://`` apre un SQLite in memoria, ma per Remige è un database qualsiasi:
-    nessuna tabella delle migrazioni da leggere, quindi tutte risultano da eseguire.
+    The ``fake://`` driver opens an in-memory SQLite, but for Remige it's just some database:
+    no migrations table to read, so all the migrations are pending.
     """
     monkeypatch.setattr(Database, "drivers", dict(Database.drivers))
-    Database.register_driver("finto", lambda url: sqlite3.connect(":memory:", autocommit=False))
+    Database.register_driver("fake", lambda url: sqlite3.connect(":memory:", autocommit=False))
     monkeypatch.setattr(Migrator, "ran", lambda self: {})
-    config = Config({"DATABASE_URL": "finto://db", "MIGRATIONS_PATH": str(tmp_path / "migrations")})
+    config = Config({"DATABASE_URL": "fake://db", "MIGRATIONS_PATH": str(tmp_path / "migrations")})
     app = Application(providers=[DatabaseProvider], config=config)
-    return Progetto(app, tmp_path / "migrations", "migrations")
+    return Project(app, tmp_path / "migrations", "migrations")

@@ -1,12 +1,12 @@
-"""I file SQL di Remige: leggerli, scriverli, eseguirli.
+"""Remige's SQL files: reading them, writing them, running them.
 
-- :func:`split_statements` divide un file in istruzioni, senza farsi ingannare dai ``;``
-  dentro stringhe, commenti, blocchi ``$$ ... $$`` (PostgreSQL) e trigger
-  ``BEGIN ... END`` (SQLite);
-- :func:`inline` scrive i parametri di una query dentro l'SQL, come letterali;
-- :class:`SqlRecorder` è una connessione che registra le query invece di eseguirle
+- :func:`split_statements` splits a file into statements, without being fooled by the ``;``
+  inside strings, comments, ``$$ ... $$`` blocks (PostgreSQL) and
+  ``BEGIN ... END`` triggers (SQLite);
+- :func:`inline` writes the parameters of a query into the SQL, as literals;
+- :class:`SqlRecorder` is a connection that records the queries instead of running them
   (``migrate --pretend``, ``db:export``);
-- l'intestazione ``-- remige: dialect=...`` dice per quale database è scritto un file.
+- the ``-- remige: dialect=...`` header says which database a file is written for.
 """
 
 from __future__ import annotations
@@ -21,13 +21,13 @@ from ..connection import Connection, Params
 if TYPE_CHECKING:
     from ..schema.dialects import Dialect
 
-#: la prima riga dei file scritti da Remige: ``-- remige: dialect=postgresql``.
+#: the first line of the files written by Remige: ``-- remige: dialect=postgresql``.
 HEADER = "-- remige: dialect="
 
 _HEADER = re.compile(r"^\s*--\s*remige:\s*dialect=(\S+)", re.MULTILINE)
 
-#: le istruzioni che il file contiene per chi lo esegue a mano (``psql``, ``sqlite3``), ma che
-#: ``db:import`` salta: la transazione e le chiavi esterne le gestisce lui.
+#: the statements the file contains for whoever runs it by hand (``psql``, ``sqlite3``), but that
+#: ``db:import`` skips: it handles the transaction and the foreign keys itself.
 _SKIPPED = re.compile(
     r"^(BEGIN(\s+TRANSACTION)?|START\s+TRANSACTION|COMMIT|END(\s+TRANSACTION)?|PRAGMA\s+foreign_keys\s*=\s*\w+)$",
     re.IGNORECASE,
@@ -37,18 +37,18 @@ _TRIGGER = re.compile(r"^CREATE\s+(TEMP(ORARY)?\s+)?TRIGGER\b", re.IGNORECASE)
 
 
 def header(dialect: str) -> str:
-    """La riga che dice per quale database è il file."""
+    """The line that says which database the file is for."""
     return f"{HEADER}{dialect}"
 
 
 def file_dialect(sql: str) -> str | None:
-    """Il database scritto nell'intestazione del file, se c'è (cercato nelle prime righe)."""
+    """The database written in the header of the file, if any (looked for in the first lines)."""
     match = _HEADER.search("\n".join(sql.splitlines()[:5]))
     return match.group(1) if match else None
 
 
 def split_statements(sql: str) -> list[str]:
-    """Le istruzioni del file, senza il ``;`` finale e senza istruzioni vuote."""
+    """The statements of the file, without the final ``;`` and without empty statements."""
     statements: list[str] = []
     start = 0
     position = 0
@@ -87,14 +87,14 @@ def split_statements(sql: str) -> list[str]:
 
 
 def executable(statements: Sequence[str]) -> list[str]:
-    """Le istruzioni da eseguire in ``db:import``: senza ``BEGIN``/``COMMIT`` e ``PRAGMA foreign_keys``."""
+    """The statements to run in ``db:import``: without ``BEGIN``/``COMMIT`` and ``PRAGMA foreign_keys``."""
     return [statement for statement in statements if not _SKIPPED.match(_code(statement))]
 
 
 def inline(sql: str, params: Params, dialect: Dialect) -> str:
-    """L'SQL con i parametri al posto dei segnaposto (``?``, ``%s``, ``:nome``, ``%(nome)s``).
+    """The SQL with the parameters in place of the placeholders (``?``, ``%s``, ``:name``, ``%(name)s``).
 
-    Serve per i file di ``migrate --pretend --output``: chi li esegue non passa parametri.
+    It is for the files of ``migrate --pretend --output``: whoever runs them passes no parameters.
     """
     if not params:
         return sql
@@ -110,10 +110,10 @@ def inline(sql: str, params: Params, dialect: Dialect) -> str:
 
 
 class SqlRecorder(Connection):
-    """Una connessione che registra le query in :attr:`statements`: ``[(sql, parametri)]``.
+    """A connection that records the queries in :attr:`statements`: ``[(sql, params)]``.
 
-    Con ``target`` le esegue anche lì (in ``--pretend`` su SQLite: la copia in memoria dello
-    schema); senza, non tocca nessun database e le letture danno risultati vuoti.
+    With ``target`` it also runs them there (in ``--pretend`` on SQLite: the in-memory copy of the
+    schema); without, it touches no database and the reads give empty results.
     """
 
     def __init__(self, target: Connection | None = None, placeholder: str = "?") -> None:
@@ -124,8 +124,8 @@ class SqlRecorder(Connection):
 
     @property
     def queries(self) -> list[str]:
-        """Le query come testo, con i parametri in un commento (per ``--pretend`` a schermo)."""
-        return [f"{sql}  -- parametri: {params!r}" if params else sql for sql, params in self.statements]
+        """The queries as text, with the parameters in a comment (for ``--pretend`` on the screen)."""
+        return [f"{sql}  -- params: {params!r}" if params else sql for sql, params in self.statements]
 
     def execute(self, sql: str, params: Params = ()) -> Any:
         cursor = self.target.execute(sql, params) if self.target is not None else _EmptyCursor()
@@ -154,7 +154,7 @@ class _EmptyCursor:
 
 
 def _skip_quoted(sql: str, position: int, quote: str) -> int:
-    """La posizione dopo la stringa (o il nome) che inizia in ``position``; ``''`` è un apice."""
+    """The position after the string (or the name) that starts at ``position``; ``''`` is a quote."""
     position += 1
     while position < len(sql):
         if sql[position] == quote:
@@ -167,17 +167,17 @@ def _skip_quoted(sql: str, position: int, quote: str) -> int:
 
 
 def _starts_identifier(sql: str, position: int) -> bool:
-    """``[nome]`` di SQLite, non ``ARRAY[...]`` né ``tipo[]`` di PostgreSQL."""
+    """SQLite's ``[name]``, not PostgreSQL's ``ARRAY[...]`` or ``type[]``."""
     return position == 0 or not (sql[position - 1].isalnum() or sql[position - 1] in "_]")
 
 
 def _in_word(sql: str, position: int) -> bool:
-    """``$1`` o ``nome$x`` non aprono un blocco ``$$``."""
+    """``$1`` or ``name$x`` don't open a ``$$`` block."""
     return position > 0 and (sql[position - 1].isalnum() or sql[position - 1] == "_")
 
 
 def _inside_trigger(statement: str) -> bool:
-    """``True`` se il ``;`` cade nel corpo ``BEGIN ... END`` di un trigger non ancora chiuso."""
+    """``True`` if the ``;`` falls in the ``BEGIN ... END`` body of a trigger not yet closed."""
     code = _code(statement)
     if not _TRIGGER.match(code):
         return False
@@ -189,14 +189,14 @@ def _inside_trigger(statement: str) -> bool:
 
 
 def _code(statement: str) -> str:
-    """L'istruzione senza commenti e stringhe, per riconoscerne le parole chiave."""
+    """The statement without comments and strings, to recognize its keywords."""
     text = re.sub(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"", "''", statement)
     text = re.sub(r"--[^\n]*|/\*.*?\*/", " ", text, flags=re.DOTALL)
     return text.strip()
 
 
 def _strip(statement: str) -> str:
-    """L'istruzione senza spazi e senza le righe di solo commento in testa."""
+    """The statement without spaces and without the comment-only lines at the top."""
     lines = statement.strip().splitlines()
     while lines and (not lines[0].strip() or lines[0].strip().startswith("--")):
         lines.pop(0)
@@ -204,6 +204,6 @@ def _strip(statement: str) -> str:
 
 
 def _outside_strings(sql: str, pattern: str, replace: Any) -> str:
-    """Sostituisce ``pattern`` solo fuori dalle stringhe tra apici."""
+    """Replaces ``pattern`` only outside the quoted strings."""
     parts = re.split(r"('(?:[^']|'')*')", sql)
     return "".join(part if index % 2 else re.sub(pattern, replace, part) for index, part in enumerate(parts))

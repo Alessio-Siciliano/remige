@@ -1,17 +1,17 @@
-"""Gli errori di integrità, uguali con ogni database: un vincolo violato da una riga.
+"""Integrity errors, the same with every database: a constraint violated by a row.
 
-Ogni driver ha le sue eccezioni (``sqlite3.IntegrityError``, gli errori di psycopg, ...):
-:class:`Connection` e :class:`AsyncConnection` le traducono in queste, così lo stesso codice
-funziona su SQLite e PostgreSQL::
+Every driver has its own exceptions (``sqlite3.IntegrityError``, psycopg's errors, ...):
+:class:`Connection` and :class:`AsyncConnection` translate them into these, so the same code
+works on SQLite and PostgreSQL::
 
     try:
         db.insert("subscribers", {"email": email})
     except UniqueViolation as exc:
         raise AlreadySubscribed(email) from exc
 
-L'eccezione del driver resta in ``__cause__``. Il messaggio dice tabella e colonne, mai i
-valori: quello di PostgreSQL li contiene (``Key (email)=(ada@example.com)``), e un messaggio
-d'errore finisce spesso nei log.
+The driver's exception stays in ``__cause__``. The message gives table and columns, never the
+values: PostgreSQL's message contains them (``Key (email)=(ada@example.com)``), and an error
+message often ends up in the logs.
 """
 
 from __future__ import annotations
@@ -23,17 +23,17 @@ __all__ = ["IntegrityError", "UniqueViolation", "ForeignKeyViolation", "NotNullV
 
 
 class IntegrityError(Exception):
-    """Il database ha rifiutato una riga perché viola un vincolo.
+    """The database rejected a row because it violates a constraint.
 
     Attributes:
-        table: la tabella, se il database la dice.
-        columns: le colonne coinvolte, se il database le dice (altrimenti vuota).
-        constraint: il nome del vincolo, se il database lo dice (PostgreSQL sempre, SQLite solo
-            per un CHECK con un nome).
+        table: the table, if the database reports it.
+        columns: the columns involved, if the database reports them (otherwise empty).
+        constraint: the name of the constraint, if the database reports it (PostgreSQL always,
+            SQLite only for a named CHECK).
     """
 
-    #: cosa è successo, per il messaggio
-    reason = "vincolo di integrità violato"
+    #: what happened, for the message
+    reason = "integrity constraint violated"
 
     def __init__(
         self, table: str | None = None, columns: Sequence[str] = (), constraint: str | None = None
@@ -45,37 +45,37 @@ class IntegrityError(Exception):
         if table and self.columns:
             where = " in " + ", ".join(f"{table}.{column}" for column in self.columns)
         elif table:
-            where = f" nella tabella {table}"
-        named = f" (vincolo {constraint})" if constraint else ""
+            where = f" in table {table}"
+        named = f" (constraint {constraint})" if constraint else ""
         super().__init__(f"{self.reason[:1].upper()}{self.reason[1:]}{where}{named}.")
 
 
 class UniqueViolation(IntegrityError):
-    """Un valore già presente in una colonna unica (o in una chiave primaria)."""
+    """A value already present in a unique column (or in a primary key)."""
 
-    reason = "valore già presente"
+    reason = "duplicate value"
 
 
 class ForeignKeyViolation(IntegrityError):
-    """Una riga che punta a una riga che non esiste (o che è ancora puntata da altre)."""
+    """A row that points to a row that doesn't exist (or that other rows still point to)."""
 
-    reason = "riferimento a una riga che non esiste, o riga ancora usata da altre"
+    reason = "reference to a row that doesn't exist, or row still referenced by others"
 
 
 class NotNullViolation(IntegrityError):
-    """Una colonna obbligatoria lasciata vuota."""
+    """A required column left empty."""
 
-    reason = "valore obbligatorio mancante"
+    reason = "missing required value"
 
 
-# I codici SQLSTATE dello standard SQL, classe 23: li usano PostgreSQL e altri database.
+# The SQLSTATE codes of the SQL standard, class 23: PostgreSQL and other databases use them.
 _SQLSTATE: dict[str, type[IntegrityError]] = {
     "23505": UniqueViolation,
     "23503": ForeignKeyViolation,
     "23502": NotNullViolation,
 }
 
-# I codici estesi di SQLite (``sqlite3.Error.sqlite_errorname``).
+# SQLite's extended codes (``sqlite3.Error.sqlite_errorname``).
 _SQLITE: dict[str, type[IntegrityError]] = {
     "SQLITE_CONSTRAINT_UNIQUE": UniqueViolation,
     "SQLITE_CONSTRAINT_PRIMARYKEY": UniqueViolation,
@@ -83,18 +83,18 @@ _SQLITE: dict[str, type[IntegrityError]] = {
     "SQLITE_CONSTRAINT_NOTNULL": NotNullViolation,
 }
 
-# "UNIQUE constraint failed: subscribers.email, subscribers.list" → tabella e colonne; solo la
-# forma tabella.colonna: per un CHECK SQLite scrive l'espressione (`length(email) > 3`)
+# "UNIQUE constraint failed: subscribers.email, subscribers.list" → table and columns; only the
+# table.column form: for a CHECK SQLite writes the expression (`length(email) > 3`)
 _SQLITE_COLUMNS = re.compile(r"constraint failed: (?P<columns>\w+\.\w+(?:, \w+\.\w+)*)$")
-# "CHECK constraint failed: t_stato_check": il nome, se il vincolo ne ha uno
+# "CHECK constraint failed: t_status_check": the name, if the constraint has one
 _SQLITE_CHECK = re.compile(r"constraint failed: (?P<constraint>\w+)$")
-# il dettaglio di PostgreSQL: 'Key (email, list)=(...) already exists.'
+# PostgreSQL's detail: 'Key (email, list)=(...) already exists.'
 _POSTGRES_KEY = re.compile(r"^Key \((?P<columns>.*?)\)=\(")
 _IDENTIFIER = re.compile(r"\w+")
 
 
 def integrity_error(exc: BaseException) -> IntegrityError | None:
-    """L'errore di integrità che corrisponde all'eccezione del driver, o ``None`` se non lo è."""
+    """The integrity error matching the driver's exception, or ``None`` if it isn't one."""
     sqlite_name = getattr(exc, "sqlite_errorname", None)
     if isinstance(sqlite_name, str):
         return _from_sqlite(exc, sqlite_name)
@@ -103,7 +103,7 @@ def integrity_error(exc: BaseException) -> IntegrityError | None:
     if isinstance(sqlstate, str) and sqlstate.startswith("23"):
         return _from_sqlstate(exc, sqlstate)
 
-    # un altro driver DB-API (PEP 249): le sue eccezioni di integrità si chiamano IntegrityError
+    # another DB-API driver (PEP 249): its integrity exceptions are called IntegrityError
     if any(cls.__name__ == "IntegrityError" for cls in type(exc).__mro__):
         return IntegrityError()
     return None
@@ -120,7 +120,7 @@ def _from_sqlite(exc: BaseException, name: str) -> IntegrityError | None:
     if match is None:
         return kind()
     qualified = [column.partition(".") for column in match["columns"].split(", ")]
-    return kind(qualified[0][0], [column for _, _, column in qualified])  # un vincolo, una tabella
+    return kind(qualified[0][0], [column for _, _, column in qualified])  # one constraint, one table
 
 
 def _from_sqlstate(exc: BaseException, sqlstate: str) -> IntegrityError:
@@ -136,8 +136,8 @@ def _from_sqlstate(exc: BaseException, sqlstate: str) -> IntegrityError:
         match = _POSTGRES_KEY.match(getattr(diag, "message_detail", None) or "")
         if match is not None:
             parts = [part.strip().strip('"') for part in match["columns"].split(",")]
-            # un indice su un'espressione (`lower(email)`) non ha nomi di colonna: meglio
-            # nessuna colonna che una sbagliata
+            # an index on an expression (`lower(email)`) has no column names: better no
+            # columns than wrong ones
             if all(_IDENTIFIER.fullmatch(part) for part in parts):
                 columns = parts
     return kind(table, columns, constraint)

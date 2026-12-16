@@ -1,64 +1,64 @@
-"""Database SQL: una connessione per richiesta, pronta per ``@transactional``, e le migrazioni.
+"""SQL databases: one connection per request, ready for ``@transactional``, and migrations.
 
-Funziona con qualsiasi database SQL che abbia un driver DB-API 2.0 (PEP 249):
-SQLite e PostgreSQL sono inclusi, gli altri (MySQL, SQL Server, ...) si aggiungono
-con :meth:`Database.register_driver`. I database NoSQL (MongoDB, Redis, ...) non
-passano da qui: hanno interfacce diverse e avranno moduli propri.
+It works with any SQL database that has a DB-API 2.0 driver (PEP 249): SQLite and
+PostgreSQL are included, the others (MySQL, SQL Server, ...) can be added with
+:meth:`Database.register_driver`. NoSQL databases (MongoDB, Redis, ...) don't go
+through here: they have different interfaces and will get their own modules.
 
-Attivalo con :class:`DatabaseProvider` e chiedi una :class:`Connection` nel
-costruttore dei tuoi servizi::
+Turn it on with :class:`DatabaseProvider` and ask for a :class:`Connection` in the
+constructor of your services::
 
-    class UtenteRepository:
+    class UserRepository:
         def __init__(self, db: Connection) -> None:
             self.db = db
 
-        def tutti(self) -> list[dict[str, Any]]:
+        def all(self) -> list[dict[str, Any]]:
             return self.db.fetch_all("SELECT id, name FROM users")
 
         @transactional(Connection)
-        def crea(self, nome: str) -> None:
-            self.db.execute("INSERT INTO users (name) VALUES (?)", (nome,))
+        def create(self, name: str) -> None:
+            self.db.execute("INSERT INTO users (name) VALUES (?)", (name,))
 
-Impostazioni (variabili d'ambiente o ``.env``):
+Settings (environment variables or ``.env``):
 
     ``DATABASE_URL``      ``sqlite:///database.sqlite3`` (default), ``sqlite:///:memory:``,
-                          ``postgresql://utente:password@host:5432/nome``
-    ``DB_POOL``           ``true`` per un pool di connessioni (PostgreSQL); ``DB_POOL_MIN``,
-                          ``DB_POOL_MAX``, ``DB_POOL_TIMEOUT`` (default 1, 10, 30 secondi)
-    ``MIGRATIONS_PATH``   cartella delle migrazioni (default ``database/migrations``)
-    ``SEEDERS_PATH``      cartella dei seeder (default ``database/seeders``)
-    ``SCHEMA_PATH``       cartella del file dello schema (default ``database/schema``)
-    ``IMPORTS_PATH``   cartella dei file SQL da importare (default ``database/imports``)
-    ``EXPORTS_PATH``   cartella dei file SQL esportati (default ``database/exports``)
-    ``MIGRATIONS_TABLE``  tabella che registra le migrazioni eseguite (default ``migrations``)
-    ``STUBS_PATH``        modelli propri di ``make:migration``/``make:seeder`` (default ``stubs``)
+                          ``postgresql://user:password@host:5432/name``
+    ``DB_POOL``           ``true`` for a connection pool (PostgreSQL); ``DB_POOL_MIN``,
+                          ``DB_POOL_MAX``, ``DB_POOL_TIMEOUT`` (default 1, 10, 30 seconds)
+    ``MIGRATIONS_PATH``   folder of the migrations (default ``database/migrations``)
+    ``SEEDERS_PATH``      folder of the seeders (default ``database/seeders``)
+    ``SCHEMA_PATH``       folder of the schema file (default ``database/schema``)
+    ``IMPORTS_PATH``      folder of the SQL files to import (default ``database/imports``)
+    ``EXPORTS_PATH``      folder of the exported SQL files (default ``database/exports``)
+    ``MIGRATIONS_TABLE``  table that records the migrations that ran (default ``migrations``)
+    ``STUBS_PATH``        your own templates for ``make:migration``/``make:seeder`` (default ``stubs``)
 
-Il pacchetto (struttura completa in ``docs/it/database/internals.md``):
+The package (full structure in ``docs/en/database/internals.md``):
 
 - ``provider.py``: :class:`DatabaseProvider`;
-- ``database.py``: :class:`Database`, che sa *come* connettersi (``singleton``), e i driver;
-- ``connection.py``: :class:`Connection` e :class:`AsyncConnection`, la connessione di una
-  richiesta (``scoped``), sincrona o asincrona;
-- ``errors.py``: gli errori di integrità, uguali con ogni database (:class:`IntegrityError`,
+- ``database.py``: :class:`Database`, which knows *how* to connect (``singleton``), and the drivers;
+- ``connection.py``: :class:`Connection` and :class:`AsyncConnection`, the connection of a
+  request (``scoped``), sync or async;
+- ``errors.py``: the integrity errors, the same with every database (:class:`IntegrityError`,
   :class:`UniqueViolation`, :class:`ForeignKeyViolation`, :class:`NotNullViolation`);
-- ``query.py``: il query builder, ``db.table("users").where(...).get()`` (:class:`Query`,
+- ``query.py``: the query builder, ``db.table("users").where(...).get()`` (:class:`Query`,
   :class:`AsyncQuery`, :class:`Page`);
-- ``pool.py``: il pool di connessioni (``DB_POOL=true``), per PostgreSQL;
-- ``schema/``: lo schema builder (:class:`Schema`, :class:`Table`, i dialetti dei database),
-  la lettura delle tabelle esistenti (:class:`TableInfo`, :func:`reflect`) e lo schema in un
+- ``pool.py``: the connection pool (``DB_POOL=true``), for PostgreSQL;
+- ``schema/``: the schema builder (:class:`Schema`, :class:`Table`, the database dialects),
+  reading existing tables (:class:`TableInfo`, :func:`reflect`) and the schema in a
   file (``schema:dump``);
 - ``migrations/``: :class:`Migration`, :class:`Migrator`, :class:`MigrationRepository`,
-  :class:`MigrationCreator`, :class:`MigrationGenerator` (``schema:import``) e i modelli di
+  :class:`MigrationCreator`, :class:`MigrationGenerator` (``schema:import``) and the templates of
   ``make:migration``;
 - ``seeders/``: :class:`Seeder`, :class:`SeederRunner`, :class:`SeederGenerator`
-  (``make:seeder --from-table``) e i modelli di ``make:seeder``;
-- ``data/``: schema e dati in SQL, per un database a scelta: :class:`DataExporter`
-  (``db:export``) e :class:`DataImporter` (``db:import``);
-- ``commands/``: i comandi ``migrate``, ``make:migration``, ``schema:dump``, ``db:seed``, ...
+  (``make:seeder --from-table``) and the templates of ``make:seeder``;
+- ``data/``: schema and data as SQL, for a database of your choice: :class:`DataExporter`
+  (``db:export``) and :class:`DataImporter` (``db:import``);
+- ``commands/``: the commands ``migrate``, ``make:migration``, ``schema:dump``, ``db:seed``, ...
 
-Driver inclusi: SQLite (libreria standard) e PostgreSQL, che richiede l'extra
-``pip install "remige[postgres]"``. L'SQL arriva al driver così com'è: i segnaposto
-dei parametri sono quelli del driver (``?`` per SQLite, ``%s`` per PostgreSQL).
+Included drivers: SQLite (standard library) and PostgreSQL, which needs the extra
+``pip install "remige[postgres]"``. The SQL reaches the driver as it is: the parameter
+placeholders are the driver's (``?`` for SQLite, ``%s`` for PostgreSQL).
 """
 
 from __future__ import annotations

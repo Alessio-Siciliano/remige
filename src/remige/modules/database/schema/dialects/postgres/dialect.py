@@ -1,6 +1,6 @@
-"""Il :class:`PostgresDialect`: lo schema builder su PostgreSQL (17 o successivo).
+"""The :class:`PostgresDialect`: the schema builder on PostgreSQL (17 or later).
 
-Ogni modifica ha il suo ``ALTER TABLE``, eseguito nella transazione della migrazione.
+Each change has its own ``ALTER TABLE``, run in the migration's transaction.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from . import inspection
 
 
 class PostgresDialect(Dialect):
-    """Lo schema builder su PostgreSQL."""
+    """The schema builder on PostgreSQL."""
 
     name = "postgresql"
 
@@ -52,10 +52,10 @@ class PostgresDialect(Dialect):
         "mac_address": "MACADDR",
     }
 
-    #: i metodi degli indici di PostgreSQL (``USING ...``).
+    #: PostgreSQL's index methods (``USING ...``).
     algorithms = ("btree", "hash", "gist", "spgist", "gin", "brin")
 
-    # -- lettura -------------------------------------------------------------
+    # -- reading -------------------------------------------------------------
 
     def has_table(self, table: str) -> bool:
         return bool(
@@ -94,27 +94,27 @@ class PostgresDialect(Dialect):
         return [f"SELECT setval({sequence}, coalesce(max({name}), 0) + 1, false) FROM {self.quote(table)}"]
 
     def drop_all_tables(self) -> list[str]:
-        """Elimina tutte le tabelle dello schema corrente, con ``CASCADE`` (viste e chiavi che le usano)."""
+        """Drop every table of the current schema, with ``CASCADE`` (views and keys that use them)."""
         tables = self.tables()
         if tables:
             self.execute(f"DROP TABLE IF EXISTS {self.quote_list(tables)} CASCADE")
         return tables
 
-    # -- schema:dump: con pg_dump e psql --------------------------------------
-    # Serve il client ufficiale (es. ``apt install postgresql-client``) con una versione almeno
-    # pari a quella del server. La password passa nella variabile d'ambiente ``PGPASSWORD``, mai
-    # sulla riga di comando, dove la vedrebbe chiunque sul server con ``ps``.
+    # -- schema:dump: with pg_dump and psql ----------------------------------
+    # It needs the official client (e.g. ``apt install postgresql-client``) with a version at least
+    # equal to the server's. The password goes in the ``PGPASSWORD`` environment variable, never
+    # on the command line, where anyone on the server could see it with ``ps``.
 
     def dump_schema(self, url: str) -> str:
         return run_client(["pg_dump", "--schema-only", "--no-owner", "--no-privileges"], url).stdout
 
     def load_schema(self, url: str, sql: str, file: str) -> None:
-        self.db.commit()  # chiude la transazione di lettura prima di lasciare il lavoro a psql
+        self.db.commit()  # close the read transaction before handing the work to psql
         command = ["psql", "--quiet", "--no-psqlrc", "--single-transaction", "--set", "ON_ERROR_STOP=1"]
         run_client([*command, "--file", file], url)
 
     def schema_table(self, table: str) -> str:
-        """La tabella con il suo schema: ``pg_dump`` svuota il ``search_path``."""
+        """The table with its schema: ``pg_dump`` empties the ``search_path``."""
         return f'"{self.db.fetch_value("SELECT current_schema()")}"."{table}"'
 
     # -- SQL -----------------------------------------------------------------
@@ -141,7 +141,7 @@ class PostgresDialect(Dialect):
     def index_algorithm(self, algorithm: str) -> str:
         if algorithm.lower() not in self.algorithms:
             raise MigrationError(
-                f"Metodo d'indice '{algorithm}' non valido: usa uno tra {', '.join(self.algorithms)}."
+                f"Invalid index method '{algorithm}': use one of {', '.join(self.algorithms)}."
             )
         return algorithm.lower()
 
@@ -157,7 +157,7 @@ class PostgresDialect(Dialect):
                 text = "NULL" if column.comment_text is None else self.string(column.comment_text)
                 self.execute(f"COMMENT ON COLUMN {table}.{self.quote(column.name)} IS {text}")
 
-    # -- modifiche -----------------------------------------------------------
+    # -- changes ------------------------------------------------------------
 
     def run_operations(self, table: str, operations: list[Operation]) -> None:
         for operation in operations:
@@ -171,21 +171,21 @@ class PostgresDialect(Dialect):
         self._alter(table, f"ADD COLUMN {self.column_sql(operation.column)}")
 
     def _change(self, table: str, operation: Operation) -> None:
-        """La colonna prende la nuova definizione: tipo, ``NULL`` e default (commento in :meth:`comments`)."""
+        """The column takes the new definition: type, ``NULL`` and default (comment in :meth:`comments`)."""
         column = operation.column
         assert column is not None
         name = self.quote(column.name)
         kind = self.type_sql(column)
         identity = column.auto_increment and self._is_identity(table, column.name)
-        # il vincolo di un enum fa parte del tipo: si toglie prima di convertire, e si rimette dopo
+        # an enum's constraint is part of the type: drop it before converting, and add it back after
         check = self.enum_check_name(column)
         if column.type == "enum" or self._has_constraint(table, check):
             self._alter(table, f"DROP CONSTRAINT IF EXISTS {self.quote(check)}")
         if not column.auto_increment:
-            # un'identità (es. un vecchio id) non ha un default da togliere: si toglie lei
+            # an identity (e.g. an old id) has no default to drop: drop the identity itself
             self._alter(table, f"ALTER COLUMN {name} DROP IDENTITY IF EXISTS")
         if column.generated is None and not identity:
-            # il vecchio default potrebbe non valere per il nuovo tipo: si toglie prima
+            # the old default might not fit the new type: drop it first
             self._alter(table, f"ALTER COLUMN {name} DROP DEFAULT")
         using = column.using_expression or f"{name}::{kind}"
         collate = f" COLLATE {self.quote(column.collation_name)}" if column.collation_name else ""
@@ -202,12 +202,12 @@ class PostgresDialect(Dialect):
             self._alter(table, f"ADD{self.enum_check_sql(column)}")
 
     def _make_identity(self, table: str, column: Column, identity: bool) -> None:
-        """Con ``change()`` verso ``id()``/``increments()``: identità e chiave primaria, se mancano."""
+        """With ``change()`` to ``id()``/``increments()``: identity and primary key, if missing."""
         name = self.quote(column.name)
         if not identity:
             self._alter(table, f"ALTER COLUMN {name} SET NOT NULL")
             self._alter(table, f"ALTER COLUMN {name} ADD GENERATED BY DEFAULT AS IDENTITY")
-            # il contatore riparte dopo il valore più alto (o da starting_value, se più alto), non da 1
+            # the counter restarts after the highest value (or from starting_value, if higher), not from 1
             sequence = f"pg_get_serial_sequence({self.string(self.quote(table))}, {self.string(column.name)})"
             start = f"coalesce(max({name}), 0) + 1"
             if column.start is not None:
@@ -273,9 +273,9 @@ class PostgresDialect(Dialect):
     _index = _unique
 
     def _fulltext(self, table: str, operation: Operation) -> None:
-        """Indice GIN su ``to_tsvector(lingua, a || ' ' || b)``.
+        """A GIN index on ``to_tsvector(language, a || ' ' || b)``.
 
-        Lo usano le ricerche scritte con la stessa espressione (``... @@ to_tsquery(...)``).
+        Searches written with the same expression (``... @@ to_tsquery(...)``) use it.
         """
         language = self.string(operation.expression or "simple")
         text = " || ' ' || ".join(f"coalesce({self.quote(column)}, '')" for column in operation.columns)
@@ -302,21 +302,21 @@ class PostgresDialect(Dialect):
 
 
 def run_client(operation: list[str], url: str) -> subprocess.CompletedProcess[str]:
-    """Esegue ``pg_dump``/``psql`` sul database dell'URL, con la password nell'ambiente."""
+    """Run ``pg_dump``/``psql`` on the URL's database, with the password in the environment."""
     parts = urlsplit(url)
     env = dict(os.environ)
     if parts.password is not None:
         env["PGPASSWORD"] = unquote(parts.password)
     target = without_password(url).replace(":***@", "@", 1)
     try:
-        result = subprocess.run(  # noqa: S603 - comando fisso, URL passato come argomento
+        result = subprocess.run(  # noqa: S603 - fixed command, URL passed as an argument
             [*operation, "--dbname", target], capture_output=True, text=True, env=env, check=False
         )
     except FileNotFoundError:
         raise MigrationError(
-            f"Serve il programma '{operation[0]}' del client PostgreSQL: installalo "
-            "(es. `apt install postgresql-client`) con la stessa versione del server."
+            f"The PostgreSQL client program '{operation[0]}' is required: install it "
+            "(e.g. `apt install postgresql-client`) with the same version as the server."
         ) from None
     if result.returncode != 0:
-        raise MigrationError(f"'{operation[0]}' è fallito: {result.stderr.strip()}")
+        raise MigrationError(f"'{operation[0]}' failed: {result.stderr.strip()}")
     return result

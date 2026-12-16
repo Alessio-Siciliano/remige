@@ -1,8 +1,8 @@
-"""La struttura di una tabella SQLite: dai ``PRAGMA`` e dal testo della sua ``CREATE TABLE``.
+"""The structure of an SQLite table: from the ``PRAGMA`` statements and the text of its ``CREATE TABLE``.
 
-I ``PRAGMA`` danno colonne, chiave primaria, indici e chiavi esterne; il testo della tabella
-(letto con :mod:`.parser`) dà quello che i ``PRAGMA`` non dicono: i vincoli ``CHECK``, le
-espressioni delle colonne calcolate, le collation e i nomi dei vincoli.
+The ``PRAGMA`` statements give columns, primary key, indexes and foreign keys; the table text
+(read with :mod:`.parser`) gives what the ``PRAGMA`` statements don't say: ``CHECK`` constraints,
+the expressions of generated columns, collations and constraint names.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ def inspect_table(reader: Connection, table: str) -> TableInfo:
         "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND lower(name) = lower(?)", (table,)
     )
     if row is None:
-        raise MigrationError(f"La tabella '{table}' non esiste.")
+        raise MigrationError(f"The table '{table}' doesn't exist.")
     name, sql = row["name"], row["sql"]
     parsed = parse.parse_table(sql)
     info = TableInfo(name)
@@ -49,8 +49,8 @@ def inspect_table(reader: Connection, table: str) -> TableInfo:
                 info.checks.append(CheckInfo(clause.name, _parenthesized(sql, clause.tokens)))
         info.columns.append(column)
 
-    # i nomi delle chiavi esterne, nell'ordine del testo: più chiavi sulle stesse colonne
-    # (una sulla colonna, una sulla tabella) hanno ognuna il suo
+    # the foreign key names, in the order of the text: several keys on the same columns
+    # (one on the column, one on the table) each have their own
     names: dict[tuple[str, ...], list[str | None]] = {}
     for item in parsed.items:
         if parse.is_column(item):
@@ -70,11 +70,11 @@ def inspect_table(reader: Connection, table: str) -> TableInfo:
     keys: dict[int, list[dict[str, Any]]] = {}
     for r in reader.fetch_all("SELECT * FROM pragma_foreign_key_list(?) ORDER BY id, seq", (name,)):
         keys.setdefault(r["id"], []).append(r)
-    for parts in reversed(list(keys.values())):  # SQLite li elenca dall'ultimo
+    for parts in reversed(list(keys.values())):  # SQLite lists them from the last one
         columns = [r["from"] for r in parts]
         on_table = parts[0]["table"]
         on_columns = [r["to"] for r in parts]
-        if any(column is None for column in on_columns):  # REFERENCES t, senza colonne: la sua chiave
+        if any(column is None for column in on_columns):  # REFERENCES t, without columns: its primary key
             on_columns = [
                 r["name"]
                 for r in sorted(
@@ -96,7 +96,7 @@ def inspect_table(reader: Connection, table: str) -> TableInfo:
     for r in reader.fetch_all("SELECT * FROM pragma_index_list(?) ORDER BY seq DESC", (name,)):
         if r["origin"] == "pk":
             continue
-        if r["origin"] == "u":  # un vincolo UNIQUE della tabella: il nome lo sceglie SQLite
+        if r["origin"] == "u":  # a table UNIQUE constraint: SQLite picks the name
             rows = reader.fetch_all("SELECT name FROM pragma_index_info(?)", (r["name"],))
             columns = [c["name"] for c in rows]
             info.indexes.append(IndexInfo("", columns, unique=True))
@@ -108,8 +108,8 @@ def inspect_table(reader: Connection, table: str) -> TableInfo:
 
 
 def index_parts(sql: str) -> tuple[list[Any], str | None]:
-    """Colonne e condizione di una ``CREATE INDEX``: i nomi semplici come stringhe, il resto
-    (``lower(email)``, ``creato DESC``) come :class:`Expression`."""
+    """Columns and condition of a ``CREATE INDEX``: plain names as strings, the rest
+    (``lower(email)``, ``created_at DESC``) as :class:`Expression`."""
     tokens = parse.index_columns(sql)
     items: list[list[parse.Token]] = [[]]
     depth = 0
@@ -136,7 +136,7 @@ def index_parts(sql: str) -> tuple[list[Any], str | None]:
 
 
 def abstract_type(column: ColumnInfo) -> tuple[str, dict[str, Any]]:
-    """Il tipo della :class:`Table` per un tipo dichiarato in SQLite."""
+    """The :class:`Table` type for a type declared in SQLite."""
     sql_type = column.sql_type.strip()
     if column.auto_increment:
         return "big_increments", {}
@@ -184,24 +184,24 @@ def _column_clauses(parsed: parse.TableSql) -> dict[str, list[parse.Clause]]:
 
 
 def _parenthesized(sql: str, tokens: list[parse.Token]) -> str:
-    """Il testo fra la prima parentesi dei token e la sua chiusa."""
+    """The text between the first parenthesis of the tokens and its closing one."""
     start = next(i for i, token in enumerate(tokens) if token.text == "(")
     depth = 0
     for index in range(start, len(tokens)):
         depth += {"(": 1, ")": -1}.get(tokens[index].text, 0)
         if depth == 0:
             return sql[tokens[start].end : tokens[index].start].strip()
-    raise MigrationError(f"Parentesi non chiusa in: {parse.span(sql, tokens)}")  # pragma: no cover
+    raise MigrationError(f"Unclosed parenthesis in: {parse.span(sql, tokens)}")  # pragma: no cover
 
 
 def _next_name(names: dict[tuple[str, ...], list[str | None]], columns: tuple[str, ...]) -> str | None:
-    """Il nome della prossima chiave esterna su ``columns``, nell'ordine del testo."""
+    """The name of the next foreign key on ``columns``, in the order of the text."""
     found = names.get(columns)
     return found.pop(0) if found else None
 
 
 def _action(action: str | None) -> str | None:
-    """``NO ACTION`` (il default) diventa ``None``; le altre azioni minuscole."""
+    """``NO ACTION`` (the default) becomes ``None``; the other actions lowercase."""
     if action is None or action.upper() == "NO ACTION":
         return None
     return action.lower()

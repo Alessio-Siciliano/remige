@@ -4,7 +4,7 @@ Il query builder scrive l'SQL al posto tuo: le query si compongono in Python, un
 volta, e funzionano uguali su SQLite e PostgreSQL.
 
 ```python
-utenti = db.table("users").where("active", True).order_by("name").get()
+users = db.table("users").where("active", True).order_by("name").get()
 ```
 
 Non sostituisce l'SQL: `fetch_all`, `fetch_one` ed `execute` restano lì per tutto quello che
@@ -30,77 +30,77 @@ from remige.modules.database import Database
 
 
 @dataclass
-class Libro:
+class Book:
     id: int
-    titolo: str
-    anno: int
+    title: str
+    year: int
 
 
 db = Database("sqlite:///:memory:").connect()
 db.execute(
-    "CREATE TABLE libri (id INTEGER PRIMARY KEY, titolo TEXT, autore TEXT, anno INTEGER, copie INTEGER)"
+    "CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, author TEXT, year INTEGER, copies INTEGER)"
 )
 
-db.table("libri").insert([  # (1)!
-    {"titolo": "Il barone rampante", "autore": "Calvino", "anno": 1957, "copie": 3},
-    {"titolo": "Le città invisibili", "autore": "Calvino", "anno": 1972, "copie": 0},
-    {"titolo": "Il nome della rosa", "autore": "Eco", "anno": 1980, "copie": 5},
-    {"titolo": "La coscienza di Zeno", "autore": "Svevo", "anno": 1923, "copie": 2},
+db.table("books").insert([  # (1)!
+    {"title": "The Baron in the Trees", "author": "Calvino", "year": 1957, "copies": 3},
+    {"title": "Invisible Cities", "author": "Calvino", "year": 1972, "copies": 0},
+    {"title": "The Name of the Rose", "author": "Eco", "year": 1980, "copies": 5},
+    {"title": "Zeno's Conscience", "author": "Svevo", "year": 1923, "copies": 2},
 ])
-nuovo = db.table("libri").insert_get_id(  # (2)!
-    {"titolo": "Lessico famigliare", "autore": "Ginzburg", "anno": 1963, "copie": 1}
+new_id = db.table("books").insert_get_id(  # (2)!
+    {"title": "Family Lexicon", "author": "Ginzburg", "year": 1963, "copies": 1}
 )
-print("nuovo id:", nuovo)
+print("new id:", new_id)
 
-disponibili = db.table("libri").where("copie", ">", 0).order_by("anno").pluck("titolo")
-print("disponibili:", disponibili)
+available = db.table("books").where("copies", ">", 0).order_by("year").pluck("title")
+print("available:", available)
 
-print("di Calvino:", db.table("libri").where("autore", "Calvino").count())
+print("by Calvino:", db.table("books").where("author", "Calvino").count())
 
-dopo_il_60 = (
-    db.table("libri")
-    .select("id", "titolo", "anno")
-    .where("anno", ">=", 1960)
-    .latest("anno")
-    .into(Libro)  # (3)!
+after_1960 = (
+    db.table("books")
+    .select("id", "title", "year")
+    .where("year", ">=", 1960)
+    .latest("year")
+    .into(Book)  # (3)!
     .get()
 )
-for libro in dopo_il_60:
-    print(f"{libro.anno}  {libro.titolo}")
+for book in after_1960:
+    print(f"{book.year}  {book.title}")
 
-per_autore = (
-    db.table("libri")
-    .select("autore", "sum(copie) as copie")
-    .group_by("autore")
-    .having("sum(copie)", ">", 1)
-    .order_by("copie", "desc")
+per_author = (
+    db.table("books")
+    .select("author", "sum(copies) as copies")
+    .group_by("author")
+    .having("sum(copies)", ">", 1)
+    .order_by("copies", "desc")
     .get()
 )
-print("copie per autore:", per_autore)
+print("copies per author:", per_author)
 
-db.table("libri").where("titolo", "Le città invisibili").increment("copie", 4)
-pagina = db.table("libri").order_by("titolo").paginate(page=2, per_page=2)
-print(f"pagina {pagina.page} di {pagina.pages}:", [r["titolo"] for r in pagina.items])
+db.table("books").where("title", "Invisible Cities").increment("copies", 4)
+page = db.table("books").order_by("title").paginate(page=2, per_page=2)
+print(f"page {page.page} of {page.pages}:", [r["title"] for r in page.items])
 
-print(db.table("libri").where("copie", 0).to_sql())  # (4)!
+print(db.table("books").where("copies", 0).to_sql())  # (4)!
 ```
 
 1.  Una lista di dizionari diventa **una sola** `INSERT` con più righe.
 2.  Inserisce e restituisce l'`id` della nuova riga (`INSERT ... RETURNING`).
-3.  Le righe diventano oggetti `Libro` invece di dizionari: vedi
+3.  Le righe diventano oggetti `Book` invece di dizionari: vedi
     [Righe come oggetti](#righe-come-oggetti).
 4.  L'SQL e i parametri, senza eseguire la query: comodo nei test e per capire cosa succede.
 
 ```text
-nuovo id: 5
-disponibili: ['La coscienza di Zeno', 'Il barone rampante', 'Lessico famigliare', 'Il nome della rosa']
-di Calvino: 2
-1980  Il nome della rosa
-1972  Le città invisibili
-1963  Lessico famigliare
-copie per autore: [{'autore': 'Eco', 'copie': 5}, {'autore': 'Calvino', 'copie': 3}, {'autore': 'Svevo', 'copie': 2}]
-pagina 2 di 3: ['La coscienza di Zeno', 'Le città invisibili']
-('SELECT * FROM "libri" WHERE "copie" = ?', [0])
+new id: 5
+available: ["Zeno's Conscience", 'The Baron in the Trees', 'Family Lexicon', 'The Name of the Rose']
+by Calvino: 2
+1980  The Name of the Rose
+1972  Invisible Cities
+1963  Family Lexicon
+copies per author: [{'author': 'Eco', 'copies': 5}, {'author': 'Calvino', 'copies': 3}, {'author': 'Svevo', 'copies': 2}]
+page 2 of 3: ['The Baron in the Trees', 'The Name of the Rose']
+('SELECT * FROM "books" WHERE "copies" = ?', [0])
 ```
 
 In un'applicazione la connessione non si apre a mano: la chiedi nel costruttore, come sempre.
@@ -109,46 +109,46 @@ In un'applicazione la connessione non si apre a mano: la chiedi nel costruttore,
 from remige.modules.database import Connection
 
 
-class LibroRepository:
+class BookRepository:
     def __init__(self, db: Connection) -> None:
         self.db = db
 
-    def disponibili(self) -> list[dict[str, object]]:
-        return self.db.table("libri").where("copie", ">", 0).order_by("titolo").get()
+    def available(self) -> list[dict[str, object]]:
+        return self.db.table("books").where("copies", ">", 0).order_by("title").get()
 ```
 
 ## Leggere
 
-Ogni query parte da `db.table("nome")` e finisce con un metodo che la esegue:
+Ogni query parte da `db.table("name")` e finisce con un metodo che la esegue:
 
 | Metodo | Restituisce |
 |---|---|
 | `get()` | tutte le righe, come lista di dizionari |
 | `first()` | la prima riga, o `None` |
 | `find(id)` | la riga con quell'`id`, o `None`; `find("ada", key="username")` per un'altra colonna |
-| `value("colonna")` | un valore della prima riga, o `None` |
-| `pluck("colonna")` | i valori di una colonna, come lista |
+| `value("column")` | un valore della prima riga, o `None` |
+| `pluck("column")` | i valori di una colonna, come lista |
 | `exists()` | `True` se c'è almeno una riga |
 | `count()`, `sum(c)`, `avg(c)`, `min(c)`, `max(c)` | il risultato dell'aggregazione |
 | `paginate(page, per_page)` | una [pagina di risultati](#paginazione) |
 | `chunk(size)` | le righe [a blocchi](#tabelle-grandi-a-blocchi) |
 
 ```python
-utenti = db.table("users").get()
+users = db.table("users").get()
 ada = db.table("users").where("email", "ada@example.com").first()
-utente = db.table("users").find(42)
+user = db.table("users").find(42)
 email = db.table("users").where("id", 42).value("email")
-nomi = db.table("users").order_by("name").pluck("name")         # ["Ada", "Alan", ...]
+names = db.table("users").order_by("name").pluck("name")        # ["Ada", "Alan", ...]
 if db.table("users").where("email", email).exists():
     ...
-attivi = db.table("users").where("active", True).count()
-incasso = db.table("orders").where("status", "paid").sum("total")
+active = db.table("users").where("active", True).count()
+revenue = db.table("orders").where("status", "paid").sum("total")
 ```
 
 ## Righe come oggetti
 
-Le righe arrivano come dizionari. Con `into(Classe)` diventano oggetti: ogni riga è passata
-al costruttore come `Classe(**riga)`, quindi va bene una **dataclass**, un modello
+Le righe arrivano come dizionari. Con `into(Class)` diventano oggetti: ogni riga è passata
+al costruttore come `Class(**row)`, quindi va bene una **dataclass**, un modello
 **Pydantic**, una `NamedTuple` o una tua classe con gli stessi nomi delle colonne.
 
 Un esempio con i tre casi più comuni: campi **obbligatori**, campi **facoltativi** e una
@@ -162,11 +162,11 @@ from remige.modules.database import Database
 
 
 @dataclass(frozen=True, slots=True)  # (1)!
-class Utente:
+class User:
     id: int  # (2)!
-    nome: str
+    name: str
     email: str | None = None  # (3)!
-    creato_il: str | None = None
+    created_at: str | None = None
 
 
 db = Database("sqlite:///:memory:").connect()
@@ -176,40 +176,40 @@ db.table("users").insert([
     {"full_name": "Alan Turing", "email": None, "created_at": "2026-12-05"},
 ])
 
-elenco = (
+summary = (
     db.table("users")
-    .select("id", "full_name as nome")  # (4)!
+    .select("id", "full_name as name")  # (4)!
     .order_by("id")
-    .into(Utente)
+    .into(User)
     .get()
 )
-print(elenco)
+print(summary)
 
-dettaglio = (
+detail = (
     db.table("users")
-    .select("id", "full_name as nome", "email", "created_at as creato_il")
-    .into(Utente)
+    .select("id", "full_name as name", "email", "created_at")
+    .into(User)
     .find(1)
 )
-print(dettaglio)
+print(detail)
 
-if dettaglio is not None:
-    print(f"{dettaglio.nome} <{dettaglio.email}>, dal {dettaglio.creato_il}")
+if detail is not None:
+    print(f"{detail.name} <{detail.email}>, since {detail.created_at}")
 
     try:
-        dettaglio.nome = "Ada King"  # (5)!
+        detail.name = "Ada King"  # (5)!
     except FrozenInstanceError:
-        print("immutabile: si cambia nel database, con update()")
+        print("immutable: change it in the database, with update()")
 
-    corretto = replace(dettaglio, nome="Ada King")  # (6)!
-    print(corretto.nome, "/", dettaglio.nome)
+    fixed = replace(detail, name="Ada King")  # (6)!
+    print(fixed.name, "/", detail.name)
 ```
 
 1.  Due opzioni facoltative, ma consigliate per le righe lette dal database.
 
     **`frozen=True`: l'oggetto è immutabile.** Dopo la creazione i campi non si cambiano più
     (vedi la nota 5). È voluto: l'oggetto è una *fotografia* della riga, non si salva da solo.
-    Se si potesse scrivere `utente.nome = "..."` sembrerebbe di aver cambiato il database, e
+    Se si potesse scrivere `user.name = "..."` sembrerebbe di aver cambiato il database, e
     invece no: con `frozen` l'errore arriva subito, non in produzione. In più un oggetto
     immutabile si può passare a più funzioni, tenere in cache o condividere tra thread senza
     che qualcuno lo modifichi alle spalle, e si può usare in un `set` o come chiave di un
@@ -218,47 +218,47 @@ if dettaglio is not None:
     **`slots=True`: l'oggetto è più leggero.** Gli attributi stanno in posti fissi invece che
     in un dizionario per ogni oggetto (`__dict__`): ogni oggetto occupa meno memoria e si
     legge un po' più in fretta. Conta quando ne carichi migliaia, con `chunk()` o un export.
-    Con `slots` anche un attributo scritto male (`utente.nmoe = ...`) è un errore, invece di
+    Con `slots` anche un attributo scritto male (`user.nmae = ...`) è un errore, invece di
     crearne uno nuovo in silenzio.
 
     Se ti serve modificare gli oggetti in memoria, togli `frozen=True`; `slots=True` puoi
     lasciarlo sempre.
-2.  **Obbligatori**: senza un valore di default, ogni query che usa `into(Utente)` deve
-    leggerli. Se ne manca uno, `Utente(**riga)` solleva `TypeError`.
+2.  **Obbligatori**: senza un valore di default, ogni query che usa `into(User)` deve
+    leggerli. Se ne manca uno, `User(**row)` solleva `TypeError`.
 3.  **Facoltativi**: con un default (`None`), la stessa classe va bene sia per l'elenco, che
     legge poche colonne, sia per il dettaglio, che le legge tutte.
-4.  **Un altro nome**: la colonna si chiama `full_name`, il campo `nome`. L'alias nel `select`
-    (`"full_name as nome"`) li fa corrispondere, senza toccare né la tabella né la classe.
+4.  **Un altro nome**: la colonna si chiama `full_name`, il campo `name`. L'alias nel `select`
+    (`"full_name as name"`) li fa corrispondere, senza toccare né la tabella né la classe.
 5.  Con `frozen=True` assegnare un campo solleva `FrozenInstanceError`.
 6.  `replace()` crea una **copia** con i campi cambiati; l'originale resta com'è. Per salvare
     la modifica si passa dal builder:
-    `db.table("users").where("id", corretto.id).update({"full_name": corretto.nome})`.
+    `db.table("users").where("id", fixed.id).update({"full_name": fixed.name})`.
 
 ```text
-[Utente(id=1, nome='Ada Lovelace', email=None, creato_il=None), Utente(id=2, nome='Alan Turing', email=None, creato_il=None)]
-Utente(id=1, nome='Ada Lovelace', email='ada@example.com', creato_il='2026-12-01')
-Ada Lovelace <ada@example.com>, dal 2026-12-01
-immutabile: si cambia nel database, con update()
+[User(id=1, name='Ada Lovelace', email=None, created_at=None), User(id=2, name='Alan Turing', email=None, created_at=None)]
+User(id=1, name='Ada Lovelace', email='ada@example.com', created_at='2026-12-01')
+Ada Lovelace <ada@example.com>, since 2026-12-01
+immutable: change it in the database, with update()
 Ada King / Ada Lovelace
 ```
 
-I tipi seguono: con mypy o l'editor, `get()` restituisce `list[Utente]` e `first()`
-`Utente | None`: `elenco[0].nome` viene completato, `elenco[0].name` è segnalato come errore.
+I tipi seguono: con mypy o l'editor, `get()` restituisce `list[User]` e `first()`
+`User | None`: `summary[0].name` viene completato, `summary[0].nome` è segnalato come errore.
 
 Funziona anche con l'SQL scritto a mano: `fetch_all` e `fetch_one` accettano `into=`.
 
 ```python
-utenti = db.fetch_all(
-    "SELECT u.id, u.full_name AS nome, u.email FROM users u JOIN teams t ON t.id = u.team_id WHERE t.name = ?",
+users = db.fetch_all(
+    "SELECT u.id, u.full_name AS name, u.email FROM users u JOIN teams t ON t.id = u.team_id WHERE t.name = ?",
     ("core",),
-    into=Utente,
+    into=User,
 )
 ```
 
 !!! tip "Seleziona solo le colonne della classe"
 
-    `Utente(**riga)` riceve **tutte** le colonne lette: con `SELECT *` e una colonna in più
-    (es. `created_at`) una dataclass solleva `TypeError`. Elenca le colonne con `select(...)`,
+    `User(**row)` riceve **tutte** le colonne lette: con `SELECT *` e una colonna in più
+    (es. `updated_at`) una dataclass solleva `TypeError`. Elenca le colonne con `select(...)`,
     oppure usa un modello Pydantic, che le colonne in più le ignora.
 
 Non è un ORM: gli oggetti non sanno salvarsi da soli e non hanno relazioni. Sono i dati della
@@ -292,7 +292,7 @@ Le condizioni si uniscono con `AND`; le versioni `or_` con `OR`:
 | `where_raw("lower(c) = ?", [v])` | una condizione scritta a mano (anche `or_`) |
 
 ```python
-recenti_attivi = (
+recent_active = (
     db.table("users")
     .where("active", True)
     .where_in("role", ["admin", "editor"])
@@ -301,8 +301,8 @@ recenti_attivi = (
     .get()
 )
 
-modificati_dopo = db.table("posts").where_column("updated_at", ">", "created_at").get()
-per_email = db.table("users").where_raw("lower(email) = ?", [email.lower()]).first()
+edited_later = db.table("posts").where_column("updated_at", ">", "created_at").get()
+by_email = db.table("users").where_raw("lower(email) = ?", [email.lower()]).first()
 ```
 
 ### Gruppi tra parentesi
@@ -312,7 +312,7 @@ Una funzione al posto della colonna raccoglie le sue condizioni tra parentesi: s
 
 ```python
 # WHERE "active" = ? AND ("role" = ? OR ("role" = ? AND "verified" = ?))
-utenti = (
+users = (
     db.table("users")
     .where("active", True)
     .where(lambda w: w.where("role", "admin").or_where(
@@ -328,13 +328,13 @@ Una query è un oggetto: si costruisce un pezzo alla volta, anche con degli `if`
 naturale per i filtri di una ricerca.
 
 ```python
-def cerca(db: Connection, testo: str | None, ruolo: str | None, solo_attivi: bool) -> list[dict]:
+def search(db: Connection, text: str | None, role: str | None, active_only: bool) -> list[dict]:
     q = db.table("users").order_by("name")
-    if testo:
-        q.where(lambda w: w.where("name", "like", f"%{testo}%").or_where("email", "like", f"%{testo}%"))
-    if ruolo:
-        q.where("role", ruolo)
-    if solo_attivi:
+    if text:
+        q.where(lambda w: w.where("name", "like", f"%{text}%").or_where("email", "like", f"%{text}%"))
+    if role:
+        q.where("role", role)
+    if active_only:
         q.where("active", True)
     return q.get()
 ```
@@ -343,9 +343,9 @@ I metodi modificano la query e la restituiscono. Per partire da una base comune 
 varianti c'è `clone()`:
 
 ```python
-attivi = db.table("users").where("active", True)
-admin = attivi.clone().where("role", "admin").get()
-editor = attivi.clone().where("role", "editor").get()   # attivi non è cambiata
+active = db.table("users").where("active", True)
+admins = active.clone().where("role", "admin").get()
+editors = active.clone().where("role", "editor").get()   # active non è cambiata
 ```
 
 ## Colonne
@@ -354,13 +354,13 @@ Senza `select` si leggono tutte le colonne (`*`).
 
 ```python
 db.table("users").select("id", "name").get()
-db.table("users").select("id", "name as autore").get()            # alias
+db.table("users").select("id", "name as author").get()            # alias
 db.table("users").select("id").add_select("email").get()          # aggiunge a select
 db.table("users").select("team").distinct().get()                 # SELECT DISTINCT
-db.table("orders").select("user_id", "sum(total) as speso", "count(*) as ordini").group_by("user_id").get()
+db.table("orders").select("user_id", "sum(total) as spent", "count(*) as orders").group_by("user_id").get()
 ```
 
-Un nome può essere `colonna`, `tabella.colonna`, `tabella.*`, con un alias `... as nome`,
+Un nome può essere `column`, `table.column`, `table.*`, con un alias `... as name`,
 oppure una funzione di aggregazione su una colonna: `count(*)`, `count(distinct c)`,
 `sum(c)`, `avg(c)`, `min(c)`, `max(c)`. Qualsiasi altra cosa è un errore: per un'espressione
 SQL c'è `select_raw` (con `?` come segnaposto) o `Expression`.
@@ -368,22 +368,22 @@ SQL c'è `select_raw` (con `?` come segnaposto) o `Expression`.
 ```python
 from remige.modules.database import Expression
 
-db.table("products").select("name").select_raw("price * ? as lordo", [1.22]).get()
-db.table("users").select("id", Expression("upper(name) AS nome")).get()
+db.table("products").select("name").select_raw("price * ? as gross", [1.22]).get()
+db.table("users").select("id", Expression("upper(name) AS display_name")).get()
 ```
 
 ## Join
 
 ```python
-ordini = (
+orders = (
     db.table("orders")
-    .select("orders.id", "orders.total", "users.name as cliente")
+    .select("orders.id", "orders.total", "users.name as customer")
     .join("users", "users.id", "orders.user_id")              # INNER JOIN, "=" sottinteso
     .where("orders.status", "paid")
     .get()
 )
 
-senza_ordini = (
+without_orders = (
     db.table("users as u")
     .select("u.id", "u.name")
     .left_join("orders as o", "o.user_id", "=", "u.id")       # LEFT JOIN, operatore esplicito
@@ -395,12 +395,12 @@ senza_ordini = (
 ## Raggruppare
 
 ```python
-clienti_fedeli = (
+loyal_customers = (
     db.table("orders")
-    .select("user_id", "count(*) as ordini", "sum(total) as speso")
+    .select("user_id", "count(*) as orders", "sum(total) as spent")
     .group_by("user_id")
     .having("count(*)", ">=", 5)                               # anche having_raw("...", [...])
-    .order_by("speso", "desc")
+    .order_by("spent", "desc")
     .get()
 )
 ```
@@ -430,7 +430,7 @@ Su una query con `group_by` o `distinct` si conta il **risultato**: quanti grupp
 righe distinte.
 
 ```python
-clienti = db.table("orders").group_by("user_id").count()        # quanti clienti hanno ordinato
+customers = db.table("orders").group_by("user_id").count()      # quanti clienti hanno ordinato
 ```
 
 Su una tabella vuota `sum`, `avg`, `min` e `max` restituiscono `None`, `count` restituisce `0`.
@@ -464,8 +464,8 @@ Db = Annotated[Connection, Depends(lambda: resolve(Connection))]
 
 @api.get("/posts")
 def posts(db: Db, page: int = 1) -> dict[str, Any]:
-    pagina = db.table("posts").where("published", True).latest("published_at").paginate(page, per_page=20)
-    return pagina.to_dict()
+    result = db.table("posts").where("published", True).latest("published_at").paginate(page, per_page=20)
+    return result.to_dict()
     # {"items": [...], "page": 1, "per_page": 20, "total": 134, "pages": 7}
 ```
 
@@ -480,33 +480,33 @@ diverso a ogni pagina.
 `get()` carica tutto in memoria. Per elaborare molte righe, `chunk(size)` le legge a blocchi:
 
 ```python
-for righe in db.table("events").where("processed", False).order_by("id").chunk(1000):
-    for evento in righe:
-        elabora(evento)
+for rows in db.table("events").where("processed", False).order_by("id").chunk(1000):
+    for event in rows:
+        process(event)
 ```
 
 `chunk` vuole un `order_by` (senza, solleva un errore): solo con un ordine stabile i blocchi
 non saltano e non ripetono righe. Se nel ciclo modifichi le righe lette in modo che escano
 dalla condizione (es. `processed = True`), conviene ordinarle per `id` e filtrare con
-`where("id", ">", ultimo_id)` invece di usare `chunk`.
+`where("id", ">", last_id)` invece di usare `chunk`.
 
 ## Scrivere
 
 ```python
 db.table("users").insert({"name": "Ada", "email": "ada@example.com"})             # 1
 db.table("users").insert([{"name": "Alan"}, {"name": "Grace"}])                   # 2: una sola INSERT
-nuovo_id = db.table("users").insert_get_id({"name": "Linus"})                     # l'id della riga
+new_id = db.table("users").insert_get_id({"name": "Linus"})                       # l'id della riga
 
-db.table("users").where("id", nuovo_id).update({"name": "Linus T."})              # righe toccate
+db.table("users").where("id", new_id).update({"name": "Linus T."})                # righe toccate
 db.table("posts").where("id", 7).increment("views")                               # views = views + 1
-db.table("products").where("id", 3).decrement("stock", 2, extra={"updated_at": adesso})
-db.table("sessions").where("expires_at", "<", adesso).delete()                     # righe eliminate
+db.table("products").where("id", 3).decrement("stock", 2, extra={"updated_at": now})
+db.table("sessions").where("expires_at", "<", now).delete()                        # righe eliminate
 db.table("cache").truncate()                                                       # svuota la tabella
 ```
 
 - `insert` restituisce quante righe ha inserito. Le righe di una lista devono avere le stesse
   colonne, nello stesso ordine.
-- `insert_get_id(riga, key="id")` usa `INSERT ... RETURNING`, che c'è su PostgreSQL e su
+- `insert_get_id(row, key="id")` usa `INSERT ... RETURNING`, che c'è su PostgreSQL e su
   SQLite 3.35 o successivo (quello di Python 3.12 lo è quasi sempre).
 - `update`, `increment`, `decrement` e `delete` restituiscono le righe toccate.
 - Un valore `Expression` va nell'SQL così com'è:
@@ -526,17 +526,17 @@ from remige import transactional
 from remige.modules.database import Connection
 
 
-class Magazzino:
+class Warehouse:
     def __init__(self, db: Connection) -> None:
         self.db = db
 
     @transactional(Connection)
-    def vendi(self, prodotto_id: int, quantita: int) -> None:
-        disponibili = self.db.table("products").where("id", prodotto_id).value("stock")
-        if disponibili is None or disponibili < quantita:
-            raise ValueError("quantità non disponibile")
-        self.db.table("products").where("id", prodotto_id).decrement("stock", quantita)
-        self.db.table("sales").insert({"product_id": prodotto_id, "quantity": quantita})
+    def sell(self, product_id: int, quantity: int) -> None:
+        in_stock = self.db.table("products").where("id", product_id).value("stock")
+        if in_stock is None or in_stock < quantity:
+            raise ValueError("quantity not available")
+        self.db.table("products").where("id", product_id).decrement("stock", quantity)
+        self.db.table("sales").insert({"product_id": product_id, "quantity": quantity})
 ```
 
 ## Async
@@ -551,17 +551,17 @@ class PostRepository:
     def __init__(self, db: AsyncConnection) -> None:
         self.db = db
 
-    async def pubblicati(self, page: int) -> dict[str, object]:
-        pagina = await self.db.table("posts").where("published", True).latest().paginate(page)
-        return pagina.to_dict()
+    async def published(self, page: int) -> dict[str, object]:
+        result = await self.db.table("posts").where("published", True).latest().paginate(page)
+        return result.to_dict()
 
-    async def archivia_vecchi(self) -> int:
+    async def archive_old(self) -> int:
         return await self.db.table("posts").where("published_at", "<", "2020-01-01").update(
             {"archived": True}
         )
 
-    async def esporta(self) -> None:
-        async for righe in self.db.table("posts").order_by("id").chunk(500):
+    async def export(self) -> None:
+        async for rows in self.db.table("posts").order_by("id").chunk(500):
             ...
 ```
 

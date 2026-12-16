@@ -1,4 +1,4 @@
-"""Fixture dei test dei seeder: un progetto su SQLite con la tabella ``users`` pronta."""
+"""Fixtures of the seeder tests: a project on SQLite with the ``users`` table ready."""
 
 from __future__ import annotations
 
@@ -13,25 +13,25 @@ from remige.modules.database import Connection, SeederRunner
 
 
 @dataclass
-class Progetto:
+class Project:
     app: Application
-    cartella: Path
+    folder: Path
 
-    def scrivi(self, file: str, sorgente: str) -> None:
-        self.cartella.mkdir(exist_ok=True)
-        (self.cartella / file).write_text(textwrap.dedent(sorgente), encoding="utf-8")
+    def write(self, file: str, source: str) -> None:
+        self.folder.mkdir(exist_ok=True)
+        (self.folder / file).write_text(textwrap.dedent(source), encoding="utf-8")
 
     def runner(self) -> SeederRunner:
         return self.app.resolve(SeederRunner)
 
-    def utenti(self) -> list[str]:
+    def users(self) -> list[str]:
         with self.app.scope():
-            righe = self.app.resolve(Connection).fetch_all("SELECT name FROM users ORDER BY id")
-        return [r["name"] for r in righe]
+            rows = self.app.resolve(Connection).fetch_all("SELECT name FROM users ORDER BY id")
+        return [r["name"] for r in rows]
 
 
 @pytest.fixture
-def progetto(tmp_path: Path) -> Progetto:
+def project(tmp_path: Path) -> Project:
     config = Config(
         {
             "DATABASE_URL": f"sqlite:///{tmp_path / 'test.db'}",
@@ -45,4 +45,4 @@ def progetto(tmp_path: Path) -> Progetto:
         db = app.resolve(Connection)
         db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
         db.commit()
-    return Progetto(app, tmp_path / "seeders")
+    return Project(app, tmp_path / "seeders")

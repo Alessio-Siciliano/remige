@@ -1,14 +1,14 @@
-"""Comandi CLI per i seeder, aggiunti da :class:`DatabaseProvider`.
+"""CLI commands for the seeders, added by :class:`DatabaseProvider`.
 
 .. code-block:: text
 
-    remige make:seeder UtentiSeeder        # nuovo file in database/seeders/
-    remige make:seeder StatiSeeder --from-table stati   # con le righe della tabella
-    remige db:seed                         # esegue DatabaseSeeder
-    remige db:seed --class UtentiSeeder    # esegue un seeder solo
+    remige make:seeder UsersSeeder         # new file in database/seeders/
+    remige make:seeder StatesSeeder --from-table states   # with the rows of the table
+    remige db:seed                         # runs DatabaseSeeder
+    remige db:seed --class UsersSeeder     # runs one seeder only
 
-Accettano ``--path`` per usare un'altra cartella al posto di ``SEEDERS_PATH``. In
-produzione (``APP_ENV=production``) ``db:seed`` chiede conferma, oppure ``--force``.
+They accept ``--path`` to use another folder instead of ``SEEDERS_PATH``. In
+production (``APP_ENV=production``) ``db:seed`` asks for confirmation, or ``--force``.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from ..seeders import DEFAULT_SEEDER, SeederRunner
 
 
 class SeederCommand(Command):
-    """Base dei comandi dei seeder: l'opzione ``--path``."""
+    """Base of the seeder commands: the ``--path`` option."""
 
     def __init__(self, runner: SeederRunner, config: Config) -> None:
         self.runner = runner
@@ -30,7 +30,7 @@ class SeederCommand(Command):
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("--path", metavar="CARTELLA", help="cartella dei seeder (default: SEEDERS_PATH)")
+        parser.add_argument("--path", metavar="FOLDER", help="folder of the seeders (default: SEEDERS_PATH)")
 
     def handle(self, args: argparse.Namespace) -> int:
         if args.path:
@@ -43,43 +43,43 @@ class SeederCommand(Command):
 
 class SeedCommand(SeederCommand):
     name = "db:seed"
-    help = "Riempie il database con i seeder (DatabaseSeeder o --class)"
+    help = "Fill the database with the seeders (DatabaseSeeder or --class)"
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         super().configure(parser)
         parser.add_argument(
-            "--class", dest="seeder", metavar="CLASSE", default=DEFAULT_SEEDER, help="il seeder da eseguire"
+            "--class", dest="seeder", metavar="CLASS", default=DEFAULT_SEEDER, help="the seeder to run"
         )
-        parser.add_argument("--force", action="store_true", help="non chiedere conferma in produzione")
+        parser.add_argument("--force", action="store_true", help="don't ask for confirmation in production")
 
     def run(self, args: argparse.Namespace) -> int:
         if not args.force and not production_confirmed(self.config):
-            print("Comando annullato.")
+            print("Command cancelled.")
             return 1
         for name in self.runner.seed(args.seeder):
-            print(f"Seeder eseguito: {name}")
+            print(f"Seeded: {name}")
         return 0
 
 
 class MakeSeederCommand(SeederCommand):
     name = "make:seeder"
-    help = "Crea il file di un nuovo seeder"
+    help = "Create the file of a new seeder"
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("nome", help="il nome della classe, es. UtentiSeeder")
+        parser.add_argument("name", help="the name of the class, e.g. UsersSeeder")
         parser.add_argument(
             "--from-table",
             action="append",
             dest="tables",
-            metavar="TABELLA",
-            help="con le righe di questa tabella (si può ripetere)",
+            metavar="TABLE",
+            help="with the rows of this table (can be repeated)",
         )
         super().configure(parser)
 
     def run(self, args: argparse.Namespace) -> int:
-        print(f"Creato: {self.runner.make(args.nome, args.tables)}")
+        print(f"Created: {self.runner.make(args.name, args.tables)}")
         return 0
 
 

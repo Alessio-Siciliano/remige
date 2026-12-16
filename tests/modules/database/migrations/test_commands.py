@@ -1,4 +1,4 @@
-"""I comandi ``remige migrate``, ``migrate:rollback``, ...: uscita, ``--path`` e conferma in produzione."""
+"""The ``remige migrate``, ``migrate:rollback``, ... commands: output, ``--path``, production confirmation."""
 
 from __future__ import annotations
 
@@ -12,42 +12,42 @@ import pytest
 from remige import Application, Config, DatabaseProvider
 from remige.modules.database import Connection, MigrationCommand
 
-from .helpers import CREA_ORDINI, CREA_UTENTI, UTENTI, Progetto, migrazione
+from .helpers import CREATE_ORDERS, CREATE_USERS, USERS, Project, migration_source
 
 
-def test_comandi(progetto: Progetto, capsys: pytest.CaptureFixture[str]) -> None:
-    assert progetto.esegui(capsys, "migrate") == (0, "Nessuna migrazione da eseguire.\n")
-    assert "Nessuna migrazione in" in progetto.esegui(capsys, "migrate:status")[1]
+def test_commands(project: Project, capsys: pytest.CaptureFixture[str]) -> None:
+    assert project.run(capsys, "migrate") == (0, "Nothing to migrate.\n")
+    assert "No migrations in" in project.run(capsys, "migrate:status")[1]
 
-    codice, uscita = progetto.esegui(capsys, "make:migration", "crea_ordini")
-    assert codice == 0
-    assert "crea_ordini.py" in uscita
-    next(progetto.cartella.glob("*_crea_ordini.py")).write_text(CREA_ORDINI, encoding="utf-8")
+    code, output = project.run(capsys, "make:migration", "create_orders")
+    assert code == 0
+    assert "create_orders.py" in output
+    next(project.folder.glob("*_create_orders.py")).write_text(CREATE_ORDERS, encoding="utf-8")
 
-    assert "Eseguita:" in progetto.esegui(capsys, "migrate", "--step")[1]
-    assert "batch 1" in progetto.esegui(capsys, "migrate:status")[1]
-    assert "Annullata:" in progetto.esegui(capsys, "migrate:rollback", "--step", "1")[1]
-    assert "in sospeso" in progetto.esegui(capsys, "migrate:status")[1]
-    assert progetto.esegui(capsys, "migrate:rollback")[1] == "Nessuna migrazione da annullare.\n"
-    progetto.esegui(capsys, "migrate")
-    uscita = progetto.esegui(capsys, "migrate:refresh")[1]
-    assert "Annullata:" in uscita and "Eseguita:" in uscita
-    assert "Tabelle eliminate:" in progetto.esegui(capsys, "migrate:fresh")[1]
-    assert "Annullata:" in progetto.esegui(capsys, "migrate:reset")[1]
-    assert progetto.esegui(capsys, "migrate:reset")[1] == "Nessuna migrazione da annullare.\n"
-    assert progetto.tabelle() == []
-
-
-def test_opzione_path(progetto: Progetto, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    altra = tmp_path / "altra"
-    altra.mkdir()
-    (altra / f"{UTENTI}.py").write_text(CREA_UTENTI, encoding="utf-8")
-    assert "Eseguita:" in progetto.esegui(capsys, "migrate", "--path", str(altra))[1]
-    assert "Creata:" in progetto.esegui(capsys, "make:migration", "crea_ordini", "--path", str(altra))[1]
-    assert len(list(altra.glob("*.py"))) == 2
+    assert "Migrated:" in project.run(capsys, "migrate", "--step")[1]
+    assert "batch 1" in project.run(capsys, "migrate:status")[1]
+    assert "Rolled back:" in project.run(capsys, "migrate:rollback", "--step", "1")[1]
+    assert "pending" in project.run(capsys, "migrate:status")[1]
+    assert project.run(capsys, "migrate:rollback")[1] == "Nothing to roll back.\n"
+    project.run(capsys, "migrate")
+    output = project.run(capsys, "migrate:refresh")[1]
+    assert "Rolled back:" in output and "Migrated:" in output
+    assert "Tables dropped:" in project.run(capsys, "migrate:fresh")[1]
+    assert "Rolled back:" in project.run(capsys, "migrate:reset")[1]
+    assert project.run(capsys, "migrate:reset")[1] == "Nothing to roll back.\n"
+    assert project.tables() == []
 
 
-def test_in_produzione_serve_conferma_o_force(
+def test_path_option(project: Project, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / f"{USERS}.py").write_text(CREATE_USERS, encoding="utf-8")
+    assert "Migrated:" in project.run(capsys, "migrate", "--path", str(other))[1]
+    assert "Created:" in project.run(capsys, "make:migration", "create_orders", "--path", str(other))[1]
+    assert len(list(other.glob("*.py"))) == 2
+
+
+def test_in_production_needs_confirmation_or_force(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config = Config(
@@ -59,30 +59,30 @@ def test_in_produzione_serve_conferma_o_force(
     )
     app = Application(providers=[DatabaseProvider], config=config)
 
-    monkeypatch.setattr("sys.stdin.isatty", lambda: False)  # senza terminale: rifiuta
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)  # no terminal: refuses
     assert app.console.run(["migrate"]) == 1
     assert "--force" in capsys.readouterr().out
 
-    monkeypatch.setattr("sys.stdin.isatty", lambda: True)  # con un terminale: chiede
-    monkeypatch.setattr("builtins.input", _risponde("n"))
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)  # with a terminal: asks
+    monkeypatch.setattr("builtins.input", _answers("n"))
     assert app.console.run(["migrate"]) == 1
-    monkeypatch.setattr("builtins.input", _risponde("y"))
+    monkeypatch.setattr("builtins.input", _answers("y"))
     assert app.console.run(["migrate"]) == 0
 
     assert app.console.run(["migrate:reset", "--force"]) == 0
-    assert app.console.run(["migrate:status"]) == 0  # non modifica nulla: niente conferma
+    assert app.console.run(["migrate:status"]) == 0  # changes nothing: no confirmation
 
 
-def _risponde(risposta: str) -> Callable[[str], str]:
-    """Un finto ``input()`` che risponde sempre ``risposta``."""
+def _answers(answer: str) -> Callable[[str], str]:
+    """A fake ``input()`` that always answers ``answer``."""
 
-    def finto_input(domanda: str) -> str:
-        return risposta
+    def fake_input(question: str) -> str:
+        return answer
 
-    return finto_input
+    return fake_input
 
 
-def test_la_base_dei_comandi_va_estesa() -> None:
+def test_the_command_base_must_be_extended() -> None:
     with pytest.raises(NotImplementedError):
         MigrationCommand.run(cast(MigrationCommand, object()), argparse.Namespace())
 
@@ -102,33 +102,33 @@ class DatabaseSeeder(Seeder):
 """
 
 
-def scrivi_seeder(progetto: Progetto) -> None:
-    cartella = progetto.cartella.parent / "seeders"
-    cartella.mkdir()
-    (cartella / "database_seeder.py").write_text(DATABASE_SEEDER, encoding="utf-8")
+def write_seeder(project: Project) -> None:
+    folder = project.folder.parent / "seeders"
+    folder.mkdir()
+    (folder / "database_seeder.py").write_text(DATABASE_SEEDER, encoding="utf-8")
 
 
-def utenti(progetto: Progetto) -> int:
-    with progetto.app.scope():
-        return int(progetto.app.resolve(Connection).fetch_value("SELECT count(*) FROM users"))
+def count_users(project: Project) -> int:
+    with project.app.scope():
+        return int(project.app.resolve(Connection).fetch_value("SELECT count(*) FROM users"))
 
 
-def test_pretend(progetto: Progetto, capsys: pytest.CaptureFixture[str]) -> None:
-    assert progetto.esegui(capsys, "migrate", "--pretend") == (0, "Nessuna migrazione da eseguire.\n")
-    progetto.scrivi(UTENTI, CREA_UTENTI)
-    assert progetto.esegui(capsys, "migrate", "--pretend") == (
+def test_pretend(project: Project, capsys: pytest.CaptureFixture[str]) -> None:
+    assert project.run(capsys, "migrate", "--pretend") == (0, "Nothing to migrate.\n")
+    project.write(USERS, CREATE_USERS)
+    assert project.run(capsys, "migrate", "--pretend") == (
         0,
-        f"{UTENTI}\n  CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)\n",
+        f"{USERS}\n  CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)\n",
     )
-    assert progetto.tabelle() == []
-    progetto.esegui(capsys, "migrate")
-    assert progetto.esegui(capsys, "migrate:rollback", "--pretend")[1] == f"{UTENTI}\n  DROP TABLE users\n"
-    assert progetto.tabelle() == ["users"]
-    progetto.scrivi("2026_01_09_000000_vuota", migrazione("Vuota", "pass"))
-    assert "-- nessuna query" in progetto.esegui(capsys, "migrate", "--pretend")[1]
+    assert project.tables() == []
+    project.run(capsys, "migrate")
+    assert project.run(capsys, "migrate:rollback", "--pretend")[1] == f"{USERS}\n  DROP TABLE users\n"
+    assert project.tables() == ["users"]
+    project.write("2026_01_09_000000_empty", migration_source("Empty", "pass"))
+    assert "-- no queries" in project.run(capsys, "migrate", "--pretend")[1]
 
 
-def test_pretend_in_produzione_non_chiede_conferma(
+def test_pretend_in_production_asks_no_confirmation(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config = Config(
@@ -144,117 +144,117 @@ def test_pretend_in_produzione_non_chiede_conferma(
     assert app.console.run(["migrate:rollback", "--pretend"]) == 0
 
 
-def test_seed_dopo_le_migrazioni(progetto: Progetto, capsys: pytest.CaptureFixture[str]) -> None:
-    progetto.scrivi(UTENTI, CREA_UTENTI)
-    scrivi_seeder(progetto)
-    uscita = progetto.esegui(capsys, "migrate", "--seed")[1]
-    assert "Seeder eseguito: DatabaseSeeder" in uscita
-    assert utenti(progetto) == 1
-    progetto.esegui(capsys, "migrate:refresh", "--seed")
-    assert utenti(progetto) == 1  # tabella ricreata e riempita di nuovo
-    progetto.esegui(capsys, "migrate:fresh", "--seed")
-    assert utenti(progetto) == 1
-    progetto.esegui(capsys, "migrate:fresh")
-    assert utenti(progetto) == 0
+def test_seed_after_the_migrations(project: Project, capsys: pytest.CaptureFixture[str]) -> None:
+    project.write(USERS, CREATE_USERS)
+    write_seeder(project)
+    output = project.run(capsys, "migrate", "--seed")[1]
+    assert "Seeded: DatabaseSeeder" in output
+    assert count_users(project) == 1
+    project.run(capsys, "migrate:refresh", "--seed")
+    assert count_users(project) == 1  # table created again and filled again
+    project.run(capsys, "migrate:fresh", "--seed")
+    assert count_users(project) == 1
+    project.run(capsys, "migrate:fresh")
+    assert count_users(project) == 0
 
 
-def test_schema_dump(progetto: Progetto, capsys: pytest.CaptureFixture[str]) -> None:
-    progetto.scrivi(UTENTI, CREA_UTENTI)
-    progetto.esegui(capsys, "migrate")
-    uscita = progetto.esegui(capsys, "schema:dump")[1]
-    assert uscita.startswith("Schema salvato: ") and "Cancellata" not in uscita
-    assert progetto.esegui(capsys, "schema:dump", "--prune")[1].endswith(f"Cancellata: {UTENTI}\n")
-    assert "Nessuna migrazione cancellata." in progetto.esegui(capsys, "schema:dump", "--prune")[1]
-    assert "Schema caricato:" in progetto.esegui(capsys, "migrate:fresh")[1]
-    with progetto.app.scope():  # un database vuoto: `migrate` carica lo schema
-        db = progetto.app.resolve(Connection)
+def test_schema_dump(project: Project, capsys: pytest.CaptureFixture[str]) -> None:
+    project.write(USERS, CREATE_USERS)
+    project.run(capsys, "migrate")
+    output = project.run(capsys, "schema:dump")[1]
+    assert output.startswith("Schema saved: ") and "Deleted" not in output
+    assert project.run(capsys, "schema:dump", "--prune")[1].endswith(f"Deleted: {USERS}\n")
+    assert "No migrations deleted." in project.run(capsys, "schema:dump", "--prune")[1]
+    assert "Schema loaded:" in project.run(capsys, "migrate:fresh")[1]
+    with project.app.scope():  # an empty database: `migrate` loads the schema
+        db = project.app.resolve(Connection)
         db.execute("DROP TABLE users")
         db.execute("DROP TABLE migrations")
         db.commit()
-    assert "Schema caricato:" in progetto.esegui(capsys, "migrate")[1]
+    assert "Schema loaded:" in project.run(capsys, "migrate")[1]
 
 
-def test_pretend_output(progetto: Progetto, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    progetto.scrivi(UTENTI, CREA_UTENTI)
-    file = tmp_path / "export" / "install.sql"  # un percorso relativo va in EXPORTS_PATH
-    assert progetto.esegui(capsys, "migrate", "--pretend", "--output", "install.sql") == (
+def test_pretend_output(project: Project, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    project.write(USERS, CREATE_USERS)
+    file = tmp_path / "export" / "install.sql"  # a relative path goes in EXPORTS_PATH
+    assert project.run(capsys, "migrate", "--pretend", "--output", "install.sql") == (
         0,
-        f"SQL scritto: {file}\n",
+        f"SQL written: {file}\n",
     )
     assert file.read_text().startswith("-- remige: dialect=sqlite\n")
-    assert progetto.tabelle() == []
+    assert project.tables() == []
 
     pg = tmp_path / "pg.sql"
     argv = ["migrate", "--pretend", "--output", str(pg), "--dialect", "postgresql"]
-    assert progetto.esegui(capsys, *argv)[0] == 0
+    assert project.run(capsys, *argv)[0] == 0
     assert pg.read_text().startswith("-- remige: dialect=postgresql\n")
-    # --dialect senza --output: solo a video
-    uscita = progetto.esegui(capsys, "migrate", "--pretend", "--dialect", "postgresql")[1]
-    assert uscita == f"{UTENTI}\n  CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)\n"
+    # --dialect without --output: on screen only
+    output = project.run(capsys, "migrate", "--pretend", "--dialect", "postgresql")[1]
+    assert output == f"{USERS}\n  CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)\n"
 
-    progetto.esegui(capsys, "migrate")
-    indietro = tmp_path / "rollback.sql"
-    assert progetto.esegui(capsys, "migrate:rollback", "--pretend", "--output", str(indietro))[0] == 0
-    assert f"DELETE FROM migrations WHERE migration = '{UTENTI}';" in indietro.read_text()
-    assert progetto.tabelle() == ["users"]
+    project.run(capsys, "migrate")
+    rollback_file = tmp_path / "rollback.sql"
+    assert project.run(capsys, "migrate:rollback", "--pretend", "--output", str(rollback_file))[0] == 0
+    assert f"DELETE FROM migrations WHERE migration = '{USERS}';" in rollback_file.read_text()
+    assert project.tables() == ["users"]
 
 
 @pytest.mark.parametrize(
-    ("argv", "messaggio"),
+    ("argv", "message"),
     [
-        (["migrate", "--output", "x.sql"], "--output e --dialect vanno con --pretend.\n"),
-        (["migrate", "--dialect", "postgresql"], "--output e --dialect vanno con --pretend.\n"),
-        (["migrate:rollback", "--output", "x.sql"], "--output va con --pretend.\n"),
+        (["migrate", "--output", "x.sql"], "Error: --output and --dialect only work with --pretend.\n"),
+        (["migrate", "--dialect", "postgresql"], "Error: --output and --dialect only work with --pretend.\n"),
+        (["migrate:rollback", "--output", "x.sql"], "Error: --output only works with --pretend.\n"),
     ],
 )
-def test_output_senza_pretend(
-    progetto: Progetto, capsys: pytest.CaptureFixture[str], argv: list[str], messaggio: str
+def test_output_without_pretend(
+    project: Project, capsys: pytest.CaptureFixture[str], argv: list[str], message: str
 ) -> None:
-    progetto.scrivi(UTENTI, CREA_UTENTI)
-    assert progetto.esegui(capsys, *argv) == (1, messaggio)
-    assert progetto.tabelle() == []
-    assert not (progetto.cartella.parent / "x.sql").exists()
+    project.write(USERS, CREATE_USERS)
+    assert project.run(capsys, *argv) == (1, message)
+    assert project.tables() == []
+    assert not (project.folder.parent / "x.sql").exists()
 
 
-def test_schema_import(progetto: Progetto, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    with progetto.app.scope():
-        db = progetto.app.resolve(Connection)
+def test_schema_import(project: Project, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with project.app.scope():
+        db = project.app.resolve(Connection)
         db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)")
         db.execute("CREATE TABLE tags (id INTEGER PRIMARY KEY AUTOINCREMENT)")
         db.commit()
-    codice, uscita = progetto.esegui(
+    code, output = project.run(
         capsys, "schema:import", "--table", "users", "--table", "tags", "--name", "blog"
     )
-    assert codice == 0
-    righe = uscita.splitlines()
-    assert righe[0].startswith(f"Creata: {progetto.cartella}/") and righe[0].endswith(
-        "_blog.py (tabelle: tags, users)"
+    assert code == 0
+    lines = output.splitlines()
+    assert lines[0].startswith(f"Created: {project.folder}/") and lines[0].endswith(
+        "_blog.py (tables: tags, users)"
     )
-    assert righe[1] == "Registrata come già eseguita: le tabelle ci sono già."
-    assert progetto.esegui(capsys, "migrate") == (0, "Nessuna migrazione da eseguire.\n")
+    assert lines[1] == "Recorded as already run: the tables are already there."
+    assert project.run(capsys, "migrate") == (0, "Nothing to migrate.\n")
 
-    file = tmp_path / "import" / "vecchio.sql"
+    file = tmp_path / "import" / "legacy.sql"
     file.parent.mkdir()
-    file.write_text("CREATE TABLE ordini (id INTEGER PRIMARY KEY AUTOINCREMENT);\n")
-    # un percorso relativo si cerca in IMPORTS_PATH
-    codice, uscita = progetto.esegui(capsys, "schema:import", "--file", "vecchio.sql", "--dialect", "sqlite")
-    assert codice == 0
-    assert uscita.endswith("_import_schema.py (tabelle: ordini)\n")
-    assert "Registrata" not in uscita
-    assert "Eseguita:" in progetto.esegui(capsys, "migrate")[1]
-    assert progetto.tabelle() == ["ordini", "tags", "users"]
+    file.write_text("CREATE TABLE orders (id INTEGER PRIMARY KEY AUTOINCREMENT);\n")
+    # a relative path is looked up in IMPORTS_PATH
+    code, output = project.run(capsys, "schema:import", "--file", "legacy.sql", "--dialect", "sqlite")
+    assert code == 0
+    assert output.endswith("_import_schema.py (tables: orders)\n")
+    assert "Recorded" not in output
+    assert "Migrated:" in project.run(capsys, "migrate")[1]
+    assert project.tables() == ["orders", "tags", "users"]
 
 
-def test_schema_import_con_opzioni_sbagliate(
-    progetto: Progetto, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_schema_import_with_wrong_options(
+    project: Project, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert progetto.esegui(capsys, "schema:import", "--dialect", "sqlite") == (
+    assert project.run(capsys, "schema:import", "--dialect", "sqlite") == (
         1,
-        "--dialect va con --file.\n",
+        "Error: --dialect only works with --file.\n",
     )
-    manca = tmp_path / "manca.sql"
-    assert progetto.esegui(capsys, "schema:import", "--file", str(manca)) == (
+    missing = tmp_path / "missing.sql"
+    assert project.run(capsys, "schema:import", "--file", str(missing)) == (
         1,
-        f"Il file '{manca}' non esiste.\n",
+        f"Error: The file '{missing}' doesn't exist.\n",
     )
-    assert not progetto.cartella.exists()
+    assert not project.folder.exists()

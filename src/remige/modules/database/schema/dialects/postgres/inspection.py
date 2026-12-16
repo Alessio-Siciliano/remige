@@ -1,9 +1,9 @@
-"""La struttura di una tabella PostgreSQL, letta dal catalogo (``pg_attribute``, ``pg_constraint``,
+"""The structure of a PostgreSQL table, read from the catalog (``pg_attribute``, ``pg_constraint``,
 ``pg_index``).
 
-Colonne, chiavi e indici si leggono con le funzioni del catalogo che li riscrivono come SQL
-(``format_type``, ``pg_get_expr``, ``pg_get_constraintdef``, ``pg_get_indexdef``): i tipi
-e le espressioni sono quindi nella forma di PostgreSQL, es. ``character varying(80)``.
+Columns, keys and indexes are read with the catalog functions that write them back as SQL
+(``format_type``, ``pg_get_expr``, ``pg_get_constraintdef``, ``pg_get_indexdef``): so types
+and expressions are in PostgreSQL's form, e.g. ``character varying(80)``.
 """
 
 from __future__ import annotations
@@ -67,14 +67,14 @@ WHERE i.indrelid = to_regclass(%s) AND NOT i.indisprimary
 ORDER BY ic.relname
 """
 
-#: ``confdeltype``/``confupdtype`` di ``pg_constraint``: ``a`` (NO ACTION) è il default.
+#: ``confdeltype``/``confupdtype`` of ``pg_constraint``: ``a`` (NO ACTION) is the default.
 _ACTIONS = {"r": "restrict", "c": "cascade", "n": "set null", "d": "set default"}
 
 
 def inspect_table(reader: Connection, table: str) -> TableInfo:
     regclass = _quote(table)
     if reader.fetch_value("SELECT to_regclass(%s) IS NOT NULL", (regclass,)) is not True:
-        raise MigrationError(f"La tabella '{table}' non esiste.")
+        raise MigrationError(f"The table '{table}' doesn't exist.")
     info = TableInfo(
         table, comment=reader.fetch_value("SELECT obj_description(to_regclass(%s), 'pg_class')", (regclass,))
     )
@@ -90,7 +90,7 @@ def inspect_table(reader: Connection, table: str) -> TableInfo:
         if row["generated"]:
             column.generated = (_unwrap(default), row["generated"] == "s")
         elif row["identity"] or (default or "").startswith("nextval("):
-            column.auto_increment = True  # identità o serial: il contatore è il default
+            column.auto_increment = True  # identity or serial: the counter is the default
         else:
             column.default = default
         info.columns.append(column)
@@ -116,7 +116,7 @@ def inspect_table(reader: Connection, table: str) -> TableInfo:
         else:
             info.checks.append(CheckInfo(row["name"], check_expression(row["definition"])))
 
-    # l'auto-incremento vale solo per la chiave primaria su una colonna, come in Table.id()
+    # auto-increment only applies to a single-column primary key, as in Table.id()
     for column in info.columns:
         if column.auto_increment and info.primary != [column.name]:
             column.auto_increment = False
@@ -134,13 +134,13 @@ def inspect_table(reader: Connection, table: str) -> TableInfo:
 
 
 def check_expression(definition: str) -> str:
-    """``CHECK ((voti >= 0))`` → ``voti >= 0``."""
+    """``CHECK ((votes >= 0))`` → ``votes >= 0``."""
     text = re.sub(r"\s+NOT VALID$", "", definition.strip())
     return _unwrap(text[len("CHECK") :].strip() if text.upper().startswith("CHECK") else text)
 
 
 def abstract_type(column: ColumnInfo) -> tuple[str, dict[str, Any]]:
-    """Il tipo della :class:`Table` per un tipo di PostgreSQL (come lo scrive ``format_type``)."""
+    """The :class:`Table` type for a PostgreSQL type (as ``format_type`` writes it)."""
     sql_type = column.sql_type
     if column.auto_increment:
         return ("big_increments" if sql_type == "bigint" else "increments"), {}
@@ -178,7 +178,7 @@ def abstract_type(column: ColumnInfo) -> tuple[str, dict[str, Any]]:
     return "custom", {"sql_type": sql_type}
 
 
-#: un cast di PostgreSQL: ``::text``, ``::character varying(80)``, ``::text[]``, ``::"Tipo"``.
+#: a PostgreSQL cast: ``::text``, ``::character varying(80)``, ``::text[]``, ``::"Type"``.
 _CAST = re.compile(
     r"""::(?:"[^"]+"|character\s+varying|double\s+precision|bit\s+varying"""
     r"""|(?:timestamp|time)(?:\(\d\))?\s+with(?:out)?\s+time\s+zone|[A-Za-z_]\w*)"""
@@ -187,9 +187,9 @@ _CAST = re.compile(
 
 
 def without_casts(sql: str) -> str:
-    """L'espressione senza i cast ``::tipo`` (fuori dalle stringhe), che solo PostgreSQL capisce.
+    """The expression without the ``::type`` casts (outside strings), which only PostgreSQL understands.
 
-    ``lower((titolo)::text)`` → ``lower((titolo))``; ``'a'::character varying`` → ``'a'``.
+    ``lower((title)::text)`` → ``lower((title))``; ``'a'::character varying`` → ``'a'``.
     """
     parts = re.split(r"('(?:[^']|'')*')", sql)
     return "".join(part if index % 2 else _CAST.sub("", part) for index, part in enumerate(parts))
@@ -200,7 +200,7 @@ def _quote(name: str) -> str:
 
 
 def _unwrap(text: str) -> str:
-    """Toglie le parentesi esterne che PostgreSQL aggiunge: ``((a > 0))`` → ``a > 0``."""
+    """Remove the outer parentheses PostgreSQL adds: ``((a > 0))`` → ``a > 0``."""
     text = text.strip()
     while text.startswith("(") and text.endswith(")") and _closes_at_end(text):
         text = text[1:-1].strip()
@@ -208,7 +208,7 @@ def _unwrap(text: str) -> str:
 
 
 def _closes_at_end(text: str) -> bool:
-    """``True`` se la prima parentesi si chiude solo all'ultimo carattere."""
+    """``True`` if the first parenthesis closes only at the last character."""
     depth = 0
     quoted = False
     for position, char in enumerate(text):

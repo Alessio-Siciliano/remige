@@ -309,7 +309,7 @@ def test_remige_in_the_project_with_the_database(tmp_path: Path) -> None:
     )
     result = remige_in(tmp_path / "shop", "migrate")
     assert result.returncode == 0, result.stderr
-    assert result.stdout == "Nessuna migrazione da eseguire.\n"
+    assert result.stdout == "Nothing to migrate.\n"
     assert (tmp_path / "shop" / "db.sqlite3").exists()
 
 
@@ -318,7 +318,7 @@ def test_remige_in_the_project_with_sqlite(tmp_path: Path) -> None:
     create_project(tmp_path / "shop", "shop", sqlite=True)
     result = remige_in(tmp_path / "shop", "migrate")
     assert result.returncode == 0, result.stderr
-    assert result.stdout == "Nessuna migrazione da eseguire.\n"
+    assert result.stdout == "Nothing to migrate.\n"
     assert (tmp_path / "shop" / "database.sqlite3").exists()
     tests = pytest_in(tmp_path / "shop")
     assert tests.returncode == 0, tests.stdout + tests.stderr

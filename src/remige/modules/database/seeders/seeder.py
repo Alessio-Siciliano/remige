@@ -1,4 +1,4 @@
-"""La classe base dei seeder: riempiono il database di dati iniziali o di prova."""
+"""The base class of seeders: they fill the database with initial or test data."""
 
 from __future__ import annotations
 
@@ -11,49 +11,50 @@ from ....container import resolve
 if TYPE_CHECKING:
     from .runner import SeederRunner
 
-#: il :class:`SeederRunner` che sta eseguendo i seeder, per :meth:`Seeder.call`.
+#: the :class:`SeederRunner` that is running the seeders, for :meth:`Seeder.call`.
 current_runner: ContextVar[SeederRunner | None] = ContextVar("remige_seeder_runner", default=None)
 
 
 class Seeder:
-    """Un seeder: :meth:`run` inserisce i dati.
+    """A seeder: :meth:`run` inserts the data.
 
-    Le dipendenze si chiedono nel costruttore, come in ogni servizio::
+    Ask for dependencies in the constructor, like in any service::
 
-        class UtentiSeeder(Seeder):
+        class UsersSeeder(Seeder):
             def __init__(self, db: Connection) -> None:
                 self.db = db
 
             def run(self) -> None:
                 self.db.execute("INSERT INTO users (name) VALUES ('Ada')")
 
-    Il seeder principale, ``DatabaseSeeder``, di solito chiama gli altri con :meth:`call`.
+    The main seeder, ``DatabaseSeeder``, usually calls the others with :meth:`call`.
     """
 
     def run(self) -> None:
-        """Inserisce i dati."""
-        raise NotImplementedError(f"{type(self).__name__} deve implementare run().")
+        """Inserts the data."""
+        raise NotImplementedError(f"{type(self).__name__} must implement run().")
 
     def run_sql_file(self, path: str | Path, dialect: str | None = None) -> int:
-        """Esegue un file SQL, o tutti i ``.sql`` di una cartella; restituisce le istruzioni eseguite.
+        """Runs an SQL file, or all the ``.sql`` files of a folder; returns the statements that ran.
 
-        ``self.run_sql_file("comuni.sql")`` esegue un file, ``self.run_sql_file("catalogo")``
-        tutti i ``.sql`` di quella cartella, in ordine di nome. Il percorso relativo si cerca
-        nella cartella dei seeder (``SEEDERS_PATH``) e poi in quella degli import
-        (``IMPORTS_PATH``, default ``database/imports``). Tutto gira nella stessa
-        transazione degli altri seeder: se qualcosa fallisce, non resta nulla. Con ``dialect``
-        (o l'intestazione ``-- remige: dialect=...``) si ferma se un file è per un altro database.
+        ``self.run_sql_file("cities.sql")`` runs one file, ``self.run_sql_file("catalog")``
+        all the ``.sql`` files of that folder, in name order. A relative path is looked up
+        in the seeders folder (``SEEDERS_PATH``) and then in the imports one
+        (``IMPORTS_PATH``, default ``database/imports``). Everything runs in the same
+        transaction as the other seeders: if something fails, nothing is left behind. With
+        ``dialect`` (or the ``-- remige: dialect=...`` header) it stops if a file is for another
+        database.
         """
-        from .runner import SeederRunner  # import qui: runner importa questo modulo
+        from .runner import SeederRunner  # imported here: runner imports this module
 
         runner = current_runner.get() or resolve(SeederRunner)
         return runner.run_sql_file(path, dialect)
 
     def call(self, *seeders: type[Seeder]) -> None:
-        """Esegue altri seeder, in ordine, costruiti con le loro dipendenze."""
+        """Runs other seeders, in order, built with their dependencies."""
         runner = current_runner.get()
         for seeder in seeders:
-            if runner is None:  # usato fuori da `remige db:seed`, es. in un test
+            if runner is None:  # used outside `remige db:seed`, e.g. in a test
                 resolve(seeder).run()
             else:
                 runner.run_class(seeder)

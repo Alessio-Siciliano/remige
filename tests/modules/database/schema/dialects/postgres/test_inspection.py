@@ -1,4 +1,4 @@
-"""La struttura di una tabella PostgreSQL, senza un server: il catalogo risponde con righe finte."""
+"""The structure of a PostgreSQL table, without a server: the catalog answers with fake rows."""
 
 from __future__ import annotations
 
@@ -25,33 +25,33 @@ from remige.modules.database.schema.dialects.postgres.inspection import (
     without_casts,
 )
 
-from ...conftest import FintoPostgres
+from ...conftest import FakePostgres
 
 
-class Catalogo(FintoPostgres):
-    """Un PostgreSQL finto che risponde a ``fetch_all`` con le righe di ``elenchi``: il pezzo di
-    query (``pg_attribute``, ``pg_constraint``, ``pg_index``) → le righe."""
+class Catalog(FakePostgres):
+    """A fake PostgreSQL that answers ``fetch_all`` with the rows of ``listings``: the piece of
+    query (``pg_attribute``, ``pg_constraint``, ``pg_index``) → the rows."""
 
-    def __init__(self, elenchi: dict[str, list[dict[str, Any]]], commento: str | None = None) -> None:
-        super().__init__({"to_regclass(%s) IS NOT NULL": True, "obj_description": commento})
-        self.elenchi = elenchi
-        self.letture: list[tuple[str, Any]] = []
+    def __init__(self, listings: dict[str, list[dict[str, Any]]], comment: str | None = None) -> None:
+        super().__init__({"to_regclass(%s) IS NOT NULL": True, "obj_description": comment})
+        self.listings = listings
+        self.reads: list[tuple[str, Any]] = []
 
     def fetch_value(self, sql: str, params: Any = ()) -> Any:
-        self.letture.append((sql, params))
+        self.reads.append((sql, params))
         return super().fetch_value(sql, params)
 
     def fetch_all(self, sql: str, params: Any = (), *, into: Any = None) -> Any:
-        self.letture.append((sql, params))
-        # pg_index prima di pg_attribute: la query degli indici nomina anche pg_attribute
-        for pezzo in ("pg_index", "pg_constraint", "pg_attribute"):
-            if f"FROM {pezzo}" in sql:
-                return self.elenchi.get(pezzo, [])
-        raise AssertionError(f"query inattesa: {sql}")  # pragma: no cover
+        self.reads.append((sql, params))
+        # pg_index before pg_attribute: the index query mentions pg_attribute too
+        for piece in ("pg_index", "pg_constraint", "pg_attribute"):
+            if f"FROM {piece}" in sql:
+                return self.listings.get(piece, [])
+        raise AssertionError(f"unexpected query: {sql}")  # pragma: no cover
 
 
-def colonna(name: str, sql_type: str, **valori: Any) -> dict[str, Any]:
-    riga = {
+def column(name: str, sql_type: str, **values: Any) -> dict[str, Any]:
+    row = {
         "name": name,
         "sql_type": sql_type,
         "nullable": False,
@@ -61,11 +61,11 @@ def colonna(name: str, sql_type: str, **valori: Any) -> dict[str, Any]:
         "collation": None,
         "comment": None,
     }
-    return {**riga, **valori}
+    return {**row, **values}
 
 
-def vincolo(name: str, kind: str, columns: list[str], **valori: Any) -> dict[str, Any]:
-    riga = {
+def constraint(name: str, kind: str, columns: list[str], **values: Any) -> dict[str, Any]:
+    row = {
         "name": name,
         "kind": kind,
         "definition": None,
@@ -75,38 +75,38 @@ def vincolo(name: str, kind: str, columns: list[str], **valori: Any) -> dict[str
         "on_delete": " ",
         "on_update": " ",
     }
-    return {**riga, **valori}
+    return {**row, **values}
 
 
-def indice(name: str, definitions: list[str], names: list[str | None], **valori: Any) -> dict[str, Any]:
-    riga = {"name": name, "is_unique": False, "algorithm": "btree", "where_sql": None}
-    return {**riga, "definitions": definitions, "names": names, **valori}
+def index(name: str, definitions: list[str], names: list[str | None], **values: Any) -> dict[str, Any]:
+    row = {"name": name, "is_unique": False, "algorithm": "btree", "where_sql": None}
+    return {**row, "definitions": definitions, "names": names, **values}
 
 
 @pytest.fixture
-def catalogo() -> Catalogo:
-    return Catalogo(
+def catalog() -> Catalog:
+    return Catalog(
         {
             "pg_attribute": [
-                colonna("id", "bigint", identity="d"),
-                colonna("codice", "integer", default_sql="nextval('articoli_codice_seq'::regclass)"),
-                colonna(
-                    "titolo",
+                column("id", "bigint", identity="d"),
+                column("code", "integer", default_sql="nextval('articles_code_seq'::regclass)"),
+                column(
+                    "title",
                     "character varying(120)",
-                    default_sql="'bozza'::character varying",
+                    default_sql="'draft'::character varying",
                     collation="C",
-                    comment="il titolo",
+                    comment="the title",
                 ),
-                colonna("nota", "text", nullable=True),
-                colonna("doppio", "integer", generated="s", default_sql="(codice * 2)"),
-                colonna("triplo", "integer", generated="v", default_sql="((codice * 3))"),
-                colonna("team_id", "bigint"),
+                column("note", "text", nullable=True),
+                column("double", "integer", generated="s", default_sql="(code * 2)"),
+                column("triple", "integer", generated="v", default_sql="((code * 3))"),
+                column("team_id", "bigint"),
             ],
             "pg_constraint": [
-                vincolo("articoli_pkey", "p", ["id"]),
-                vincolo("articoli_titolo_nota_unique", "u", ["titolo", "nota"]),
-                vincolo(
-                    "articoli_team_id_foreign",
+                constraint("articles_pkey", "p", ["id"]),
+                constraint("articles_title_note_unique", "u", ["title", "note"]),
+                constraint(
+                    "articles_team_id_foreign",
                     "f",
                     ["team_id"],
                     on_table="teams",
@@ -114,94 +114,94 @@ def catalogo() -> Catalogo:
                     on_delete="c",
                     on_update="a",
                 ),
-                vincolo("doppio_positivo", "c", [], definition="CHECK ((doppio >= 0)) NOT VALID"),
+                constraint("double_positive", "c", [], definition="CHECK ((double >= 0)) NOT VALID"),
             ],
             "pg_index": [
-                indice("articoli_nota_index", ['"nota"'], ["nota"], where_sql="(nota IS NOT NULL)"),
-                indice(
-                    "articoli_ricerca",
-                    ["lower((titolo)::text)", "team_id", "(codice + 1)"],
+                index("articles_note_index", ['"note"'], ["note"], where_sql="(note IS NOT NULL)"),
+                index(
+                    "articles_search",
+                    ["lower((title)::text)", "team_id", "(code + 1)"],
                     [None, "team_id", None],
                     algorithm="gin",
                     is_unique=True,
                 ),
-                indice("articoli_codice_index", ['"Codice"'], ["codice"], algorithm="hash"),
+                index("articles_code_index", ['"Code"'], ["code"], algorithm="hash"),
             ],
         },
-        commento="gli articoli",
+        comment="the articles",
     )
 
 
-def test_la_tabella_mancante() -> None:
-    lettore = Catalogo({})
-    lettore.risposte["to_regclass(%s) IS NOT NULL"] = False
-    with pytest.raises(MigrationError, match="La tabella 'nessuna' non esiste."):
-        inspect_table(lettore, "nessuna")
+def test_the_missing_table() -> None:
+    reader = Catalog({})
+    reader.answers["to_regclass(%s) IS NOT NULL"] = False
+    with pytest.raises(MigrationError, match="The table 'missing' doesn't exist."):
+        inspect_table(reader, "missing")
 
 
-def test_il_nome_si_passa_tra_virgolette(catalogo: Catalogo) -> None:
-    inspect_table(catalogo, 'Il "mio" nome')
-    assert {params for _, params in catalogo.letture} == {('"Il ""mio"" nome"',)}
+def test_the_name_is_passed_in_quotes(catalog: Catalog) -> None:
+    inspect_table(catalog, 'My "own" name')
+    assert {params for _, params in catalog.reads} == {('"My ""own"" name"',)}
 
 
-def test_colonne(catalogo: Catalogo) -> None:
-    info = inspect_table(catalogo, "articoli")
-    assert info.name == "articoli" and info.comment == "gli articoli"
+def test_columns(catalog: Catalog) -> None:
+    info = inspect_table(catalog, "articles")
+    assert info.name == "articles" and info.comment == "the articles"
     assert info.columns == [
         ColumnInfo("id", "bigint", nullable=False, auto_increment=True),
-        # serial: il default nextval(...) è il contatore, non un default
-        ColumnInfo("codice", "integer", nullable=False),
+        # serial: the nextval(...) default is the counter, not a default
+        ColumnInfo("code", "integer", nullable=False),
         ColumnInfo(
-            "titolo",
+            "title",
             "character varying(120)",
             nullable=False,
-            default="'bozza'::character varying",
+            default="'draft'::character varying",
             collation="C",
-            comment="il titolo",
+            comment="the title",
         ),
-        ColumnInfo("nota", "text", nullable=True),
-        ColumnInfo("doppio", "integer", nullable=False, generated=("codice * 2", True)),
-        ColumnInfo("triplo", "integer", nullable=False, generated=("codice * 3", False)),
+        ColumnInfo("note", "text", nullable=True),
+        ColumnInfo("double", "integer", nullable=False, generated=("code * 2", True)),
+        ColumnInfo("triple", "integer", nullable=False, generated=("code * 3", False)),
         ColumnInfo("team_id", "bigint", nullable=False),
     ]
 
 
-def test_vincoli(catalogo: Catalogo) -> None:
-    info = inspect_table(catalogo, "articoli")
-    assert (info.primary, info.primary_name) == (["id"], "articoli_pkey")
+def test_constraints(catalog: Catalog) -> None:
+    info = inspect_table(catalog, "articles")
+    assert (info.primary, info.primary_name) == (["id"], "articles_pkey")
     assert info.foreign_keys == [
-        ForeignKeyInfo("articoli_team_id_foreign", ["team_id"], "teams", ["id"], on_delete="cascade"),
+        ForeignKeyInfo("articles_team_id_foreign", ["team_id"], "teams", ["id"], on_delete="cascade"),
     ]
-    assert info.checks == [CheckInfo("doppio_positivo", "doppio >= 0")]
+    assert info.checks == [CheckInfo("double_positive", "double >= 0")]
 
 
-def test_indici(catalogo: Catalogo) -> None:
-    assert inspect_table(catalogo, "articoli").indexes == [
-        IndexInfo("articoli_titolo_nota_unique", ["titolo", "nota"], unique=True),
-        IndexInfo("articoli_nota_index", ["nota"], where="(nota IS NOT NULL)"),
+def test_indexes(catalog: Catalog) -> None:
+    assert inspect_table(catalog, "articles").indexes == [
+        IndexInfo("articles_title_note_unique", ["title", "note"], unique=True),
+        IndexInfo("articles_note_index", ["note"], where="(note IS NOT NULL)"),
         IndexInfo(
-            "articoli_ricerca",
-            [Expression("lower((titolo)::text)"), "team_id", Expression("(codice + 1)")],
+            "articles_search",
+            [Expression("lower((title)::text)"), "team_id", Expression("(code + 1)")],
             unique=True,
             algorithm="gin",
         ),
-        # "Codice" tra virgolette non è la colonna codice: è un'espressione
-        IndexInfo("articoli_codice_index", [Expression('"Codice"')], algorithm="hash"),
+        # "Code" in quotes isn't the code column: it's an expression
+        IndexInfo("articles_code_index", [Expression('"Code"')], algorithm="hash"),
     ]
 
 
-def test_l_auto_incremento_vale_solo_per_la_chiave_primaria_su_una_colonna() -> None:
-    lettore = Catalogo(
+def test_auto_increment_only_applies_to_a_single_column_primary_key() -> None:
+    reader = Catalog(
         {
             "pg_attribute": [
-                colonna("a", "integer", identity="a"),
-                colonna("b", "bigint", default_sql="nextval('t_b_seq'::regclass)"),
-                colonna("c", "integer", default_sql="nextval('t_c_seq'::regclass)"),
+                column("a", "integer", identity="a"),
+                column("b", "bigint", default_sql="nextval('t_b_seq'::regclass)"),
+                column("c", "integer", default_sql="nextval('t_c_seq'::regclass)"),
             ],
-            "pg_constraint": [vincolo("t_chiave", "p", ["a", "b"])],
+            "pg_constraint": [constraint("t_key", "p", ["a", "b"])],
         }
     )
-    info = inspect_table(lettore, "t")
+    info = inspect_table(reader, "t")
     assert [(c.name, c.auto_increment, c.default) for c in info.columns] == [
         ("a", False, None),
         ("b", False, None),
@@ -210,12 +210,12 @@ def test_l_auto_incremento_vale_solo_per_la_chiave_primaria_su_una_colonna() -> 
     assert info.comment is None and info.indexes == [] and info.foreign_keys == []
 
 
-def test_le_azioni_delle_chiavi_esterne() -> None:
-    righe = [
-        vincolo(f"k{n}", "f", ["x"], on_table="t", on_columns=["id"], on_delete=azione, on_update=azione)
-        for n, azione in enumerate("arcnd")
+def test_foreign_key_actions() -> None:
+    rows = [
+        constraint(f"k{n}", "f", ["x"], on_table="t", on_columns=["id"], on_delete=action, on_update=action)
+        for n, action in enumerate("arcnd")
     ]
-    info = inspect_table(Catalogo({"pg_constraint": righe}), "t")
+    info = inspect_table(Catalog({"pg_constraint": rows}), "t")
     assert [(k.on_delete, k.on_update) for k in info.foreign_keys] == [
         (None, None),
         ("restrict", "restrict"),
@@ -226,22 +226,22 @@ def test_le_azioni_delle_chiavi_esterne() -> None:
 
 
 @pytest.mark.parametrize(
-    ("definizione", "atteso"),
+    ("definition", "expected"),
     [
-        ("CHECK ((voti >= 0))", "voti >= 0"),
-        ("CHECK ((voti >= 0)) NOT VALID", "voti >= 0"),
+        ("CHECK ((votes >= 0))", "votes >= 0"),
+        ("CHECK ((votes >= 0)) NOT VALID", "votes >= 0"),
         ("check (((a > 0) AND (b > 0)))", "(a > 0) AND (b > 0)"),
-        ("  CHECK ((stato = ')'))  ", "stato = ')'"),
+        ("  CHECK ((status = ')'))  ", "status = ')'"),
         ("((a > 0))", "a > 0"),
         ("(a > 0) OR (b > 0)", "(a > 0) OR (b > 0)"),
     ],
 )
-def test_check_expression(definizione: str, atteso: str) -> None:
-    assert check_expression(definizione) == atteso
+def test_check_expression(definition: str, expected: str) -> None:
+    assert check_expression(definition) == expected
 
 
 @pytest.mark.parametrize(
-    ("testo", "atteso"),
+    ("text", "expected"),
     [
         ("((a > 0))", "a > 0"),
         ("( (a) )", "a"),
@@ -252,8 +252,8 @@ def test_check_expression(definizione: str, atteso: str) -> None:
         ("", ""),
     ],
 )
-def test_unwrap(testo: str, atteso: str) -> None:
-    assert _unwrap(testo) == atteso
+def test_unwrap(text: str, expected: str) -> None:
+    assert _unwrap(text) == expected
 
 
 def test_closes_at_end() -> None:
@@ -264,30 +264,30 @@ def test_closes_at_end() -> None:
 
 
 @pytest.mark.parametrize(
-    ("sql", "atteso"),
+    ("sql", "expected"),
     [
-        ("lower((titolo)::text)", "lower((titolo))"),
+        ("lower((title)::text)", "lower((title))"),
         ("'a'::character varying", "'a'"),
         ("(x)::character varying(80)", "(x)"),
         ("x::numeric(10, 2) + y::numeric(10,2)", "x + y"),
         ("(ARRAY['a'::text, 'b'::text])::text[]", "(ARRAY['a', 'b'])"),
-        ("creato::timestamp(3) with time zone", "creato"),
-        ("creato::timestamp without time zone", "creato"),
-        ("ora::time with time zone", "ora"),
-        ("peso::double precision", "peso"),
+        ("created::timestamp(3) with time zone", "created"),
+        ("created::timestamp without time zone", "created"),
+        ("hour::time with time zone", "hour"),
+        ("weight::double precision", "weight"),
         ("bit::bit varying(4)", "bit"),
-        ('x::"Mio Tipo"', "x"),
+        ('x::"My Type"', "x"),
         ("'a::text' || b::text", "'a::text' || b"),
         ("'it''s::int'::text", "'it''s::int'"),
         ("a + b", "a + b"),
     ],
 )
-def test_without_casts(sql: str, atteso: str) -> None:
-    assert without_casts(sql) == atteso
+def test_without_casts(sql: str, expected: str) -> None:
+    assert without_casts(sql) == expected
 
 
 @pytest.mark.parametrize(
-    ("sql_type", "auto", "atteso"),
+    ("sql_type", "auto", "expected"),
     [
         ("bigint", True, ("big_increments", {})),
         ("integer", True, ("increments", {})),
@@ -321,47 +321,47 @@ def test_without_casts(sql: str, atteso: str) -> None:
         ("integer[]", False, ("custom", {"sql_type": "integer[]"})),
     ],
 )
-def test_abstract_type(sql_type: str, auto: bool, atteso: tuple[str, dict[str, Any]]) -> None:
-    assert abstract_type(ColumnInfo("c", sql_type, auto_increment=auto)) == atteso
+def test_abstract_type(sql_type: str, auto: bool, expected: tuple[str, dict[str, Any]]) -> None:
+    assert abstract_type(ColumnInfo("c", sql_type, auto_increment=auto)) == expected
 
 
-def test_after_data_sql_riallinea_i_contatori(pg: FintoPostgres) -> None:
-    dialetto = PostgresDialect(pg, pg)
+def test_after_data_sql_realigns_the_counters(pg: FakePostgres) -> None:
+    dialect = PostgresDialect(pg, pg)
     info = TableInfo(
-        'gli "stati"',
+        'the "statuses"',
         [
             ColumnInfo("id", "bigint", auto_increment=True),
-            ColumnInfo("nome", "text"),
-            ColumnInfo("l'altro", "integer", auto_increment=True),
+            ColumnInfo("name", "text"),
+            ColumnInfo("the'other", "integer", auto_increment=True),
         ],
     )
-    assert dialetto.after_data_sql(info) == [
-        'SELECT setval(pg_get_serial_sequence(\'"gli ""stati"""\', \'id\'), '
-        'coalesce(max("id"), 0) + 1, false) FROM "gli ""stati"""',
-        "SELECT setval(pg_get_serial_sequence('\"gli \"\"stati\"\"\"', 'l''altro'), "
-        'coalesce(max("l\'altro"), 0) + 1, false) FROM "gli ""stati"""',
+    assert dialect.after_data_sql(info) == [
+        'SELECT setval(pg_get_serial_sequence(\'"the ""statuses"""\', \'id\'), '
+        'coalesce(max("id"), 0) + 1, false) FROM "the ""statuses"""',
+        "SELECT setval(pg_get_serial_sequence('\"the \"\"statuses\"\"\"', 'the''other'), "
+        'coalesce(max("the\'other"), 0) + 1, false) FROM "the ""statuses"""',
     ]
-    assert dialetto.after_data_sql(TableInfo("t", [ColumnInfo("x", "text")])) == []
+    assert dialect.after_data_sql(TableInfo("t", [ColumnInfo("x", "text")])) == []
 
 
-def test_il_dialetto_delega_alla_lettura_del_catalogo(catalogo: Catalogo) -> None:
-    dialetto = PostgresDialect(catalogo, catalogo)
-    info = dialetto.inspect("articoli")
-    assert info == inspect_table(catalogo, "articoli")
-    assert dialetto.abstract_type(info.column("titolo")) == ("string", {"length": 120})
-    assert dialetto.portable_expression("lower((titolo)::text)") == "lower((titolo))"
-    # solo id: codice ha un contatore, ma non è la chiave primaria
-    assert dialetto.after_data_sql(info) == dialetto.sync_auto_increment_sql("articoli", "id")
+def test_the_dialect_delegates_to_the_catalog_reader(catalog: Catalog) -> None:
+    dialect = PostgresDialect(catalog, catalog)
+    info = dialect.inspect("articles")
+    assert info == inspect_table(catalog, "articles")
+    assert dialect.abstract_type(info.column("title")) == ("string", {"length": 120})
+    assert dialect.portable_expression("lower((title)::text)") == "lower((title))"
+    # only id: code has a counter, but it isn't the primary key
+    assert dialect.after_data_sql(info) == dialect.sync_auto_increment_sql("articles", "id")
 
 
-def test_sync_auto_increment_esegue_setval(pg: FintoPostgres) -> None:
-    Schema(pg, "postgresql").sync_auto_increment("articoli", "stati")
-    Schema(pg, "postgres").sync_auto_increment("righe", column="numero")
+def test_sync_auto_increment_runs_setval(pg: FakePostgres) -> None:
+    Schema(pg, "postgresql").sync_auto_increment("articles", "statuses")
+    Schema(pg, "postgres").sync_auto_increment("lines", column="number")
     assert pg.sql == [
-        "SELECT setval(pg_get_serial_sequence('\"articoli\"', 'id'), "
-        'coalesce(max("id"), 0) + 1, false) FROM "articoli"',
-        "SELECT setval(pg_get_serial_sequence('\"stati\"', 'id'), "
-        'coalesce(max("id"), 0) + 1, false) FROM "stati"',
-        "SELECT setval(pg_get_serial_sequence('\"righe\"', 'numero'), "
-        'coalesce(max("numero"), 0) + 1, false) FROM "righe"',
+        "SELECT setval(pg_get_serial_sequence('\"articles\"', 'id'), "
+        'coalesce(max("id"), 0) + 1, false) FROM "articles"',
+        "SELECT setval(pg_get_serial_sequence('\"statuses\"', 'id'), "
+        'coalesce(max("id"), 0) + 1, false) FROM "statuses"',
+        "SELECT setval(pg_get_serial_sequence('\"lines\"', 'number'), "
+        'coalesce(max("number"), 0) + 1, false) FROM "lines"',
     ]

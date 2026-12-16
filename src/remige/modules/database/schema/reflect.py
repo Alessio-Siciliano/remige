@@ -1,13 +1,13 @@
-"""Da una tabella esistente a una :class:`Table`: :func:`reflect`.
+"""From an existing table to a :class:`Table`: :func:`reflect`.
 
-È il passaggio inverso dello schema builder. Il dialetto del database legge la tabella
-(:meth:`Dialect.inspect` → :class:`TableInfo`) e riconosce i tipi
-(:meth:`Dialect.abstract_type`); :func:`reflect` ne fa la stessa :class:`Table` che si
-scriverebbe in una migrazione. Da lì:
+It's the schema builder in reverse. The database dialect reads the table
+(:meth:`Dialect.inspect` → :class:`TableInfo`) and recognizes the types
+(:meth:`Dialect.abstract_type`); :func:`reflect` turns it into the same :class:`Table` you
+would write in a migration. From there:
 
-- ``remige db:export --dialect ...`` la passa al dialetto di **un altro** database, che ne
-  scrive la ``CREATE TABLE``;
-- ``remige schema:import`` la riscrive come codice Python, in una migrazione.
+- ``remige db:export --dialect ...`` hands it to the dialect of **another** database, which
+  writes its ``CREATE TABLE``;
+- ``remige schema:import`` writes it back as Python code, in a migration.
 """
 
 from __future__ import annotations
@@ -26,18 +26,18 @@ from .table import Table, index_name
 if TYPE_CHECKING:
     from .dialects import Dialect
 
-#: i default che valgono "adesso": diventano ``use_current()``, che funziona ovunque.
+#: the defaults that mean "now": they become ``use_current()``, which works everywhere.
 _NOW = re.compile(r"^(current_timestamp(\(\d\))?|now\(\)|localtimestamp|datetime\('now'\))$", re.IGNORECASE)
 
 
 def reflect(info: TableInfo, source: Dialect, same_database: bool = True) -> Table:
-    """La :class:`Table` che crea ``info``.
+    """The :class:`Table` that creates ``info``.
 
     Args:
-        info: la tabella, letta con ``source.inspect(...)``.
-        source: il dialetto del database da cui è stata letta (riconosce i tipi).
-        same_database: ``False`` se la tabella sarà creata su un altro database: le
-            collation, che hanno nomi diversi su ogni database, non si portano.
+        info: the table, read with ``source.inspect(...)``.
+        source: the dialect of the database it was read from (it recognizes the types).
+        same_database: ``False`` if the table will be created on another database: the
+            collations, which have different names on each database, are left out.
     """
     if not same_database:
         info = portable(info, source)
@@ -93,24 +93,24 @@ def reflect(info: TableInfo, source: Dialect, same_database: bool = True) -> Tab
 
 
 def read_tables(source: Dialect, tables: Sequence[str] | None = None, skip: str = "") -> dict[str, TableInfo]:
-    """La struttura delle tabelle del database: tutte (tranne ``skip``), o solo ``tables``."""
+    """The structure of the database tables: all of them (except ``skip``), or only ``tables``."""
     existing = source.tables()
     if tables:
         lower = {name.lower(): name for name in existing}
         missing = [name for name in tables if name.lower() not in lower]
         if missing:
-            raise MigrationError(f"La tabella '{missing[0]}' non esiste.")
+            raise MigrationError(f"The table '{missing[0]}' doesn't exist.")
         names = [lower[name.lower()] for name in tables]
     else:
         names = [name for name in existing if name != skip]
     if not names:
-        raise MigrationError("Nessuna tabella nel database.")
+        raise MigrationError("There are no tables in the database.")
     return {name: source.inspect(name) for name in names}
 
 
 def portable(info: TableInfo, source: Dialect) -> TableInfo:
-    """Una copia di ``info`` con le espressioni scritte per qualsiasi database
-    (:meth:`Dialect.portable_expression`: es. senza i ``::text`` di PostgreSQL)."""
+    """A copy of ``info`` with the expressions written for any database
+    (:meth:`Dialect.portable_expression`: e.g. without PostgreSQL's ``::text``)."""
     clean = source.portable_expression
     info = copy.deepcopy(info)
     for column in info.columns:
@@ -127,7 +127,7 @@ def portable(info: TableInfo, source: Dialect) -> TableInfo:
 
 
 def default_value(column: ColumnInfo, kind: str) -> Any:
-    """Il default della colonna come valore Python, o come :class:`Expression` se è un'espressione."""
+    """The column default as a Python value, or as an :class:`Expression` if it's an expression."""
     assert column.default is not None
     plain, value = plain_default(column.default)
     if not plain:
@@ -142,7 +142,7 @@ def default_value(column: ColumnInfo, kind: str) -> Any:
 
 
 def _decimal(sql: str, value: Any) -> Any:
-    """Il default di un ``decimal`` dal suo testo, senza passare da ``float``: ``1.50`` resta ``1.50``."""
+    """A ``decimal`` default from its text, without going through ``float``: ``1.50`` stays ``1.50``."""
     text = sql.strip()
     while text.startswith("(") and text.endswith(")"):
         text = text[1:-1].strip()
@@ -150,12 +150,12 @@ def _decimal(sql: str, value: Any) -> Any:
     try:
         return Decimal(text)
     except ArithmeticError:
-        return value  # non è un numero: resta com'era
+        return value  # not a number: it stays as it was
 
 
 def enum_columns(info: TableInfo) -> dict[str, list[str]]:
-    """Le colonne ``enum``: quelle con il vincolo ``<tabella>_<colonna>_check`` che ammette solo
-    un elenco di stringhe, come lo scrive lo schema builder."""
+    """The ``enum`` columns: those with a ``<table>_<column>_check`` constraint that allows only
+    a list of strings, as the schema builder writes it."""
     enums: dict[str, list[str]] = {}
     for column in info.columns:
         name = f"{info.name}_{column.name}_check"
@@ -168,8 +168,8 @@ def enum_columns(info: TableInfo) -> dict[str, list[str]]:
 
 
 def enum_values(expression: str, column: str) -> list[str] | None:
-    """I valori di ``"stato" IN ('a', 'b')`` (SQLite) o di
-    ``(stato)::text = ANY ((ARRAY['a'::character varying, ...])::text[])`` (PostgreSQL)."""
+    """The values of ``"status" IN ('a', 'b')`` (SQLite) or of
+    ``(status)::text = ANY ((ARRAY['a'::character varying, ...])::text[])`` (PostgreSQL)."""
     name = re.escape(column)
     pattern = (
         rf"""^[\s(]*(?:"{name}"|{name})\)?(?:::[\w ]+)?\s*"""

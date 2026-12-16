@@ -1,4 +1,4 @@
-"""Strumenti comuni ai test delle migrazioni: file di prova e un progetto su SQLite."""
+"""Shared tools for the migration tests: test files and a project on SQLite."""
 
 from __future__ import annotations
 
@@ -12,66 +12,66 @@ from remige import Application
 from remige.modules.database import Connection, Migrator
 
 
-def migrazione(classe: str, up: str, down: str = "pass") -> str:
-    """Il sorgente di un file di migrazione."""
-    corpo = textwrap.indent(up, " " * 8).lstrip()
+def migration_source(class_name: str, up: str, down: str = "pass") -> str:
+    """The source of a migration file."""
+    body = textwrap.indent(up, " " * 8).lstrip()
     return textwrap.dedent(f"""\
         from remige.modules.database import Connection, Migration
 
 
-        class {classe}(Migration):
+        class {class_name}(Migration):
             def up(self, db: Connection) -> None:
-                {{corpo}}
+                {{body}}
 
             def down(self, db: Connection) -> None:
                 {down}
-    """).replace("{corpo}", corpo)
+    """).replace("{body}", body)
 
 
-CREA_UTENTI = migrazione(
-    "CreaUtenti",
+CREATE_USERS = migration_source(
+    "CreateUsers",
     'db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)")',
     'db.execute("DROP TABLE users")',
 )
-CREA_ORDINI = migrazione(
-    "CreaOrdini",
+CREATE_ORDERS = migration_source(
+    "CreateOrders",
     'db.execute("CREATE TABLE orders (id INTEGER PRIMARY KEY)")',
     'db.execute("DROP TABLE orders")',
 )
-AGGIUNGI_EMAIL = migrazione(
-    "AggiungiEmail",
+ADD_EMAIL = migration_source(
+    "AddEmail",
     'db.execute("ALTER TABLE users ADD COLUMN email TEXT")',
     'db.execute("ALTER TABLE users DROP COLUMN email")',
 )
-UTENTI = "2026_01_01_000000_crea_utenti"
-EMAIL = "2026_01_02_000000_aggiungi_email"
-ORDINI = "2026_01_03_000000_crea_ordini"
+USERS = "2026_01_01_000000_create_users"
+EMAIL = "2026_01_02_000000_add_email"
+ORDERS = "2026_01_03_000000_create_orders"
 
 
 @dataclass
-class Progetto:
-    """Un progetto di prova: l'applicazione, la cartella delle migrazioni e il database."""
+class Project:
+    """A test project: the application, the migrations folder and the database."""
 
     app: Application
-    cartella: Path
-    tabella: str
+    folder: Path
+    table: str
 
-    def scrivi(self, nome: str, sorgente: str) -> None:
-        self.cartella.mkdir(exist_ok=True)
-        (self.cartella / f"{nome}.py").write_text(sorgente, encoding="utf-8")
+    def write(self, name: str, source: str) -> None:
+        self.folder.mkdir(exist_ok=True)
+        (self.folder / f"{name}.py").write_text(source, encoding="utf-8")
 
     def migrator(self) -> Migrator:
         return self.app.resolve(Migrator)
 
-    def tabelle(self) -> list[str]:
-        """Le tabelle dell'applicazione (senza quella delle migrazioni)."""
+    def tables(self) -> list[str]:
+        """The application's tables (without the migrations table)."""
         query = (
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
         )
         with self.app.scope():
-            righe = self.app.resolve(Connection).fetch_all(query)
-        return [r["name"] for r in righe if r["name"] != self.tabella]
+            rows = self.app.resolve(Connection).fetch_all(query)
+        return [r["name"] for r in rows if r["name"] != self.table]
 
-    def esegui(self, capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, str]:
-        codice = self.app.console.run(list(argv))
-        return codice, capsys.readouterr().out
+    def run(self, capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, str]:
+        code = self.app.console.run(list(argv))
+        return code, capsys.readouterr().out

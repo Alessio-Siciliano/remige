@@ -456,7 +456,7 @@ not valid Python), so neither Python nor ruff nor mypy try to read them.
 
 | Stub | Used by | When |
 |---|---|---|
-| `migrations/stubs/migration.create.stub` | `make:migration` | the name is `create_<table>_table` or `crea_tabella_<table>` |
+| `migrations/stubs/migration.create.stub` | `make:migration` | the name is `create_<table>_table` |
 | `migrations/stubs/migration.update.stub` | `make:migration` | the name is `..._to_<table>_table`, `..._from_...`, `..._in_...` |
 | `migrations/stubs/migration.stub` | `make:migration` | any other name |
 | `seeders/stubs/seeder.database.stub` | `make:seeder` | the name is `DatabaseSeeder` |

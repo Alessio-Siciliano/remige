@@ -213,7 +213,7 @@ checks, `remige health` will tell whether the scheduler is really running.
 
 ```text
 $ remige migrate
-Eseguita: 2026_12_14_110000_create_scheduled_tasks_table
+Migrated: 2026_12_14_110000_create_scheduled_tasks_table
 ```
 
 ## Seeing the list

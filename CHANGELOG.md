@@ -22,6 +22,16 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   (e `0`, `false`, `no`, `off` o vuoto per falso), quindi `HEALTH_MAIL=sì` nel `.env` ora ferma
   l'avvio con `'HEALTH_MAIL' must be true or false (true/false, 1/0), not 'sì'.`. Allo stesso
   modo la conferma dei comandi in produzione chiede `[y/N]` e accetta solo `y` o `yes`.
+- Il modulo database parla inglese
+  ([#87](https://github.com/Alessio-Siciliano/remige/issues/87)): errori di integrità, query
+  builder, schema, migrazioni, seeder, import/export e i comandi `db:*`, `migrate*`, `schema:*`,
+  `make:migration`, `make:seeder`, con il loro `--help`. Esempi: `Duplicate value in
+  users.email.` invece di `Valore già presente in users.email.`; `Migrated: ...`, `Created: ...`,
+  `Seeded: ...` e `Nothing to migrate.` invece di `Eseguita: ...`, `Creata: ...`,
+  `Seeder eseguito: ...` e `Nessuna migrazione da eseguire.`; `migrate:status` scrive `pending`
+  invece di `in sospeso`. L'argomento di `make:migration` e `make:seeder` si chiama `name`.
+  `make:migration` non riconosce più i nomi italiani `crea_tabella_<tabella>`: usa
+  `create_<tabella>_table`.
 
 ### Cambiato
 - `remige new` e i comandi `make:*` scrivono file in inglese: commenti, docstring, nomi dei test

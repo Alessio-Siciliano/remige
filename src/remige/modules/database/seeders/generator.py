@@ -1,22 +1,22 @@
-"""Un seeder dalle righe di tabelle che esistono già: ``remige make:seeder Nome --from-table t``.
+"""A seeder from the rows of tables that already exist: ``remige make:seeder Name --from-table t``.
 
-Il seeder generato contiene le righe come codice Python, inserite con ``db.insert(...)``:
-funziona su ogni database, si legge e si modifica come qualsiasi altro file::
+The generated seeder holds the rows as Python code, inserted with ``db.insert(...)``:
+it works on every database, and you read and edit it like any other file::
 
-    class StatiSeeder(Seeder):
+    class StatusesSeeder(Seeder):
         def __init__(self, db: Connection, schema: Schema) -> None:
             self.db = db
             self.schema = schema
 
         def run(self) -> None:
             self.db.insert(
-                "stati",
+                "statuses",
                 [
-                    {"id": 1, "nome": "bozza"},
-                    {"id": 2, "nome": "pubblicato"},
+                    {"id": 1, "name": "draft"},
+                    {"id": 2, "name": "published"},
                 ],
             )
-            self.schema.sync_auto_increment("stati")
+            self.schema.sync_auto_increment("statuses")
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from ..schema.reflect import read_tables
 
 
 class SeederGenerator:
-    """Il codice di un seeder con le righe di ``tables``, lette da ``db``."""
+    """The code of a seeder with the rows of ``tables``, read from ``db``."""
 
     def __init__(self, db: Connection, source: Dialect, tables: list[str]) -> None:
         self.db = db
@@ -63,14 +63,14 @@ class SeederGenerator:
                     counters.append((name, column.name))
         ids = [name for name, key in counters if key == "id"]
         if ids:
-            # gli id sono scritti a mano: su PostgreSQL il contatore riparte dopo il più alto
+            # the ids are written by hand: on PostgreSQL the counter restarts after the highest one
             body.append(f"self.schema.sync_auto_increment({', '.join(_string(name) for name in ids)})")
         for name, key in counters:
             if key != "id":
                 body.append(f"self.schema.sync_auto_increment({_string(name)}, column={_string(key)})")
         imports = sorted(self.imports)
         lines = [
-            f'"""{class_name}: le righe di {", ".join(order)} (`remige make:seeder --from-table`)."""',
+            f'"""{class_name}: the rows of {", ".join(order)} (`remige make:seeder --from-table`)."""',
             "",
             *imports,
             *([""] if imports else []),
@@ -88,7 +88,7 @@ class SeederGenerator:
         return "\n".join(lines) + "\n"
 
     def rows(self, info: TableInfo) -> list[str]:
-        """Le righe della tabella come dizionari Python, una per riga di codice."""
+        """The rows of the table as Python dicts, one per line of code."""
         columns = info.stored_columns
         booleans = {name for name in columns if self.source.abstract_type(info.column(name))[0] == "boolean"}
         names = ", ".join(self.source.quote(name) for name in columns)
@@ -108,7 +108,7 @@ class SeederGenerator:
         return result
 
     def value(self, value: Any) -> str:
-        """Un valore letto dal database come codice Python; ricorda gli ``import`` che servono."""
+        """A value read from the database as Python code; remembers the ``import`` lines it needs."""
         if value is None or isinstance(value, bool | int):
             return repr(value)
         if isinstance(value, float):
@@ -134,9 +134,9 @@ class SeederGenerator:
             )
         if isinstance(value, list | tuple):
             return "[" + ", ".join(self.value(item) for item in value) + "]"
-        return _string(str(value))  # es. indirizzi IP: il database li accetta come testo
+        return _string(str(value))  # e.g. IP addresses: the database accepts them as text
 
 
 def _string(value: str) -> str:
-    """Una stringa come codice Python, tra virgolette doppie."""
+    """A string as Python code, in double quotes."""
     return json.dumps(value, ensure_ascii=False)

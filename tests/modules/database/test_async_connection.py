@@ -1,6 +1,6 @@
-"""AsyncConnection: la connessione per il codice async, che non blocca l'event loop.
+"""AsyncConnection: the connection for async code, which doesn't block the event loop.
 
-Gira su SQLite (sqlite3 in un thread); PostgreSQL è simulato. Su un PostgreSQL vero:
+It runs on SQLite (sqlite3 in a thread); PostgreSQL is faked. On a real PostgreSQL:
 ``tests/integration``.
 """
 
@@ -23,142 +23,142 @@ from remige import Application, AsyncResourceError, Config, ConfigError, Databas
 from remige.modules.database import AsyncConnection, Database
 
 
-class UtenteRepository:
+class UserRepository:
     def __init__(self, db: AsyncConnection) -> None:
         self.db = db
 
     @transactional(AsyncConnection)
-    async def crea(self, tabella: str, nome: str, segnaposto: str) -> None:
-        await self.db.execute(f"INSERT INTO {tabella} (name) VALUES ({segnaposto})", (nome,))
+    async def create(self, table: str, name: str, placeholder: str) -> None:
+        await self.db.execute(f"INSERT INTO {table} (name) VALUES ({placeholder})", (name,))
 
     @transactional(AsyncConnection)
-    async def crea_e_fallisci(self, tabella: str, nome: str, segnaposto: str) -> None:
-        await self.crea(tabella, nome, segnaposto)  # annidata: si unisce a questa transazione
-        raise ValueError("errore dopo l'insert")
+    async def create_and_fail(self, table: str, name: str, placeholder: str) -> None:
+        await self.create(table, name, placeholder)  # nested: it joins this transaction
+        raise ValueError("error after the insert")
 
     @transactional(AsyncConnection)
-    def sincrono(self) -> None:
-        raise AssertionError("non deve partire: la connessione è asincrona")
+    def sync_method(self) -> None:
+        raise AssertionError("must not run: the connection is async")
 
 
 @dataclass
-class Ambiente:
+class Setup:
     app: Application
-    tabella: str
-    segnaposto: str
+    table: str
+    placeholder: str
 
 
 @pytest.fixture
-def ambiente(tmp_path: Path) -> Iterator[Ambiente]:
+def setup(tmp_path: Path) -> Iterator[Setup]:
     url = f"sqlite:///{tmp_path / 'test.db'}"
     app = Application(providers=[DatabaseProvider], config=Config({"DATABASE_URL": url}))
-    tabella = f"utenti_{uuid.uuid4().hex[:8]}"
-    _esegui(app, f"CREATE TABLE {tabella} (id INTEGER PRIMARY KEY, name TEXT)")
-    yield Ambiente(app, tabella, "?")
-    _esegui(app, f"DROP TABLE {tabella}")
+    table = f"users_{uuid.uuid4().hex[:8]}"
+    _run(app, f"CREATE TABLE {table} (id INTEGER PRIMARY KEY, name TEXT)")
+    yield Setup(app, table, "?")
+    _run(app, f"DROP TABLE {table}")
 
 
-def _esegui(app: Application, sql: str) -> None:
-    """Prepara il database con una connessione sincrona."""
+def _run(app: Application, sql: str) -> None:
+    """Prepares the database with a sync connection."""
     db = app.resolve(Database).connect()
     db.execute(sql)
     db.commit()
     db.close()
 
 
-async def test_query_commit_e_rollback(ambiente: Ambiente) -> None:
-    tabella, s = ambiente.tabella, ambiente.segnaposto
-    async with ambiente.app.scope_async():
-        repo = ambiente.app.resolve(UtenteRepository)
-        await repo.crea(tabella, "Ada", s)
-        with pytest.raises(ValueError, match="errore dopo l'insert"):
-            await repo.crea_e_fallisci(tabella, "Bob", s)
+async def test_query_commit_and_rollback(setup: Setup) -> None:
+    table, s = setup.table, setup.placeholder
+    async with setup.app.scope_async():
+        repo = setup.app.resolve(UserRepository)
+        await repo.create(table, "Ada", s)
+        with pytest.raises(ValueError, match="error after the insert"):
+            await repo.create_and_fail(table, "Bob", s)
 
-    async with ambiente.app.scope_async():  # nuova richiesta, nuova connessione: Ada c'è, Bob no
-        db = ambiente.app.resolve(AsyncConnection)
-        assert await db.fetch_all(f"SELECT id, name FROM {tabella}") == [{"id": 1, "name": "Ada"}]
-        assert await db.fetch_one(f"SELECT name FROM {tabella} WHERE id = {s}", (1,)) == {"name": "Ada"}
-        assert await db.fetch_one(f"SELECT name FROM {tabella} WHERE id = {s}", (99,)) is None
-        assert await db.fetch_value(f"SELECT count(*) FROM {tabella} WHERE name LIKE 'A%'") == 1
-        assert await db.fetch_value(f"SELECT name FROM {tabella} WHERE id = {s}", (99,)) is None
+    async with setup.app.scope_async():  # new request, new connection: Ada is there, Bob isn't
+        db = setup.app.resolve(AsyncConnection)
+        assert await db.fetch_all(f"SELECT id, name FROM {table}") == [{"id": 1, "name": "Ada"}]
+        assert await db.fetch_one(f"SELECT name FROM {table} WHERE id = {s}", (1,)) == {"name": "Ada"}
+        assert await db.fetch_one(f"SELECT name FROM {table} WHERE id = {s}", (99,)) is None
+        assert await db.fetch_value(f"SELECT count(*) FROM {table} WHERE name LIKE 'A%'") == 1
+        assert await db.fetch_value(f"SELECT name FROM {table} WHERE id = {s}", (99,)) is None
 
 
-async def test_aperta_al_primo_uso_e_chiusa_a_fine_scope(ambiente: Ambiente) -> None:
-    async with ambiente.app.scope_async():
-        db = ambiente.app.resolve(AsyncConnection)
-        assert db is ambiente.app.resolve(AsyncConnection)  # una per richiesta
-        assert db._raw is None  # pyright: ignore[reportPrivateUsage]  # nessun collegamento finché non serve
-        await db.commit()  # senza connessione aperta non fanno nulla
+async def test_opened_at_first_use_and_closed_at_the_end_of_the_scope(setup: Setup) -> None:
+    async with setup.app.scope_async():
+        db = setup.app.resolve(AsyncConnection)
+        assert db is setup.app.resolve(AsyncConnection)  # one per request
+        assert db._raw is None  # pyright: ignore[reportPrivateUsage]  # no connection until needed
+        await db.commit()  # without an open connection they do nothing
         await db.rollback()
         assert await db.fetch_value("SELECT 1") == 1
         assert db._raw is not None  # pyright: ignore[reportPrivateUsage]
-    assert db._raw is None  # pyright: ignore[reportPrivateUsage]  # chiusa da scope_async
-    await db.aclose()  # già chiusa: non fa nulla
+    assert db._raw is None  # pyright: ignore[reportPrivateUsage]  # closed by scope_async
+    await db.aclose()  # already closed: does nothing
 
 
-def test_in_un_metodo_sincrono_solleva_un_errore_chiaro(ambiente: Ambiente) -> None:
-    with ambiente.app.scope(), pytest.raises(AsyncResourceError):
-        ambiente.app.resolve(UtenteRepository).sincrono()
+def test_in_a_sync_method_it_raises_a_clear_error(setup: Setup) -> None:
+    with setup.app.scope(), pytest.raises(AsyncResourceError):
+        setup.app.resolve(UserRepository).sync_method()
 
 
-def test_database_senza_driver_asincrono(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_database_without_an_async_driver(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(Database, "async_drivers", {})
-    with pytest.raises(ConfigError, match="driver asincrono"):
+    with pytest.raises(ConfigError, match="has no async driver"):
         Database("sqlite:///:memory:").connect_async()
 
 
-async def test_postgres_async_usa_psycopg(monkeypatch: pytest.MonkeyPatch) -> None:
-    """psycopg simulato: ``AsyncConnection.connect(url)`` riceve l'URL, nessun server vero."""
-    chiamate: list[str] = []
+async def test_async_postgres_uses_psycopg(monkeypatch: pytest.MonkeyPatch) -> None:
+    """psycopg faked: ``AsyncConnection.connect(url)`` receives the URL, no real server."""
+    calls: list[str] = []
 
-    class FintaAsyncConnection:
+    class FakeAsyncConnection:
         @staticmethod
-        async def connect(url: str) -> FintaAsyncConnection:
-            chiamate.append(url)
-            return FintaAsyncConnection()
+        async def connect(url: str) -> FakeAsyncConnection:
+            calls.append(url)
+            return FakeAsyncConnection()
 
         async def close(self) -> None:
-            chiamate.append("close")
+            calls.append("close")
 
-    finto = types.ModuleType("psycopg")
-    finto.AsyncConnection = FintaAsyncConnection  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "psycopg", finto)
+    fake = types.ModuleType("psycopg")
+    fake.AsyncConnection = FakeAsyncConnection  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "psycopg", fake)
     db = Database("postgresql://db/app").connect_async()
-    assert isinstance(await db.raw(), FintaAsyncConnection)
+    assert isinstance(await db.raw(), FakeAsyncConnection)
     await db.aclose()
-    assert chiamate == ["postgresql://db/app", "close"]
+    assert calls == ["postgresql://db/app", "close"]
 
 
-async def test_postgres_async_senza_l_extra(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_async_postgres_without_the_extra(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "psycopg", types.ModuleType("psycopg"))
-    db = Database("postgresql://utente:segreta@db/app")  # il pacchetto c'è: il controllo passa
-    monkeypatch.setitem(sys.modules, "psycopg", None)  # ... ma l'import poi fallisce
-    with pytest.raises(ConfigError, match=r"remige\[postgres\]") as errore:
+    db = Database("postgresql://user:secret@db/app")  # the package is there: the check passes
+    monkeypatch.setitem(sys.modules, "psycopg", None)  # ... but then the import fails
+    with pytest.raises(ConfigError, match=r"remige\[postgres\]") as error:
         await db.connect_async().fetch_value("SELECT 1")
-    assert "segreta" not in str(errore.value)
+    assert "secret" not in str(error.value)
 
 
-async def test_insert_update_delete_senza_sql(ambiente: Ambiente) -> None:
-    tabella = ambiente.tabella
-    async with ambiente.app.scope_async():
-        db = ambiente.app.resolve(AsyncConnection)
-        assert await db.insert(tabella, {"name": "Ada"}) == 1
-        assert await db.insert(tabella, [{"name": "Bob"}, {"id": 10}]) == 2
-        assert await db.insert(tabella, []) == 0
-        assert await db.update(tabella, {"name": "Eva"}, where={"name": None}) == 1
-        assert await db.delete(tabella, where={"name": ["Ada", "Bob"]}) == 2
-        assert await db.fetch_all(f"SELECT id, name FROM {tabella}") == [{"id": 10, "name": "Eva"}]
-        with pytest.raises(ValueError, match="where vuoto"):
-            await db.delete(tabella, where={})
-        with pytest.raises(ValueError, match="nessuna colonna"):
-            await db.update(tabella, {}, where={"id": 10})
+async def test_insert_update_delete_without_sql(setup: Setup) -> None:
+    table = setup.table
+    async with setup.app.scope_async():
+        db = setup.app.resolve(AsyncConnection)
+        assert await db.insert(table, {"name": "Ada"}) == 1
+        assert await db.insert(table, [{"name": "Bob"}, {"id": 10}]) == 2
+        assert await db.insert(table, []) == 0
+        assert await db.update(table, {"name": "Eva"}, where={"name": None}) == 1
+        assert await db.delete(table, where={"name": ["Ada", "Bob"]}) == 2
+        assert await db.fetch_all(f"SELECT id, name FROM {table}") == [{"id": 10, "name": "Eva"}]
+        with pytest.raises(ValueError, match="Empty where"):
+            await db.delete(table, where={})
+        with pytest.raises(ValueError, match="no columns"):
+            await db.update(table, {}, where={"id": 10})
 
 
-async def test_insert_update_delete_con_il_segnaposto_del_driver() -> None:
-    """Una connessione asincrona finta registra l'SQL: il segnaposto è quello del driver."""
-    query: list[tuple[str, object]] = []
+async def test_insert_update_delete_with_the_driver_placeholder() -> None:
+    """A fake async connection records the SQL: the placeholder is the driver's."""
+    queries: list[tuple[str, object]] = []
 
-    class CursoreFinto:
+    class FakeCursor:
         description = None
         rowcount = 3
 
@@ -168,23 +168,23 @@ async def test_insert_update_delete_con_il_segnaposto_del_driver() -> None:
         async def fetchone(self) -> object:
             return None
 
-    class RawFinta:
-        async def execute(self, sql: str, params: object = None) -> CursoreFinto:
-            query.append((sql, params))
-            return CursoreFinto()
+    class FakeRaw:
+        async def execute(self, sql: str, params: object = None) -> FakeCursor:
+            queries.append((sql, params))
+            return FakeCursor()
 
         async def commit(self) -> None: ...
         async def rollback(self) -> None: ...
         async def close(self) -> None: ...
 
-    async def apri() -> RawFinta:
-        return RawFinta()
+    async def open_raw() -> FakeRaw:
+        return FakeRaw()
 
-    db = AsyncConnection(apri, placeholder="%s")
+    db = AsyncConnection(open_raw, placeholder="%s")
     assert await db.insert('t"x', [{"a": 1}, {"b": 2}]) == 2
     assert await db.update("t", {"a": 1}, where={"b": None, "c": {5}}) == 3
     assert await db.delete("t", where={"a": 1}) == 3
-    assert query == [
+    assert queries == [
         ('INSERT INTO "t""x" ("a") VALUES (%s)', [1]),
         ('INSERT INTO "t""x" ("b") VALUES (%s)', [2]),
         ('UPDATE "t" SET "a" = %s WHERE "b" IS NULL AND "c" IN (%s)', [1, 5]),
@@ -192,8 +192,8 @@ async def test_insert_update_delete_con_il_segnaposto_del_driver() -> None:
     ]
 
 
-async def test_leggere_e_poi_scrivere_mentre_un_altra_connessione_scrive(tmp_path: Path) -> None:
-    """Come con Connection (#46): la transazione che ha solo letto riparte, invece di fallire."""
+async def test_read_then_write_while_another_connection_writes(tmp_path: Path) -> None:
+    """As with Connection (#46): the transaction that has only read starts again, instead of failing."""
     database = Database(f"sqlite:///{tmp_path / 'app.sqlite3'}")
     setup = database.connect()
     setup.execute("CREATE TABLE t (x INTEGER)")
@@ -203,12 +203,12 @@ async def test_leggere_e_poi_scrivere_mentre_un_altra_connessione_scrive(tmp_pat
 
     await a.fetch_value("SELECT count(*) FROM t")
     await b.insert("t", {"x": 1})
-    await b.commit()  # SQLITE_BUSY_SNAPSHOT per a, senza la ripartenza
+    await b.commit()  # SQLITE_BUSY_SNAPSHOT for a, without the restart
     await a.insert("t", {"x": 2})
     await a.commit()
 
     await a.fetch_value("SELECT count(*) FROM t")
-    await b.insert("t", {"x": 3})  # b tiene il lucchetto: SQLITE_BUSY per a, senza la ripartenza
+    await b.insert("t", {"x": 3})  # b holds the lock: SQLITE_BUSY for a, without the restart
     timer = threading.Timer(0.02, lambda: asyncio.run(b.commit()))
     timer.start()
     await a.insert("t", {"x": 4})
@@ -220,16 +220,16 @@ async def test_leggere_e_poi_scrivere_mentre_un_altra_connessione_scrive(tmp_pat
     await b.aclose()
 
 
-async def test_se_l_altra_non_lascia_il_lucchetto_l_errore_arriva_dopo_l_attesa(
+async def test_if_the_other_keeps_the_lock_the_error_comes_after_the_wait(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     connect = sqlite3.connect
 
-    def veloce(*args: Any, **kwargs: Any) -> sqlite3.Connection:  # 50 ms invece di 5 s
-        connessione: sqlite3.Connection = connect(*args, **{**kwargs, "timeout": 0.05})
-        return connessione
+    def fast(*args: Any, **kwargs: Any) -> sqlite3.Connection:  # 50 ms instead of 5 s
+        connection: sqlite3.Connection = connect(*args, **{**kwargs, "timeout": 0.05})
+        return connection
 
-    monkeypatch.setattr(sqlite3, "connect", veloce)
+    monkeypatch.setattr(sqlite3, "connect", fast)
     database = Database(f"sqlite:///{tmp_path / 'app.sqlite3'}")
     setup = database.connect()
     setup.execute("CREATE TABLE t (x INTEGER)")
@@ -237,7 +237,7 @@ async def test_se_l_altra_non_lascia_il_lucchetto_l_errore_arriva_dopo_l_attesa(
     setup.close()
     a, b = database.connect_async(), database.connect_async()
     await a.fetch_value("SELECT count(*) FROM t")
-    await b.insert("t", {"x": 1})  # e non lascia il lucchetto
+    await b.insert("t", {"x": 1})  # and keeps the lock
 
     with pytest.raises(sqlite3.OperationalError, match="database is locked"):
         await a.insert("t", {"x": 2})

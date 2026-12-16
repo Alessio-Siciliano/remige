@@ -1,4 +1,4 @@
-"""Fixture dei test dello schema builder: un SQLite in memoria e un finto PostgreSQL."""
+"""Fixtures for the schema builder tests: an in-memory SQLite and a fake PostgreSQL."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ import pytest
 from remige.modules.database import Connection, Schema
 
 
-class Registro(Connection):
-    """Una connessione SQLite che ricorda le query eseguite (per vedere *come* è stata fatta una modifica)."""
+class Recorder(Connection):
+    """An SQLite connection that remembers the queries it ran (to see *how* a change was made)."""
 
     def __init__(self, raw: sqlite3.Connection) -> None:
         super().__init__(raw)
@@ -24,46 +24,46 @@ class Registro(Connection):
 
 
 @pytest.fixture
-def db() -> Iterator[Registro]:
-    connessione = Registro(sqlite3.connect(":memory:", autocommit=False))
-    yield connessione
-    connessione.raw.close()
+def db() -> Iterator[Recorder]:
+    connection = Recorder(sqlite3.connect(":memory:", autocommit=False))
+    yield connection
+    connection.raw.close()
 
 
 @pytest.fixture
-def schema(db: Registro) -> Schema:
+def schema(db: Recorder) -> Schema:
     return Schema(db, "sqlite")
 
 
-def definizione(db: Connection, nome: str) -> str:
-    """L'SQL con cui SQLite conserva una tabella, un indice o un trigger."""
-    return str(db.fetch_value("SELECT sql FROM sqlite_master WHERE name = ?", (nome,)))
+def definition(db: Connection, name: str) -> str:
+    """The SQL SQLite keeps for a table, an index or a trigger."""
+    return str(db.fetch_value("SELECT sql FROM sqlite_master WHERE name = ?", (name,)))
 
 
-class FintoPostgres(Connection):
-    """Un PostgreSQL finto: registra l'SQL e risponde alle letture con ``risposte``.
+class FakePostgres(Connection):
+    """A fake PostgreSQL: it records the SQL and answers reads with ``answers``.
 
-    ``risposte`` associa un pezzo di query al valore restituito da ``fetch_value``.
+    ``answers`` maps a piece of a query to the value ``fetch_value`` returns.
     """
 
     def __init__(
-        self, risposte: dict[str, Any] | None = None, righe: list[dict[str, Any]] | None = None
+        self, answers: dict[str, Any] | None = None, rows: list[dict[str, Any]] | None = None
     ) -> None:
-        super().__init__(raw=None)  # type: ignore[arg-type]  # nessun database vero
+        super().__init__(raw=None)  # type: ignore[arg-type]  # no real database
         self.sql: list[str] = []
-        self.risposte = risposte or {}
-        self.righe = righe or []
+        self.answers = answers or {}
+        self.rows = rows or []
 
     def execute(self, sql: str, params: Any = ()) -> Any:
         self.sql.append(sql)
 
     def fetch_value(self, sql: str, params: Any = ()) -> Any:
-        return next((valore for pezzo, valore in self.risposte.items() if pezzo in sql), 0)
+        return next((value for piece, value in self.answers.items() if piece in sql), 0)
 
     def fetch_all(self, sql: str, params: Any = (), *, into: Any = None) -> Any:
-        return self.righe
+        return self.rows
 
 
 @pytest.fixture
-def pg() -> FintoPostgres:
-    return FintoPostgres()
+def pg() -> FakePostgres:
+    return FakePostgres()

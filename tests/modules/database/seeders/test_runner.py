@@ -1,4 +1,4 @@
-"""Il SeederRunner: trova i seeder, li costruisce con le dipendenze e li esegue in una transazione."""
+"""The SeederRunner: finds the seeders, builds them with their dependencies and runs them in a transaction."""
 
 from __future__ import annotations
 
@@ -9,13 +9,13 @@ import pytest
 from remige import SeederError
 from remige.modules.database import Connection, Seeder
 
-from .conftest import Progetto
+from .conftest import Project
 
-UTENTI = """
+USERS = """
     from remige.modules.database import Connection, Seeder
 
 
-    class UtentiSeeder(Seeder):
+    class UsersSeeder(Seeder):
         def __init__(self, db: Connection) -> None:
             self.db = db
 
@@ -23,179 +23,179 @@ UTENTI = """
             self.db.execute("INSERT INTO users (name) VALUES ('Ada')")
 """
 
-PRINCIPALE = """
+MAIN = """
     from remige.modules.database import Seeder
 
-    from .utenti_seeder import UtentiSeeder
+    from .users_seeder import UsersSeeder
 
 
     class DatabaseSeeder(Seeder):
         def run(self) -> None:
-            self.call(UtentiSeeder)
+            self.call(UsersSeeder)
 """
 
-ROTTO = """
+BROKEN = """
     from remige.modules.database import Seeder
 
 
-    class RottoSeeder(Seeder):
+    class BrokenSeeder(Seeder):
         def run(self) -> None:
             raise RuntimeError("boom")
 """
 
 
-def test_database_seeder_chiama_gli_altri(progetto: Progetto) -> None:
-    progetto.scrivi("utenti_seeder.py", UTENTI)
-    progetto.scrivi("database_seeder.py", PRINCIPALE)
-    with progetto.app.scope():
-        assert progetto.runner().seed() == ["DatabaseSeeder", "UtentiSeeder"]
-    assert progetto.utenti() == ["Ada"]
+def test_database_seeder_calls_the_others(project: Project) -> None:
+    project.write("users_seeder.py", USERS)
+    project.write("database_seeder.py", MAIN)
+    with project.app.scope():
+        assert project.runner().seed() == ["DatabaseSeeder", "UsersSeeder"]
+    assert project.users() == ["Ada"]
 
 
-def test_un_seeder_solo(progetto: Progetto) -> None:
-    progetto.scrivi("utenti_seeder.py", UTENTI)
-    with progetto.app.scope():
-        assert progetto.runner().seed("UtentiSeeder") == ["UtentiSeeder"]
-        assert set(progetto.runner().seeders()) == {"UtentiSeeder"}
+def test_a_single_seeder(project: Project) -> None:
+    project.write("users_seeder.py", USERS)
+    with project.app.scope():
+        assert project.runner().seed("UsersSeeder") == ["UsersSeeder"]
+        assert set(project.runner().seeders()) == {"UsersSeeder"}
 
 
-def test_se_un_seeder_fallisce_non_resta_nulla(progetto: Progetto) -> None:
-    progetto.scrivi("utenti_seeder.py", UTENTI)
-    progetto.scrivi("rotto_seeder.py", ROTTO)
-    progetto.scrivi(
+def test_if_a_seeder_fails_nothing_is_left(project: Project) -> None:
+    project.write("users_seeder.py", USERS)
+    project.write("broken_seeder.py", BROKEN)
+    project.write(
         "database_seeder.py",
         """
         from remige.modules.database import Seeder
 
-        from .rotto_seeder import RottoSeeder
-        from .utenti_seeder import UtentiSeeder
+        from .broken_seeder import BrokenSeeder
+        from .users_seeder import UsersSeeder
 
 
         class DatabaseSeeder(Seeder):
             def run(self) -> None:
-                self.call(UtentiSeeder, RottoSeeder)
+                self.call(UsersSeeder, BrokenSeeder)
         """,
     )
-    with progetto.app.scope(), pytest.raises(SeederError, match="'RottoSeeder' è fallito: boom"):
-        progetto.runner().seed()
-    assert progetto.utenti() == []  # anche Ada, inserita prima, è annullata
+    with project.app.scope(), pytest.raises(SeederError, match="'BrokenSeeder' failed: boom"):
+        project.runner().seed()
+    assert project.users() == []  # Ada too, inserted before, is rolled back
 
 
-def test_seeder_senza_run(progetto: Progetto) -> None:
-    progetto.scrivi(
-        "vuoto.py", "from remige.modules.database import Seeder\n\nclass VuotoSeeder(Seeder): ...\n"
+def test_seeder_without_run(project: Project) -> None:
+    project.write(
+        "empty.py", "from remige.modules.database import Seeder\n\nclass EmptySeeder(Seeder): ...\n"
     )
-    with progetto.app.scope(), pytest.raises(SeederError, match="deve implementare run"):
-        progetto.runner().seed("VuotoSeeder")
+    with project.app.scope(), pytest.raises(SeederError, match="must implement run"):
+        project.runner().seed("EmptySeeder")
 
 
-def test_seeder_inesistente(progetto: Progetto) -> None:
-    with progetto.app.scope(), pytest.raises(SeederError, match="make:seeder DatabaseSeeder"):
-        progetto.runner().seed()  # la cartella non c'è nemmeno
+def test_seeder_that_does_not_exist(project: Project) -> None:
+    with project.app.scope(), pytest.raises(SeederError, match="make:seeder DatabaseSeeder"):
+        project.runner().seed()  # the folder isn't even there
 
 
-def test_file_non_validi(progetto: Progetto) -> None:
-    progetto.scrivi("_aiuti.py", "X = 1")  # ignorato
-    progetto.scrivi("utenti_seeder.py", UTENTI)
-    progetto.scrivi("copia.py", UTENTI)
-    with progetto.app.scope(), pytest.raises(SeederError, match="Due seeder si chiamano 'UtentiSeeder'"):
-        progetto.runner().seeders()
-    (progetto.cartella / "copia.py").unlink()
-    progetto.scrivi("con-trattino.py", "")
-    with progetto.app.scope(), pytest.raises(SeederError, match="non valido"):
-        progetto.runner().seeders()
+def test_invalid_files(project: Project) -> None:
+    project.write("_helpers.py", "X = 1")  # ignored
+    project.write("users_seeder.py", USERS)
+    project.write("copy.py", USERS)
+    with project.app.scope(), pytest.raises(SeederError, match="Two seeders are named 'UsersSeeder'"):
+        project.runner().seeders()
+    (project.folder / "copy.py").unlink()
+    project.write("with-dash.py", "")
+    with project.app.scope(), pytest.raises(SeederError, match="Invalid file name"):
+        project.runner().seeders()
 
 
-def test_i_file_modificati_si_rileggono(progetto: Progetto) -> None:
-    progetto.scrivi("utenti_seeder.py", UTENTI)
-    with progetto.app.scope():
-        progetto.runner().seed("UtentiSeeder")
-    progetto.scrivi("utenti_seeder.py", UTENTI.replace("Ada", "Grace"))
-    with progetto.app.scope():
-        progetto.runner().seed("UtentiSeeder")
-    assert progetto.utenti() == ["Ada", "Grace"]
+def test_changed_files_are_read_again(project: Project) -> None:
+    project.write("users_seeder.py", USERS)
+    with project.app.scope():
+        project.runner().seed("UsersSeeder")
+    project.write("users_seeder.py", USERS.replace("Ada", "Grace"))
+    with project.app.scope():
+        project.runner().seed("UsersSeeder")
+    assert project.users() == ["Ada", "Grace"]
 
 
-def test_call_fuori_da_db_seed(progetto: Progetto) -> None:
-    """Un seeder si può usare anche da solo, es. in un test: ``call()`` risolve nello scope."""
-    progetto.scrivi("utenti_seeder.py", UTENTI)
-    with progetto.app.scope():
-        utenti = progetto.runner().seeders()["UtentiSeeder"]
-        Seeder().call(utenti)
-        progetto.app.resolve(Connection).commit()
-    assert progetto.utenti() == ["Ada"]
+def test_call_outside_db_seed(project: Project) -> None:
+    """A seeder can also be used on its own, e.g. in a test: ``call()`` resolves in the scope."""
+    project.write("users_seeder.py", USERS)
+    with project.app.scope():
+        users = project.runner().seeders()["UsersSeeder"]
+        Seeder().call(users)
+        project.app.resolve(Connection).commit()
+    assert project.users() == ["Ada"]
 
 
 # -- make:seeder ---------------------------------------------------------------------------
 
 
-def test_make_crea_un_file_pronto(progetto: Progetto) -> None:
-    with progetto.app.scope():
-        file = progetto.runner().make("ProdottiInVetrinaSeeder")
-        assert file.name == "prodotti_in_vetrina_seeder.py"
-        assert (file.parent / "__init__.py").exists()  # per gli import relativi tra seeder
-        assert "class ProdottiInVetrinaSeeder(Seeder):" in file.read_text()
-        assert "ProdottiInVetrinaSeeder" in progetto.runner().seeders()
-        with pytest.raises(SeederError, match="esiste già"):
-            progetto.runner().make("ProdottiInVetrinaSeeder")
+def test_make_creates_a_ready_file(project: Project) -> None:
+    with project.app.scope():
+        file = project.runner().make("FeaturedProductsSeeder")
+        assert file.name == "featured_products_seeder.py"
+        assert (file.parent / "__init__.py").exists()  # for relative imports between seeders
+        assert "class FeaturedProductsSeeder(Seeder):" in file.read_text()
+        assert "FeaturedProductsSeeder" in project.runner().seeders()
+        with pytest.raises(SeederError, match="already exists"):
+            project.runner().make("FeaturedProductsSeeder")
 
 
-def test_make_del_seeder_principale(progetto: Progetto) -> None:
-    with progetto.app.scope():
-        file = progetto.runner().make("DatabaseSeeder")
+def test_make_the_main_seeder(project: Project) -> None:
+    with project.app.scope():
+        file = project.runner().make("DatabaseSeeder")
         assert file.name == "database_seeder.py"
-        assert progetto.runner().seed() == ["DatabaseSeeder"]  # il modello vuoto funziona già
-        progetto.runner().make("AltroSeeder")  # la cartella e il suo __init__.py ci sono già
+        assert project.runner().seed() == ["DatabaseSeeder"]  # the empty template already works
+        project.runner().make("OtherSeeder")  # the folder and its __init__.py are already there
 
 
-@pytest.mark.parametrize("nome", ["utenti_seeder", "Utenti Seeder", "../Fuori", "1Seeder"])
-def test_make_rifiuta_i_nomi_non_validi(progetto: Progetto, nome: str) -> None:
-    with progetto.app.scope(), pytest.raises(SeederError, match="non valido"):
-        progetto.runner().make(nome)
+@pytest.mark.parametrize("name", ["users_seeder", "Users Seeder", "../Outside", "1Seeder"])
+def test_make_rejects_invalid_names(project: Project, name: str) -> None:
+    with project.app.scope(), pytest.raises(SeederError, match="Invalid name"):
+        project.runner().make(name)
 
 
-def test_make_con_le_righe_delle_tabelle(progetto: Progetto) -> None:
-    with progetto.app.scope():
-        db = progetto.app.resolve(Connection)
+def test_make_with_the_rows_of_the_tables(project: Project) -> None:
+    with project.app.scope():
+        db = project.app.resolve(Connection)
         db.execute("INSERT INTO users (id, name) VALUES (2, 'Grace'), (1, 'Ada')")
         db.commit()
-        file = progetto.runner().make("UtentiSeeder", ["users"])
-        assert file.name == "utenti_seeder.py"
+        file = project.runner().make("UsersSeeder", ["users"])
+        assert file.name == "users_seeder.py"
         assert (file.parent / "__init__.py").exists()
-        codice = file.read_text()
-        assert '{"id": 1, "name": "Ada"},\n                {"id": 2, "name": "Grace"},' in codice
+        code = file.read_text()
+        assert '{"id": 1, "name": "Ada"},\n                {"id": 2, "name": "Grace"},' in code
         db.execute("DELETE FROM users")
         db.commit()
-        assert progetto.runner().seed("UtentiSeeder") == ["UtentiSeeder"]
-    assert progetto.utenti() == ["Ada", "Grace"]
+        assert project.runner().seed("UsersSeeder") == ["UsersSeeder"]
+    assert project.users() == ["Ada", "Grace"]
 
 
-def test_make_con_una_tabella_che_non_c_e(progetto: Progetto) -> None:
-    with progetto.app.scope(), pytest.raises(SeederError, match="La tabella 'ordini' non esiste"):
-        progetto.runner().make("OrdiniSeeder", ["users", "ordini"])
-    assert not (progetto.cartella / "ordini_seeder.py").exists()
+def test_make_with_a_table_that_does_not_exist(project: Project) -> None:
+    with project.app.scope(), pytest.raises(SeederError, match="The table 'orders' doesn't exist"):
+        project.runner().make("OrdersSeeder", ["users", "orders"])
+    assert not (project.folder / "orders_seeder.py").exists()
 
 
-# -- file SQL --------------------------------------------------------------------------------
+# -- SQL files ---------------------------------------------------------------------------------
 
-DA_FILE = """
+FROM_FILE = """
     from remige.modules.database import Seeder
 
 
-    class DaFileSeeder(Seeder):
+    class FromFileSeeder(Seeder):
         def run(self) -> None:
-            assert self.run_sql_file("{file}") == {quante}
-            {poi}
+            assert self.run_sql_file("{file}") == {count}
+            {then}
 """
 
 
-def seeder_da_file(progetto: Progetto, file: str, quante: int = 2, poi: str = "") -> None:
-    progetto.scrivi("da_file_seeder.py", DA_FILE.format(file=file, quante=quante, poi=poi or "pass"))
+def seeder_from_file(project: Project, file: str, count: int = 2, then: str = "") -> None:
+    project.write("from_file_seeder.py", FROM_FILE.format(file=file, count=count, then=then or "pass"))
 
 
-def test_run_sql_file_relativo_alla_cartella_dei_seeder(progetto: Progetto) -> None:
-    progetto.scrivi(
-        "utenti.sql",
+def test_run_sql_file_relative_to_the_seeders_folder(project: Project) -> None:
+    project.write(
+        "users.sql",
         """
         -- remige: dialect=sqlite
         BEGIN;
@@ -204,122 +204,126 @@ def test_run_sql_file_relativo_alla_cartella_dei_seeder(progetto: Progetto) -> N
         COMMIT;
         """,
     )
-    seeder_da_file(progetto, "utenti.sql")
-    with progetto.app.scope():
-        assert progetto.runner().seed("DaFileSeeder") == ["DaFileSeeder"]
-    assert progetto.utenti() == ["Ada; Lovelace", "Grace"]
+    seeder_from_file(project, "users.sql")
+    with project.app.scope():
+        assert project.runner().seed("FromFileSeeder") == ["FromFileSeeder"]
+    assert project.users() == ["Ada; Lovelace", "Grace"]
 
 
-def test_run_sql_file_con_un_percorso_assoluto(progetto: Progetto, tmp_path: Path) -> None:
-    file = tmp_path / "altrove.sql"
+def test_run_sql_file_with_an_absolute_path(project: Project, tmp_path: Path) -> None:
+    file = tmp_path / "elsewhere.sql"
     file.write_text("INSERT INTO users (name) VALUES ('Ada');\n")
-    with progetto.app.scope():
-        assert progetto.runner().run_sql_file(file, "sqlite") == 1
-        progetto.app.resolve(Connection).commit()
-    assert progetto.utenti() == ["Ada"]
+    with project.app.scope():
+        assert project.runner().run_sql_file(file, "sqlite") == 1
+        project.app.resolve(Connection).commit()
+    assert project.users() == ["Ada"]
 
 
-def test_run_sql_file_annullato_se_un_seeder_fallisce_dopo(progetto: Progetto) -> None:
-    progetto.scrivi(
-        "utenti.sql", "INSERT INTO users (name) VALUES ('Ada');\nINSERT INTO users (name) VALUES ('B');"
+def test_run_sql_file_rolled_back_if_a_seeder_fails_afterwards(project: Project) -> None:
+    project.write(
+        "users.sql", "INSERT INTO users (name) VALUES ('Ada');\nINSERT INTO users (name) VALUES ('B');"
     )
-    seeder_da_file(progetto, "utenti.sql", poi='raise RuntimeError("dopo")')
-    with progetto.app.scope(), pytest.raises(SeederError, match="'DaFileSeeder' è fallito: dopo"):
-        progetto.runner().seed("DaFileSeeder")
-    assert progetto.utenti() == []
+    seeder_from_file(project, "users.sql", then='raise RuntimeError("afterwards")')
+    with project.app.scope(), pytest.raises(SeederError, match="'FromFileSeeder' failed: afterwards"):
+        project.runner().seed("FromFileSeeder")
+    assert project.users() == []
 
 
-def test_run_sql_file_con_un_istruzione_sbagliata_annulla_tutto(progetto: Progetto) -> None:
-    progetto.scrivi("utenti.sql", "INSERT INTO users (name) VALUES ('Ada');\nINSERT INTO nessuna VALUES (1);")
-    seeder_da_file(progetto, "utenti.sql")
-    with progetto.app.scope(), pytest.raises(SeederError, match="no such table: nessuna"):
-        progetto.runner().seed("DaFileSeeder")
-    assert progetto.utenti() == []
+def test_run_sql_file_with_a_wrong_statement_undoes_everything(project: Project) -> None:
+    project.write("users.sql", "INSERT INTO users (name) VALUES ('Ada');\nINSERT INTO missing VALUES (1);")
+    seeder_from_file(project, "users.sql")
+    with project.app.scope(), pytest.raises(SeederError, match="no such table: missing"):
+        project.runner().seed("FromFileSeeder")
+    assert project.users() == []
 
 
-def test_run_sql_file_dalla_cartella_sql(progetto: Progetto) -> None:
-    """Se non è tra i seeder, il file si cerca nella cartella degli import (``IMPORTS_PATH``)."""
-    cartella = progetto.cartella.parent / "import"
-    cartella.mkdir()
-    (cartella / "utenti.sql").write_text("INSERT INTO users (name) VALUES ('Ada');\n", encoding="utf-8")
-    with progetto.app.scope():
-        assert progetto.runner().run_sql_file("utenti.sql") == 1
-        progetto.app.resolve(Connection).commit()
-    assert progetto.utenti() == ["Ada"]
+def test_run_sql_file_from_the_imports_folder(project: Project) -> None:
+    """If it isn't among the seeders, the file is looked up in the imports folder (``IMPORTS_PATH``)."""
+    folder = project.folder.parent / "import"
+    folder.mkdir()
+    (folder / "users.sql").write_text("INSERT INTO users (name) VALUES ('Ada');\n", encoding="utf-8")
+    with project.app.scope():
+        assert project.runner().run_sql_file("users.sql") == 1
+        project.app.resolve(Connection).commit()
+    assert project.users() == ["Ada"]
 
 
-def test_run_sql_file_che_non_esiste(progetto: Progetto, tmp_path: Path) -> None:
+def test_run_sql_file_that_does_not_exist(project: Project, tmp_path: Path) -> None:
     with (
-        progetto.app.scope(),
+        project.app.scope(),
         pytest.raises(
-            SeederError, match=r"Il file SQL 'manca\.sql' non esiste in .*seeders né in .*import\."
+            SeederError, match=r"The SQL file 'missing\.sql' doesn't exist in .*seeders or in .*import\."
         ),
     ):
-        progetto.runner().run_sql_file("manca.sql")
+        project.runner().run_sql_file("missing.sql")
     with (
-        progetto.app.scope(),
-        pytest.raises(SeederError, match=r"Il file SQL '.*altrove\.sql' non esiste\.$"),
+        project.app.scope(),
+        pytest.raises(SeederError, match=r"The SQL file '.*elsewhere\.sql' doesn't exist\.$"),
     ):
-        progetto.runner().run_sql_file(tmp_path / "altrove.sql")
+        project.runner().run_sql_file(tmp_path / "elsewhere.sql")
 
 
 @pytest.mark.parametrize(
-    ("intestazione", "dialetto", "messaggio"),
+    ("header", "dialect", "message"),
     [
-        ("-- remige: dialect=postgresql\n", None, "utenti.sql è SQL per postgresql, ma il database è sqlite"),
-        ("", "postgres", "utenti.sql è SQL per postgresql"),
-        ("", "oracle", "database 'oracle' sconosciuto"),
+        (
+            "-- remige: dialect=postgresql\n",
+            None,
+            "users.sql is SQL for postgresql, but the database is sqlite",
+        ),
+        ("", "postgres", "users.sql is SQL for postgresql"),
+        ("", "oracle", "unknown database 'oracle'"),
     ],
 )
-def test_run_sql_file_per_un_altro_database(
-    progetto: Progetto, intestazione: str, dialetto: str | None, messaggio: str
+def test_run_sql_file_for_another_database(
+    project: Project, header: str, dialect: str | None, message: str
 ) -> None:
-    progetto.scrivi("utenti.sql", intestazione + "INSERT INTO users (name) VALUES ('Ada');\n")
-    with progetto.app.scope():
-        with pytest.raises(SeederError, match=messaggio):
-            progetto.runner().run_sql_file("utenti.sql", dialetto)
-        progetto.app.resolve(Connection).commit()
-    assert progetto.utenti() == []
+    project.write("users.sql", header + "INSERT INTO users (name) VALUES ('Ada');\n")
+    with project.app.scope():
+        with pytest.raises(SeederError, match=message):
+            project.runner().run_sql_file("users.sql", dialect)
+        project.app.resolve(Connection).commit()
+    assert project.users() == []
 
 
-def test_seeder_run_sql_file_fuori_da_db_seed(progetto: Progetto) -> None:
-    """Fuori da ``db:seed`` il seeder usa il SeederRunner del container."""
-    progetto.scrivi("utenti.sql", "INSERT INTO users (name) VALUES ('Ada');\n")
-    with progetto.app.scope():
-        assert Seeder().run_sql_file("utenti.sql") == 1
-        progetto.app.resolve(Connection).commit()
-    assert progetto.utenti() == ["Ada"]
+def test_seeder_run_sql_file_outside_db_seed(project: Project) -> None:
+    """Outside ``db:seed`` the seeder uses the container's SeederRunner."""
+    project.write("users.sql", "INSERT INTO users (name) VALUES ('Ada');\n")
+    with project.app.scope():
+        assert Seeder().run_sql_file("users.sql") == 1
+        project.app.resolve(Connection).commit()
+    assert project.users() == ["Ada"]
 
 
-def test_run_sql_file_di_una_cartella(progetto: Progetto) -> None:
-    """Tutti i ``.sql`` della cartella, in ordine di nome, nella transazione dei seeder."""
-    catalogo = progetto.cartella.parent / "import" / "catalogo"
-    catalogo.mkdir(parents=True)
-    (catalogo / "002_grace.sql").write_text("INSERT INTO users (name) VALUES ('Grace');\n")
-    (catalogo / "001_ada.sql").write_text(
+def test_run_sql_file_of_a_folder(project: Project) -> None:
+    """All the ``.sql`` files of the folder, in name order, in the seeders' transaction."""
+    catalog = project.folder.parent / "import" / "catalog"
+    catalog.mkdir(parents=True)
+    (catalog / "002_grace.sql").write_text("INSERT INTO users (name) VALUES ('Grace');\n")
+    (catalog / "001_ada.sql").write_text(
         "INSERT INTO users (name) VALUES ('Ada');\nINSERT INTO users (name) VALUES ('Bob');\n"
     )
-    (catalogo / "leggimi.txt").write_text("non SQL")
-    seeder_da_file(progetto, "catalogo", quante=3)
-    with progetto.app.scope():
-        assert progetto.runner().seed("DaFileSeeder") == ["DaFileSeeder"]
-    assert progetto.utenti() == ["Ada", "Bob", "Grace"]
+    (catalog / "readme.txt").write_text("not SQL")
+    seeder_from_file(project, "catalog", count=3)
+    with project.app.scope():
+        assert project.runner().seed("FromFileSeeder") == ["FromFileSeeder"]
+    assert project.users() == ["Ada", "Bob", "Grace"]
 
 
-def test_run_sql_file_di_una_cartella_per_un_altro_database(progetto: Progetto) -> None:
-    """Un file per un altro database ferma tutto prima di eseguire anche i file prima di lui."""
-    catalogo = progetto.cartella.parent / "import" / "catalogo"
-    catalogo.mkdir(parents=True)
-    (catalogo / "001_ada.sql").write_text("INSERT INTO users (name) VALUES ('Ada');\n")
-    (catalogo / "002_pg.sql").write_text("-- remige: dialect=postgresql\nSELECT 1;\n")
-    with progetto.app.scope():
-        with pytest.raises(SeederError, match=r"002_pg\.sql è SQL per postgresql"):
-            progetto.runner().run_sql_file("catalogo")
-        progetto.app.resolve(Connection).commit()
-    assert progetto.utenti() == []
+def test_run_sql_file_of_a_folder_for_another_database(project: Project) -> None:
+    """A file for another database stops everything before running even the files before it."""
+    catalog = project.folder.parent / "import" / "catalog"
+    catalog.mkdir(parents=True)
+    (catalog / "001_ada.sql").write_text("INSERT INTO users (name) VALUES ('Ada');\n")
+    (catalog / "002_pg.sql").write_text("-- remige: dialect=postgresql\nSELECT 1;\n")
+    with project.app.scope():
+        with pytest.raises(SeederError, match=r"002_pg\.sql is SQL for postgresql"):
+            project.runner().run_sql_file("catalog")
+        project.app.resolve(Connection).commit()
+    assert project.users() == []
 
 
-def test_run_sql_file_di_una_cartella_vuota(progetto: Progetto, tmp_path: Path) -> None:
-    (tmp_path / "vuota").mkdir()
-    with progetto.app.scope(), pytest.raises(SeederError, match="Nessun file .sql nella cartella"):
-        progetto.runner().run_sql_file(tmp_path / "vuota")
+def test_run_sql_file_of_an_empty_folder(project: Project, tmp_path: Path) -> None:
+    (tmp_path / "empty").mkdir()
+    with project.app.scope(), pytest.raises(SeederError, match="No .sql files in the folder"):
+        project.runner().run_sql_file(tmp_path / "empty")

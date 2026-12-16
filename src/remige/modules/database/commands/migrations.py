@@ -1,24 +1,24 @@
-"""I comandi delle migrazioni e dello schema, aggiunti da :class:`DatabaseProvider`.
+"""The migration and schema commands, added by :class:`DatabaseProvider`.
 
 .. code-block:: text
 
-    remige make:migration create_users_table     # nuovo file in database/migrations/
-    remige migrate [--step] [--pretend] [--seed] # esegue le migrazioni in sospeso
+    remige make:migration create_users_table     # new file in database/migrations/
+    remige migrate [--step] [--pretend] [--seed] # runs the pending migrations
     remige migrate --pretend --output install.sql [--dialect postgresql]  # in database/exports/
-    remige migrate:status                        # cosa è stato eseguito e cosa no
-    remige migrate:rollback [--step N] [--pretend] [--output FILE]  # annulla l'ultimo batch
-    remige migrate:reset                         # annulla tutto
-    remige migrate:refresh [--step N] [--seed]   # annulla e riesegue
-    remige migrate:fresh [--seed]                # elimina tutte le tabelle e riesegue
+    remige migrate:status                        # what has run and what hasn't
+    remige migrate:rollback [--step N] [--pretend] [--output FILE]  # rolls back the last batch
+    remige migrate:reset                         # rolls back everything
+    remige migrate:refresh [--step N] [--seed]   # rolls back and runs again
+    remige migrate:fresh [--seed]                # drops all the tables and runs again
     remige schema:dump [--prune]                 # database/schema/<database>-schema.sql
-    remige schema:import [--table T] [--name N]  # una migrazione dalle tabelle che esistono già
-    remige schema:import --file legacy.sql [--dialect sqlite]   # da database/imports/legacy.sql
+    remige schema:import [--table T] [--name N]  # a migration from the tables that already exist
+    remige schema:import --file legacy.sql [--dialect sqlite]   # from database/imports/legacy.sql
 
-Il file di ``--output`` è relativo a ``EXPORTS_PATH`` (default ``database/exports``),
-se non inizia con ``./`` o ``../`` e non è assoluto. Tutti accettano ``--path`` per usare
-un'altra cartella al posto di ``MIGRATIONS_PATH``.
-In produzione (``APP_ENV=production``) i comandi che modificano il database chiedono
-conferma, oppure ``--force``.
+The ``--output`` file is relative to ``EXPORTS_PATH`` (default ``database/exports``),
+unless it starts with ``./`` or ``../`` or is absolute. They all accept ``--path`` to use
+another folder instead of ``MIGRATIONS_PATH``.
+In production (``APP_ENV=production``) the commands that change the database ask for
+confirmation, or ``--force``.
 """
 
 from __future__ import annotations
@@ -34,9 +34,9 @@ from ..seeders import SeederRunner
 
 
 class MigrationCommand(Command):
-    """Base dei comandi delle migrazioni: ``--path`` e, se modifica il database, ``--force``."""
+    """Base of the migration commands: ``--path`` and, if it changes the database, ``--force``."""
 
-    #: ``True`` per i comandi che modificano il database (chiedono conferma in produzione).
+    #: ``True`` for the commands that change the database (they ask for confirmation in production).
     destructive = True
 
     def __init__(self, migrator: Migrator, config: Config, seeders: SeederRunner) -> None:
@@ -47,17 +47,19 @@ class MigrationCommand(Command):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
-            "--path", metavar="CARTELLA", help="cartella delle migrazioni (default: MIGRATIONS_PATH)"
+            "--path", metavar="FOLDER", help="folder of the migrations (default: MIGRATIONS_PATH)"
         )
         if cls.destructive:
-            parser.add_argument("--force", action="store_true", help="non chiedere conferma in produzione")
+            parser.add_argument(
+                "--force", action="store_true", help="don't ask for confirmation in production"
+            )
 
     def handle(self, args: argparse.Namespace) -> int:
         if args.path:
             self.migrator.path = Path(args.path)
-        pretend = getattr(args, "pretend", False)  # una prova non modifica nulla: niente conferma
+        pretend = getattr(args, "pretend", False)  # a dry run changes nothing: no confirmation
         if self.destructive and not args.force and not pretend and not production_confirmed(self.config):
-            print("Comando annullato.")
+            print("Command cancelled.")
             return 1
         return self.run(args)
 
@@ -73,157 +75,159 @@ class MigrationCommand(Command):
 
     @staticmethod
     def report_sql(queries: list[tuple[str, list[str]]], empty: str) -> None:
-        """Stampa l'SQL di ``--pretend``, migrazione per migrazione."""
+        """Prints the SQL of ``--pretend``, migration by migration."""
         if not queries:
             print(empty)
         for name, sql in queries:
             print(name)
-            for query in sql or ["-- nessuna query"]:
+            for query in sql or ["-- no queries"]:
                 print("  " + query.replace("\n", "\n  "))
 
     def seed_if_asked(self, args: argparse.Namespace) -> None:
-        """Con ``--seed``, dopo le migrazioni esegue ``DatabaseSeeder``."""
+        """With ``--seed``, runs ``DatabaseSeeder`` after the migrations."""
         if getattr(args, "seed", False):
-            self.report(self.seeders.seed(), "Seeder eseguito", "Nessun seeder eseguito.")
+            self.report(self.seeders.seed(), "Seeded", "No seeders to run.")
 
     @staticmethod
     def add_pretend_options(parser: argparse.ArgumentParser, dialect: bool) -> None:
-        parser.add_argument("--pretend", action="store_true", help="mostra l'SQL senza eseguirlo")
+        parser.add_argument("--pretend", action="store_true", help="show the SQL without running it")
         parser.add_argument(
-            "--output", metavar="FILE", help="con --pretend: scrive l'SQL in questo file, pronto da eseguire"
+            "--output", metavar="FILE", help="with --pretend: write the SQL to this file, ready to run"
         )
         if dialect:
             parser.add_argument(
                 "--dialect",
                 metavar="DATABASE",
-                help="con --pretend: l'SQL per un altro database (sqlite, postgresql), da zero",
+                help="with --pretend: the SQL for another database (sqlite, postgresql), from scratch",
             )
 
     def write_script(self, file: str, content: str) -> None:
-        """Scrive l'SQL di ``--output``: un percorso relativo va in ``EXPORTS_PATH``."""
+        """Writes the SQL of ``--output``: a relative path goes in ``EXPORTS_PATH``."""
         files = SqlFiles(self.config)
         path = files.export_path_of(file)
         files.write(path, content.splitlines())
-        print(f"SQL scritto: {path}")
+        print(f"SQL written: {path}")
 
     @staticmethod
     def add_seed_option(parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("--seed", action="store_true", help="poi esegue i seeder (DatabaseSeeder)")
+        parser.add_argument("--seed", action="store_true", help="then run the seeders (DatabaseSeeder)")
 
 
 class MakeMigrationCommand(MigrationCommand):
     name = "make:migration"
-    help = "Crea il file di una nuova migrazione"
+    help = "Create the file of a new migration"
     destructive = False
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("nome", help="cosa fa la migrazione, es. create_users_table")
+        parser.add_argument("name", help="what the migration does, e.g. create_users_table")
         super().configure(parser)
 
     def run(self, args: argparse.Namespace) -> int:
-        print(f"Creata: {self.migrator.make(args.nome)}")
+        print(f"Created: {self.migrator.make(args.name)}")
         return 0
 
 
 class MigrateCommand(MigrationCommand):
     name = "migrate"
-    help = "Esegue le migrazioni in sospeso"
+    help = "Run the pending migrations"
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         super().configure(parser)
-        parser.add_argument("--step", action="store_true", help="un batch per ogni migrazione")
+        parser.add_argument("--step", action="store_true", help="one batch for each migration")
         cls.add_pretend_options(parser, dialect=True)
         cls.add_seed_option(parser)
 
     def run(self, args: argparse.Namespace) -> int:
         if (args.output or args.dialect) and not args.pretend:
-            print("--output e --dialect vanno con --pretend.")
+            print("Error: --output and --dialect only work with --pretend.")
             return 1
         if args.output:
             self.write_script(args.output, self.migrator.migrate_script(args.dialect))
             return 0
         if args.pretend:
-            self.report_sql(self.migrator.pretend_migrate(args.dialect), "Nessuna migrazione da eseguire.")
+            self.report_sql(self.migrator.pretend_migrate(args.dialect), "Nothing to migrate.")
             return 0
-        eseguite = self.migrator.migrate(step=args.step)
+        ran = self.migrator.migrate(step=args.step)
         if self.migrator.loaded_schema is not None:
-            print(f"Schema caricato: {self.migrator.loaded_schema}")
-        self.report(eseguite, "Eseguita", "Nessuna migrazione da eseguire.")
+            print(f"Schema loaded: {self.migrator.loaded_schema}")
+        self.report(ran, "Migrated", "Nothing to migrate.")
         self.seed_if_asked(args)
         return 0
 
 
 class MigrateStatusCommand(MigrationCommand):
     name = "migrate:status"
-    help = "Mostra quali migrazioni sono state eseguite"
+    help = "Show which migrations have run"
     destructive = False
 
     def run(self, args: argparse.Namespace) -> int:
-        stati = self.migrator.status()
-        if not stati:
-            print(f"Nessuna migrazione in {self.migrator.path}.")
-        for stato in stati:
-            colonna = f"batch {stato.batch}" if stato.ran else "in sospeso"
-            print(f"{colonna:<12} {stato.name}")
+        statuses = self.migrator.status()
+        if not statuses:
+            print(f"No migrations in {self.migrator.path}.")
+        for status in statuses:
+            column = f"batch {status.batch}" if status.ran else "pending"
+            print(f"{column:<12} {status.name}")
         return 0
 
 
 class MigrateRollbackCommand(MigrationCommand):
     name = "migrate:rollback"
-    help = "Annulla l'ultimo batch di migrazioni (o le ultime N con --step)"
+    help = "Roll back the last batch of migrations (or the last N with --step)"
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         super().configure(parser)
-        parser.add_argument("--step", type=int, metavar="N", help="quante migrazioni annullare")
+        parser.add_argument("--step", type=int, metavar="N", help="how many migrations to roll back")
         cls.add_pretend_options(parser, dialect=False)
 
     def run(self, args: argparse.Namespace) -> int:
         if args.output and not args.pretend:
-            print("--output va con --pretend.")
+            print("Error: --output only works with --pretend.")
             return 1
         if args.output:
             self.write_script(args.output, self.migrator.rollback_script(args.step))
             return 0
         if args.pretend:
-            self.report_sql(self.migrator.pretend_rollback(args.step), "Nessuna migrazione da annullare.")
+            self.report_sql(self.migrator.pretend_rollback(args.step), "Nothing to roll back.")
             return 0
-        self.report(self.migrator.rollback(args.step), "Annullata", "Nessuna migrazione da annullare.")
+        self.report(self.migrator.rollback(args.step), "Rolled back", "Nothing to roll back.")
         return 0
 
 
 class MigrateResetCommand(MigrationCommand):
     name = "migrate:reset"
-    help = "Annulla tutte le migrazioni"
+    help = "Roll back all the migrations"
 
     def run(self, args: argparse.Namespace) -> int:
-        self.report(self.migrator.reset(), "Annullata", "Nessuna migrazione da annullare.")
+        self.report(self.migrator.reset(), "Rolled back", "Nothing to roll back.")
         return 0
 
 
 class MigrateRefreshCommand(MigrationCommand):
     name = "migrate:refresh"
-    help = "Annulla le migrazioni (tutte o le ultime N con --step) e le riesegue"
+    help = "Roll back the migrations (all, or the last N with --step) and run them again"
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         super().configure(parser)
-        parser.add_argument("--step", type=int, metavar="N", help="quante migrazioni annullare e rieseguire")
+        parser.add_argument(
+            "--step", type=int, metavar="N", help="how many migrations to roll back and run again"
+        )
         cls.add_seed_option(parser)
 
     def run(self, args: argparse.Namespace) -> int:
-        annullate, eseguite = self.migrator.refresh(args.step)
-        self.report(annullate, "Annullata", "Nessuna migrazione da annullare.")
-        self.report(eseguite, "Eseguita", "Nessuna migrazione da eseguire.")
+        rolled_back, ran = self.migrator.refresh(args.step)
+        self.report(rolled_back, "Rolled back", "Nothing to roll back.")
+        self.report(ran, "Migrated", "Nothing to migrate.")
         self.seed_if_asked(args)
         return 0
 
 
 class MigrateFreshCommand(MigrationCommand):
     name = "migrate:fresh"
-    help = "Elimina tutte le tabelle e riesegue le migrazioni"
+    help = "Drop all the tables and run the migrations again"
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
@@ -231,39 +235,41 @@ class MigrateFreshCommand(MigrationCommand):
         cls.add_seed_option(parser)
 
     def run(self, args: argparse.Namespace) -> int:
-        tabelle, eseguite = self.migrator.fresh()
-        print(f"Tabelle eliminate: {len(tabelle)}")
+        tables, ran = self.migrator.fresh()
+        print(f"Tables dropped: {len(tables)}")
         if self.migrator.loaded_schema is not None:
-            print(f"Schema caricato: {self.migrator.loaded_schema}")
-        self.report(eseguite, "Eseguita", "Nessuna migrazione da eseguire.")
+            print(f"Schema loaded: {self.migrator.loaded_schema}")
+        self.report(ran, "Migrated", "Nothing to migrate.")
         self.seed_if_asked(args)
         return 0
 
 
 class SchemaDumpCommand(MigrationCommand):
     name = "schema:dump"
-    help = "Salva lo schema del database in database/schema/ (con --prune cancella le migrazioni)"
-    destructive = False  # legge il database, non lo modifica
+    help = "Save the database schema in database/schema/ (with --prune, delete the migrations)"
+    destructive = False  # it reads the database, it doesn't change it
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         super().configure(parser)
         parser.add_argument(
-            "--prune", action="store_true", help="cancella i file delle migrazioni ora contenute nello schema"
+            "--prune",
+            action="store_true",
+            help="delete the files of the migrations now contained in the schema",
         )
 
     def run(self, args: argparse.Namespace) -> int:
-        file, cancellate = self.migrator.dump(prune=args.prune)
-        print(f"Schema salvato: {file}")
+        file, deleted = self.migrator.dump(prune=args.prune)
+        print(f"Schema saved: {file}")
         if args.prune:
-            self.report(cancellate, "Cancellata", "Nessuna migrazione cancellata.")
+            self.report(deleted, "Deleted", "No migrations deleted.")
         return 0
 
 
 class SchemaImportCommand(MigrationCommand):
     name = "schema:import"
-    help = "Scrive una migrazione dalle tabelle del database (o di un file SQL con --file)"
-    destructive = False  # scrive solo il file e, se legge dal database, la riga della migrazione
+    help = "Write a migration from the tables of the database (or of an SQL file with --file)"
+    destructive = False  # it only writes the file and, if it reads from the database, the migration row
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
@@ -272,33 +278,33 @@ class SchemaImportCommand(MigrationCommand):
             "--table",
             action="append",
             dest="tables",
-            metavar="TABELLA",
-            help="solo questa tabella (si può ripetere)",
+            metavar="TABLE",
+            help="only this table (can be repeated)",
         )
         parser.add_argument(
-            "--file", metavar="FILE", help="legge le tabelle da questo file SQL (relativo a IMPORTS_PATH)"
+            "--file", metavar="FILE", help="read the tables from this SQL file (relative to IMPORTS_PATH)"
         )
         parser.add_argument(
             "--dialect",
             metavar="DATABASE",
-            help="per quale database è scritto --file (default: la sua intestazione o questo)",
+            help="the database --file is written for (default: its header, or this one)",
         )
         parser.add_argument(
-            "--name", metavar="NOME", default="import_schema", help="il nome della migrazione"
+            "--name", metavar="NAME", default="import_schema", help="the name of the migration"
         )
 
     def run(self, args: argparse.Namespace) -> int:
         if args.dialect and not args.file:
-            print("--dialect va con --file.")
+            print("Error: --dialect only works with --file.")
             return 1
         file = SqlFiles(self.config).import_path_of(args.file) if args.file else None
         if file is not None and not file.is_file():
-            print(f"Il file '{file}' non esiste.")
+            print(f"Error: The file '{file}' doesn't exist.")
             return 1
         path, tables, recorded = self.migrator.generate(args.name, args.tables, file, args.dialect)
-        print(f"Creata: {path} (tabelle: {', '.join(tables)})")
+        print(f"Created: {path} (tables: {', '.join(tables)})")
         if recorded:
-            print("Registrata come già eseguita: le tabelle ci sono già.")
+            print("Recorded as already run: the tables are already there.")
         return 0
 
 

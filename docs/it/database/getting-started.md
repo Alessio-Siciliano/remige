@@ -45,7 +45,7 @@ DATABASE_URL=sqlite:///database.sqlite3
 | SQLite, file relativo | `sqlite:///database.sqlite3` | `sqlite3`, incluso |
 | SQLite, percorso assoluto | `sqlite:////var/lib/app/db.sqlite3` | |
 | SQLite, in memoria | `sqlite:///:memory:` | |
-| PostgreSQL | `postgresql://utente:password@host:5432/nome` | psycopg 3: `pip install "remige[postgres]"` |
+| PostgreSQL | `postgresql://user:password@host:5432/name` | psycopg 3: `pip install "remige[postgres]"` |
 
 Queste impostazioni le legge `DatabaseProvider`: senza, non contano (vedi [Attivarlo](#attivarlo)).
 
@@ -119,16 +119,16 @@ from remige import transactional
 from remige.modules.database import Connection
 
 
-class UtenteRepository:
+class UserRepository:
     def __init__(self, db: Connection) -> None:
         self.db = db
 
-    def tutti(self) -> list[dict[str, Any]]:
+    def all(self) -> list[dict[str, Any]]:
         return self.db.fetch_all("SELECT id, name FROM users")   # [{"id": 1, "name": "Ada"}, ...]
 
     @transactional(Connection)
-    def crea(self, nome: str) -> None:
-        self.db.execute("INSERT INTO users (name) VALUES (?)", (nome,))
+    def create(self, name: str) -> None:
+        self.db.execute("INSERT INTO users (name) VALUES (?)", (name,))
 ```
 
 Tutti i servizi della stessa richiesta ricevono la **stessa** connessione: una transazione
@@ -144,28 +144,28 @@ aperta da uno è vista dagli altri.
 
 | Metodo | Restituisce |
 |---|---|
-| `fetch_all(sql, params)` | tutte le righe, come lista di dizionari `{colonna: valore}` |
+| `fetch_all(sql, params)` | tutte le righe, come lista di dizionari `{column: value}` |
 | `fetch_one(sql, params)` | la prima riga, o `None` |
 | `fetch_value(sql, params)` | il primo valore della prima riga, o `None` |
 
 ```python
-utenti = db.fetch_all("SELECT id, name FROM users WHERE attivo = ?", (True,))
+users = db.fetch_all("SELECT id, name FROM users WHERE active = ?", (True,))
 ada = db.fetch_one("SELECT * FROM users WHERE email = ?", ("ada@example.com",))
-totale = db.fetch_value("SELECT count(*) FROM users")
+total = db.fetch_value("SELECT count(*) FROM users")
 ```
 
-Con `into=` le righe diventano oggetti, `Classe(**riga)`: una dataclass, un modello Pydantic,
+Con `into=` le righe diventano oggetti, `Class(**row)`: una dataclass, un modello Pydantic,
 ... (vedi [Righe come oggetti](query-builder.md#righe-come-oggetti)).
 
 ```python
 @dataclass
-class Utente:
+class User:
     id: int
     name: str
 
 
-utenti = db.fetch_all("SELECT id, name FROM users WHERE attivo = ?", (True,), into=Utente)  # list[Utente]
-ada = db.fetch_one("SELECT id, name FROM users WHERE id = ?", (1,), into=Utente)            # Utente | None
+users = db.fetch_all("SELECT id, name FROM users WHERE active = ?", (True,), into=User)  # list[User]
+ada = db.fetch_one("SELECT id, name FROM users WHERE id = ?", (1,), into=User)           # User | None
 ```
 
 ## Scrivere
@@ -178,15 +178,15 @@ restituiscono il numero di righe toccate.
 db.insert("users", {"name": "Ada", "email": "ada@example.com"})          # una riga
 db.insert("users", [{"name": "Alan"}, {"name": "Grace", "admin": True}])  # più righe
 db.update("users", {"admin": True}, {"id": 3})                          # ... WHERE id = 3
-db.update("orders", {"stato": "annullato"}, {"id": [4, 5, 6]})          # ... WHERE id IN (4, 5, 6)
-db.delete("sessions", {"scadenza": None})                                # ... WHERE scadenza IS NULL
+db.update("orders", {"status": "cancelled"}, {"id": [4, 5, 6]})         # ... WHERE id IN (4, 5, 6)
+db.delete("sessions", {"expires_at": None})                              # ... WHERE expires_at IS NULL
 ```
 
 | Valore nel `where` | Diventa |
 |---|---|
-| un valore | `colonna = ?` |
-| `None` | `colonna IS NULL` |
-| una lista | `colonna IN (...)` |
+| un valore | `column = ?` |
+| `None` | `column IS NULL` |
+| una lista | `column IN (...)` |
 | più chiavi | unite con `AND` |
 
 !!! tip "Niente tabelle svuotate per sbaglio"
@@ -216,19 +216,19 @@ e su PostgreSQL.
 from remige.modules.database import Database, UniqueViolation
 
 db = Database("sqlite:///:memory:").connect()
-db.execute("CREATE TABLE iscritti (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE)")
-db.insert("iscritti", {"email": "ada@example.com"})
+db.execute("CREATE TABLE subscribers (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE)")
+db.insert("subscribers", {"email": "ada@example.com"})
 
 try:
-    db.insert("iscritti", {"email": "ada@example.com"})
-except UniqueViolation as errore:
-    print(errore.table, errore.columns)
-    print(errore)
+    db.insert("subscribers", {"email": "ada@example.com"})
+except UniqueViolation as error:
+    print(error.table, error.columns)
+    print(error)
 ```
 
 ```text
-iscritti ('email',)
-Valore già presente in iscritti.email.
+subscribers ('email',)
+Duplicate value in subscribers.email.
 ```
 
 L'errore dice **dove**, per quanto lo dice il database:
@@ -242,7 +242,7 @@ L'errore dice **dove**, per quanto lo dice il database:
 Quello che il database non dice vale `None` (`columns` è vuota).
 
 - Il messaggio non contiene mai **i valori**: un'email non finisce nei log per colpa di un
-  errore. L'eccezione originale del driver resta, in `errore.__cause__`.
+  errore. L'eccezione originale del driver resta, in `error.__cause__`.
 - Un vincolo controllato alla fine della transazione (`DEFERRABLE` su PostgreSQL) fallisce
   al `commit()`, con gli stessi errori.
 - Ogni altro errore (una sintassi sbagliata, una tabella che non c'è, una connessione caduta)
@@ -261,20 +261,20 @@ L'SQL arriva al driver così com'è, quindi i segnaposto sono quelli del driver:
 === "SQLite"
 
     ```python
-    db.execute("INSERT INTO users (name) VALUES (?)", (nome,))
+    db.execute("INSERT INTO users (name) VALUES (?)", (name,))
     ```
 
 === "PostgreSQL"
 
     ```python
-    db.execute("INSERT INTO users (name) VALUES (%s)", (nome,))
+    db.execute("INSERT INTO users (name) VALUES (%s)", (name,))
     ```
 
 `insert`, `update` e `delete` li scelgono da soli: il codice che li usa gira su entrambi.
 
 !!! danger "Mai i valori dentro l'SQL"
 
-    Passa sempre i valori come parametri, mai con le f-string: `f"... WHERE name = '{nome}'"` è
+    Passa sempre i valori come parametri, mai con le f-string: `f"... WHERE name = '{name}'"` è
     una SQL injection.
 
 ## Connessioni asincrone
@@ -288,15 +288,15 @@ from typing import Any
 from remige.modules.database import AsyncConnection
 
 
-class UtenteRepository:
+class UserRepository:
     def __init__(self, db: AsyncConnection) -> None:
         self.db = db
 
-    async def tutti(self) -> list[dict[str, Any]]:
+    async def all(self) -> list[dict[str, Any]]:
         return await self.db.fetch_all("SELECT id, name FROM users")
 
-    async def crea(self, nome: str) -> None:
-        await self.db.insert("users", {"name": nome})
+    async def create(self, name: str) -> None:
+        await self.db.insert("users", {"name": name})
         await self.db.commit()
 ```
 
@@ -345,12 +345,12 @@ from remige.modules.database import Database
 
 
 def connect_mysql(url: str) -> pymysql.Connection:
-    parti = urlsplit(url)
+    parts = urlsplit(url)
     return pymysql.connect(
-        host=parti.hostname,
-        user=parti.username,
-        password=parti.password,
-        database=parti.path.lstrip("/"),
+        host=parts.hostname,
+        user=parts.username,
+        password=parts.password,
+        database=parts.path.lstrip("/"),
     )
 
 

@@ -1,4 +1,4 @@
-"""I comandi del database, aggiunti da :class:`DatabaseProvider`, divisi per area.
+"""The database commands, added by :class:`DatabaseProvider`, split by area.
 
 - ``migrations``: ``make:migration``, ``migrate``, ``migrate:status``, ``migrate:rollback``,
   ``migrate:reset``, ``migrate:refresh``, ``migrate:fresh``, ``schema:dump``, ``schema:import``;
@@ -25,7 +25,7 @@ from .migrations import (
 )
 from .seeders import SEEDER_COMMANDS, MakeSeederCommand, SeedCommand, SeederCommand
 
-#: tutti i comandi del database.
+#: all the database commands.
 DATABASE_COMMANDS: tuple[type[Command], ...] = (
     *MIGRATION_COMMANDS,
     *SEEDER_COMMANDS,

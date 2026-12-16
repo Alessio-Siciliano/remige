@@ -43,11 +43,9 @@ ignored: they're a good place for shared helper functions.
 
 ## 2. Writing a seeder
 
-Remige's CLI messages are in Italian ("Creato" means "Created"):
-
 ```text
 $ remige make:seeder UsersSeeder
-Creato: database/seeders/users_seeder.py
+Created: database/seeders/users_seeder.py
 ```
 
 ```python
@@ -120,9 +118,9 @@ imports.
 
 ```text
 $ remige db:seed
-Seeder eseguito: DatabaseSeeder
-Seeder eseguito: UsersSeeder
-Seeder eseguito: OrdersSeeder
+Seeded: DatabaseSeeder
+Seeded: UsersSeeder
+Seeded: OrdersSeeder
 ```
 
 ## 4. One transaction for everything
@@ -132,7 +130,7 @@ end, and if a seeder fails nothing is left, not even what earlier seeders wrote.
 
 ```text
 $ remige db:seed
-2026-12-15 10:12:40,551 ERROR    remige: Command db:seed failed: Il seeder 'OrdersSeeder' è fallito: UNIQUE constraint failed: orders.id
+2026-12-15 10:12:40,551 ERROR    remige: Command db:seed failed: The seeder 'OrdersSeeder' failed: UNIQUE constraint failed: orders.id
 ```
 
 So seeders don't need `commit()`, and an error never leaves the database half-filled.

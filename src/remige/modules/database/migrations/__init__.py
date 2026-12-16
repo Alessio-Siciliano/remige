@@ -1,7 +1,7 @@
-"""Migrazioni: le modifiche allo schema del database, versionate come il codice.
+"""Migrations: changes to the database schema, versioned like the code.
 
-Ogni migrazione è un file in ``database/migrations/`` (impostazione ``MIGRATIONS_PATH``)
-con una sottoclasse di :class:`Migration`::
+Each migration is a file in ``database/migrations/`` (setting ``MIGRATIONS_PATH``)
+with a subclass of :class:`Migration`::
 
     # database/migrations/2026_12_10_153000_create_users_table.py
     class CreateUsersTable(Migration):
@@ -14,28 +14,28 @@ con una sottoclasse di :class:`Migration`::
             with self.schema.table("users") as table:
                 table.drop_if_exists()
 
-``self.schema`` è lo schema builder (:mod:`remige.modules.database.schema`): scrive l'SQL
-giusto per il database. Si può sempre scrivere l'SQL a mano con ``db.execute(...)``.
+``self.schema`` is the schema builder (:mod:`remige.modules.database.schema`): it writes the right
+SQL for the database. You can always write the SQL by hand with ``db.execute(...)``.
 
-Il nome del file inizia con data e ora, quindi l'ordine alfabetico è l'ordine di
-esecuzione. Le migrazioni eseguite sono registrate nella tabella ``migrations``
-(impostazione ``MIGRATIONS_TABLE``), insieme al *batch*: tutte quelle eseguite da uno
-stesso ``migrate`` formano un batch, e ``rollback`` annulla l'ultimo batch. Guida
-completa: ``docs/it/database/migrations.md``.
+The file name starts with the date and time, so alphabetical order is the order in which
+they run. The migrations that ran are recorded in the ``migrations`` table (setting
+``MIGRATIONS_TABLE``), together with their *batch*: all the ones run by the same ``migrate``
+form a batch, and ``rollback`` undoes the last batch. Full guide:
+``docs/en/database/migrations.md``.
 
-Ogni migrazione gira in una transazione: se fallisce, le sue modifiche sono annullate
-e quelle successive non partono. Su SQLite e PostgreSQL questo vale anche per
-``CREATE``/``ALTER TABLE``; su MySQL no (le modifiche allo schema non sono transazionali).
+Each migration runs in a transaction: if it fails, its changes are undone and the
+following ones don't start. On SQLite and PostgreSQL this holds for ``CREATE``/``ALTER TABLE``
+too; on MySQL it doesn't (schema changes aren't transactional).
 
-Il pacchetto è diviso in:
+The package is split into:
 
-- ``migration``: :class:`Migration`, la classe base di ogni file, :class:`MigrationStatus` e
-  :class:`MigrationRepository`, la tabella delle migrazioni eseguite;
-- ``migrator``: :class:`Migrator`, che le esegue, le annulla e le mostra;
-- ``generator``: i file nuovi: :class:`MigrationCreator` (``make:migration``, dai modelli in
-  ``stubs/``) e :class:`MigrationGenerator` (``schema:import``, da tabelle che esistono già).
+- ``migration``: :class:`Migration`, the base class of every file, :class:`MigrationStatus` and
+  :class:`MigrationRepository`, the table of the migrations that ran;
+- ``migrator``: :class:`Migrator`, which runs them, rolls them back and lists them;
+- ``generator``: new files: :class:`MigrationCreator` (``make:migration``, from the templates in
+  ``stubs/``) and :class:`MigrationGenerator` (``schema:import``, from tables that already exist).
 
-Lo schema builder è in :mod:`remige.modules.database.schema`, i comandi in
+The schema builder is in :mod:`remige.modules.database.schema`, the commands in
 :mod:`remige.modules.database.commands`.
 """
 

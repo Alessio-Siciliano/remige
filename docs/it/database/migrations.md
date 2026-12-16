@@ -23,7 +23,7 @@ $ remige schema:import                         # una migrazione dalle tabelle ch
 Nella cartella `database/migrations/` del tuo progetto:
 
 ```text
-mio_progetto/
+my_project/
 ├── database/
 │   ├── migrations/       # le modifiche allo schema
 │   │   ├── 2026_12_10_090000_create_users_table.py
@@ -44,14 +44,14 @@ Un progetto completo, dalla prima migrazione a un comando che usa la tabella, è
 
 ```text
 $ remige make:migration create_users_table
-Creata: database/migrations/2026_12_10_153000_create_users_table.py
+Created: database/migrations/2026_12_10_153000_create_users_table.py
 ```
 
 Dal nome capisce la tabella e precompila il file:
 
 | Nome | Il file contiene |
 |---|---|
-| `create_users_table` (o `crea_tabella_users`) | `schema.create("users")` in `up()`, `drop_if_exists()` in `down()` |
+| `create_users_table` | `schema.create("users")` in `up()`, `drop_if_exists()` in `down()` |
 | `add_email_to_users_table`, `remove_x_from_users_table` | `schema.table("users")` in `up()` e `down()` |
 | qualsiasi altro nome | un modello vuoto |
 
@@ -97,13 +97,13 @@ questo `down()` fa le stesse cose di `up()`, al contrario e **in ordine inverso*
 | In `up()` | In `down()` |
 |---|---|
 | `schema.create("orders")` | `table.drop_if_exists()` su `orders` |
-| `table.string("telefono")` (aggiunge) | `table.drop_column("telefono")` |
+| `table.string("phone")` (aggiunge) | `table.drop_column("phone")` |
 | `table.drop_column("fax")` | `table.string("fax").nullable()` (la rimette) |
-| `table.rename_column("name", "nome")` | `table.rename_column("nome", "name")` |
+| `table.rename_column("name", "full_name")` | `table.rename_column("full_name", "name")` |
 | `table.string("bio", 500).change()` | `table.string("bio", 200).change()` (la definizione di prima) |
 | `table.unique("email")` | `table.drop_unique(["email"])` |
 | `table.foreign("team_id").references("teams")` | `table.drop_foreign(["team_id"])` |
-| `table.rename("clienti")` | `table.rename("customers")`, nel blocco della tabella col nuovo nome |
+| `table.rename("clients")` | `table.rename("customers")`, nel blocco della tabella col nuovo nome |
 
 Un esempio con più passi: `down()` li annulla partendo dall'ultimo.
 
@@ -112,7 +112,7 @@ class AddTeamToUsersTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.create("teams") as table:               # 1. crea teams
             table.id()
-            table.string("nome")
+            table.string("name")
         with self.schema.table("users") as table:                # 2. collega users a teams
             table.foreign_id("team_id").nullable().references("teams")
 
@@ -139,7 +139,7 @@ Due cose da sapere:
   from remige import MigrationError
 
   def down(self, db: Connection) -> None:
-      raise MigrationError("Questa migrazione non si può annullare: ripristina dal backup.")
+      raise MigrationError("This migration cannot be undone: restore from the backup.")
   ```
 
 `db` è la connessione della migrazione: `up()` e `down()` la ricevono per scrivere SQL a mano
@@ -158,13 +158,13 @@ class CreateOrdersTable(Migration):
         with self.schema.create("orders") as table:
             table.id()
             table.foreign_id("user_id").references("users").cascade_on_delete()
-            table.string("codice", 20).unique()
-            table.enum("stato", ["nuovo", "pagato", "spedito"]).default("nuovo")
-            table.decimal("totale", 10, 2).default(0)
-            table.text("note").nullable()
+            table.string("code", 20).unique()
+            table.enum("status", ["new", "paid", "shipped"]).default("new")
+            table.decimal("total", 10, 2).default(0)
+            table.text("notes").nullable()
             table.timestamps()
-            table.index(["user_id", "stato"])
-            table.check("totale >= 0", "orders_totale_positivo")
+            table.index(["user_id", "status"])
+            table.check("total >= 0", "orders_total_positive")
 
     def down(self, db: Connection) -> None:
         with self.schema.table("orders") as table:
@@ -179,7 +179,7 @@ class CreateRoleUserTable(Migration):
         with self.schema.create("role_user") as table:
             table.foreign_id("role_id").references("roles").cascade_on_delete()
             table.foreign_id("user_id").references("users").cascade_on_delete()
-            table.datetime("assegnato").use_current()
+            table.datetime("assigned_at").use_current()
             table.primary(["role_id", "user_id"])
 
     def down(self, db: Connection) -> None:
@@ -191,17 +191,17 @@ class CreateRoleUserTable(Migration):
 default (le righe esistenti devono avere un valore), oppure `nullable()`.
 
 ```python
-class AddTelefonoToUsersTable(Migration):
+class AddPhoneToUsersTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.table("users") as table:
-            table.string("telefono", 30).nullable()
+            table.string("phone", 30).nullable()
             table.boolean("newsletter").default(False)
-            table.index("telefono")
+            table.index("phone")
 
     def down(self, db: Connection) -> None:
         with self.schema.table("users") as table:
-            table.drop_index(["telefono"])
-            table.drop_column("telefono", "newsletter")
+            table.drop_index(["phone"])
+            table.drop_column("phone", "newsletter")
 ```
 
 Senza il default, `table.boolean("newsletter")` ferma la migrazione, e non ne resta niente.
@@ -209,7 +209,7 @@ L'errore è lo stesso su SQLite e su PostgreSQL: nomina la colonna, e dice la ca
 
 ```text
 $ remige migrate
-2026-12-15 10:12:40,551 ERROR    remige: Command migrate failed: La migrazione '2026_03_01_000000_add_phone_to_users_table' (up) è fallita: Valore obbligatorio mancante in users.newsletter. Le righe già nella tabella hanno bisogno di un valore: a una colonna nuova dai un default(...) o nullable(); prima di rendere obbligatoria una colonna con change(), riempi le righe in cui è vuota.
+2026-12-15 10:12:40,551 ERROR    remige: Command migrate failed: The migration '2026_03_01_000000_add_phone_to_users_table' (up) failed: Missing required value in users.newsletter. The rows already in the table need a value: give a new column a default(...) or nullable(); before making a column required with change(), fill in the rows where it's empty.
 ```
 
 Un vincolo `UNIQUE` o una chiave primaria su valori ripetuti, e un `CHECK` che le righe
@@ -218,15 +218,15 @@ esistenti non rispettano, fermano la migrazione allo stesso modo, con il loro co
 **Rinominare colonne e tabelle.**
 
 ```python
-class RenameCustomersToClienti(Migration):
+class RenameCustomersToClients(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.table("customers") as table:
-            table.rename_column("name", "nome")
-            table.rename("clienti")
+            table.rename_column("name", "full_name")
+            table.rename("clients")
 
     def down(self, db: Connection) -> None:
-        with self.schema.table("clienti") as table:
-            table.rename_column("nome", "name")
+        with self.schema.table("clients") as table:
+            table.rename_column("full_name", "name")
             table.rename("customers")
 ```
 
@@ -234,28 +234,28 @@ class RenameCustomersToClienti(Migration):
 vecchia. `using()` dice come convertire i valori che ci sono.
 
 ```python
-class ChangePrezzoOnProdottiTable(Migration):
+class ChangePriceOnProductsTable(Migration):
     def up(self, db: Connection) -> None:
-        with self.schema.table("prodotti") as table:
-            table.decimal("prezzo", 10, 2).default(0).change().using("CAST(prezzo AS NUMERIC)")
+        with self.schema.table("products") as table:
+            table.decimal("price", 10, 2).default(0).change().using("CAST(price AS NUMERIC)")
 
     def down(self, db: Connection) -> None:
-        with self.schema.table("prodotti") as table:
-            table.string("prezzo", 20).change()
+        with self.schema.table("products") as table:
+            table.string("price", 20).change()
 ```
 
 **Aggiungere un valore a un `enum`**: si riscrive la colonna con tutti i valori.
 
 ```python
-class AddArchiviatoToPostsStato(Migration):
+class AddArchivedToPostsStatus(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.table("posts") as table:
-            table.enum("stato", ["bozza", "pubblicato", "archiviato"]).default("bozza").change()
+            table.enum("status", ["draft", "published", "archived"]).default("draft").change()
 
     def down(self, db: Connection) -> None:
-        db.update("posts", {"stato": "bozza"}, {"stato": "archiviato"})  # il valore sta per sparire
+        db.update("posts", {"status": "draft"}, {"status": "archived"})  # il valore sta per sparire
         with self.schema.table("posts") as table:
-            table.enum("stato", ["bozza", "pubblicato"]).default("bozza").change()
+            table.enum("status", ["draft", "published"]).default("draft").change()
 ```
 
 **Indici parziali e su espressioni**, per le ricerche più frequenti.
@@ -264,34 +264,34 @@ class AddArchiviatoToPostsStato(Migration):
 from remige.modules.database import Connection, Expression, Migration
 
 
-class AddIndiciToUsersTable(Migration):
+class AddIndexesToUsersTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.table("users") as table:
             table.unique("email", where="deleted_at IS NULL")          # unica tra gli utenti attivi
-            table.index(Expression("lower(nome)"), "users_nome_lower")  # WHERE lower(nome) = ?
+            table.index(Expression("lower(name)"), "users_name_lower")  # WHERE lower(name) = ?
 
     def down(self, db: Connection) -> None:
         with self.schema.table("users") as table:
             table.drop_unique("users_email_unique")
-            table.drop_index("users_nome_lower")
+            table.drop_index("users_name_lower")
 ```
 
 **Spostare dati mentre cambia lo schema** (una colonna diventa due): schema e dati nella stessa
 transazione, quindi o va tutto o non cambia nulla.
 
 ```python
-class SplitNomeOnUsersTable(Migration):
+class SplitNameOnUsersTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.table("users") as table:
-            table.string("cognome").nullable()
-        for utente in db.fetch_all("SELECT id, nome FROM users"):
-            nome, _, cognome = utente["nome"].partition(" ")
-            db.update("users", {"nome": nome, "cognome": cognome or None}, {"id": utente["id"]})
+            table.string("last_name").nullable()
+        for user in db.fetch_all("SELECT id, name FROM users"):
+            name, _, last_name = user["name"].partition(" ")
+            db.update("users", {"name": name, "last_name": last_name or None}, {"id": user["id"]})
 
     def down(self, db: Connection) -> None:
-        db.execute("UPDATE users SET nome = nome || ' ' || cognome WHERE cognome IS NOT NULL")
+        db.execute("UPDATE users SET name = name || ' ' || last_name WHERE last_name IS NOT NULL")
         with self.schema.table("users") as table:
-            table.drop_column("cognome")
+            table.drop_column("last_name")
 ```
 
 **SQL scritto a mano**, per quello che lo schema builder non fa (viste, trigger, estensioni). Qui
@@ -299,17 +299,17 @@ l'SQL è di un database preciso: se l'applicazione gira su più database, si sce
 `self.schema.scheme`.
 
 ```python
-class CreateOrdiniAperti(Migration):
+class CreateOpenOrders(Migration):
     def up(self, db: Connection) -> None:
         db.execute(
-            "CREATE VIEW ordini_aperti AS "
-            "SELECT id, user_id, totale FROM orders WHERE stato <> 'spedito'"
+            "CREATE VIEW open_orders AS "
+            "SELECT id, user_id, total FROM orders WHERE status <> 'shipped'"
         )
         if self.schema.scheme.startswith("postgres"):
             db.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
 
     def down(self, db: Connection) -> None:
-        db.execute("DROP VIEW ordini_aperti")
+        db.execute("DROP VIEW open_orders")
 ```
 
 ## 3. Dati nelle migrazioni: la configurazione al primo avvio
@@ -335,11 +335,11 @@ segnaposto giusti per il database (`?` su SQLite, `%s` su PostgreSQL), quindi la
 migrazione va bene ovunque:
 
 ```python
-db.insert("tabella", {"colonna": "valore"})                    # una riga
-db.insert("tabella", [{"a": 1}, {"a": 2, "b": "x"}])           # più righe
-db.update("tabella", {"colonna": "nuovo"}, {"id": 3})          # SET ... WHERE id = 3
-db.delete("tabella", {"chiave": ["a", "b"]})                   # WHERE chiave IN ('a', 'b')
-db.delete("tabella", {"scadenza": None})                       # WHERE scadenza IS NULL
+db.insert("table", {"column": "value"})                        # una riga
+db.insert("table", [{"a": 1}, {"a": 2, "b": "x"}])             # più righe
+db.update("table", {"column": "new"}, {"id": 3})               # SET ... WHERE id = 3
+db.delete("table", {"key": ["a", "b"]})                        # WHERE key IN ('a', 'b')
+db.delete("table", {"expires_at": None})                       # WHERE expires_at IS NULL
 ```
 
 Restituiscono il numero di righe toccate. `update` e `delete` vogliono sempre una condizione:
@@ -350,37 +350,37 @@ un `where` vuoto è un errore, così non si svuota una tabella per sbaglio.
 La tabella e i suoi valori iniziali nella stessa migrazione:
 
 ```python
-"""database/migrations/2026_12_10_090000_create_impostazioni_table.py"""
+"""database/migrations/2026_12_10_090000_create_settings_table.py"""
 
 from remige.modules.database import Connection, Migration
 
 
-class CreateImpostazioniTable(Migration):
+class CreateSettingsTable(Migration):
     def up(self, db: Connection) -> None:
-        with self.schema.create("impostazioni") as table:
-            table.string("chiave", 100).primary()
-            table.text("valore").nullable()
-            table.string("descrizione").nullable()
+        with self.schema.create("settings") as table:
+            table.string("name", 100).primary()
+            table.text("value").nullable()
+            table.string("description").nullable()
         db.insert(
-            "impostazioni",
+            "settings",
             [
-                {"chiave": "sito.nome", "valore": "Il mio negozio"},
-                {"chiave": "sito.lingua", "valore": "it"},
-                {"chiave": "ordini.iva", "valore": "22", "descrizione": "percentuale"},
-                {"chiave": "email.mittente", "valore": "noreply@example.com"},
+                {"name": "site.name", "value": "My shop"},
+                {"name": "site.language", "value": "en"},
+                {"name": "orders.vat", "value": "22", "description": "percentage"},
+                {"name": "email.sender", "value": "noreply@example.com"},
             ],
         )
 
     def down(self, db: Connection) -> None:
-        with self.schema.table("impostazioni") as table:
+        with self.schema.table("settings") as table:
             table.drop_if_exists()
 ```
 
 ```text
 $ remige migrate
-Eseguita: 2026_12_10_090000_create_impostazioni_table
+Migrated: 2026_12_10_090000_create_settings_table
 $ remige migrate
-Nessuna migrazione da eseguire.          # la seconda volta non carica più nulla
+Nothing to migrate.                      # la seconda volta non carica più nulla
 ```
 
 ### Esempio: cambiare la configurazione dopo
@@ -389,14 +389,14 @@ Mesi dopo l'IVA cambia, e serve un'impostazione nuova. Non si modifica la migraz
 (è già stata eseguita ovunque): se ne scrive **un'altra**.
 
 ```python
-class UpdateImpostazioniIva(Migration):
+class UpdateVatSetting(Migration):
     def up(self, db: Connection) -> None:
-        db.update("impostazioni", {"valore": "24"}, {"chiave": "ordini.iva"})
-        db.insert("impostazioni", {"chiave": "ordini.spedizione_gratis", "valore": "50"})
+        db.update("settings", {"value": "24"}, {"name": "orders.vat"})
+        db.insert("settings", {"name": "orders.free_shipping", "value": "50"})
 
     def down(self, db: Connection) -> None:
-        db.delete("impostazioni", {"chiave": "ordini.spedizione_gratis"})
-        db.update("impostazioni", {"valore": "22"}, {"chiave": "ordini.iva"})
+        db.delete("settings", {"name": "orders.free_shipping"})
+        db.update("settings", {"value": "22"}, {"name": "orders.vat"})
 ```
 
 ### Esempio: dati con id fissi
@@ -407,24 +407,24 @@ scritti a mano, e il prossimo `INSERT` senza id ripartirebbe da 1; su SQLite non
 nulla.
 
 ```python
-class CreateRuoliTable(Migration):
+class CreateRolesTable(Migration):
     def up(self, db: Connection) -> None:
-        with self.schema.create("ruoli") as table:
+        with self.schema.create("roles") as table:
             table.id()
-            table.string("nome", 50).unique()
-            table.json("permessi")
+            table.string("name", 50).unique()
+            table.json("permissions")
         db.insert(
-            "ruoli",
+            "roles",
             [
-                {"id": 1, "nome": "amministratore", "permessi": '["*"]'},
-                {"id": 2, "nome": "redattore", "permessi": '["articoli.*"]'},
-                {"id": 3, "nome": "lettore", "permessi": '["articoli.leggi"]'},
+                {"id": 1, "name": "admin", "permissions": '["*"]'},
+                {"id": 2, "name": "editor", "permissions": '["articles.*"]'},
+                {"id": 3, "name": "reader", "permissions": '["articles.read"]'},
             ],
         )
-        self.schema.sync_auto_increment("ruoli")
+        self.schema.sync_auto_increment("roles")
 
     def down(self, db: Connection) -> None:
-        with self.schema.table("ruoli") as table:
+        with self.schema.table("roles") as table:
             table.drop_if_exists()
 ```
 
@@ -437,20 +437,20 @@ nel momento in cui la migrazione gira. `resolve` dà i servizi dell'applicazione
 from remige import Config, resolve
 
 
-class CreateAmministratore(Migration):
+class CreateAdmin(Migration):
     def up(self, db: Connection) -> None:
         config = resolve(Config)
         db.insert(
             "users",
             {
                 "email": config.get_str("ADMIN_EMAIL", "admin@example.com"),
-                "nome": "Amministratore",
-                "ruolo_id": 1,
+                "name": "Administrator",
+                "role_id": 1,
             },
         )
 
     def down(self, db: Connection) -> None:
-        db.delete("users", {"ruolo_id": 1, "nome": "Amministratore"})
+        db.delete("users", {"role_id": 1, "name": "Administrator"})
 ```
 
 ### Esempio: tanti dati da un file SQL
@@ -464,18 +464,18 @@ from pathlib import Path
 from remige.modules.database.data import split_statements
 
 
-class LoadComuni(Migration):
+class LoadMunicipalities(Migration):
     def up(self, db: Connection) -> None:
-        sql = (Path(__file__).parent / "dati" / "comuni.sql").read_text(encoding="utf-8")
-        for istruzione in split_statements(sql):
-            db.execute(istruzione)
+        sql = (Path(__file__).parent / "data" / "municipalities.sql").read_text(encoding="utf-8")
+        for statement in split_statements(sql):
+            db.execute(statement)
 
     def down(self, db: Connection) -> None:
-        db.execute("DELETE FROM comuni")
+        db.execute("DELETE FROM municipalities")
 ```
 
 Il file si prepara da un database che ha già quei dati:
-`remige db:export ./database/migrations/dati/comuni.sql --data-only --table comuni` (vedi
+`remige db:export ./database/migrations/data/municipalities.sql --data-only --table municipalities` (vedi
 [Import ed export in SQL](import-export.md)).
 
 ### Migrazione di dati o seeder?
@@ -507,11 +507,11 @@ Il file si prepara da un database che ha già quei dati:
 | `remige migrate:fresh [--seed]` | **elimina tutte le tabelle** e riesegue tutto, senza usare i `down()` |
 | `remige schema:dump [--prune]` | salva lo schema in un file SQL (vedi [sotto](#7-lo-schema-in-un-file-schemadump)) |
 | `remige schema:import [--table T] [--file F]` | scrive una migrazione dalle tabelle che esistono già (vedi [sotto](#8-da-un-database-esistente-schemaimport)) |
-| `remige make:migration nome` | crea il file di una nuova migrazione |
+| `remige make:migration name` | crea il file di una nuova migrazione |
 
 Opzioni comuni:
 
-- `--path cartella`: usa un'altra cartella al posto di `MIGRATIONS_PATH`;
+- `--path folder`: usa un'altra cartella al posto di `MIGRATIONS_PATH`;
 - `--force`: in produzione non chiede conferma (vedi sotto).
 
 Ogni opzione, con tutte le combinazioni ammesse e quelle rifiutate: [Console](../basics/console.md#comandi-inclusi).
@@ -527,7 +527,7 @@ annulla tutte e tre. Le migrazioni eseguite sono registrate nella tabella `migra
 $ remige migrate:status
 batch 1      2026_12_10_090000_create_users_table
 batch 2      2026_12_11_090000_add_email_to_users_table
-in sospeso   2026_12_12_090000_create_orders_table
+pending      2026_12_12_090000_create_orders_table
 ```
 
 ### Se una migrazione fallisce
@@ -628,8 +628,8 @@ class CreateOrdersTable(Migration):
         with self.schema.create("orders") as table:
             table.id()
             table.foreign_id("user_id").references("users").cascade_on_delete()
-            table.string("codice", 20).unique()
-            table.decimal("totale", 10, 2).default(0)
+            table.string("code", 20).unique()
+            table.decimal("total", 10, 2).default(0)
             table.timestamps()
 
     def down(self, db: Connection) -> None:
@@ -653,7 +653,7 @@ con l'elenco delle migrazioni già eseguite:
 
 ```text
 $ remige schema:dump
-Schema salvato: database/schema/sqlite-schema.sql
+Schema saved: database/schema/sqlite-schema.sql
 $ remige schema:dump --prune          # e cancella le migrazioni ora contenute nel file
 ```
 
@@ -677,8 +677,8 @@ eseguita: da lì in avanti si prosegue con migrazioni normali.
 
 ```text
 $ remige schema:import --name create_initial_tables
-Creata: database/migrations/2026_12_10_164333_create_initial_tables.py (tabelle: teams, users, posts)
-Registrata come già eseguita: le tabelle ci sono già.
+Created: database/migrations/2026_12_10_164333_create_initial_tables.py (tables: teams, users, posts)
+Recorded as already run: the tables are already there.
 $ remige schema:import --table users --name create_users_table      # solo alcune tabelle
 $ remige schema:import --file legacy.sql                            # da un file SQL
 ```

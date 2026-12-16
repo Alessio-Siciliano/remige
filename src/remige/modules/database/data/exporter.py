@@ -1,10 +1,10 @@
-"""Il :class:`DataExporter`: schema e dati del database in un file SQL, per un database a scelta.
+"""The :class:`DataExporter`: schema and data of the database in an SQL file, for a database of choice.
 
-``remige db:export backup.sql`` scrive l'SQL per il database della connessione;
-``--dialect postgresql`` (o ``sqlite``) lo scrive per un altro database. Lo schema passa per
-lo schema builder: ogni tabella è letta (:meth:`Dialect.inspect`), ricostruita come
-:class:`Table` (:func:`reflect`) e scritta dal dialetto di destinazione. I dati diventano
-``INSERT`` con i letterali di quel database.
+``remige db:export backup.sql`` writes the SQL for the database of the connection;
+``--dialect postgresql`` (or ``sqlite``) writes it for another database. The schema goes through
+the schema builder: every table is read (:meth:`Dialect.inspect`), rebuilt as a
+:class:`Table` (:func:`reflect`) and written by the target dialect. The data becomes
+``INSERT`` statements with the literals of that database.
 """
 
 from __future__ import annotations
@@ -23,18 +23,18 @@ from ..schema.table import Table
 from . import script
 from .script import SqlRecorder
 
-#: righe per ``INSERT``: istruzioni non troppo lunghe, ma non una per riga.
+#: rows per ``INSERT``: statements not too long, but not one per row.
 CHUNK = 100
 
 
 class DataExporter:
-    """Scrive schema e dati in SQL.
+    """Writes schema and data as SQL.
 
     Args:
-        db: la connessione da cui leggere.
-        scheme: il database della connessione (``sqlite``, ``postgresql``, ...).
-        migrations_table: la tabella delle migrazioni: con ``data_only`` si salta (il database
-            di destinazione ha già la sua, scritta da ``remige migrate``).
+        db: the connection to read from.
+        scheme: the database of the connection (``sqlite``, ``postgresql``, ...).
+        migrations_table: the migrations table: with data only it is skipped (the target
+            database already has its own, written by ``remige migrate``).
     """
 
     def __init__(self, db: Connection, scheme: str, migrations_table: str = "migrations") -> None:
@@ -50,17 +50,17 @@ class DataExporter:
         schema: bool = True,
         data: bool = True,
     ) -> Iterator[str]:
-        """Le righe del file SQL, una alla volta (anche per tabelle grandi).
+        """The lines of the SQL file, one at a time (big tables too).
 
         Args:
-            dialect: il database per cui scrivere l'SQL (default: quello della connessione).
-            tables: solo queste tabelle (default: tutte).
-            schema: con ``False`` solo i dati (``--data-only``), da importare in un database
-                già creato con ``remige migrate``.
-            data: con ``False`` solo lo schema (``--schema-only``).
+            dialect: the database to write the SQL for (default: the one of the connection).
+            tables: only these tables (default: all of them).
+            schema: with ``False`` only the data (``--data-only``), to import into a database
+                already created with ``remige migrate``.
+            data: with ``False`` only the schema (``--schema-only``).
         """
         plan = self._plan(dialect, tables, schema, data)
-        count = f"{len(plan.order)} {'tabella' if len(plan.order) == 1 else 'tabelle'}"
+        count = f"{len(plan.order)} {'table' if len(plan.order) == 1 else 'tables'}"
         yield from plan.opening(count)
         deferred: list[Table | None] = []
         if schema:
@@ -81,13 +81,13 @@ class DataExporter:
         schema: bool = True,
         data: bool = True,
     ) -> Iterator[tuple[str, Iterator[str]]]:
-        """Un file per tabella (``--per-table``): ``(nome del file, righe)``, nell'ordine giusto.
+        """One file per table (``--per-table``): ``(file name, lines)``, in the right order.
 
-        I file si chiamano ``001_teams.sql``, ``002_users.sql``, ...: il numero è l'ordine delle
-        chiavi esterne (prima le tabelle riferite), quindi eseguiti in ordine di nome ricreano
-        il database. Ognuno ha l'intestazione e la sua transazione, e si può eseguire da solo.
-        Dove le chiavi esterne si aggiungono dopo i dati (PostgreSQL), arrivano in un ultimo
-        file, ``<n>_foreign_keys.sql``. Gli argomenti sono quelli di :meth:`export`.
+        The files are called ``001_teams.sql``, ``002_users.sql``, ...: the number is the order of the
+        foreign keys (the referenced tables first), so run in name order they rebuild the
+        database. Each one has the header and its own transaction, and can be run on its own.
+        Where the foreign keys are added after the data (PostgreSQL), they come in a last
+        file, ``<n>_foreign_keys.sql``. The arguments are those of :meth:`export`.
         """
         plan = self._plan(dialect, tables, schema, data)
         deferred: list[Table | None] = []
@@ -97,11 +97,11 @@ class DataExporter:
             yield f"{position:03d}_{_file_name(name)}.sql", self._table_file(plan, name, lines)
         keys = list(plan.foreign_keys(deferred))
         if keys:
-            body = [*plan.opening("chiavi esterne"), *keys, *plan.closing()]
+            body = [*plan.opening("foreign keys"), *keys, *plan.closing()]
             yield f"{len(plan.order) + 1:03d}_foreign_keys.sql", iter(body)
 
     def _table_file(self, plan: _Plan, name: str, create: list[str]) -> Iterator[str]:
-        yield from plan.opening(f"tabella {name}")
+        yield from plan.opening(f"table {name}")
         yield from create
         if plan.data:
             yield from self._rows(plan.infos[name], plan.target)
@@ -110,7 +110,7 @@ class DataExporter:
     def _plan(self, dialect: str | None, tables: Sequence[str] | None, schema: bool, data: bool) -> _Plan:
         target_scheme = dialect or self.scheme
         recorder = SqlRecorder()
-        # le letture del dialetto (es. se la tabella esiste) danno risultati vuoti e non finiscono nel file
+        # the dialect's reads (e.g. whether the table exists) give empty results and stay out of the file
         target = Schema.dialect_class(target_scheme)(recorder, SqlRecorder())
         infos = self._inspect(tables, schema)
         return _Plan(
@@ -126,12 +126,12 @@ class DataExporter:
         )
 
     def _inspect(self, tables: Sequence[str] | None, schema: bool) -> dict[str, TableInfo]:
-        # solo i dati: la tabella delle migrazioni c'è già nel database di destinazione
+        # data only: the migrations table is already in the target database
         return read_tables(self.source, tables, skip="" if schema else self.migrations_table)
 
     def _rows(self, info: TableInfo, target: Dialect) -> Iterator[str]:
-        """Gli ``INSERT`` della tabella, a blocchi di :data:`CHUNK` righe."""
-        columns = info.stored_columns  # le colonne calcolate si ricalcolano da sole
+        """The ``INSERT`` statements of the table, in blocks of :data:`CHUNK` rows."""
+        columns = info.stored_columns  # the generated columns compute themselves again
         if not columns:
             return
         booleans = {
@@ -161,7 +161,7 @@ class DataExporter:
 
 @dataclass
 class _Plan:
-    """Cosa esportare e per quale database: i pezzi comuni a :meth:`DataExporter.export` e
+    """What to export and for which database: the parts shared by :meth:`DataExporter.export` and
     :meth:`DataExporter.export_files`."""
 
     source: Dialect
@@ -176,14 +176,14 @@ class _Plan:
 
     @property
     def inline_foreign(self) -> bool:
-        """SQLite: le chiavi esterne stanno solo nella ``CREATE TABLE``."""
+        """SQLite: the foreign keys only fit in the ``CREATE TABLE``."""
         return self.target.add_includes_foreign
 
     def opening(self, what: str) -> Iterator[str]:
         yield script.header(Schema.database_name(self.target_scheme))
-        parts = [part for part, wanted in (("schema", self.schema), ("dati", self.data)) if wanted]
+        parts = [part for part, wanted in (("schema", self.schema), ("data", self.data)) if wanted]
         source = Schema.database_name(self.source_scheme)
-        yield f"-- remige db:export da {source}: {' e '.join(parts)}, {what}."
+        yield f"-- remige db:export from {source}: {' and '.join(parts)}, {what}."
         yield ""
         if self.inline_foreign:
             yield "PRAGMA foreign_keys = OFF;"
@@ -196,7 +196,7 @@ class _Plan:
             yield "PRAGMA foreign_keys = ON;"
 
     def create(self, name: str) -> tuple[list[str], Table | None]:
-        """La ``CREATE TABLE`` di ``name`` e, dove si aggiungono dopo, le sue chiavi esterne."""
+        """The ``CREATE TABLE`` of ``name`` and, where they are added later, its foreign keys."""
         same = Schema.same_database(self.target_scheme, self.source_scheme)
         table = reflect(self.infos[name], self.source, same_database=same)
         later = None if self.inline_foreign else _take_foreign_keys(table)
@@ -210,22 +210,22 @@ class _Plan:
 
 
 def _file_name(table: str) -> str:
-    """Il nome di una tabella usabile in un nome di file."""
+    """The name of a table, usable in a file name."""
     return re.sub(r"[^\w.-]", "_", table)
 
 
 def _value(value: Any, boolean: bool) -> Any:
-    """SQLite salva i booleani come 0 e 1: per PostgreSQL tornano ``True`` e ``False``."""
+    """SQLite stores booleans as 0 and 1: for PostgreSQL they go back to ``True`` and ``False``."""
     if boolean and isinstance(value, int) and not isinstance(value, bool):
         return bool(value)
     return value
 
 
 def _take_foreign_keys(table: Table) -> Table:
-    """Toglie le chiavi esterne da ``table`` e le restituisce in una modifica a parte.
+    """Takes the foreign keys out of ``table`` and returns them in a separate change.
 
-    Si aggiungono dopo i dati: le tabelle si possono riferire a vicenda, e le righe
-    entrano senza dover rispettare un ordine.
+    They are added after the data: the tables can refer to each other, and the rows
+    go in without having to follow an order.
     """
     later = Table(table.name, creating=False)
     later.operations = [operation for operation in table.operations if operation.kind == "foreign"]
@@ -236,7 +236,7 @@ def _take_foreign_keys(table: Table) -> Table:
 def _render(
     recorder: SqlRecorder, target: Dialect, action: Callable[[Table], None], table: Table
 ) -> Iterator[str]:
-    """L'SQL che il dialetto scrive per ``action(table)`` (create/alter), senza eseguirlo."""
+    """The SQL the dialect writes for ``action(table)`` (create/alter), without running it."""
     recorder.statements.clear()
     action(table)
     for sql, params in recorder.statements:

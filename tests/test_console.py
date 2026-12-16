@@ -390,7 +390,7 @@ def test_with_an_app_that_enables_the_database_migrate_works(
     (project / "database" / "migrations" / "2026_01_01_000000_create_users.py").write_text(MIGRATION)
     assert any(isinstance(p, DatabaseProvider) for p in load_app().providers)
     assert main(["migrate"]) == 0
-    assert "Eseguita: 2026_01_01_000000_create_users" in capsys.readouterr().out
+    assert "Migrated: 2026_01_01_000000_create_users" in capsys.readouterr().out
     assert main(["migrate:status"]) == 0
     assert "batch 1" in capsys.readouterr().out
 

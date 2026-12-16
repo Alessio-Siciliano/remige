@@ -10,11 +10,11 @@ Le [migrazioni](migrations.md) creano le tabelle; i seeder le riempiono.
 
 ```text
 $ remige make:seeder DatabaseSeeder        # il seeder principale
-$ remige make:seeder UtentiSeeder          # un seeder per area
+$ remige make:seeder UsersSeeder           # un seeder per area
 $ remige db:seed                           # esegue DatabaseSeeder
-$ remige db:seed --class UtentiSeeder      # esegue un seeder solo
+$ remige db:seed --class UsersSeeder       # esegue un seeder solo
 $ remige migrate:fresh --seed              # ricrea il database e lo riempie
-$ remige make:seeder StatiSeeder --from-table stati   # un seeder con le righe di una tabella
+$ remige make:seeder StatusesSeeder --from-table statuses   # un seeder con le righe di una tabella
 $ remige make:seeder DemoSeeder --path tests/seeders   # in un'altra cartella (anche db:seed --path)
 ```
 
@@ -27,14 +27,14 @@ la differenza è spiegata [sotto](#9-seeder-o-migrazione-di-dati).
 ## 1. Dove stanno
 
 ```text
-mio_progetto/
+my_project/
 └── database/
     ├── migrations/
     └── seeders/
         ├── __init__.py              # creato da make:seeder
         ├── database_seeder.py       # DatabaseSeeder: quello che esegue `remige db:seed`
-        ├── utenti_seeder.py         # UtentiSeeder
-        └── prodotti_seeder.py       # ProdottiSeeder
+        ├── users_seeder.py          # UsersSeeder
+        └── products_seeder.py       # ProductsSeeder
 ```
 
 Ogni file contiene una (o più) sottoclassi di `Seeder`. La cartella si cambia con
@@ -44,21 +44,21 @@ sono ignorati: vanno bene per funzioni di aiuto condivise.
 ## 2. Scrivere un seeder
 
 ```text
-$ remige make:seeder UtentiSeeder
-Creato: database/seeders/utenti_seeder.py
+$ remige make:seeder UsersSeeder
+Created: database/seeders/users_seeder.py
 ```
 
 ```python
 from remige.modules.database import Connection, Seeder
 
 
-class UtentiSeeder(Seeder):
+class UsersSeeder(Seeder):
     def __init__(self, db: Connection) -> None:
         self.db = db
 
     def run(self) -> None:
-        for nome, email in [("Ada", "ada@example.com"), ("Alan", "alan@example.com")]:
-            self.db.execute("INSERT INTO users (name, email) VALUES (?, ?)", (nome, email))
+        for name, email in [("Ada", "ada@example.com"), ("Alan", "alan@example.com")]:
+            self.db.execute("INSERT INTO users (name, email) VALUES (?, ?)", (name, email))
 ```
 
 Per inserire righe senza scrivere l'SQL ci sono `insert`, `update` e `delete` della connessione:
@@ -66,7 +66,7 @@ scrivono i segnaposto giusti per il database (`?` su SQLite, `%s` su PostgreSQL)
 seeder funziona ovunque.
 
 ```python
-class UtentiSeeder(Seeder):
+class UsersSeeder(Seeder):
     def __init__(self, db: Connection) -> None:
         self.db = db
 
@@ -78,7 +78,7 @@ class UtentiSeeder(Seeder):
                 {"name": "Alan", "email": "alan@example.com", "admin": True},
             ],
         )
-        self.db.update("users", {"verificato": True}, {"email": ["ada@example.com"]})
+        self.db.update("users", {"verified": True}, {"email": ["ada@example.com"]})
 ```
 
 Un seeder è un servizio come gli altri: **le dipendenze si chiedono nel costruttore**, e Remige
@@ -87,11 +87,11 @@ regole (es. le password cifrate dal servizio di registrazione):
 
 ```python
 class AdminSeeder(Seeder):
-    def __init__(self, registrazione: Registrazione) -> None:
-        self.registrazione = registrazione
+    def __init__(self, registration: Registration) -> None:
+        self.registration = registration
 
     def run(self) -> None:
-        self.registrazione.registra("admin@example.com", password="cambiami")
+        self.registration.register("admin@example.com", password="changeme")
 ```
 
 ## 3. Il seeder principale
@@ -103,24 +103,24 @@ utenti, poi gli ordini che li usano) con `call()`:
 # database/seeders/database_seeder.py
 from remige.modules.database import Seeder
 
-from .ordini_seeder import OrdiniSeeder
-from .utenti_seeder import UtentiSeeder
+from .orders_seeder import OrdersSeeder
+from .users_seeder import UsersSeeder
 
 
 class DatabaseSeeder(Seeder):
     def run(self) -> None:
-        self.call(UtentiSeeder, OrdiniSeeder)
+        self.call(UsersSeeder, OrdersSeeder)
 ```
 
-I seeder si importano tra loro con `from .nome_file import Classe`: Remige carica la cartella
+I seeder si importano tra loro con `from .file_name import Class`: Remige carica la cartella
 come un pacchetto. Il file `__init__.py` creato da `make:seeder` serve a mypy e agli editor per
 seguire questi import.
 
 ```text
 $ remige db:seed
-Seeder eseguito: DatabaseSeeder
-Seeder eseguito: UtentiSeeder
-Seeder eseguito: OrdiniSeeder
+Seeded: DatabaseSeeder
+Seeded: UsersSeeder
+Seeded: OrdersSeeder
 ```
 
 ## 4. Una transazione per tutto
@@ -130,7 +130,7 @@ e se un seeder fallisce non resta nulla, nemmeno quello che hanno scritto i seed
 
 ```text
 $ remige db:seed
-2026-12-15 10:12:40,551 ERROR    remige: Command db:seed failed: Il seeder 'OrdiniSeeder' è fallito: UNIQUE constraint failed: orders.id
+2026-12-15 10:12:40,551 ERROR    remige: Command db:seed failed: The seeder 'OrdersSeeder' failed: UNIQUE constraint failed: orders.id
 ```
 
 Quindi non serve `commit()` nei seeder, e un errore non lascia il database a metà.
@@ -155,8 +155,8 @@ class DemoSeeder(Seeder):
         with self.schema.create("demo") as table:
             table.if_not_exists()
             table.id()
-            table.string("nome")
-        self.db.execute("INSERT INTO demo (nome) VALUES ('Ada')")
+            table.string("name")
+        self.db.execute("INSERT INTO demo (name) VALUES ('Ada')")
 ```
 
 ## 5. Esempi
@@ -170,23 +170,23 @@ from datetime import datetime, timedelta
 
 from remige.modules.database import Connection, Seeder
 
-NOMI = ["Ada", "Alan", "Grace", "Linus", "Margaret", "Dennis", "Barbara", "Ken"]
+NAMES = ["Ada", "Alan", "Grace", "Linus", "Margaret", "Dennis", "Barbara", "Ken"]
 
 
-class UtentiDiProvaSeeder(Seeder):
+class FakeUsersSeeder(Seeder):
     def __init__(self, db: Connection) -> None:
         self.db = db
 
     def run(self) -> None:
-        caso = random.Random(42)
-        adesso = datetime(2026, 1, 1)
+        rng = random.Random(42)
+        now = datetime(2026, 1, 1)
         self.db.insert(
             "users",
             [
                 {
-                    "name": f"{caso.choice(NOMI)} {n}",
-                    "email": f"utente{n}@example.com",
-                    "created_at": adesso - timedelta(days=caso.randint(0, 365)),
+                    "name": f"{rng.choice(NAMES)} {n}",
+                    "email": f"user{n}@example.com",
+                    "created_at": now - timedelta(days=rng.randint(0, 365)),
                 }
                 for n in range(1, 201)
             ],
@@ -196,18 +196,18 @@ class UtentiDiProvaSeeder(Seeder):
 **Righe collegate** (ordini di utenti esistenti): si leggono gli id appena inseriti.
 
 ```python
-class OrdiniSeeder(Seeder):
+class OrdersSeeder(Seeder):
     def __init__(self, db: Connection) -> None:
         self.db = db
 
     def run(self) -> None:
-        utenti = [riga["id"] for riga in self.db.fetch_all("SELECT id FROM users ORDER BY id")]
-        for numero, utente in enumerate(utenti[:50], start=1):
+        users = [row["id"] for row in self.db.fetch_all("SELECT id FROM users ORDER BY id")]
+        for number, user in enumerate(users[:50], start=1):
             self.db.insert(
                 "orders",
                 [
-                    {"user_id": utente, "codice": f"ORD-{numero:05d}-{riga}", "totale": 10 * riga}
-                    for riga in range(1, 4)
+                    {"user_id": user, "code": f"ORD-{number:05d}-{line}", "total": 10 * line}
+                    for line in range(1, 4)
                 ],
             )
 ```
@@ -219,13 +219,13 @@ import csv
 from pathlib import Path
 
 
-class ProdottiSeeder(Seeder):
+class ProductsSeeder(Seeder):
     def __init__(self, db: Connection) -> None:
         self.db = db
 
     def run(self) -> None:
-        with open(Path(__file__).parent / "dati" / "prodotti.csv", encoding="utf-8") as file:
-            self.db.insert("prodotti", [dict(riga) for riga in csv.DictReader(file)])
+        with open(Path(__file__).parent / "data" / "products.csv", encoding="utf-8") as file:
+            self.db.insert("products", [dict(row) for row in csv.DictReader(file)])
 ```
 
 **Un file SQL, o una cartella di file**, per tanti dati che hai già in SQL: `run_sql_file` li
@@ -234,12 +234,12 @@ poi in quella degli import, `database/imports`. Con una cartella esegue tutti i 
 ordine di nome: cinque file, una riga.
 
 ```python
-class ComuniSeeder(Seeder):
+class CitiesSeeder(Seeder):
     def run(self) -> None:
-        self.run_sql_file("comuni.sql")                             # database/imports/comuni.sql
-        self.run_sql_file("sql/province.sql")                       # database/seeders/sql/province.sql
-        self.run_sql_file("cap.sql", dialect="postgresql")          # un file senza intestazione
-        self.run_sql_file("catalogo")                               # database/imports/catalogo/*.sql
+        self.run_sql_file("cities.sql")                             # database/imports/cities.sql
+        self.run_sql_file("sql/regions.sql")                        # database/seeders/sql/regions.sql
+        self.run_sql_file("postcodes.sql", dialect="postgresql")    # un file senza intestazione
+        self.run_sql_file("catalog")                                # database/imports/catalog/*.sql
 ```
 
 Se il file è scritto per un altro database (l'intestazione `-- remige: dialect=...` che
@@ -248,25 +248,25 @@ mettono `db:export` e `migrate --pretend --output`), il seeder si ferma prima di
 **Le righe di una tabella che hai già**: `make:seeder --from-table` scrive il seeder per te.
 
 ```text
-$ remige make:seeder CategorieSeeder --from-table categorie
-$ remige make:seeder CatalogoSeeder --from-table categorie --from-table prodotti
+$ remige make:seeder CategoriesSeeder --from-table categories
+$ remige make:seeder CatalogSeeder --from-table categories --from-table products
 ```
 
 ```python
-class CategorieSeeder(Seeder):
+class CategoriesSeeder(Seeder):
     def __init__(self, db: Connection, schema: Schema) -> None:
         self.db = db
         self.schema = schema
 
     def run(self) -> None:
         self.db.insert(
-            "categorie",
+            "categories",
             [
-                {"id": 1, "nome": "Libri", "padre_id": None},
-                {"id": 2, "nome": "Romanzi", "padre_id": 1},
+                {"id": 1, "name": "Books", "parent_id": None},
+                {"id": 2, "name": "Novels", "parent_id": 1},
             ],
         )
-        self.schema.sync_auto_increment("categorie")
+        self.schema.sync_auto_increment("categories")
 ```
 
 Gli id sono scritti a mano: `sync_auto_increment` fa ripartire il contatore dopo il più alto (su
@@ -283,9 +283,9 @@ class DatabaseSeeder(Seeder):
         self.config = config
 
     def run(self) -> None:
-        self.call(RuoliSeeder)
+        self.call(RolesSeeder)
         if self.config.get_str("APP_ENV", "local") != "production":
-            self.call(UtentiDiProvaSeeder, OrdiniSeeder)
+            self.call(FakeUsersSeeder, OrdersSeeder)
 ```
 
 ## 6. Insieme alle migrazioni
@@ -306,10 +306,10 @@ Un seeder si può eseguire anche dal codice, dentro uno scope:
 ```python
 from remige.modules.database import SeederRunner
 
-def test_report_utenti(app: Application) -> None:
+def test_users_report(app: Application) -> None:
     with app.scope():
-        app.resolve(SeederRunner).seed("UtentiSeeder")
-        assert app.resolve(ReportUtenti).totale() == 2
+        app.resolve(SeederRunner).seed("UsersSeeder")
+        assert app.resolve(UsersReport).total() == 2
 ```
 
 ## 8. In produzione
@@ -320,18 +320,18 @@ dati iniziali anche lì (ruoli, categorie), mettili in un seeder a parte, scritt
 poter essere rieseguito senza duplicare nulla:
 
 ```python
-class RuoliSeeder(Seeder):
+class RolesSeeder(Seeder):
     def __init__(self, db: Connection) -> None:
         self.db = db
 
     def run(self) -> None:
-        for ruolo in ("admin", "editor", "lettore"):
-            if not self.db.fetch_value("SELECT count(*) FROM roles WHERE name = ?", (ruolo,)):
-                self.db.execute("INSERT INTO roles (name) VALUES (?)", (ruolo,))
+        for role in ("admin", "editor", "reader"):
+            if not self.db.fetch_value("SELECT count(*) FROM roles WHERE name = ?", (role,)):
+                self.db.execute("INSERT INTO roles (name) VALUES (?)", (role,))
 ```
 
 ```text
-$ remige db:seed --class RuoliSeeder --force
+$ remige db:seed --class RolesSeeder --force
 ```
 
 ## 9. Seeder o migrazione di dati?

@@ -1,10 +1,10 @@
-"""Il :class:`DataImporter`: esegue un file SQL nel database, in un'unica transazione.
+"""The :class:`DataImporter`: runs an SQL file in the database, in a single transaction.
 
-``remige db:import backup.sql`` esegue il file istruzione per istruzione: se una fallisce,
-non resta nulla. Il file dice per quale database è scritto (l'intestazione
-``-- remige: dialect=...`` di ``db:export`` e ``migrate --pretend --output``, o
-``--dialect`` da riga di comando): se non è quello della connessione, l'import si ferma
-prima di eseguire qualcosa.
+``remige db:import backup.sql`` runs the file statement by statement: if one fails,
+nothing is left. The file says which database it is written for (the
+``-- remige: dialect=...`` header of ``db:export`` and ``migrate --pretend --output``, or
+``--dialect`` on the command line): if it isn't the one of the connection, the import stops
+before running anything.
 """
 
 from __future__ import annotations
@@ -20,11 +20,11 @@ from . import script
 
 
 class DataImporter:
-    """Esegue file SQL.
+    """Runs SQL files.
 
     Args:
-        db: la connessione su cui eseguire.
-        scheme: il database della connessione (``sqlite``, ``postgresql``, ...).
+        db: the connection to run on.
+        scheme: the database of the connection (``sqlite``, ``postgresql``, ...).
     """
 
     def __init__(self, db: Connection, scheme: str) -> None:
@@ -32,27 +32,27 @@ class DataImporter:
         self.scheme = scheme
 
     def run(self, sql: str, dialect: str | None = None, source: str = "SQL") -> int:
-        """Esegue ``sql`` e restituisce quante istruzioni ha eseguito.
+        """Runs ``sql`` and returns how many statements it ran.
 
         Args:
-            sql: il contenuto del file.
-            dialect: per quale database è scritto (default: quello dell'intestazione, se c'è).
-            source: il nome del file, per i messaggi d'errore.
+            sql: the content of the file.
+            dialect: the database it is written for (default: the one in the header, if any).
+            source: the name of the file, for the error messages.
 
         Raises:
-            DataTransferError: se il file è per un altro database o un'istruzione fallisce;
-                in quel caso il database resta com'era.
+            DataTransferError: if the file is for another database or a statement fails;
+                in that case the database stays as it was.
         """
         return self.run_scripts([(source, sql)], dialect, source)
 
     def run_scripts(
         self, scripts: Sequence[tuple[str, str]], dialect: str | None = None, name: str = "SQL"
     ) -> int:
-        """Esegue più file ``(nome, sql)``, in ordine, in un'unica transazione.
+        """Runs several ``(name, sql)`` files, in order, in a single transaction.
 
-        È l'import di una cartella (``db:import`` di un ``db:export --per-table``): se un file
-        fallisce, non resta nulla nemmeno dei file prima. Il database di ogni file si controlla
-        prima di eseguire qualcosa. ``name`` è il nome dell'insieme, per i messaggi d'errore.
+        It is the import of a folder (``db:import`` of a ``db:export --per-table``): if a file
+        fails, nothing is left, not even of the files before it. The database of every file is
+        checked before running anything. ``name`` is the name of the whole set, for the error messages.
         """
         for source, sql in scripts:
             self.check_dialect(sql, dialect, source)
@@ -61,39 +61,38 @@ class DataImporter:
             source, position = name, 0
             try:
                 for current, statements in batches:
-                    source = current  # per il messaggio d'errore: il file e l'istruzione in corso
+                    source = current  # for the error message: the current file and statement
                     for number, statement in enumerate(statements, start=1):
                         position = number
                         self.db.execute(statement)
-                source, position = name, 0  # il controllo finale non è di un'istruzione
+                source, position = name, 0  # the final check isn't a statement
                 check_foreign_keys()
                 self.db.commit()
             except Exception as exc:
                 self.db.rollback()
-                where = f" (istruzione {position})" if position else ""
-                raise DataTransferError(f"Import di {source} fallito{where}: {exc}") from exc
+                where = f" (statement {position})" if position else ""
+                raise DataTransferError(f"Import of {source} failed{where}: {exc}") from exc
         return sum(len(statements) for _, statements in batches)
 
     def check_dialect(self, sql: str, dialect: str | None, source: str) -> None:
-        """Si ferma se il file è scritto per un altro database."""
+        """Stops if the file is written for another database."""
         declared = dialect or script.file_dialect(sql)
         if declared is None:
             return
         if declared not in Schema.dialects:
             raise DataTransferError(
-                f"{source}: database '{declared}' sconosciuto "
-                f"(disponibili: {', '.join(sorted(Schema.dialects))})."
+                f"{source}: unknown database '{declared}' (available: {', '.join(sorted(Schema.dialects))})."
             )
         if not Schema.same_database(declared, self.scheme):
             current = Schema.database_name(self.scheme)
             raise DataTransferError(
-                f"{source} è SQL per {Schema.database_name(declared)}, ma il database è {current}: "
-                f"rigeneralo con `remige db:export FILE --dialect {current}` "
-                f"(o `remige migrate --pretend --output FILE --dialect {current}`)."
+                f"{source} is SQL for {Schema.database_name(declared)}, but the database is {current}: "
+                f"generate it again with `remige db:export FILE --dialect {current}` "
+                f"(or `remige migrate --pretend --output FILE --dialect {current}`)."
             )
 
     def _foreign_keys(self) -> AbstractContextManager[Callable[[], None]]:
-        """Su SQLite le chiavi esterne restano sospese e si controllano alla fine, come nelle migrazioni."""
+        """On SQLite the foreign keys stay suspended and are checked at the end, as in the migrations."""
         if Schema.same_database(self.scheme, "sqlite"):
             return foreign_keys_suspended(self.db)
         return nullcontext(lambda: None)

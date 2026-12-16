@@ -73,8 +73,8 @@ sbagliato fermano `Application(...)` con un `ConfigError` chiaro, invece di far 
 prima richiesta di un utente:
 
 ```text
-ConfigError: DATABASE_URL=postgresql://user@localhost/db richiede il pacchetto 'psycopg':
-installalo con `pip install "remige[postgres]"`.
+ConfigError: DATABASE_URL=postgresql://user@localhost/db needs the 'psycopg' package:
+install it with `pip install "remige[postgres]"`.
 ```
 
 Le connessioni al database invece si aprono solo quando servono.

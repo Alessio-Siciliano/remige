@@ -233,10 +233,10 @@ app.transient(Validator)                    # a new one every time the service i
 
     ```text
     $ remige make:migration create_accounts_table
-    Creata: database/migrations/2026_12_11_090000_create_accounts_table.py
+    Created: database/migrations/2026_12_11_090000_create_accounts_table.py
     $ remige migrate --seed
-    Eseguita: 2026_12_11_090000_create_accounts_table
-    Seeder eseguito: DatabaseSeeder
+    Migrated: 2026_12_11_090000_create_accounts_table
+    Seeded: DatabaseSeeder
     ```
 
 <div class="rm-cta" markdown>

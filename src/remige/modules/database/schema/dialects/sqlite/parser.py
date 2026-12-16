@@ -1,11 +1,11 @@
-"""Lettura dell'SQL che SQLite conserva in ``sqlite_master``, per ricostruire le tabelle.
+"""Reading the SQL that SQLite keeps in ``sqlite_master``, to rebuild tables.
 
-SQLite non sa modificare il tipo di una colonna, né aggiungere o togliere chiavi primarie
-ed esterne: la tabella va ricreata. Per non perdere nulla (vincoli ``CHECK``, collation,
-colonne calcolate, ``WITHOUT ROWID``, ...) non si ricostruisce la definizione dai
-``PRAGMA``, che ne mostrano solo una parte, ma si parte dal testo originale della
-``CREATE TABLE`` e si cambiano solo i pezzi interessati: la definizione di una colonna,
-un vincolo. Qui ci sono il tokenizer e le funzioni che dividono quel testo.
+SQLite can't change the type of a column, or add or remove primary and foreign
+keys: the table must be created again. To lose nothing (``CHECK`` constraints, collations,
+generated columns, ``WITHOUT ROWID``, ...) the definition isn't rebuilt from the
+``PRAGMA`` statements, which show only part of it: it starts from the original text of the
+``CREATE TABLE`` and changes only the pieces involved: a column definition,
+a constraint. Here are the tokenizer and the functions that split that text.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ _TOKEN = re.compile(
 class Token:
     kind: str
     text: str
-    #: posizione nel testo originale, per ritagliarne i pezzi così come sono scritti.
+    #: the position in the original text, to cut out its pieces as they're written.
     start: int
     end: int
 
@@ -43,20 +43,20 @@ class Token:
 
     @property
     def identifier(self) -> str | None:
-        """Il nome, senza virgolette, se il token è un nome (``users``, ``"users"``, ``[users]``)."""
+        """The name, without quotes, if the token is a name (``users``, ``"users"``, ``[users]``)."""
         if self.kind == "word":
             return self.text
         if self.kind == "quoted":
             quote = self.text[0]
             inner = self.text[1:-1]
             return inner if quote == "[" else inner.replace(quote * 2, quote)
-        if self.kind == "string":  # SQLite accetta anche 'nome' dove si aspetta un nome
+        if self.kind == "string":  # SQLite also accepts 'name' where it expects a name
             return self.text[1:-1].replace("''", "'")
         return None
 
 
 def tokenize(sql: str) -> list[Token]:
-    """I token dell'SQL, senza spazi e commenti."""
+    """The tokens of the SQL, without spaces and comments."""
     tokens: list[Token] = []
     for match in _TOKEN.finditer(sql):
         kind = match.lastgroup
@@ -67,22 +67,22 @@ def tokenize(sql: str) -> list[Token]:
 
 
 def span(sql: str, tokens: list[Token]) -> str:
-    """Il testo originale dal primo all'ultimo token, spazi e commenti compresi."""
+    """The original text from the first to the last token, spaces and comments included."""
     return sql[tokens[0].start : tokens[-1].end]
 
 
 def same_name(a: str | None, b: str) -> bool:
-    """I nomi in SQLite non distinguono maiuscole e minuscole."""
+    """Names in SQLite are case-insensitive."""
     return a is not None and a.lower() == b.lower()
 
 
 @dataclass
 class TableSql:
-    """Una ``CREATE TABLE`` divisa in definizioni di colonne e vincoli di tabella."""
+    """A ``CREATE TABLE`` split into column definitions and table constraints."""
 
     sql: str
     items: list[list[Token]]
-    #: quello che segue la parentesi chiusa, es. ``WITHOUT ROWID`` o ``STRICT``.
+    #: what follows the closing parenthesis, e.g. ``WITHOUT ROWID`` or ``STRICT``.
     options: list[Token] = field(default_factory=list)
 
 
@@ -94,7 +94,7 @@ def is_column(item: list[Token]) -> bool:
 
 
 def parse_table(sql: str) -> TableSql:
-    """Divide una ``CREATE TABLE ... ( ... ) opzioni`` nelle sue parti."""
+    """Split a ``CREATE TABLE ... ( ... ) options`` into its parts."""
     tokens = tokenize(sql)
     start = next(i for i, token in enumerate(tokens) if token.text == "(")
     depth = 0
@@ -111,23 +111,23 @@ def parse_table(sql: str) -> TableSql:
             items.append([])
             continue
         items[-1].append(token)
-    raise MigrationError(f"Definizione della tabella non leggibile: {sql}")
+    raise MigrationError(f"Can't read the table definition: {sql}")
 
 
 @dataclass
 class Clause:
-    """Un vincolo nella definizione di una colonna, es. ``NOT NULL`` o ``REFERENCES teams (id)``."""
+    """A constraint in a column definition, e.g. ``NOT NULL`` o ``REFERENCES teams (id)``."""
 
     keyword: str
     tokens: list[Token]
 
     @property
     def name(self) -> str | None:
-        """Il nome dato con ``CONSTRAINT nome``, se c'è."""
+        """The name given with ``CONSTRAINT name``, if any."""
         return self.tokens[1].identifier if self.tokens[0].upper == "CONSTRAINT" else None
 
 
-#: parole che aprono un vincolo di colonna (``NOT`` solo se seguita da ``NULL``).
+#: the words that open a column constraint (``NOT`` only if followed by ``NULL``).
 _CLAUSE_START = {
     "CONSTRAINT",
     "PRIMARY",
@@ -144,7 +144,7 @@ _CLAUSE_START = {
 
 
 def split_column(item: list[Token]) -> tuple[str, list[Token], list[Clause]]:
-    """Una definizione di colonna: ``(nome, tipo, vincoli)``."""
+    """A column definition: ``(name, type, constraints)``."""
     name = item[0].identifier
     assert name is not None
     position = 1
@@ -192,7 +192,7 @@ def split_column(item: list[Token]) -> tuple[str, list[Token], list[Clause]]:
 
 def _starts_clause(item: list[Token], position: int) -> bool:
     keyword = item[position].upper
-    if item[position - 1].upper == "SET":  # ON DELETE SET NULL / SET DEFAULT: parte di REFERENCES
+    if item[position - 1].upper == "SET":  # ON DELETE SET NULL / SET DEFAULT: part of REFERENCES
         return False
     if keyword == "NOT":
         return position + 1 < len(item) and item[position + 1].upper == "NULL"
@@ -200,7 +200,7 @@ def _starts_clause(item: list[Token], position: int) -> bool:
 
 
 def _take(item: list[Token], position: int, into: list[Token]) -> int:
-    """Aggiunge a ``into`` il token in ``position`` (un gruppo intero se è una parentesi)."""
+    """Add the token at ``position`` to ``into`` (a whole group if it's a parenthesis)."""
     depth = 0
     while True:
         token = item[position]
@@ -215,22 +215,22 @@ def _take(item: list[Token], position: int, into: list[Token]) -> int:
 
 
 def mentions(tokens: list[Token], column: str) -> bool:
-    """``True`` se fra i token c'è il nome ``column`` (per vincoli e indici che lo usano)."""
+    """``True`` if the name ``column`` is among the tokens (for constraints and indexes that use it)."""
     return any(same_name(token.identifier, column) for token in tokens if token.kind != "string")
 
 
 def foreign_columns(item: list[Token]) -> list[str]:
-    """Le colonne (minuscole) di un vincolo di tabella ``FOREIGN KEY (a, b) REFERENCES ...``."""
+    """The columns (lowercase) of a ``FOREIGN KEY (a, b) REFERENCES ...`` table constraint."""
     return _column_list(item, next(i for i, token in enumerate(item) if token.upper == "FOREIGN"))
 
 
 def primary_columns(item: list[Token]) -> list[str]:
-    """Le colonne (minuscole) di un vincolo di tabella ``PRIMARY KEY (a, b)``."""
+    """The columns (lowercase) of a ``PRIMARY KEY (a, b)`` table constraint."""
     return _column_list(item, next(i for i, token in enumerate(item) if token.upper == "PRIMARY"))
 
 
 def _column_list(item: list[Token], after: int) -> list[str]:
-    """I nomi nella prima parentesi dopo ``after``: il primo di ogni elemento (``a ASC`` -> ``a``)."""
+    """The names in the first parenthesis after ``after``: the first of each item (``a ASC`` -> ``a``)."""
     start = next(i for i in range(after, len(item)) if item[i].text == "(")
     end = next(i for i in range(start, len(item)) if item[i].text == ")")
     names: list[str] = []
@@ -249,24 +249,24 @@ def constraint_name(item: list[Token]) -> str | None:
 
 
 def table_constraint(item: list[Token]) -> str:
-    """Il tipo di un vincolo di tabella: ``PRIMARY``, ``UNIQUE``, ``CHECK`` o ``FOREIGN``."""
+    """The kind of a table constraint: ``PRIMARY``, ``UNIQUE``, ``CHECK`` or ``FOREIGN``."""
     return item[2].upper if item[0].upper == "CONSTRAINT" else item[0].upper
 
 
 def rename_index(sql: str, new: str) -> str:
-    """La ``CREATE INDEX`` di ``sql`` con il nome dell'indice cambiato in ``new``."""
+    """The ``CREATE INDEX`` of ``sql`` with the index name changed to ``new``."""
     tokens = tokenize(sql)
     position = next(i for i, token in enumerate(tokens) if token.upper == "INDEX") + 1
     if tokens[position].upper == "IF":  # IF NOT EXISTS
         position += 3
-    if position + 1 < len(tokens) and tokens[position + 1].text == ".":  # schema.nome
+    if position + 1 < len(tokens) and tokens[position + 1].text == ".":  # schema.name
         position += 2
     token = tokens[position]
     return sql[: token.start] + '"' + new.replace('"', '""') + '"' + sql[token.end :]
 
 
 def index_columns(sql: str) -> list[Token]:
-    """I token di una ``CREATE INDEX`` dopo ``ON tabella``: colonne ed eventuale ``WHERE``."""
+    """The tokens of a ``CREATE INDEX`` after ``ON table``: columns and the optional ``WHERE``."""
     tokens = tokenize(sql)
     position = next(i for i, token in enumerate(tokens) if token.upper == "ON")
     position = next(i for i in range(position, len(tokens)) if tokens[i].text == "(")

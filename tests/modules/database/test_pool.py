@@ -1,7 +1,7 @@
-"""Pool di connessioni (``DB_POOL=true``): prestito e restituzione, impostazioni e chiusura.
+"""Connection pool (``DB_POOL=true``): borrowing and giving back, settings and closing.
 
-Nessun server vero: i pool sono finti, e per il pool di PostgreSQL ``psycopg_pool`` è
-simulato. Su un PostgreSQL vero: ``tests/integration``.
+No real server: the pools are fake, and for the PostgreSQL pool ``psycopg_pool`` is
+faked. On a real PostgreSQL: ``tests/integration``.
 """
 
 from __future__ import annotations
@@ -31,179 +31,179 @@ from remige.modules.database import (
     pool_postgres_async,
 )
 
-#: le connessioni SQLite aperte dai finti di questo file: le chiude la fixture a fine test
-#: (da Python 3.13 una connessione dimenticata aperta solleva un ResourceWarning).
-APERTE: list[sqlite3.Connection] = []
+#: the SQLite connections opened by the fakes in this file: the fixture closes them at the end of
+#: the test (since Python 3.13 a connection left open raises a ResourceWarning).
+OPENED: list[sqlite3.Connection] = []
 
 
-def nuova_connessione(url: str = "") -> sqlite3.Connection:
+def new_connection(url: str = "") -> sqlite3.Connection:
     conn = connect_sqlite("sqlite:///:memory:")
-    APERTE.append(conn)
+    OPENED.append(conn)
     return conn
 
 
-async def nuova_connessione_async(url: str = "") -> AsyncDBAPIConnection:
+async def new_async_connection(url: str = "") -> AsyncDBAPIConnection:
     conn = await connect_sqlite_async("sqlite:///:memory:")
-    APERTE.append(cast(Any, conn)._raw)  # la connessione sqlite3 dentro quella asincrona
+    OPENED.append(cast(Any, conn)._raw)  # the sqlite3 connection inside the async one
     return conn
 
 
-class PoolFinto:
-    """Un pool sincrono che tiene il conto di prestiti, restituzioni e chiusura."""
+class FakePool:
+    """A sync pool that keeps count of loans, returns and closing."""
 
-    creati = 0
+    created = 0
 
     def __init__(self, url: str, settings: PoolSettings) -> None:
-        type(self).creati += 1
+        type(self).created += 1
         self.settings = settings
-        self.libere: list[DBAPIConnection] = []
-        self.prestate = 0
-        self.chiuso = False
+        self.free: list[DBAPIConnection] = []
+        self.lent = 0
+        self.closed = False
 
     def getconn(self) -> DBAPIConnection:
-        self.prestate += 1
-        return self.libere.pop() if self.libere else nuova_connessione()
+        self.lent += 1
+        return self.free.pop() if self.free else new_connection()
 
     def putconn(self, conn: DBAPIConnection) -> None:
-        self.prestate -= 1
-        self.libere.append(conn)
+        self.lent -= 1
+        self.free.append(conn)
 
     def close(self) -> None:
-        self.chiuso = True
+        self.closed = True
 
 
-class PoolAsyncFinto:
-    """La versione asincrona, che si apre con ``await`` come ``AsyncConnectionPool``."""
+class FakeAsyncPool:
+    """The async version, opened with ``await`` like ``AsyncConnectionPool``."""
 
-    aperture = 0
-    fallisci = False
+    openings = 0
+    fail = False
 
     def __init__(self) -> None:
-        self.libere: list[AsyncDBAPIConnection] = []
-        self.prestate = 0
-        self.chiuso = False
+        self.free: list[AsyncDBAPIConnection] = []
+        self.lent = 0
+        self.closed = False
 
     @classmethod
-    async def apri(cls, url: str, settings: PoolSettings) -> PoolAsyncFinto:
-        cls.aperture += 1
-        await asyncio.sleep(0.01)  # le richieste arrivate insieme aspettano qui
-        if cls.fallisci:
-            raise OSError("database irraggiungibile")
+    async def open(cls, url: str, settings: PoolSettings) -> FakeAsyncPool:
+        cls.openings += 1
+        await asyncio.sleep(0.01)  # requests that arrived together wait here
+        if cls.fail:
+            raise OSError("database unreachable")
         return cls()
 
     async def getconn(self) -> AsyncDBAPIConnection:
-        self.prestate += 1
-        return self.libere.pop() if self.libere else await nuova_connessione_async()
+        self.lent += 1
+        return self.free.pop() if self.free else await new_async_connection()
 
     async def putconn(self, conn: AsyncDBAPIConnection) -> None:
-        self.prestate -= 1
-        self.libere.append(conn)
+        self.lent -= 1
+        self.free.append(conn)
 
     async def close(self) -> None:
-        self.chiuso = True
+        self.closed = True
 
 
 @pytest.fixture(autouse=True)
-def driver_finto(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Lo schema ``finto://`` con i pool finti; i registri tornano come prima alla fine."""
-    for registro in ("drivers", "async_drivers", "pool_drivers", "async_pool_drivers", "pool_requirements"):
-        monkeypatch.setattr(Database, registro, dict(getattr(Database, registro)))
-    monkeypatch.setattr(PoolFinto, "creati", 0)
-    monkeypatch.setattr(PoolAsyncFinto, "aperture", 0)
-    monkeypatch.setattr(PoolAsyncFinto, "fallisci", False)
+def fake_driver(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The ``fake://`` scheme with the fake pools; the registries go back as they were at the end."""
+    for registry in ("drivers", "async_drivers", "pool_drivers", "async_pool_drivers", "pool_requirements"):
+        monkeypatch.setattr(Database, registry, dict(getattr(Database, registry)))
+    monkeypatch.setattr(FakePool, "created", 0)
+    monkeypatch.setattr(FakeAsyncPool, "openings", 0)
+    monkeypatch.setattr(FakeAsyncPool, "fail", False)
     Database.register_driver(
-        "finto",
-        nuova_connessione,
-        async_driver=nuova_connessione_async,
-        pool=PoolFinto,
-        async_pool=PoolAsyncFinto.apri,
+        "fake",
+        new_connection,
+        async_driver=new_async_connection,
+        pool=FakePool,
+        async_pool=FakeAsyncPool.open,
     )
     yield
-    while APERTE:
-        APERTE.pop().close()
+    while OPENED:
+        OPENED.pop().close()
 
 
-def con_pool(**impostazioni: str) -> Application:
-    config = Config({"DATABASE_URL": "finto://db", "DB_POOL": "true", **impostazioni})
+def with_pool(**settings: str) -> Application:
+    config = Config({"DATABASE_URL": "fake://db", "DB_POOL": "true", **settings})
     return Application(providers=[DatabaseProvider], config=config)
 
 
-def pool_di(app: Application) -> PoolFinto:
-    return cast(PoolFinto, app.resolve(Database)._pool)  # pyright: ignore[reportPrivateUsage]
+def pool_of(app: Application) -> FakePool:
+    return cast(FakePool, app.resolve(Database)._pool)  # pyright: ignore[reportPrivateUsage]
 
 
-# -- impostazioni -----------------------------------------------------------------------
+# -- settings ---------------------------------------------------------------------------
 
 
-def test_senza_db_pool_non_c_e_pool() -> None:
+def test_without_db_pool_there_is_no_pool() -> None:
     assert PoolSettings.from_config(Config({})) is None
     assert PoolSettings.from_config(Config({"DB_POOL": "false"})) is None
 
 
-def test_impostazioni_del_pool() -> None:
+def test_pool_settings() -> None:
     config = Config({"DB_POOL": "true", "DB_POOL_MIN": "2", "DB_POOL_MAX": "20", "DB_POOL_TIMEOUT": "5"})
     assert PoolSettings.from_config(config) == PoolSettings(min_size=2, max_size=20, timeout=5.0)
     assert PoolSettings.from_config(Config({"DB_POOL": "1"})) == PoolSettings(1, 10, 30.0)
 
 
 @pytest.mark.parametrize(
-    ("impostazioni", "errore"),
+    ("settings", "error"),
     [
-        ({"DB_POOL_MIN": "5", "DB_POOL_MAX": "2"}, "DB_POOL_MIN"),
+        ({"DB_POOL_MIN": "5", "DB_POOL_MAX": "2"}, "Invalid pool: DB_POOL_MIN"),
         ({"DB_POOL_MAX": "0"}, "DB_POOL_MAX"),
         ({"DB_POOL_MIN": "-1"}, "DB_POOL_MIN"),
-        ({"DB_POOL_TIMEOUT": "0"}, "DB_POOL_TIMEOUT"),
-        ({"DB_POOL_MAX": "tanti"}, "must be an integer"),
+        ({"DB_POOL_TIMEOUT": "0"}, "DB_POOL_TIMEOUT must be greater than zero"),
+        ({"DB_POOL_MAX": "many"}, "must be an integer"),
     ],
 )
-def test_impostazioni_sbagliate_fermano_l_avvio(impostazioni: dict[str, str], errore: str) -> None:
-    with pytest.raises(ConfigError, match=errore):
-        con_pool(**impostazioni)
+def test_wrong_settings_stop_the_startup(settings: dict[str, str], error: str) -> None:
+    with pytest.raises(ConfigError, match=error):
+        with_pool(**settings)
 
 
-def test_database_senza_pool() -> None:
+def test_database_without_a_pool() -> None:
     config = Config({"DATABASE_URL": "sqlite:///:memory:", "DB_POOL": "true"})
-    with pytest.raises(ConfigError, match="non è disponibile per il database 'sqlite'"):
+    with pytest.raises(ConfigError, match="isn't available for the database 'sqlite'"):
         Application(providers=[DatabaseProvider], config=config)
 
 
-def test_il_pacchetto_del_pool_e_controllato_all_avvio() -> None:
-    Database.pool_requirements["finto"] = ("pacchetto_inesistente", "pip install pacchetto-inesistente")
-    with pytest.raises(ConfigError, match="pip install pacchetto-inesistente"):
-        con_pool()
+def test_the_pool_package_is_checked_at_startup() -> None:
+    Database.pool_requirements["fake"] = ("missing_package", "pip install missing-package")
+    with pytest.raises(ConfigError, match="pip install missing-package"):
+        with_pool()
 
 
-# -- pool sincrono ----------------------------------------------------------------------
+# -- sync pool --------------------------------------------------------------------------
 
 
-def test_le_richieste_riusano_le_connessioni() -> None:
-    app = con_pool()
-    connessioni: list[DBAPIConnection] = []
+def test_requests_reuse_the_connections() -> None:
+    app = with_pool()
+    connections: list[DBAPIConnection] = []
     for _ in range(3):
         with app.scope():
             db = app.resolve(Connection)
             assert db.fetch_value("SELECT 1") == 1
-            connessioni.append(db.raw)
-    assert connessioni[0] is connessioni[1] is connessioni[2]  # sempre la stessa, mai chiusa
-    pool = pool_di(app)
-    assert PoolFinto.creati == 1
-    assert pool.prestate == 0
+            connections.append(db.raw)
+    assert connections[0] is connections[1] is connections[2]  # always the same, never closed
+    pool = pool_of(app)
+    assert FakePool.created == 1
+    assert pool.lent == 0
     assert pool.settings == PoolSettings()
 
 
-def test_le_modifiche_non_confermate_non_passano_alla_richiesta_dopo() -> None:
-    app = con_pool()
+def test_uncommitted_changes_do_not_pass_to_the_next_request() -> None:
+    app = with_pool()
     with app.scope():
         db = app.resolve(Connection)
         db.execute("CREATE TABLE t (x INTEGER)")
         db.commit()
-        db.execute("INSERT INTO t VALUES (1)")  # nessun commit
+        db.execute("INSERT INTO t VALUES (1)")  # no commit
     with app.scope():
         assert app.resolve(Connection).fetch_value("SELECT count(*) FROM t") == 0
 
 
-async def test_anche_in_async_si_annulla_prima_di_restituire() -> None:
-    app = con_pool()
+async def test_async_also_rolls_back_before_giving_back() -> None:
+    app = with_pool()
     async with app.scope_async():
         db = app.resolve(AsyncConnection)
         await db.execute("CREATE TABLE t (x INTEGER)")
@@ -213,210 +213,210 @@ async def test_anche_in_async_si_annulla_prima_di_restituire() -> None:
         assert await app.resolve(AsyncConnection).fetch_value("SELECT count(*) FROM t") == 0
 
 
-def test_una_connessione_rotta_torna_comunque_al_pool() -> None:
-    app = con_pool()
+def test_a_broken_connection_still_goes_back_to_the_pool() -> None:
+    app = with_pool()
     db = app.resolve(Database).connect()
-    db.raw.close()  # il rollback fallirà
+    db.raw.close()  # the rollback will fail
     db.close()
-    assert pool_di(app).prestate == 0
+    assert pool_of(app).lent == 0
 
 
-async def test_una_connessione_asincrona_rotta_torna_comunque_al_pool() -> None:
-    database = con_pool().resolve(Database)
+async def test_a_broken_async_connection_still_goes_back_to_the_pool() -> None:
+    database = with_pool().resolve(Database)
     db = database.connect_async()
     raw = await db.raw()
     await raw.close()
     await db.aclose()
-    pool = cast(PoolAsyncFinto, database._async_pool)  # pyright: ignore[reportPrivateUsage]
-    assert pool.prestate == 0
+    pool = cast(FakeAsyncPool, database._async_pool)  # pyright: ignore[reportPrivateUsage]
+    assert pool.lent == 0
 
 
-def test_due_richieste_insieme_hanno_connessioni_diverse() -> None:
-    app = con_pool()
+def test_two_requests_at_once_have_different_connections() -> None:
+    app = with_pool()
     with app.scope():
-        prima = app.resolve(Connection).raw
+        first = app.resolve(Connection).raw
         with app.scope():
-            assert app.resolve(Connection).raw is not prima
-            assert pool_di(app).prestate == 2
-    assert pool_di(app).prestate == 0
+            assert app.resolve(Connection).raw is not first
+            assert pool_of(app).lent == 2
+    assert pool_of(app).lent == 0
 
 
-def test_close_restituisce_una_volta_sola() -> None:
-    app = con_pool()
+def test_close_gives_back_only_once() -> None:
+    app = with_pool()
     db = app.resolve(Database).connect()
     db.close()
     db.close()
-    assert pool_di(app).prestate == 0
-    assert len(pool_di(app).libere) == 1
+    assert pool_of(app).lent == 0
+    assert len(pool_of(app).free) == 1
 
 
-def test_il_pool_si_crea_una_volta_anche_con_piu_thread() -> None:
-    database = con_pool().resolve(Database)
-    partenza = threading.Barrier(8)
+def test_the_pool_is_created_once_even_with_several_threads() -> None:
+    database = with_pool().resolve(Database)
+    start = threading.Barrier(8)
 
-    def richiesta() -> None:
-        partenza.wait()
+    def request() -> None:
+        start.wait()
         database.connect().close()
 
-    threads = [threading.Thread(target=richiesta) for _ in range(8)]
+    threads = [threading.Thread(target=request) for _ in range(8)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
-    assert PoolFinto.creati == 1
+    assert FakePool.created == 1
 
 
-def test_shutdown_chiude_il_pool() -> None:
-    app = con_pool()
+def test_shutdown_closes_the_pool() -> None:
+    app = with_pool()
     with app.scope():
         app.resolve(Connection)
-    pool = pool_di(app)
+    pool = pool_of(app)
     app.shutdown()
-    assert pool.chiuso
+    assert pool.closed
 
 
-# -- pool asincrono ---------------------------------------------------------------------
+# -- async pool -------------------------------------------------------------------------
 
 
-async def test_pool_asincrono_presta_e_riprende() -> None:
-    app = con_pool()
-    connessioni: list[AsyncDBAPIConnection] = []
+async def test_async_pool_lends_and_takes_back() -> None:
+    app = with_pool()
+    connections: list[AsyncDBAPIConnection] = []
     for _ in range(2):
         async with app.scope_async():
             db = app.resolve(AsyncConnection)
             assert await db.fetch_value("SELECT 1") == 1
-            connessioni.append(await db.raw())
-    assert connessioni[0] is connessioni[1]
-    pool = cast(PoolAsyncFinto, app.resolve(Database)._async_pool)  # pyright: ignore[reportPrivateUsage]
-    assert pool.prestate == 0
+            connections.append(await db.raw())
+    assert connections[0] is connections[1]
+    pool = cast(FakeAsyncPool, app.resolve(Database)._async_pool)  # pyright: ignore[reportPrivateUsage]
+    assert pool.lent == 0
     await app.shutdown_async()
-    assert pool.chiuso
+    assert pool.closed
 
 
-async def test_le_prime_richieste_insieme_aprono_un_solo_pool() -> None:
-    app = con_pool()
+async def test_the_first_requests_together_open_a_single_pool() -> None:
+    app = with_pool()
 
-    async def richiesta() -> Any:
+    async def request() -> Any:
         async with app.scope_async():
             return await app.resolve(AsyncConnection).fetch_value("SELECT 1")
 
-    assert await asyncio.gather(*(richiesta() for _ in range(5))) == [1] * 5
-    assert PoolAsyncFinto.aperture == 1
+    assert await asyncio.gather(*(request() for _ in range(5))) == [1] * 5
+    assert FakeAsyncPool.openings == 1
 
 
-async def test_se_l_apertura_fallisce_la_richiesta_dopo_riprova() -> None:
-    app = con_pool()
-    PoolAsyncFinto.fallisci = True
+async def test_if_opening_fails_the_next_request_tries_again() -> None:
+    app = with_pool()
+    FakeAsyncPool.fail = True
     async with app.scope_async():
-        with pytest.raises(OSError, match="irraggiungibile"):
+        with pytest.raises(OSError, match="unreachable"):
             await app.resolve(AsyncConnection).fetch_value("SELECT 1")
-    PoolAsyncFinto.fallisci = False
+    FakeAsyncPool.fail = False
     async with app.scope_async():
         assert await app.resolve(AsyncConnection).fetch_value("SELECT 1") == 1
-    assert PoolAsyncFinto.aperture == 2
+    assert FakeAsyncPool.openings == 2
 
 
-async def test_connessione_restituita_dopo_la_chiusura_del_pool() -> None:
-    database = con_pool().resolve(Database)
+async def test_connection_given_back_after_the_pool_is_closed() -> None:
+    database = with_pool().resolve(Database)
     db = database.connect_async()
     raw = await db.raw()
     await database.aclose()
-    await db.aclose()  # il pool non c'è più: la connessione viene chiusa
+    await db.aclose()  # the pool is gone: the connection is closed
     with pytest.raises(sqlite3.ProgrammingError):
         await raw.execute("SELECT 1")
 
 
-async def test_shutdown_sincrono_avvisa_se_il_pool_e_asincrono(caplog: pytest.LogCaptureFixture) -> None:
-    app = con_pool()
+async def test_sync_shutdown_warns_if_the_pool_is_async(caplog: pytest.LogCaptureFixture) -> None:
+    app = with_pool()
     async with app.scope_async():
         await app.resolve(AsyncConnection).fetch_value("SELECT 1")
     with caplog.at_level(logging.WARNING, logger="remige"):
         app.resolve(Database).close()
-    assert "shutdown_async" in caplog.text
-    [avviso] = [r for r in caplog.records if r.levelname == "WARNING"]
-    assert avviso.__dict__["event.name"] == "remige.service.not_closed"
-    assert avviso.__dict__["remige.service.name"] == "database"
+    assert "is closed with `await app.shutdown_async()`" in caplog.text
+    [warning] = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert warning.__dict__["event.name"] == "remige.service.not_closed"
+    assert warning.__dict__["remige.service.name"] == "database"
 
 
-async def test_senza_pool_asincrono_apre_connessioni_normali() -> None:
-    del Database.async_pool_drivers["finto"]
-    app = con_pool()
+async def test_without_an_async_pool_it_opens_normal_connections() -> None:
+    del Database.async_pool_drivers["fake"]
+    app = with_pool()
     async with app.scope_async():
         assert await app.resolve(AsyncConnection).fetch_value("SELECT 1") == 1
-    assert PoolAsyncFinto.aperture == 0
+    assert FakeAsyncPool.openings == 0
 
 
-# -- PostgreSQL: psycopg_pool simulato ---------------------------------------------------
+# -- PostgreSQL: psycopg_pool faked -------------------------------------------------------
 
 
-class ConnectionPoolFinto:
-    """Registra gli argomenti con cui viene creato, come ``psycopg_pool.ConnectionPool``."""
+class FakeConnectionPool:
+    """Records the arguments it's created with, like ``psycopg_pool.ConnectionPool``."""
 
-    def __init__(self, url: str, **opzioni: Any) -> None:
+    def __init__(self, url: str, **options: Any) -> None:
         self.url = url
-        self.opzioni = opzioni
-        self.aperto = False
+        self.options = options
+        self.opened = False
 
     @staticmethod
     def check_connection(conn: Any) -> None: ...
 
     async def open(self) -> None:
-        self.aperto = True
+        self.opened = True
 
 
 @pytest.fixture
-def psycopg_finto(monkeypatch: pytest.MonkeyPatch) -> None:
-    modulo = types.ModuleType("psycopg_pool")
-    modulo.ConnectionPool = ConnectionPoolFinto  # type: ignore[attr-defined]
-    modulo.AsyncConnectionPool = ConnectionPoolFinto  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "psycopg_pool", modulo)
+def fake_psycopg(monkeypatch: pytest.MonkeyPatch) -> None:
+    module = types.ModuleType("psycopg_pool")
+    module.ConnectionPool = FakeConnectionPool  # type: ignore[attr-defined]
+    module.AsyncConnectionPool = FakeConnectionPool  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "psycopg_pool", module)
     monkeypatch.setitem(sys.modules, "psycopg", types.ModuleType("psycopg"))
 
 
-@pytest.mark.usefixtures("psycopg_finto")
-async def test_pool_postgres_usa_psycopg_pool() -> None:
-    impostazioni = PoolSettings(min_size=2, max_size=8, timeout=3)
-    pool = cast(ConnectionPoolFinto, pool_postgres("postgresql://db/app", impostazioni))
+@pytest.mark.usefixtures("fake_psycopg")
+async def test_postgres_pool_uses_psycopg_pool() -> None:
+    settings = PoolSettings(min_size=2, max_size=8, timeout=3)
+    pool = cast(FakeConnectionPool, pool_postgres("postgresql://db/app", settings))
     assert pool.url == "postgresql://db/app"
-    assert pool.opzioni["min_size"] == 2
-    assert pool.opzioni["max_size"] == 8
-    assert pool.opzioni["timeout"] == 3
-    assert pool.opzioni["check"] is ConnectionPoolFinto.check_connection  # scarta le connessioni cadute
+    assert pool.options["min_size"] == 2
+    assert pool.options["max_size"] == 8
+    assert pool.options["timeout"] == 3
+    assert pool.options["check"] is FakeConnectionPool.check_connection  # discards dropped connections
 
-    pool_async = cast(ConnectionPoolFinto, await pool_postgres_async("postgresql://db/app", impostazioni))
-    assert pool_async.opzioni["open"] is False  # si apre dentro l'event loop...
-    assert pool_async.aperto  # ... con await
+    async_pool = cast(FakeConnectionPool, await pool_postgres_async("postgresql://db/app", settings))
+    assert async_pool.options["open"] is False  # opened inside the event loop...
+    assert async_pool.opened  # ... with await
 
 
-@pytest.mark.usefixtures("psycopg_finto")
-def test_postgres_con_pool_si_avvia() -> None:
+@pytest.mark.usefixtures("fake_psycopg")
+def test_postgres_with_a_pool_starts() -> None:
     config = Config({"DATABASE_URL": "postgresql://db/app", "DB_POOL": "true"})
     app = Application(providers=[DatabaseProvider], config=config)
     assert app.resolve(Database).pool_settings == PoolSettings()
 
 
-@pytest.mark.usefixtures("psycopg_finto")
-async def test_senza_psycopg_pool_spiega_cosa_installare(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.usefixtures("fake_psycopg")
+async def test_without_psycopg_pool_it_says_what_to_install(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(cast(dict[str, Any], sys.modules), "psycopg_pool", None)
     config = Config({"DATABASE_URL": "postgresql://db/app", "DB_POOL": "true"})
-    with pytest.raises(ConfigError, match=r"psycopg_pool.*remige\[postgres\]"):
+    with pytest.raises(ConfigError, match=r"needs the 'psycopg_pool' package.*remige\[postgres\]"):
         Application(providers=[DatabaseProvider], config=config)
-    with pytest.raises(ConfigError, match="psycopg_pool"):
+    with pytest.raises(ConfigError, match="needs the psycopg_pool package"):
         pool_postgres("postgresql://db/app", PoolSettings())
     with pytest.raises(ConfigError, match="psycopg_pool"):
         await pool_postgres_async("postgresql://db/app", PoolSettings())
 
 
-def test_chiudere_un_database_senza_pool_non_fa_nulla() -> None:
+def test_closing_a_database_without_a_pool_does_nothing() -> None:
     database = Database("sqlite:///:memory:")
     database.close()
     assert database.pool_settings is None
 
 
-async def test_shutdown_async_senza_pool_asincrono_chiude_quello_sincrono() -> None:
-    app = con_pool()
+async def test_async_shutdown_without_an_async_pool_closes_the_sync_one() -> None:
+    app = with_pool()
     with app.scope():
         app.resolve(Connection)
-    pool = pool_di(app)
+    pool = pool_of(app)
     await app.shutdown_async()
-    assert pool.chiuso
+    assert pool.closed

@@ -1,4 +1,4 @@
-"""Il SeederGenerator: un seeder con le righe di tabelle che esistono già."""
+"""The SeederGenerator: a seeder with the rows of tables that already exist."""
 
 from __future__ import annotations
 
@@ -17,193 +17,193 @@ import pytest
 from remige.modules.database import Connection, Params, SeederGenerator
 from remige.modules.database.schema import Schema
 
-from .conftest import Progetto
+from .conftest import Project
 
 
 @pytest.fixture
 def db() -> Iterator[Connection]:
-    connessione = Connection(sqlite3.connect(":memory:", autocommit=False))
-    yield connessione
-    connessione.close()
+    connection = Connection(sqlite3.connect(":memory:", autocommit=False))
+    yield connection
+    connection.close()
 
 
-def generatore(db: Connection, *tabelle: str) -> SeederGenerator:
-    return SeederGenerator(db, Schema(db, "sqlite").dialect, list(tabelle))
+def generator(db: Connection, *tables: str) -> SeederGenerator:
+    return SeederGenerator(db, Schema(db, "sqlite").dialect, list(tables))
 
 
-def test_le_righe_come_codice(db: Connection) -> None:
+def test_the_rows_as_code(db: Connection) -> None:
     db.execute(
-        "CREATE TABLE stati (id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT, attivo BOOLEAN, "
-        "peso REAL, dati BLOB, doppio INTEGER GENERATED ALWAYS AS (id * 2) VIRTUAL)"
+        "CREATE TABLE statuses (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, active BOOLEAN, "
+        "weight REAL, data BLOB, double INTEGER GENERATED ALWAYS AS (id * 2) VIRTUAL)"
     )
     db.execute(
-        "INSERT INTO stati (id, nome, attivo, peso, dati) "
+        "INSERT INTO statuses (id, name, active, weight, data) "
         "VALUES (?, ?, ?, ?, ?), (?, ?, ?, ?, ?), (?, ?, ?, ?, ?)",
         (
-            *(2, 'Il "1°" è', 1, 1.5, b"\xff"),
-            *(1, "bozza", 0, float("inf"), None),
+            *(2, 'A "1st" ñ', 1, 1.5, b"\xff"),
+            *(1, "draft", 0, float("inf"), None),
             *(3, None, None, float("-inf"), b"x"),
         ),
     )
-    prima = db.fetch_all("SELECT * FROM stati ORDER BY id")
-    codice = generatore(db, "stati").source_code("StatiSeeder")
-    assert codice == textwrap.dedent('''\
-        """StatiSeeder: le righe di stati (`remige make:seeder --from-table`)."""
+    before = db.fetch_all("SELECT * FROM statuses ORDER BY id")
+    code = generator(db, "statuses").source_code("StatusesSeeder")
+    assert code == textwrap.dedent('''\
+        """StatusesSeeder: the rows of statuses (`remige make:seeder --from-table`)."""
 
         from remige.modules.database import Connection, Schema, Seeder
 
 
-        class StatiSeeder(Seeder):
+        class StatusesSeeder(Seeder):
             def __init__(self, db: Connection, schema: Schema) -> None:
                 self.db = db
                 self.schema = schema
 
             def run(self) -> None:
                 self.db.insert(
-                    "stati",
+                    "statuses",
                     [
-                        {"id": 1, "nome": "bozza", "attivo": False, "peso": float("inf"), "dati": None},
-                        {"id": 2, "nome": "Il \\"1°\\" è", "attivo": True, "peso": 1.5, "dati": b'\\xff'},
-                        {"id": 3, "nome": None, "attivo": None, "peso": float("-inf"), "dati": b'x'},
+                        {"id": 1, "name": "draft", "active": False, "weight": float("inf"), "data": None},
+                        {"id": 2, "name": "A \\"1st\\" ñ", "active": True, "weight": 1.5, "data": b'\\xff'},
+                        {"id": 3, "name": None, "active": None, "weight": float("-inf"), "data": b'x'},
                     ],
                 )
-                self.schema.sync_auto_increment("stati")
+                self.schema.sync_auto_increment("statuses")
         ''')
-    # il seeder rimette le stesse righe
-    db.execute("DELETE FROM stati")
-    esegui(codice, "StatiSeeder", db, Schema(db, "sqlite"))
-    assert db.fetch_all("SELECT * FROM stati ORDER BY id") == prima
+    # the seeder puts back the same rows
+    db.execute("DELETE FROM statuses")
+    run(code, "StatusesSeeder", db, Schema(db, "sqlite"))
+    assert db.fetch_all("SELECT * FROM statuses ORDER BY id") == before
 
 
-def esegui(codice: str, classe: str, *argomenti: Any) -> None:
-    """Esegue il seeder generato con le dipendenze date."""
-    modulo: dict[str, Any] = {}
-    exec(compile(codice, "seeder.py", "exec"), modulo)  # noqa: S102
-    modulo[classe](*argomenti).run()
+def run(code: str, class_name: str, *arguments: Any) -> None:
+    """Runs the generated seeder with the given dependencies."""
+    module: dict[str, Any] = {}
+    exec(compile(code, "seeder.py", "exec"), module)  # noqa: S102
+    module[class_name](*arguments).run()
 
 
-def test_ordine_di_dipendenza_e_contatori(db: Connection) -> None:
-    db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT)")
+def test_dependency_order_and_counters(db: Connection) -> None:
+    db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)")
     db.execute(
         "CREATE TABLE posts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER REFERENCES users (id))"
     )
-    db.execute("CREATE TABLE voci (codice INTEGER PRIMARY KEY AUTOINCREMENT, testo TEXT)")
-    db.execute("CREATE TABLE tag (nome TEXT PRIMARY KEY)")
-    db.execute("CREATE TABLE note (testo TEXT)")  # senza chiave primaria: nell'ordine di lettura
-    db.execute("INSERT INTO users (id, nome) VALUES (1, 'Ada')")
+    db.execute("CREATE TABLE items (code INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT)")
+    db.execute("CREATE TABLE tag (name TEXT PRIMARY KEY)")
+    db.execute("CREATE TABLE notes (body TEXT)")  # no primary key: in reading order
+    db.execute("INSERT INTO users (id, name) VALUES (1, 'Ada')")
     db.execute("INSERT INTO posts (id, user_id) VALUES (1, 1)")
-    db.execute("INSERT INTO voci (codice, testo) VALUES (7, 'sette')")
-    db.execute("INSERT INTO tag (nome) VALUES ('b'), ('a')")
-    db.execute("INSERT INTO note (testo) VALUES ('z'), ('y')")
+    db.execute("INSERT INTO items (code, body) VALUES (7, 'seven')")
+    db.execute("INSERT INTO tag (name) VALUES ('b'), ('a')")
+    db.execute("INSERT INTO notes (body) VALUES ('z'), ('y')")
 
-    codice = generatore(db, "posts", "voci", "tag", "note", "users").source_code("TuttoSeeder")
-    assert codice.startswith(
-        '"""TuttoSeeder: le righe di note, tag, users, voci, posts (`remige make:seeder --from-table`)."""\n'
+    code = generator(db, "posts", "items", "tag", "notes", "users").source_code("AllSeeder")
+    assert code.startswith(
+        '"""AllSeeder: the rows of items, notes, tag, users, posts (`remige make:seeder --from-table`)."""\n'
     )
-    corpo = codice[codice.index("    def run(self) -> None:\n") :]
-    assert corpo.index('"users"') < corpo.index('"posts"')
-    assert '{"nome": "a"},\n                {"nome": "b"},' in corpo  # in ordine di chiave primaria
-    assert '{"testo": "z"},\n                {"testo": "y"},' in corpo
-    assert corpo.endswith(
+    body = code[code.index("    def run(self) -> None:\n") :]
+    assert body.index('"users"') < body.index('"posts"')
+    assert '{"name": "a"},\n                {"name": "b"},' in body  # in primary key order
+    assert '{"body": "z"},\n                {"body": "y"},' in body
+    assert body.endswith(
         '        self.schema.sync_auto_increment("users", "posts")\n'
-        '        self.schema.sync_auto_increment("voci", column="codice")\n'
+        '        self.schema.sync_auto_increment("items", column="code")\n'
     )
 
 
-def test_senza_contatori_niente_sync(db: Connection) -> None:
-    db.execute("CREATE TABLE voci (codice INTEGER PRIMARY KEY AUTOINCREMENT)")
-    db.execute("CREATE TABLE tag (nome TEXT PRIMARY KEY)")
-    assert "sync_auto_increment" not in generatore(db, "tag").source_code("TagSeeder")
-    codice = generatore(db, "voci").source_code("VociSeeder")
-    assert codice.endswith('        self.schema.sync_auto_increment("voci", column="codice")\n')
-    assert 'sync_auto_increment("voci")' not in codice
+def test_without_counters_no_sync(db: Connection) -> None:
+    db.execute("CREATE TABLE items (code INTEGER PRIMARY KEY AUTOINCREMENT)")
+    db.execute("CREATE TABLE tag (name TEXT PRIMARY KEY)")
+    assert "sync_auto_increment" not in generator(db, "tag").source_code("TagSeeder")
+    code = generator(db, "items").source_code("ItemsSeeder")
+    assert code.endswith('        self.schema.sync_auto_increment("items", column="code")\n')
+    assert 'sync_auto_increment("items")' not in code
 
 
-class ConnessioneTipizzata(Connection):
-    """Una connessione che restituisce valori Python come i driver di PostgreSQL."""
+class TypedConnection(Connection):
+    """A connection that returns Python values like the PostgreSQL drivers."""
 
-    def __init__(self, raw: Any, tipi: dict[str, Callable[[Any], Any]]) -> None:
+    def __init__(self, raw: Any, types: dict[str, Callable[[Any], Any]]) -> None:
         super().__init__(raw)
-        self.tipi = tipi
+        self.types = types
 
     def fetch_all(self, sql: str, params: Params = (), *, into: Any = None) -> Any:
-        righe = super().fetch_all(sql, params)
+        rows = super().fetch_all(sql, params)
         if not sql.startswith('SELECT "'):
-            return righe
-        return [{k: self.tipi.get(k, lambda v: v)(v) for k, v in riga.items()} for riga in righe]
+            return rows
+        return [{k: self.types.get(k, lambda v: v)(v) for k, v in row.items()} for row in rows]
 
 
-def test_gli_import_che_servono_e_il_seeder_funziona(progetto: Progetto) -> None:
-    roma = datetime.timezone(datetime.timedelta(hours=1))
-    tipi: dict[str, Callable[[Any], Any]] = {
-        "prezzo": Decimal,
-        "quando": lambda v: datetime.datetime(2026, 1, 2, 13, 4, 5, tzinfo=roma),
-        "codice": lambda v: uuid.UUID(int=v),
-        "attivo": bool,
+def test_the_needed_imports_and_the_seeder_works(project: Project) -> None:
+    rome = datetime.timezone(datetime.timedelta(hours=1))
+    types: dict[str, Callable[[Any], Any]] = {
+        "price": Decimal,
+        "moment": lambda v: datetime.datetime(2026, 1, 2, 13, 4, 5, tzinfo=rome),
+        "code": lambda v: uuid.UUID(int=v),
+        "active": bool,
     }
-    with progetto.app.scope():
-        db = progetto.app.resolve(Connection)
+    with project.app.scope():
+        db = project.app.resolve(Connection)
         db.execute(
-            "CREATE TABLE prodotti (id INTEGER PRIMARY KEY, prezzo TEXT, quando TEXT, codice INTEGER, "
-            "attivo BOOLEAN)"
+            "CREATE TABLE products (id INTEGER PRIMARY KEY, price TEXT, moment TEXT, code INTEGER, "
+            "active BOOLEAN)"
         )
-        db.execute("INSERT INTO prodotti VALUES (1, '9.90', 'x', 255, 1)")
+        db.execute("INSERT INTO products VALUES (1, '9.90', 'x', 255, 1)")
         db.commit()
-        tipizzata = ConnessioneTipizzata(db.raw, tipi)
-        codice = SeederGenerator(tipizzata, Schema(db, "sqlite").dialect, ["prodotti"]).source_code(
-            "ProdottiSeeder"
+        typed = TypedConnection(db.raw, types)
+        code = SeederGenerator(typed, Schema(db, "sqlite").dialect, ["products"]).source_code(
+            "ProductsSeeder"
         )
-        db.execute("DELETE FROM prodotti")
+        db.execute("DELETE FROM products")
         db.commit()
-    assert '"""\n\nfrom decimal import Decimal\nimport datetime\nimport uuid\n\nfrom remige' in codice
+    assert '"""\n\nfrom decimal import Decimal\nimport datetime\nimport uuid\n\nfrom remige' in code
     assert (
-        '{"id": 1, "prezzo": Decimal("9.90"), '
-        '"quando": datetime.datetime(2026, 1, 2, 12, 4, 5, tzinfo=datetime.timezone.utc), '
-        '"codice": uuid.UUID("00000000-0000-0000-0000-0000000000ff"), "attivo": True}'
-    ) in codice
+        '{"id": 1, "price": Decimal("9.90"), '
+        '"moment": datetime.datetime(2026, 1, 2, 12, 4, 5, tzinfo=datetime.timezone.utc), '
+        '"code": uuid.UUID("00000000-0000-0000-0000-0000000000ff"), "active": True}'
+    ) in code
 
-    # il file è un seeder valido: db.insert riceve i valori originali
-    progetto.scrivi("prodotti_seeder.py", codice)
-    inseriti: list[tuple[str, list[dict[str, Any]]]] = []
-    sincronizzati: list[tuple[str, ...]] = []
+    # the file is a valid seeder: db.insert gets the original values
+    project.write("products_seeder.py", code)
+    inserted: list[tuple[str, list[dict[str, Any]]]] = []
+    synced: list[tuple[str, ...]] = []
 
     class Db:
-        def insert(self, tabella: str, righe: list[dict[str, Any]]) -> None:
-            inseriti.append((tabella, righe))
+        def insert(self, table: str, rows: list[dict[str, Any]]) -> None:
+            inserted.append((table, rows))
 
-    class Contatori:
-        def sync_auto_increment(self, *tabelle: str) -> None:
-            sincronizzati.append(tabelle)
+    class Counters:
+        def sync_auto_increment(self, *tables: str) -> None:
+            synced.append(tables)
 
-    with progetto.app.scope():
-        classe = progetto.runner().seeders()["ProdottiSeeder"]
-    classe(Db(), Contatori()).run()  # type: ignore[call-arg]
-    assert inseriti == [
+    with project.app.scope():
+        seeder_class = project.runner().seeders()["ProductsSeeder"]
+    seeder_class(Db(), Counters()).run()  # type: ignore[call-arg]
+    assert inserted == [
         (
-            "prodotti",
+            "products",
             [
                 {
                     "id": 1,
-                    "prezzo": Decimal("9.90"),
-                    "quando": datetime.datetime(2026, 1, 2, 13, 4, 5, tzinfo=roma),
-                    "codice": uuid.UUID(int=255),
-                    "attivo": True,
+                    "price": Decimal("9.90"),
+                    "moment": datetime.datetime(2026, 1, 2, 13, 4, 5, tzinfo=rome),
+                    "code": uuid.UUID(int=255),
+                    "active": True,
                 }
             ],
         )
     ]
-    assert sincronizzati == [("prodotti",)]
+    assert synced == [("products",)]
 
 
 @pytest.mark.parametrize(
-    ("valore", "atteso", "importa"),
+    ("value", "expected", "imports"),
     [
         (None, "None", None),
         (True, "True", None),
         (42, "42", None),
         (0.25, "0.25", None),
         (math.nan, 'float("nan")', None),
-        ('l\'"ok" è\n', '"l\'\\"ok\\" è\\n"', None),
+        ('it\'s "ok" café\n', '"it\'s \\"ok\\" café\\n"', None),
         (Decimal("-1.50"), 'Decimal("-1.50")', "from decimal import Decimal"),
         (datetime.datetime(2026, 1, 2, 3, 4), "datetime.datetime(2026, 1, 2, 3, 4)", "import datetime"),
         (
@@ -223,20 +223,20 @@ def test_gli_import_che_servono_e_il_seeder_funziona(progetto: Progetto) -> None
         (ipaddress.ip_address("10.0.0.1"), '"10.0.0.1"', None),
     ],
 )
-def test_value(db: Connection, valore: Any, atteso: str, importa: str | None) -> None:
+def test_value(db: Connection, value: Any, expected: str, imports: str | None) -> None:
     db.execute("CREATE TABLE t (x TEXT)")
-    generato = generatore(db, "t")
-    codice = generato.value(valore)
-    assert codice == atteso
-    assert generato.imports == ({importa} if importa else set())
-    ricostruito = eval(codice, {"datetime": datetime, "Decimal": Decimal, "uuid": uuid})  # noqa: S307
-    if isinstance(valore, float) and math.isnan(valore):
-        assert math.isnan(ricostruito)
-    elif isinstance(valore, bytearray | memoryview):
-        assert ricostruito == bytes(valore)
-    elif isinstance(valore, tuple):
-        assert ricostruito == list(valore)
-    elif isinstance(valore, ipaddress.IPv4Address):
-        assert ricostruito == str(valore)
+    generated = generator(db, "t")
+    code = generated.value(value)
+    assert code == expected
+    assert generated.imports == ({imports} if imports else set())
+    rebuilt = eval(code, {"datetime": datetime, "Decimal": Decimal, "uuid": uuid})  # noqa: S307
+    if isinstance(value, float) and math.isnan(value):
+        assert math.isnan(rebuilt)
+    elif isinstance(value, bytearray | memoryview):
+        assert rebuilt == bytes(value)
+    elif isinstance(value, tuple):
+        assert rebuilt == list(value)
+    elif isinstance(value, ipaddress.IPv4Address):
+        assert rebuilt == str(value)
     else:
-        assert ricostruito == valore
+        assert rebuilt == value

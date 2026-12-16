@@ -1,18 +1,18 @@
-"""I dialetti: traducono una :class:`Table` nell'SQL di un database.
+"""The dialects: they translate a :class:`Table` into the SQL of a database.
 
-La :class:`Table` dice *cosa* si vuole (una colonna ``email``, stringa, unica); il dialetto
-dice *come* si scrive su un database. Ogni database ha la sua cartella, con dentro tutto ciò
-che lo riguarda:
+The :class:`Table` says *what* you want (an ``email`` column, a string, unique); the dialect
+says *how* it's written on a database. Each database has its own folder, with everything
+that concerns it:
 
-- ``base.py``: :class:`Dialect`, la classe base, con la parte comune a tutti i database;
-- ``postgres/``: :class:`PostgresDialect` (``dialect.py``, anche ``schema:dump`` con
-  ``pg_dump``) e la lettura delle tabelle (``inspection.py``);
-- ``sqlite/``: :class:`SQLiteDialect` (``dialect.py``, anche ``schema:dump`` e le chiavi
-  esterne sospese durante le migrazioni), la lettura delle tabelle (``inspection.py``) e gli
-  strumenti per le modifiche che SQLite non ha (``rebuild.py``, ``parser.py``).
+- ``base.py``: :class:`Dialect`, the base class, with the part shared by every database;
+- ``postgres/``: :class:`PostgresDialect` (``dialect.py``, also ``schema:dump`` with
+  ``pg_dump``) and reading the tables (``inspection.py``);
+- ``sqlite/``: :class:`SQLiteDialect` (``dialect.py``, also ``schema:dump`` and the foreign
+  keys suspended during migrations), reading the tables (``inspection.py``) and the
+  tools for the changes SQLite doesn't have (``rebuild.py``, ``parser.py``).
 
-Per un altro database: una cartella ``<database>/`` con un ``dialect.py`` che contiene una
-sottoclasse di :class:`Dialect`, registrata con ``Schema.register_dialect(...)``.
+For another database: a ``<database>/`` folder with a ``dialect.py`` that holds a
+subclass of :class:`Dialect`, registered with ``Schema.register_dialect(...)``.
 """
 
 from __future__ import annotations

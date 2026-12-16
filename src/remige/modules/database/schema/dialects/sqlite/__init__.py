@@ -1,9 +1,9 @@
-"""SQLite (3.35 o successivo): tutto quello che serve allo schema builder su SQLite.
+"""SQLite (3.35 or later): everything the schema builder needs on SQLite.
 
-- ``dialect.py``: :class:`SQLiteDialect`, l'SQL di SQLite, ``schema:dump`` e
-  :func:`foreign_keys_suspended` (le chiavi esterne sospese durante una migrazione);
-- ``rebuild.py``: :class:`TableRebuilder`, per le modifiche che SQLite non sa fare con ``ALTER TABLE``;
-- ``parser.py``: legge il testo di una ``CREATE TABLE``, per la ricostruzione.
+- ``dialect.py``: :class:`SQLiteDialect`, SQLite's SQL, ``schema:dump`` and
+  :func:`foreign_keys_suspended` (the foreign keys suspended during a migration);
+- ``rebuild.py``: :class:`TableRebuilder`, for the changes SQLite can't make with ``ALTER TABLE``;
+- ``parser.py``: reads the text of a ``CREATE TABLE``, for the rebuild.
 """
 
 from .dialect import SQLiteDialect, foreign_keys_suspended

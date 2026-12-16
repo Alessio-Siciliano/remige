@@ -1,4 +1,4 @@
-"""La struttura di una tabella SQLite, letta dai ``PRAGMA`` e dal testo della ``CREATE TABLE``."""
+"""The structure of an SQLite table, read from the ``PRAGMA`` statements and the ``CREATE TABLE`` text."""
 
 from __future__ import annotations
 
@@ -17,86 +17,86 @@ from remige.modules.database.schema import (
 )
 from remige.modules.database.schema.dialects.sqlite.inspection import abstract_type, index_parts
 
-from ...conftest import Registro
+from ...conftest import Recorder
 
 
 @pytest.fixture
-def figli(db: Registro, schema: Schema) -> Schema:
-    db.execute("CREATE TABLE padri (a INTEGER, b INTEGER, PRIMARY KEY (a, b))")
-    db.execute("CREATE TABLE zii (codice TEXT PRIMARY KEY)")
+def children(db: Recorder, schema: Schema) -> Schema:
+    db.execute("CREATE TABLE parents (a INTEGER, b INTEGER, PRIMARY KEY (a, b))")
+    db.execute("CREATE TABLE uncles (code TEXT PRIMARY KEY)")
     db.execute(
-        """CREATE TABLE Figli (
+        """CREATE TABLE Children (
             id INTEGER NOT NULL,
             pa INTEGER, pb INTEGER,
-            zio TEXT CONSTRAINT figli_zio_fk REFERENCES zii ON DELETE SET NULL ON UPDATE NO ACTION,
-            zio2 TEXT REFERENCES zii (codice) ON UPDATE CASCADE,
-            voto INTEGER CONSTRAINT voto_positivo CHECK (voto >= 0) DEFAULT 0,
-            nome TEXT COLLATE NOCASE,
+            uncle TEXT CONSTRAINT children_uncle_fk REFERENCES uncles ON DELETE SET NULL ON UPDATE NO ACTION,
+            uncle2 TEXT REFERENCES uncles (code) ON UPDATE CASCADE,
+            score INTEGER CONSTRAINT score_positive CHECK (score >= 0) DEFAULT 0,
+            name TEXT COLLATE NOCASE,
             x TEXT, y TEXT,
-            somma INTEGER AS (voto + 1),
-            CONSTRAINT figli_chiave PRIMARY KEY (id),
-            CONSTRAINT figli_padre_fk FOREIGN KEY (PA, pb) REFERENCES padri ON DELETE RESTRICT,
-            CHECK (voto < (100)),
+            total INTEGER AS (score + 1),
+            CONSTRAINT children_key PRIMARY KEY (id),
+            CONSTRAINT children_parent_fk FOREIGN KEY (PA, pb) REFERENCES parents ON DELETE RESTRICT,
+            CHECK (score < (100)),
             UNIQUE (x, y)
         )"""
     )
-    db.execute("CREATE INDEX figli_expr ON Figli (lower(nome), voto DESC) WHERE voto > 0")
-    db.execute('CREATE UNIQUE INDEX "figli_nome_u" ON Figli ("nome")')
+    db.execute("CREATE INDEX children_expr ON Children (lower(name), score DESC) WHERE score > 0")
+    db.execute('CREATE UNIQUE INDEX "children_name_u" ON Children ("name")')
     return schema
 
 
-def test_la_tabella_mancante(schema: Schema) -> None:
-    with pytest.raises(MigrationError, match="La tabella 'nessuna' non esiste."):
-        schema.inspect("nessuna")
+def test_the_missing_table(schema: Schema) -> None:
+    with pytest.raises(MigrationError, match="The table 'missing' doesn't exist."):
+        schema.inspect("missing")
 
 
-def test_colonne(figli: Schema) -> None:
-    info = figli.inspect("figli")  # il nome si cerca senza maiuscole, e si legge com'è
-    assert info.name == "Figli"
-    assert info.primary == ["id"] and info.primary_name == "figli_chiave"
+def test_columns(children: Schema) -> None:
+    info = children.inspect("children")  # the name is looked up case-insensitively, and read as it is
+    assert info.name == "Children"
+    assert info.primary == ["id"] and info.primary_name == "children_key"
     assert info.column("id") == ColumnInfo("id", "INTEGER", nullable=False, auto_increment=True)
     assert info.column("pa") == ColumnInfo("pa", "INTEGER")
-    assert info.column("voto") == ColumnInfo("voto", "INTEGER", default="0")
-    assert info.column("nome").collation == "NOCASE"
-    assert info.column("somma").generated == ("voto + 1", False)
-    assert info.stored_columns == ["id", "pa", "pb", "zio", "zio2", "voto", "nome", "x", "y"]
+    assert info.column("score") == ColumnInfo("score", "INTEGER", default="0")
+    assert info.column("name").collation == "NOCASE"
+    assert info.column("total").generated == ("score + 1", False)
+    assert info.stored_columns == ["id", "pa", "pb", "uncle", "uncle2", "score", "name", "x", "y"]
     assert info.comment is None
 
 
-def test_vincoli_check_di_colonna_e_di_tabella(figli: Schema) -> None:
-    assert figli.inspect("figli").checks == [
-        CheckInfo("voto_positivo", "voto >= 0"),
-        CheckInfo(None, "voto < (100)"),
+def test_column_and_table_check_constraints(children: Schema) -> None:
+    assert children.inspect("children").checks == [
+        CheckInfo("score_positive", "score >= 0"),
+        CheckInfo(None, "score < (100)"),
     ]
 
 
-def test_chiavi_esterne(figli: Schema) -> None:
-    assert figli.inspect("figli").foreign_keys == [
-        # REFERENCES zii senza colonne: la chiave primaria di zii; NO ACTION è il default
-        ForeignKeyInfo("figli_zio_fk", ["zio"], "zii", ["codice"], on_delete="set null"),
-        ForeignKeyInfo(None, ["zio2"], "zii", ["codice"], on_update="cascade"),
-        # PRIMARY KEY (a, b): le colonne riferite in ordine di chiave
-        ForeignKeyInfo("figli_padre_fk", ["pa", "pb"], "padri", ["a", "b"], on_delete="restrict"),
+def test_foreign_keys(children: Schema) -> None:
+    assert children.inspect("children").foreign_keys == [
+        # REFERENCES uncles without columns: the primary key of uncles; NO ACTION is the default
+        ForeignKeyInfo("children_uncle_fk", ["uncle"], "uncles", ["code"], on_delete="set null"),
+        ForeignKeyInfo(None, ["uncle2"], "uncles", ["code"], on_update="cascade"),
+        # PRIMARY KEY (a, b): the referenced columns in key order
+        ForeignKeyInfo("children_parent_fk", ["pa", "pb"], "parents", ["a", "b"], on_delete="restrict"),
     ]
 
 
-def test_indici(figli: Schema) -> None:
-    assert figli.inspect("figli").indexes == [
-        IndexInfo("", ["x", "y"], unique=True),  # dal vincolo UNIQUE: il nome lo sceglie SQLite
-        IndexInfo("figli_expr", [Expression("lower(nome)"), Expression("voto DESC")], where="voto > 0"),
-        IndexInfo("figli_nome_u", ["nome"], unique=True),
+def test_indexes(children: Schema) -> None:
+    assert children.inspect("children").indexes == [
+        IndexInfo("", ["x", "y"], unique=True),  # from the UNIQUE constraint: SQLite picks the name
+        IndexInfo("children_expr", [Expression("lower(name)"), Expression("score DESC")], where="score > 0"),
+        IndexInfo("children_name_u", ["name"], unique=True),
     ]
 
 
-def test_la_chiave_primaria_non_intera_non_e_un_indice(figli: Schema) -> None:
-    info = figli.inspect("zii")
-    assert info.primary == ["codice"] and info.primary_name is None
-    assert info.column("codice") == ColumnInfo("codice", "TEXT", nullable=False)
+def test_a_non_integer_primary_key_is_not_an_index(children: Schema) -> None:
+    info = children.inspect("uncles")
+    assert info.primary == ["code"] and info.primary_name is None
+    assert info.column("code") == ColumnInfo("code", "TEXT", nullable=False)
     assert info.indexes == []
 
 
-def test_chiave_primaria_composta(figli: Schema) -> None:
-    info = figli.inspect("padri")
+def test_composite_primary_key(children: Schema) -> None:
+    info = children.inspect("parents")
     assert info.primary == ["a", "b"]
     assert [(c.name, c.nullable, c.auto_increment) for c in info.columns] == [
         ("a", False, False),
@@ -104,35 +104,35 @@ def test_chiave_primaria_composta(figli: Schema) -> None:
     ]
 
 
-def test_tabella_dello_schema_builder(schema: Schema) -> None:
-    with schema.create("utenti") as table:
+def test_table_from_the_schema_builder(schema: Schema) -> None:
+    with schema.create("users") as table:
         table.id()
         table.string("email", 80).unique()
-        table.string("nome").collation("NOCASE").nullable()
-        table.integer("anni").default(18)
-        table.integer("doppio").stored_as("anni * 2")
-        table.check("anni >= 0", "anni_positivi")
-    with schema.create("post") as table:
+        table.string("name").collation("NOCASE").nullable()
+        table.integer("age").default(18)
+        table.integer("double").stored_as("age * 2")
+        table.check("age >= 0", "age_positive")
+    with schema.create("posts") as table:
         table.id()
-        table.foreign_id("utente_id").references("utenti").cascade_on_delete()
-        table.integer("revisore_id").nullable()
-        table.foreign("revisore_id", "post_revisore").references("utenti").on_update("cascade")
-    utenti = schema.inspect("utenti")
-    assert utenti.column("id").auto_increment and utenti.primary == ["id"]
-    assert utenti.column("email").sql_type == "VARCHAR(80)"
-    assert utenti.column("nome").collation == "NOCASE" and utenti.column("nome").nullable
-    assert utenti.column("anni").default == "18"
-    assert utenti.column("doppio").generated == ("anni * 2", True)
-    assert utenti.checks == [CheckInfo("anni_positivi", "anni >= 0")]
-    assert utenti.indexes == [IndexInfo("utenti_email_unique", ["email"], unique=True)]
-    assert schema.inspect("post").foreign_keys == [
-        ForeignKeyInfo("post_utente_id_foreign", ["utente_id"], "utenti", ["id"], on_delete="cascade"),
-        ForeignKeyInfo("post_revisore", ["revisore_id"], "utenti", ["id"], on_update="cascade"),
+        table.foreign_id("user_id").references("users").cascade_on_delete()
+        table.integer("reviewer_id").nullable()
+        table.foreign("reviewer_id", "posts_reviewer").references("users").on_update("cascade")
+    users = schema.inspect("users")
+    assert users.column("id").auto_increment and users.primary == ["id"]
+    assert users.column("email").sql_type == "VARCHAR(80)"
+    assert users.column("name").collation == "NOCASE" and users.column("name").nullable
+    assert users.column("age").default == "18"
+    assert users.column("double").generated == ("age * 2", True)
+    assert users.checks == [CheckInfo("age_positive", "age >= 0")]
+    assert users.indexes == [IndexInfo("users_email_unique", ["email"], unique=True)]
+    assert schema.inspect("posts").foreign_keys == [
+        ForeignKeyInfo("posts_user_id_foreign", ["user_id"], "users", ["id"], on_delete="cascade"),
+        ForeignKeyInfo("posts_reviewer", ["reviewer_id"], "users", ["id"], on_update="cascade"),
     ]
 
 
 @pytest.mark.parametrize(
-    ("sql", "colonne", "where"),
+    ("sql", "columns", "where"),
     [
         ('CREATE INDEX i ON t ("a", b)', ["a", "b"], None),
         ("CREATE INDEX i ON t (a COLLATE NOCASE)", [Expression("a COLLATE NOCASE")], None),
@@ -143,12 +143,12 @@ def test_tabella_dello_schema_builder(schema: Schema) -> None:
         ("CREATE INDEX i ON t (a", ["a"], None),
     ],
 )
-def test_index_parts(sql: str, colonne: list[Any], where: str | None) -> None:
-    assert index_parts(sql) == (colonne, where)
+def test_index_parts(sql: str, columns: list[Any], where: str | None) -> None:
+    assert index_parts(sql) == (columns, where)
 
 
 @pytest.mark.parametrize(
-    ("sql_type", "atteso"),
+    ("sql_type", "expected"),
     [
         ("INTEGER", ("integer", {})),
         ("int", ("integer", {})),
@@ -181,35 +181,35 @@ def test_index_parts(sql: str, colonne: list[Any], where: str | None) -> None:
         ("UUID", ("custom", {"sql_type": "UUID"})),
         ("", ("custom", {"sql_type": ""})),
         ("VARCHAR(x)", ("custom", {"sql_type": "VARCHAR(x)"})),
-        ("mio-tipo", ("custom", {"sql_type": "mio-tipo"})),
+        ("my-type", ("custom", {"sql_type": "my-type"})),
     ],
 )
-def test_abstract_type(sql_type: str, atteso: tuple[str, dict[str, Any]]) -> None:
-    assert abstract_type(ColumnInfo("c", sql_type)) == atteso
+def test_abstract_type(sql_type: str, expected: tuple[str, dict[str, Any]]) -> None:
+    assert abstract_type(ColumnInfo("c", sql_type)) == expected
 
 
-def test_abstract_type_di_un_auto_incremento() -> None:
+def test_abstract_type_of_an_auto_increment() -> None:
     assert abstract_type(ColumnInfo("id", "INTEGER", auto_increment=True)) == ("big_increments", {})
 
 
-def test_il_dialetto_usa_inspect_e_abstract_type(figli: Schema, db: Registro) -> None:
-    dialetto = SQLiteDialect(db, db)
-    assert dialetto.inspect("padri") == figli.inspect("padri")
-    assert dialetto.abstract_type(ColumnInfo("c", "VARCHAR(3)")) == ("string", {"length": 3})
-    assert dialetto.portable_expression("lower(a)") == "lower(a)"
-    assert dialetto.after_data_sql(figli.inspect("padri")) == []
+def test_the_dialect_uses_inspect_and_abstract_type(children: Schema, db: Recorder) -> None:
+    dialect = SQLiteDialect(db, db)
+    assert dialect.inspect("parents") == children.inspect("parents")
+    assert dialect.abstract_type(ColumnInfo("c", "VARCHAR(3)")) == ("string", {"length": 3})
+    assert dialect.portable_expression("lower(a)") == "lower(a)"
+    assert dialect.after_data_sql(children.inspect("parents")) == []
 
 
-def test_due_chiavi_esterne_sulle_stesse_colonne_hanno_ognuna_il_suo_nome(db: Registro) -> None:
+def test_two_foreign_keys_on_the_same_columns_each_have_their_own_name(db: Recorder) -> None:
     db.execute("CREATE TABLE u (id INTEGER PRIMARY KEY)")
     db.execute(
         "CREATE TABLE q (a INTEGER CONSTRAINT q_a_col REFERENCES u (id), "
         "CONSTRAINT q_a_tab FOREIGN KEY (a) REFERENCES u (id) ON UPDATE CASCADE)"
     )
-    chiavi = SQLiteDialect(db, db).inspect("q").foreign_keys
-    nomi = [(chiave.name, chiave.on_update) for chiave in chiavi]
-    assert nomi == [("q_a_col", None), ("q_a_tab", "cascade")]
+    keys = SQLiteDialect(db, db).inspect("q").foreign_keys
+    names = [(key.name, key.on_update) for key in keys]
+    assert names == [("q_a_col", None), ("q_a_tab", "cascade")]
 
 
-def test_gli_spazi_ripetuti_nel_tipo_non_contano() -> None:
+def test_repeated_spaces_in_the_type_do_not_matter() -> None:
     assert abstract_type(ColumnInfo("x", "double  precision")) == ("float", {})
