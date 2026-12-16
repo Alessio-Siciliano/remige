@@ -53,7 +53,10 @@ class SecurityProvider(ServiceProvider):
     def boot(self) -> None:
         self.app.console.add(*SECURITY_COMMANDS)
         self.app.resolve(Hasher)  # un HASH_SCRYPT_N sbagliato ferma l'avvio
-        if self.app.resolve(Config).get("APP_KEY"):
+        config = self.app.resolve(Config)
+        # le chiavi si controllano subito se ce n'è almeno una: senza nessuna, l'errore arriva
+        # solo a chi firma o cifra (un'app può non farlo mai)
+        if config.get("APP_KEY") or config.get("APP_PREVIOUS_KEYS"):
             self.app.resolve(Keys)
 
 

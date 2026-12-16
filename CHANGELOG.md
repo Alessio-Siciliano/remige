@@ -6,6 +6,15 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+### Cambiato
+- Le impostazioni `HEALTH_*` (`HEALTH_TIMEOUT`, `HEALTH_QUEUE_MAX_WAIT`,
+  `HEALTH_SCHEDULE_MAX_DELAY`, `HEALTH_MAIL`) si controllano all'avvio, come quelle degli altri
+  moduli: un valore sbagliato ferma l'applicazione subito, invece di saltare fuori al primo
+  controllo di salute. Vale anche se il controllo che le usa non c'è: chi aveva un valore
+  sbagliato ma inutilizzato deve correggerlo.
+- `APP_PREVIOUS_KEYS` senza `APP_KEY` ferma l'avvio con un messaggio che lo spiega, invece di
+  dire "Manca APP_KEY" alla prima firma o cifratura.
+
 ### Corretto
 - Con `MAIL_DRIVER=failover` il nome del server compare una volta sola, sia nel `MailError`
   quando nessun server riesce (`Nessun trasporto ha inviato l'email. smtp (...): connessione

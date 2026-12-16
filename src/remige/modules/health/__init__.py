@@ -26,6 +26,7 @@ Il pacchetto:
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from ...application import Application
 from ...config import Config
@@ -49,13 +50,36 @@ class HealthProvider(ServiceProvider):
 
     def boot(self) -> None:
         self.app.console.add(*HEALTH_COMMANDS)
+        # un'impostazione HEALTH_ sbagliata ferma l'avvio, come quelle degli altri moduli,
+        # invece di saltare fuori al primo controllo di salute
+        _Settings.from_config(self.app.resolve(Config))
+
+
+@dataclass(frozen=True)
+class _Settings:
+    """Le impostazioni ``HEALTH_``, lette e controllate tutte insieme."""
+
+    timeout: float
+    queue_max_wait: int
+    schedule_max_delay: int
+    mail: bool
+
+    @classmethod
+    def from_config(cls, config: Config) -> _Settings:
+        timeout = config.get_float("HEALTH_TIMEOUT", 5.0)
+        return cls(
+            timeout=5.0 if timeout is None else timeout,
+            queue_max_wait=config.get_int("HEALTH_QUEUE_MAX_WAIT", 300),
+            schedule_max_delay=config.get_int("HEALTH_SCHEDULE_MAX_DELAY", 180),
+            mail=config.get_bool("HEALTH_MAIL", False),
+        )
 
 
 def health_from_app(app: Application, config: Config) -> Health:
     """:class:`Health` con i controlli dei moduli che ci sono, poi quelli dei provider."""
-    timeout = config.get_float("HEALTH_TIMEOUT", 5.0)
-    health = Health(app, timeout=5.0 if timeout is None else timeout)
-    _builtin_checks(app, config, health)
+    settings = _Settings.from_config(config)
+    health = Health(app, timeout=settings.timeout)
+    _builtin_checks(app, config, settings, health)
     for provider in app.providers:
         method = getattr(provider, "health", None)
         if callable(method):
@@ -63,7 +87,7 @@ def health_from_app(app: Application, config: Config) -> Health:
     return health
 
 
-def _builtin_checks(app: Application, config: Config, health: Health) -> None:
+def _builtin_checks(app: Application, config: Config, settings: _Settings, health: Health) -> None:
     from ..cache import Cache
     from ..database import Database
     from ..mail import Mailer, smtp_transports
@@ -82,16 +106,16 @@ def _builtin_checks(app: Application, config: Config, health: Health) -> None:
     if registered(Queue):
         queue = app.resolve(Queue)
         if isinstance(queue, DatabaseQueue):
-            max_wait = config.get_int("HEALTH_QUEUE_MAX_WAIT", 300)
-            health.check("queue", QueueCheck(queue, max_wait).check)
+            health.check("queue", QueueCheck(queue, settings.queue_max_wait).check)
     if registered(Scheduler):
         scheduler = app.resolve(Scheduler)
         # senza database lo scheduler non ricorda niente: non c'è nulla da guardare
         if scheduler.store is not None and scheduler.schedule.tasks:
-            max_delay = config.get_int("HEALTH_SCHEDULE_MAX_DELAY", 180)
-            check = SchedulerCheck(scheduler.schedule, scheduler.store, max_delay, scheduler.clock)
+            check = SchedulerCheck(
+                scheduler.schedule, scheduler.store, settings.schedule_max_delay, scheduler.clock
+            )
             health.check("scheduler", check.check)
-    if config.get_bool("HEALTH_MAIL", False) and registered(Mailer):
+    if settings.mail and registered(Mailer):
         servers = smtp_transports(app.resolve(Mailer).transport)
         if servers:
             health.check("mail", MailCheck(servers).check)

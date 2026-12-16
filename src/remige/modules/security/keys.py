@@ -42,6 +42,12 @@ class Keys:
 def keys_from_config(config: Config) -> Keys:
     """Le chiavi da ``APP_KEY`` e ``APP_PREVIOUS_KEYS`` (separate da virgole)."""
     current = (config.get("APP_KEY") or "").strip()
+    if not current and (config.get("APP_PREVIOUS_KEYS") or "").strip():
+        raise ConfigError(
+            "C'è APP_PREVIOUS_KEYS ma manca APP_KEY: le chiavi vecchie servono solo a leggere, per "
+            "firmare e cifrare serve quella attuale. Rimettila in APP_KEY, o creane una con "
+            "remige key:generate."
+        )
     if not current:
         raise ConfigError(
             "Manca APP_KEY, la chiave per firmare e cifrare: creala con remige key:generate "

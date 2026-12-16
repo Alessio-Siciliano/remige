@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from remige import Application, Config, HealthProvider, ServiceProvider
+from remige import Application, Config, ConfigError, HealthProvider, ServiceProvider
 from remige.modules.health import FAIL, OK, WARN, CheckResult, Health, Report, Result
 
 
@@ -186,3 +186,24 @@ def test_il_provider_raccoglie_i_controlli_dei_provider() -> None:
     assert list(controlli.checks) == ["saluti"]  # nessun modulo di Remige: nessun controllo suo
     assert esiti(controlli.run()) == {"saluti": (OK, "c'è Ada")}
     assert "health" in app.console.commands
+
+
+@pytest.mark.parametrize(
+    ("impostazione", "valore", "errore"),
+    [
+        ("HEALTH_TIMEOUT", "x", "'HEALTH_TIMEOUT' deve essere un numero, non 'x'."),
+        ("HEALTH_QUEUE_MAX_WAIT", "5m", "'HEALTH_QUEUE_MAX_WAIT' deve essere un numero intero, non '5m'."),
+        (
+            "HEALTH_SCHEDULE_MAX_DELAY",
+            "x",
+            "'HEALTH_SCHEDULE_MAX_DELAY' deve essere un numero intero, non 'x'.",
+        ),
+        ("HEALTH_MAIL", "forse", "'HEALTH_MAIL' deve essere vero o falso (true/false, 1/0), non 'forse'."),
+    ],
+)
+def test_un_impostazione_sbagliata_ferma_l_avvio(impostazione: str, valore: str, errore: str) -> None:
+    # all'avvio, come gli altri moduli: non al primo controllo di salute, magari in produzione.
+    # Anche se il controllo che la usa non c'è (qui niente coda né scheduler)
+    with pytest.raises(ConfigError) as eccezione:
+        Application(providers=[HealthProvider], config=Config({impostazione: valore}))
+    assert str(eccezione.value) == errore
