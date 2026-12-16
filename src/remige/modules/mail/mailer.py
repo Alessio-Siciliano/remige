@@ -286,7 +286,7 @@ class Mailer:
         if not self.app.container.is_registered(Queue):
             from .._activation import inactive
 
-            raise ConfigError(inactive(self.app, "coda", "mailer.queue() mette l'email in coda"))
+            raise ConfigError(inactive(self.app, "queue", "mailer.queue() mette l'email in coda"))
         return self.app.resolve(Queue)
 
     @staticmethod

@@ -66,7 +66,7 @@ def test_in_produzione_serve_conferma_o_force(
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)  # con un terminale: chiede
     monkeypatch.setattr("builtins.input", _risponde("n"))
     assert app.console.run(["migrate"]) == 1
-    monkeypatch.setattr("builtins.input", _risponde("s"))
+    monkeypatch.setattr("builtins.input", _risponde("y"))
     assert app.console.run(["migrate"]) == 0
 
     assert app.console.run(["migrate:reset", "--force"]) == 0

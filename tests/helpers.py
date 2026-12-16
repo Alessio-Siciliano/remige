@@ -1,4 +1,4 @@
-"""Utility condivise dai test: finte risorse con id univoco, flag di stato e chiusure particolari."""
+"""Helpers shared by the tests: fake resources with a unique id, state flags and unusual closes."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from contextlib import contextmanager
 
 
 class FakeResource:
-    """Risorsa fittizia con id progressivo, usata per tracciare creazione/chiusura."""
+    """A fake resource with an increasing id, to track when it is created and closed."""
 
     _counter = itertools.count(1)
     created: list[int] = []
@@ -39,81 +39,81 @@ class FakeResource:
         cls.closed = []
 
 
-class SenzaChiusura:
-    """Servizio senza ``close()``: lo scope deve semplicemente ignorarlo."""
+class NoClose:
+    """A service without ``close()``: the scope must just ignore it."""
 
 
-class SoloAclose:
-    """Servizio con solo ``aclose()``: uno scope sincrono non può chiuderlo."""
+class OnlyAclose:
+    """A service with only ``aclose()``: a sync scope can't close it."""
 
     def __init__(self) -> None:
-        self.chiuso = False
+        self.closed = False
 
     async def aclose(self) -> None:
-        self.chiuso = True
+        self.closed = True
 
 
-class ChiusuraRotta:
-    """Servizio il cui ``close()`` fallisce: lo scope deve registrarlo e andare avanti."""
+class BrokenClose:
+    """A service whose ``close()`` fails: the scope must log it and go on."""
 
     def close(self) -> None:
-        raise RuntimeError("chiusura fallita")
+        raise RuntimeError("close failed")
 
 
 @contextmanager
-def righe_del_log(nome: str) -> Iterator[list[str]]:
-    """Le righe scritte nel logger ``nome`` durante il blocco, come ``"LIVELLO messaggio"``.
+def log_lines(name: str) -> Iterator[list[str]]:
+    """The lines written to the logger ``name`` during the block, as ``"LEVEL message"``.
 
-    Prende anche le righe ``DEBUG``, qualunque sia il livello configurato.
+    ``DEBUG`` lines too, whatever the configured level.
     """
-    righe: list[str] = []
+    lines: list[str] = []
 
-    class Raccogli(logging.Handler):
+    class Collect(logging.Handler):
         def emit(self, record: logging.LogRecord) -> None:
-            righe.append(f"{record.levelname} {record.getMessage()}")
+            lines.append(f"{record.levelname} {record.getMessage()}")
 
-    logger = logging.getLogger(nome)
-    gestore, livello = Raccogli(), logger.level
-    logger.addHandler(gestore)
+    logger = logging.getLogger(name)
+    handler, level = Collect(), logger.level
+    logger.addHandler(handler)
     logger.setLevel(logging.DEBUG)
     try:
-        yield righe
+        yield lines
     finally:
-        logger.removeHandler(gestore)
-        logger.setLevel(livello)
+        logger.removeHandler(handler)
+        logger.setLevel(level)
 
 
 @contextmanager
-def campi_del_log(nome: str) -> Iterator[list[dict[str, object]]]:
-    """I campi di Remige delle righe scritte in ``nome`` durante il blocco: ``event.name`` e
-    ``remige.*``, quelli che in JSON finiscono in ``attributes``. Anche le righe ``DEBUG``."""
-    campi: list[dict[str, object]] = []
+def log_fields(name: str) -> Iterator[list[dict[str, object]]]:
+    """Remige's fields of the lines written to ``name`` during the block: ``event.name`` and
+    ``remige.*``, the ones that end up in ``attributes`` in JSON. ``DEBUG`` lines too."""
+    fields: list[dict[str, object]] = []
 
-    class Raccogli(logging.Handler):
+    class Collect(logging.Handler):
         def emit(self, record: logging.LogRecord) -> None:
-            campi.append(
+            fields.append(
                 {k: v for k, v in record.__dict__.items() if k == "event.name" or k.startswith("remige.")}
             )
 
-    logger = logging.getLogger(nome)
-    gestore, livello = Raccogli(), logger.level
-    logger.addHandler(gestore)
+    logger = logging.getLogger(name)
+    handler, level = Collect(), logger.level
+    logger.addHandler(handler)
     logger.setLevel(logging.DEBUG)
     try:
-        yield campi
+        yield fields
     finally:
-        logger.removeHandler(gestore)
-        logger.setLevel(livello)
+        logger.removeHandler(handler)
+        logger.setLevel(level)
 
 
 @contextmanager
-def senza_configurazione() -> Iterator[None]:
-    """Il logging di Python come in un progetto nuovo o con uvicorn: nessuno ha configurato il
-    logger radice. Pytest invece lo configura all'inizio di ogni test, per catturare le righe:
-    per questo è un ``with`` nel test, non una fixture."""
-    radice = logging.getLogger()
-    gestori, radice.handlers = radice.handlers, []
+def unconfigured_logging() -> Iterator[None]:
+    """Python's logging as in a new project or under uvicorn: nobody has configured the root
+    logger. Pytest instead configures it at the start of every test, to capture the lines: that's
+    why this is a ``with`` in the test, not a fixture."""
+    root = logging.getLogger()
+    handlers, root.handlers = root.handlers, []
     try:
         yield
     finally:
-        radice.handlers = gestori
+        root.handlers = handlers

@@ -156,7 +156,7 @@ def test_con_sqlite(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
 
 def test_un_database_solo(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["new", "negozio", "--sqlite", "--postgres"]) == 2
-    assert "l'opzione --postgres: non va con --sqlite" in capsys.readouterr().err
+    assert "argument --postgres: not allowed with argument --sqlite" in capsys.readouterr().err
     with pytest.raises(ValueError, match="Scegli un database solo"):
         create_project(cartella / "negozio", "negozio", sqlite=True, postgres=True)
     assert not (cartella / "negozio").exists()
@@ -247,10 +247,10 @@ def test_non_carica_l_applicazione(cartella: Path) -> None:
 def test_aiuto_e_argomenti_sbagliati(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["new", "--help"]) == 0
     uscita = capsys.readouterr().out
-    assert uscita.startswith("uso: remige new [-h] [--sqlite | --postgres] [--fastapi] nome\n")
+    assert uscita.startswith("usage: remige new [-h] [--sqlite | --postgres] [--fastapi] nome\n")
     assert "Crea un progetto nuovo, pronto da installare e testare" in uscita
     assert main(["new"]) == 2
-    assert "mancano gli argomenti: nome" in capsys.readouterr().err
+    assert "the following arguments are required: nome" in capsys.readouterr().err
 
 
 def test_compare_nell_aiuto_di_remige(cartella: Path, capsys: pytest.CaptureFixture[str]) -> None:

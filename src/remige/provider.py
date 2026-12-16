@@ -1,6 +1,6 @@
-"""I :class:`ServiceProvider`: il punto in cui si registrano i servizi dell'applicazione.
+"""The :class:`ServiceProvider`: where the application's services are registered.
 
-Ogni area dell'applicazione (database, mail, cache, ...) ha il proprio provider::
+Each area of the application (database, mail, cache, ...) has its own provider::
 
     class DatabaseProvider(ServiceProvider):
         def register(self) -> None:
@@ -9,11 +9,11 @@ Ogni area dell'applicazione (database, mail, cache, ...) ha il proprio provider:
 
     app = Application(providers=[DatabaseProvider])
 
-Il ciclo di vita ha due fasi:
+The life cycle has two phases:
 
-1. ``register()`` di **tutti** i provider: solo registrazioni nel Container;
-2. ``boot()`` di **tutti** i provider: qui si possono già usare i servizi
-   registrati dagli altri (es. aggiungere comandi CLI, leggere la configurazione).
+1. ``register()`` of **all** providers: only registrations in the Container;
+2. ``boot()`` of **all** providers: here you can already use the services
+   registered by the others (e.g. add CLI commands, read the configuration).
 """
 
 from __future__ import annotations
@@ -25,14 +25,14 @@ if TYPE_CHECKING:
 
 
 class ServiceProvider:
-    """Classe base dei provider. Ridefinisci :meth:`register` e, se serve, :meth:`boot`."""
+    """Base class of providers. Override :meth:`register` and, if needed, :meth:`boot`."""
 
     def __init__(self, app: Application) -> None:
         self.app = app
 
     def register(self) -> None:
-        """Registra i servizi nel Container. Non risolvere servizi qui: altri provider
-        potrebbero non averli ancora registrati."""
+        """Registers services in the Container. Don't resolve services here: other providers
+        may not have registered them yet."""
 
     def boot(self) -> None:
-        """Chiamato dopo ``register()`` di tutti i provider: i servizi sono tutti disponibili."""
+        """Called after ``register()`` of all providers: every service is available."""

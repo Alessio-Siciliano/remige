@@ -1,4 +1,4 @@
-"""``python -m remige``: lo stesso del comando ``remige``."""
+"""``python -m remige``: the same as the ``remige`` command."""
 
 from .console import main
 

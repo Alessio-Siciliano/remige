@@ -15,9 +15,9 @@ richieste contemporanee non condividono mai lo stato.
 Le classi concrete non registrate sono `transient`.
 
 ```python
-app.transient(ValidatoreOrdine)               # ogni servizio ne riceve uno nuovo
-app.scoped(Connection, apri_connessione)      # tutti, nella stessa richiesta, la stessa
-app.singleton(ClientHttp, crea_client)        # una per tutta l'applicazione
+app.transient(OrderValidator)                 # ogni servizio ne riceve uno nuovo
+app.scoped(Connection, open_connection)       # tutti, nella stessa richiesta, la stessa
+app.singleton(HttpClient, make_client)        # una per tutta l'applicazione
 ```
 
 !!! info "`app_singleton`, non singleton globale"
@@ -41,15 +41,15 @@ dopo la prima richiesta e la condividerebbe con tutte le altre. È un bug famoso
 di dependency injection, e Remige lo blocca:
 
 ```python
-class CacheUtenti:                       # registrato come app_singleton
+class UserCache:                         # registrato come app_singleton
     def __init__(self, db: Connection) -> None:   # Connection è scoped
         self.db = db
 
 
-app.singleton(CacheUtenti)
-app.resolve(CacheUtenti)
-# ScopeMismatchError: 'CacheUtenti' è app_singleton ma dipende da 'Connection', che è scoped:
-# lo terrebbe vivo oltre la fine della richiesta. Registra 'CacheUtenti' come scoped.
+app.singleton(UserCache)
+app.resolve(UserCache)
+# ScopeMismatchError: 'UserCache' is app_singleton but depends on 'Connection', which is scoped:
+# it would keep it alive past the end of the request. Register 'UserCache' as scoped.
 ```
 
 La soluzione: fai diventare `scoped` il servizio, o passa la connessione ai metodi invece che
@@ -80,60 +80,60 @@ Due "richieste" girano **in parallelo** sullo stesso event loop e condividono la
 `Application`. Ognuna riceve la sua connessione, e la ritrova dopo l'`await`, anche se nel
 frattempo l'altra richiesta è andata avanti:
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 import asyncio
 import itertools
 
 from remige import Application, resolve
 
-numeri = itertools.count(1)
+numbers = itertools.count(1)
 
 
-class Connessione:
+class DbConnection:
     """Una connessione finta: ha un numero, e close() lo stampa."""
 
     def __init__(self) -> None:
-        self.numero = next(numeri)
+        self.number = next(numbers)
 
     def close(self) -> None:  # Remige la chiama alla fine dello scope
-        print(f"    chiusa la connessione #{self.numero}")
+        print(f"    closed connection #{self.number}")
 
 
-class Richiesta:
-    def __init__(self, db: Connessione) -> None:
+class Request:
+    def __init__(self, db: DbConnection) -> None:
         self.db = db
 
-    async def gestisci(self, nome: str) -> None:
-        print(f"[{nome}] inizio, connessione #{self.db.numero}")
+    async def handle(self, name: str) -> None:
+        print(f"[{name}] start, connection #{self.db.number}")
         await asyncio.sleep(0.05)  # intanto l'event loop esegue l'altra richiesta
-        stessa = resolve(Connessione)  # dallo scope di QUESTA richiesta
-        print(f"[{nome}] fine, connessione #{stessa.numero} (stessa: {stessa is self.db})")
+        same = resolve(DbConnection)  # dallo scope di QUESTA richiesta
+        print(f"[{name}] end, connection #{same.number} (same: {same is self.db})")
 
 
 app = Application()
-app.scoped(Connessione)
+app.scoped(DbConnection)
 
 
-async def richiesta(nome: str) -> None:
+async def request(name: str) -> None:
     async with app.scope_async():  # uno scope per richiesta
-        await app.resolve(Richiesta).gestisci(nome)
+        await app.resolve(Request).handle(name)
 
 
 async def main() -> None:
-    await asyncio.gather(richiesta("REQ-1"), richiesta("REQ-2"))
+    await asyncio.gather(request("REQ-1"), request("REQ-2"))
 
 
 asyncio.run(main())
 ```
 
 ```text
-[REQ-1] inizio, connessione #1
-[REQ-2] inizio, connessione #2
-[REQ-1] fine, connessione #1 (stessa: True)
-    chiusa la connessione #1
-[REQ-2] fine, connessione #2 (stessa: True)
-    chiusa la connessione #2
+[REQ-1] start, connection #1
+[REQ-2] start, connection #2
+[REQ-1] end, connection #1 (same: True)
+    closed connection #1
+[REQ-2] end, connection #2 (same: True)
+    closed connection #2
 ```
 
 Le due richieste si intrecciano, ma ognuna tiene la sua connessione, chiusa alla fine del
@@ -153,10 +153,10 @@ apri tu:
 
 ```python
 with app.scope():                     # codice sincrono
-    app.resolve(Fatturazione).chiudi_mese()
+    app.resolve(Billing).close_month()
 
 async with app.scope_async():         # codice asincrono, con chiusure asincrone
-    await app.resolve(Notifiche).invia_tutte()
+    await app.resolve(Notifications).send_all()
 ```
 
 Uno scope per **unità di lavoro**: un messaggio di una coda, un job, un file da importare. Così

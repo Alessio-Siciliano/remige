@@ -48,8 +48,8 @@ class UserCache:                         # registered as app_singleton
 
 app.singleton(UserCache)
 app.resolve(UserCache)
-# ScopeMismatchError: 'UserCache' è app_singleton ma dipende da 'Connection', che è scoped:
-# lo terrebbe vivo oltre la fine della richiesta. Registra 'UserCache' come scoped.
+# ScopeMismatchError: 'UserCache' is app_singleton but depends on 'Connection', which is scoped:
+# it would keep it alive past the end of the request. Register 'UserCache' as scoped.
 ```
 
 The fix: make the service `scoped`, or pass the connection to its methods instead of its
@@ -79,7 +79,7 @@ Two "requests" run **concurrently** on the same event loop and share the same `A
 Each gets its own connection, and finds it again after the `await`, even though the other
 request has moved on in the meantime:
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 import asyncio
 import itertools

@@ -11,7 +11,7 @@ database:
 
 Copia questo codice in `app.py` ed eseguilo con `python app.py`.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python title="app.py"
 import sqlite3
 
@@ -172,8 +172,8 @@ e i servizi possono chiedere `Connection`. Se avessi dimenticato `DatabaseProvid
 servizio che chiede la connessione si fermerebbe con un messaggio che dice cosa fare:
 
 ```text
-'Connection' è richiesto da 'Catalogo', ma il modulo database non è attivo.
-Per attivarlo aggiungi DatabaseProvider ai provider dell'applicazione, in bootstrap/app.py:
+'Connection' is required by 'Catalogo', but the database module is not active.
+To turn it on, add DatabaseProvider to the application's providers, in bootstrap/app.py:
 
     from remige import DatabaseProvider
 
@@ -182,7 +182,7 @@ Per attivarlo aggiungi DatabaseProvider ai provider dell'applicazione, in bootst
         DatabaseProvider,
     ]
 
-Guida: https://alessio-siciliano.github.io/remige/it/database/getting-started/
+Guide: https://alessio-siciliano.github.io/remige/database/getting-started/
 ```
 
 Con `remige new negozio --sqlite` (o `--postgres`) il database è già attivo, con SQLite (o

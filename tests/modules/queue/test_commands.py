@@ -15,7 +15,7 @@ from remige import Application, Config, DatabaseProvider, EventsProvider, QueueP
 from remige.modules.queue import Queue
 from remige.modules.queue.commands import _on_stop_signals, _said
 
-from ...helpers import campi_del_log, righe_del_log
+from ...helpers import log_fields, log_lines
 from .sample import LOG, FailedRotto, InCoda, MandaMail, Saluta, ScriviStatistica, UtenteRegistrato
 
 
@@ -101,11 +101,11 @@ def test_make_event_e_make_listener(tmp_path: Path, capsys: pytest.CaptureFixtur
         ast.parse(file.read_text())  # codice Python valido
 
     code, out = esegui(app, capsys, "make:event", "OrdinePagato")
-    assert (code, "esiste già" in out) == (1, True)
+    assert (code, "already exists" in out) == (1, True)
     code, out = esegui(app, capsys, "make:event", "ordine_pagato")
-    assert (code, "UtenteRegistrato" in out) == (1, True)
+    assert (code, "UserRegistered" in out) == (1, True)
     code, out = esegui(app, capsys, "make:listener", "x")
-    assert (code, "InviaMailDiBenvenuto" in out) == (1, True)
+    assert (code, "SendWelcomeEmail" in out) == (1, True)
 
 
 def test_make_job_e_modelli_del_progetto(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -116,7 +116,7 @@ def test_make_job_e_modelli_del_progetto(tmp_path: Path, capsys: pytest.CaptureF
     ast.parse(job.read_text())
     assert "class InviaReport(Job):" in job.read_text()
     code, out = esegui(app, capsys, "make:job", "minuscolo")
-    assert (code, "InviaReport" in out) == (1, True)
+    assert (code, "SendReport" in out) == (1, True)
 
     Path("stubs").mkdir()
     Path("stubs/job.stub").write_text("# mio modello: {{ class }}\n")
@@ -170,7 +170,7 @@ def test_queue_work(app: Application, capsys: pytest.CaptureFixture[str], _nient
     queue = app.resolve(Queue)
     queue.push(Saluta("Ada"))
     queue.push(Saluta("Bob"), queue="alta")
-    with righe_del_log("remige.queue") as righe, campi_del_log("remige.queue") as campi:
+    with log_lines("remige.queue") as righe, log_fields("remige.queue") as campi:
         code, _ = esegui(app, capsys, "queue:work", "--queue", "alta,default", "--stop-when-empty")
     assert code == 0
     assert campi[0] == {"event.name": "remige.worker.started", "remige.worker.queues": ["alta", "default"]}
@@ -182,7 +182,7 @@ def test_queue_work(app: Application, capsys: pytest.CaptureFixture[str], _nient
 
     queue.push(Saluta("Eva"))
     queue.push(Saluta("Ivo"))
-    with righe_del_log("remige.queue") as righe:
+    with log_lines("remige.queue") as righe:
         code, _ = esegui(app, capsys, "queue:work", "--once")
     assert LOG[-1] == "ciao Eva" and righe[-1] == "INFO Worker fermato: 1 job eseguito."
     code, out = esegui(app, capsys, "queue:work", "--max-jobs", "5", "--max-time", "0.01", "--sleep", "0.02")
@@ -202,7 +202,7 @@ def test_il_worker_scrive_l_arresto_nel_log(_niente_segnali: list[Any]) -> None:
     fermato: list[bool] = []
     _on_stop_signals(lambda: fermato.append(True), say=_said(logging.getLogger("remige.queue"), "remige.x"))
     _, gestore = _niente_segnali[0]
-    with righe_del_log("remige.queue") as righe, campi_del_log("remige.queue") as campi:
+    with log_lines("remige.queue") as righe, log_fields("remige.queue") as campi:
         gestore(signal.SIGINT, None)
     assert fermato == [True]
     assert righe == ["INFO Arresto richiesto: finisco il job in corso."]

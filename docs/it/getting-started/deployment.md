@@ -70,7 +70,7 @@ conferma:
 
 ```text
 $ remige migrate
-Siamo in produzione (APP_ENV=production). Procedere? [s/N]
+This is production (APP_ENV=production). Go ahead? [y/N]
 ```
 
 In uno script di deploy non c'è nessuno che risponde: senza terminale il comando rifiuta e

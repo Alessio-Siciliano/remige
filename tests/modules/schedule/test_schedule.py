@@ -299,7 +299,7 @@ def test_job_in_coda() -> None:
 
 
 def test_job_senza_coda_o_che_non_e_un_job() -> None:
-    with pytest.raises(LookupError, match="aggiungi QueueProvider"):
+    with pytest.raises(LookupError, match="add QueueProvider"):
         Schedule().job(Saluta("Ada")).run(Application())
     with pytest.raises(TypeError, match="non è un job"):
         Schedule().job(object())  # type: ignore[arg-type]

@@ -1,4 +1,4 @@
-"""Test dell'autowiring: il Container costruisce le classi leggendo i tipi del costruttore."""
+"""Autowiring tests: the Container builds classes by reading the constructor's types."""
 
 from __future__ import annotations
 
@@ -20,351 +20,349 @@ from remige import (
 
 from ..helpers import FakeResource
 
-# Le classi stanno a livello di modulo: il Container risolve le annotazioni
-# (stringhe, per `from __future__ import annotations`) nel modulo della classe.
+# The classes live at module level: the Container resolves the annotations
+# (strings, because of `from __future__ import annotations`) in the class's module.
 
 
-class Connessione(FakeResource):
+class Connection(FakeResource):
     pass
 
 
 class Repository:
-    def __init__(self, db: Connessione) -> None:
+    def __init__(self, db: Connection) -> None:
         self.db = db
 
 
 class Mailer(ABC):
     @abstractmethod
-    def invia(self, a: str) -> str: ...
+    def send(self, to: str) -> str: ...
 
 
 class SmtpMailer(Mailer):
-    def invia(self, a: str) -> str:
-        return f"smtp:{a}"
+    def send(self, to: str) -> str:
+        return f"smtp:{to}"
 
 
 class Clock(Protocol):
-    def adesso(self) -> int: ...
+    def now(self) -> int: ...
 
 
-class ClockFisso:
-    def adesso(self) -> int:
+class FixedClock:
+    def now(self) -> int:
         return 42
 
 
-class Servizio:
-    def __init__(self, repo: Repository, mailer: Mailer, db: Connessione) -> None:
+class Service:
+    def __init__(self, repo: Repository, mailer: Mailer, db: Connection) -> None:
         self.repo = repo
         self.mailer = mailer
         self.db = db
 
 
-class ConDefault:
-    def __init__(self, repo: Repository, tentativi: int = 3, nome: str | None = None) -> None:
+class WithDefaults:
+    def __init__(self, repo: Repository, attempts: int = 3, name: str | None = None) -> None:
         self.repo = repo
-        self.tentativi = tentativi
-        self.nome = nome
+        self.attempts = attempts
+        self.name = name
 
 
-class ConOpzionale:
+class WithOptional:
     def __init__(self, mailer: Mailer | None = None) -> None:
         self.mailer = mailer
 
 
-class SenzaAnnotazione:
-    def __init__(self, valore) -> None:  # type: ignore[no-untyped-def]
-        self.valore = valore
+class WithoutAnnotation:
+    def __init__(self, value) -> None:  # type: ignore[no-untyped-def]
+        self.value = value
 
 
-class ConPrimitivo:
+class WithBuiltin:
     def __init__(self, url: str) -> None:
         self.url = url
 
 
-class Uovo:
-    def __init__(self, gallina: Gallina) -> None:
-        self.gallina = gallina
+class Egg:
+    def __init__(self, chicken: Chicken) -> None:
+        self.chicken = chicken
 
 
-class Gallina:
-    def __init__(self, uovo: Uovo) -> None:
-        self.uovo = uovo
+class Chicken:
+    def __init__(self, egg: Egg) -> None:
+        self.egg = egg
 
 
-class CacheGlobale:
-    """app_singleton che (sbagliando) chiede una connessione scoped, anche indirettamente."""
+class GlobalCache:
+    """app_singleton that (wrongly) asks for a scoped connection, even indirectly."""
 
     def __init__(self, repo: Repository) -> None:
         self.repo = repo
 
 
-class Configurazione:
+class Settings:
     def __init__(self) -> None:
         self.url = "sqlite://"
 
 
-class ClientHttp:
-    def __init__(self, config: Configurazione) -> None:
-        self.config = config
+class HttpClient:
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
 
 
-class UsaApplication:
+class UsesApplication:
     def __init__(self, app: Application) -> None:
         self.app = app
 
 
-class Dipendenza:
+class Dependency:
     pass
 
 
-class SoloPosizionale:
-    def __init__(self, dep: Dipendenza, /) -> None:
+class PositionalOnly:
+    def __init__(self, dep: Dependency, /) -> None:
         self.dep = dep
 
 
-class ConVariadici:
-    def __init__(self, dep: Dipendenza, *args: object, **kwargs: object) -> None:
+class WithVariadics:
+    def __init__(self, dep: Dependency, *args: object, **kwargs: object) -> None:
         self.dep = dep
         self.extra = (args, kwargs)
 
 
-class ConMailerObbligatorioOpzionale:
-    """``Mailer | None`` senza default: se ``Mailer`` non è registrato riceve ``None``."""
+class WithRequiredOptionalMailer:
+    """``Mailer | None`` with no default: if ``Mailer`` is not registered it gets ``None``."""
 
     def __init__(self, mailer: Mailer | None) -> None:
         self.mailer = mailer
 
 
-class ConUnione:
-    def __init__(self, valore: int | str) -> None:
-        self.valore = valore
+class WithUnion:
+    def __init__(self, value: int | str) -> None:
+        self.value = value
 
 
-class ConGenerico:
-    def __init__(self, valori: list[int]) -> None:
-        self.valori = valori
+class WithGeneric:
+    def __init__(self, values: list[int]) -> None:
+        self.values = values
 
 
-class ConValore:
-    def __init__(self, valore: int) -> None:
-        self.valore = valore
+class WithValue:
+    def __init__(self, value: int) -> None:
+        self.value = value
 
 
-def fabbrica_valore(valore: int = 3) -> ConValore:
-    return ConValore(valore)
+def make_with_value(value: int = 3) -> WithValue:
+    return WithValue(value)
 
 
-# un parametro senza annotazione: il Container deve lasciargli il default
-del fabbrica_valore.__annotations__["valore"]
+# a parameter with no annotation: the Container must leave it its default
+del make_with_value.__annotations__["value"]
 
 
-class Riferimento:
-    def __init__(self, altro: Dipendenza) -> None:
-        self.altro = altro
+class Reference:
+    def __init__(self, other: Dependency) -> None:
+        self.other = other
 
 
-# un'annotazione che punta a un nome inesistente (es. una classe definita dentro una funzione)
-Riferimento.__init__.__annotations__["altro"] = "NonEsiste"
+# an annotation pointing to a name that does not exist (e.g. a class defined inside a function)
+Reference.__init__.__annotations__["other"] = "DoesNotExist"
 
 
 @pytest.fixture
-def app_con_connessione(app: Application) -> Application:
-    """Un'app con la sola ``Connessione`` scoped."""
-    app.scoped(Connessione)
+def app_with_connection(app: Application) -> Application:
+    """An app with just a scoped ``Connection``."""
+    app.scoped(Connection)
     return app
 
 
 @pytest.fixture
-def app_cablata(app_con_connessione: Application) -> Application:
-    """Un'app con ``Connessione`` scoped e ``Mailer`` -> ``SmtpMailer`` app_singleton."""
-    app_con_connessione.singleton(Mailer, SmtpMailer)
-    return app_con_connessione
+def wired_app(app_with_connection: Application) -> Application:
+    """An app with a scoped ``Connection`` and ``Mailer`` -> ``SmtpMailer`` as app_singleton."""
+    app_with_connection.singleton(Mailer, SmtpMailer)
+    return app_with_connection
 
 
 # --- autowiring -------------------------------------------------------------------------------------
 
 
-def test_risolve_tutto_il_grafo_dal_costruttore(app_cablata: Application) -> None:
-    with app_cablata.scope():
-        servizio = app_cablata.resolve(Servizio)
+def test_resolves_the_whole_graph_from_the_constructor(wired_app: Application) -> None:
+    with wired_app.scope():
+        service = wired_app.resolve(Service)
 
-    assert isinstance(servizio.mailer, SmtpMailer)
-    assert servizio.repo.db is servizio.db  # stessa connessione scoped in tutto il grafo
-
-
-def test_classe_concreta_non_registrata_si_costruisce_come_transient(app_cablata: Application) -> None:
-    with app_cablata.scope():
-        assert app_cablata.resolve(Repository) is not app_cablata.resolve(Repository)
+    assert isinstance(service.mailer, SmtpMailer)
+    assert service.repo.db is service.db  # same scoped connection across the whole graph
 
 
-def test_interfaccia_astratta_risolta_con_l_implementazione(app_cablata: Application) -> None:
-    mailer = app_cablata.resolve(Mailer)
-    assert mailer.invia("ada") == "smtp:ada"
-    assert mailer is app_cablata.resolve(Mailer)  # app_singleton
+def test_unregistered_concrete_class_is_built_as_transient(wired_app: Application) -> None:
+    with wired_app.scope():
+        assert wired_app.resolve(Repository) is not wired_app.resolve(Repository)
 
 
-def test_protocol_risolto_con_l_implementazione(app_cablata: Application) -> None:
-    app_cablata.singleton(Clock, ClockFisso)
-    assert app_cablata.resolve(Clock).adesso() == 42
+def test_abstract_interface_resolved_with_its_implementation(wired_app: Application) -> None:
+    mailer = wired_app.resolve(Mailer)
+    assert mailer.send("ada") == "smtp:ada"
+    assert mailer is wired_app.resolve(Mailer)  # app_singleton
 
 
-def test_factory_con_parametri_risolti(app_cablata: Application) -> None:
-    def crea_client(config: Configurazione) -> ClientHttp:
-        return ClientHttp(config)
-
-    app_cablata.singleton(Configurazione)
-    app_cablata.singleton(ClientHttp, crea_client)
-
-    assert app_cablata.resolve(ClientHttp).config is app_cablata.resolve(Configurazione)
+def test_protocol_resolved_with_its_implementation(wired_app: Application) -> None:
+    wired_app.singleton(Clock, FixedClock)
+    assert wired_app.resolve(Clock).now() == 42
 
 
-def test_parametri_con_default_e_opzionali(app_cablata: Application) -> None:
-    with app_cablata.scope():
-        oggetto = app_cablata.resolve(ConDefault)
-    assert (oggetto.tentativi, oggetto.nome) == (3, None)
+def test_factory_with_resolved_parameters(wired_app: Application) -> None:
+    def make_client(settings: Settings) -> HttpClient:
+        return HttpClient(settings)
 
-    vuoto = Application()  # Mailer non registrato: l'opzionale riceve il suo default
-    assert vuoto.resolve(ConOpzionale).mailer is None
-    assert isinstance(app_cablata.resolve(ConOpzionale).mailer, SmtpMailer)
+    wired_app.singleton(Settings)
+    wired_app.singleton(HttpClient, make_client)
 
-
-def test_application_e_container_si_possono_iniettare(app_cablata: Application) -> None:
-    assert app_cablata.resolve(UsaApplication).app is app_cablata
-    assert app_cablata.resolve(Container) is app_cablata.container
+    assert wired_app.resolve(HttpClient).settings is wired_app.resolve(Settings)
 
 
-def test_singleton_che_dipende_da_singleton_senza_deadlock(app_cablata: Application) -> None:
-    app_cablata.singleton(Configurazione)
-    app_cablata.singleton(ClientHttp)
-    risultati: list[ClientHttp] = []
+def test_parameters_with_defaults_and_optional(wired_app: Application) -> None:
+    with wired_app.scope():
+        obj = wired_app.resolve(WithDefaults)
+    assert (obj.attempts, obj.name) == (3, None)
+
+    empty = Application()  # Mailer not registered: the optional parameter gets its default
+    assert empty.resolve(WithOptional).mailer is None
+    assert isinstance(wired_app.resolve(WithOptional).mailer, SmtpMailer)
+
+
+def test_application_and_container_can_be_injected(wired_app: Application) -> None:
+    assert wired_app.resolve(UsesApplication).app is wired_app
+    assert wired_app.resolve(Container) is wired_app.container
+
+
+def test_singleton_depending_on_singleton_without_deadlock(wired_app: Application) -> None:
+    wired_app.singleton(Settings)
+    wired_app.singleton(HttpClient)
+    results: list[HttpClient] = []
 
     threads = [
-        threading.Thread(target=lambda: risultati.append(app_cablata.resolve(ClientHttp))) for _ in range(4)
+        threading.Thread(target=lambda: results.append(wired_app.resolve(HttpClient))) for _ in range(4)
     ]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join(timeout=5)
 
-    assert len(risultati) == 4
-    assert len({id(r) for r in risultati}) == 1  # una sola istanza tra i thread
+    assert len(results) == 4
+    assert len({id(r) for r in results}) == 1  # one instance across threads
 
 
-# --- errori dell'autowiring -------------------------------------------------------------------------
+# --- autowiring errors ------------------------------------------------------------------------------
 
 
-def test_classe_astratta_non_registrata(app_con_connessione: Application) -> None:
+def test_unregistered_abstract_class(app_with_connection: Application) -> None:
     with pytest.raises(ServiceNotRegisteredError, match="Mailer"):
-        app_con_connessione.resolve(Mailer)
+        app_with_connection.resolve(Mailer)
 
 
-def test_parametro_senza_annotazione(app_con_connessione: Application) -> None:
-    with pytest.raises(UnresolvableDependencyError, match="valore"):
-        app_con_connessione.resolve(SenzaAnnotazione)
+def test_parameter_without_annotation(app_with_connection: Application) -> None:
+    with pytest.raises(UnresolvableDependencyError, match="value"):
+        app_with_connection.resolve(WithoutAnnotation)
 
 
-def test_parametro_di_tipo_predefinito_senza_default(app_con_connessione: Application) -> None:
+def test_builtin_type_parameter_without_default(app_with_connection: Application) -> None:
     with pytest.raises(UnresolvableDependencyError, match="url"):
-        app_con_connessione.resolve(ConPrimitivo)
+        app_with_connection.resolve(WithBuiltin)
 
 
-def test_dipendenza_circolare(app_con_connessione: Application) -> None:
-    with pytest.raises(CircularDependencyError, match="Uovo -> Gallina -> Uovo"):
-        app_con_connessione.resolve(Uovo)
+def test_circular_dependency(app_with_connection: Application) -> None:
+    with pytest.raises(CircularDependencyError, match="Egg -> Chicken -> Egg"):
+        app_with_connection.resolve(Egg)
 
 
-def test_singleton_che_dipende_da_scoped_anche_indirettamente(app_con_connessione: Application) -> None:
-    # CacheGlobale -> Repository (transient) -> Connessione (scoped)
-    app_con_connessione.singleton(CacheGlobale)
-    with app_con_connessione.scope(), pytest.raises(ScopeMismatchError, match="CacheGlobale"):
-        app_con_connessione.resolve(CacheGlobale)
+def test_singleton_depending_on_scoped_even_indirectly(app_with_connection: Application) -> None:
+    # GlobalCache -> Repository (transient) -> Connection (scoped)
+    app_with_connection.singleton(GlobalCache)
+    with app_with_connection.scope(), pytest.raises(ScopeMismatchError, match="GlobalCache"):
+        app_with_connection.resolve(GlobalCache)
 
 
-def test_implementazione_che_non_estende_l_interfaccia(app_con_connessione: Application) -> None:
+def test_implementation_that_does_not_extend_the_interface(app_with_connection: Application) -> None:
     with pytest.raises(TypeError):
-        app_con_connessione.singleton(Mailer, ClockFisso)
+        app_with_connection.singleton(Mailer, FixedClock)
 
 
-def test_instance_del_tipo_sbagliato(app_con_connessione: Application) -> None:
+def test_instance_of_the_wrong_type(app_with_connection: Application) -> None:
     with pytest.raises(TypeError):
-        app_con_connessione.instance(Mailer, ClockFisso())
+        app_with_connection.instance(Mailer, FixedClock())
 
 
-def test_la_chiave_deve_essere_una_classe(app_con_connessione: Application) -> None:
+def test_key_must_be_a_class(app_with_connection: Application) -> None:
     with pytest.raises(TypeError):
-        app_con_connessione.singleton(lambda: "non una classe")
+        app_with_connection.singleton(lambda: "not a class")
 
 
-def test_scope_non_valido(app_con_connessione: Application) -> None:
+def test_invalid_scope(app_with_connection: Application) -> None:
     with pytest.raises(InvalidScopeError):
-        app_con_connessione.register(Dipendenza, scope=cast(Any, "globale"))
+        app_with_connection.register(Dependency, scope=cast(Any, "global"))
 
 
-def test_factory_non_callable(app_con_connessione: Application) -> None:
+def test_factory_not_callable(app_with_connection: Application) -> None:
     with pytest.raises(TypeError):
-        app_con_connessione.register(Dipendenza, cast(Any, 42))
+        app_with_connection.register(Dependency, cast(Any, 42))
 
 
-def test_scope_of_di_un_servizio_non_registrato(app_con_connessione: Application) -> None:
+def test_scope_of_an_unregistered_service(app_with_connection: Application) -> None:
     with pytest.raises(ServiceNotRegisteredError):
-        app_con_connessione.container.scope_of(Dipendenza)
+        app_with_connection.container.scope_of(Dependency)
 
 
-@pytest.mark.parametrize("classe", [ConUnione, ConGenerico], ids=lambda classe: classe.__name__)
-def test_unione_e_generici_non_sono_risolvibili(
-    app_con_connessione: Application, classe: type[object]
-) -> None:
+@pytest.mark.parametrize("cls", [WithUnion, WithGeneric], ids=lambda cls: cls.__name__)
+def test_unions_and_generics_cannot_be_resolved(app_with_connection: Application, cls: type[object]) -> None:
     with pytest.raises(UnresolvableDependencyError):
-        app_con_connessione.resolve(classe)
+        app_with_connection.resolve(cls)
 
 
-def test_annotazione_con_nome_inesistente(app_con_connessione: Application) -> None:
-    with pytest.raises(UnresolvableDependencyError, match="livello di modulo"):
-        app_con_connessione.resolve(Riferimento)
+def test_annotation_with_unknown_name(app_with_connection: Application) -> None:
+    with pytest.raises(UnresolvableDependencyError, match="at module level"):
+        app_with_connection.resolve(Reference)
 
 
-# --- forme meno comuni di costruttori e factory -----------------------------------------------------
+# --- less common forms of constructors and factories ------------------------------------------------
 
 
-def test_parametro_solo_posizionale(app: Application) -> None:
-    assert isinstance(app.resolve(SoloPosizionale).dep, Dipendenza)
+def test_positional_only_parameter(app: Application) -> None:
+    assert isinstance(app.resolve(PositionalOnly).dep, Dependency)
 
 
-def test_args_e_kwargs_vengono_ignorati(app: Application) -> None:
-    servizio = app.resolve(ConVariadici)
-    assert isinstance(servizio.dep, Dipendenza)
-    assert servizio.extra == ((), {})
+def test_args_and_kwargs_are_ignored(app: Application) -> None:
+    service = app.resolve(WithVariadics)
+    assert isinstance(service.dep, Dependency)
+    assert service.extra == ((), {})
 
 
-def test_factory_senza_firma_leggibile(app: Application) -> None:
+def test_factory_without_readable_signature(app: Application) -> None:
     app.register(dict, dict)
     assert app.resolve(dict) == {}
 
 
-def test_parametro_senza_annotazione_ma_con_default(app: Application) -> None:
-    app.register(ConValore, fabbrica_valore)
-    assert app.resolve(ConValore).valore == 3
+def test_parameter_without_annotation_but_with_default(app: Application) -> None:
+    app.register(WithValue, make_with_value)
+    assert app.resolve(WithValue).value == 3
 
 
-def test_opzionale_senza_default_non_registrato_riceve_none(app: Application) -> None:
-    assert app.resolve(ConMailerObbligatorioOpzionale).mailer is None
+def test_unregistered_optional_without_default_gets_none(app: Application) -> None:
+    assert app.resolve(WithRequiredOptionalMailer).mailer is None
 
 
-def test_un_container_da_solo_costruisce_le_classi_concrete() -> None:
-    # Senza un'Application non c'è nessun gancio explain_missing: l'autowiring funziona come sempre.
+def test_a_bare_container_builds_concrete_classes() -> None:
+    # Without an Application there is no explain_missing hook: autowiring works as usual.
     container = Container()
     assert container.explain_missing is None
     assert isinstance(container.resolve(Repository), Repository)
 
 
-def test_un_gancio_che_non_spiega_niente_lascia_costruire() -> None:
+def test_a_hook_that_explains_nothing_lets_the_class_be_built() -> None:
     container = Container()
-    chieste: list[object] = []
+    asked: list[object] = []
 
-    def nessuna_spiegazione(key: Any, requested_by: str | None) -> str | None:
-        chieste.append(key)
+    def no_explanation(key: Any, requested_by: str | None) -> str | None:
+        asked.append(key)
         return None
 
-    container.explain_missing = nessuna_spiegazione
+    container.explain_missing = no_explanation
     assert isinstance(container.resolve(Repository), Repository)
-    assert Repository in chieste
+    assert Repository in asked

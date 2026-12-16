@@ -1,8 +1,8 @@
-"""Container dei servizi, scope e contesto di esecuzione.
+"""Service container, scopes and execution context.
 
-- :mod:`.container`: registra i servizi per classe e li costruisce (autowiring) secondo lo scope.
-- :mod:`.scope`: lo :class:`Scope`, che contiene le istanze ``scoped`` di un contesto, e i
-  ``ContextVar`` che lo rendono attivo nel contesto corrente.
+- :mod:`.container`: registers services by class and builds them (autowiring) according to their scope.
+- :mod:`.scope`: the :class:`Scope`, which holds the ``scoped`` instances of a context, and the
+  ``ContextVar`` objects that make it active in the current context.
 """
 
 from __future__ import annotations

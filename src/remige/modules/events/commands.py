@@ -47,7 +47,7 @@ class MakeEventCommand(Command):
     def handle(self, args: argparse.Namespace) -> int:
         folder = Path(args.path) if args.path else self.config.get_path("EVENTS_PATH", "app/events")
         try:
-            file = make_class_file(folder, args.nome, STUBS / "event.stub", {}, "evento", _stubs(self.config))
+            file = make_class_file(folder, args.nome, STUBS / "event.stub", {}, "event", _stubs(self.config))
         except ValueError as exc:
             print(exc)
             return 1

@@ -65,11 +65,11 @@ changes nothing.
 
 With `APP_ENV=production` the commands that modify the database (`migrate`,
 `migrate:rollback`, `migrate:reset`, `migrate:refresh`, `migrate:fresh`, `db:seed`,
-`db:import`) ask for confirmation. The prompt is in Italian ("We're in production. Proceed?"):
+`db:import`) ask for confirmation:
 
 ```text
 $ remige migrate
-Siamo in produzione (APP_ENV=production). Procedere? [s/N]
+This is production (APP_ENV=production). Go ahead? [y/N]
 ```
 
 In a deployment script there's nobody to answer: without a terminal the command refuses and

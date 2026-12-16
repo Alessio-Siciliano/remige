@@ -29,7 +29,7 @@ from remige.modules.queue import (
     WorkerOptions,
 )
 
-from ...helpers import campi_del_log, righe_del_log
+from ...helpers import log_fields, log_lines
 from .sample import (
     LOG,
     ContaUtenti,
@@ -237,7 +237,7 @@ def test_worker_esegue_i_job_in_ordine_e_per_coda(app: Application) -> None:
         assert coda(app).size(app.resolve(Connection)) == 3
         assert coda(app).size(app.resolve(Connection), "report") == 2
 
-    with righe_del_log("remige.queue") as righe:
+    with log_lines("remige.queue") as righe:
         eseguiti = worker(app, Orologio()).run(
             WorkerOptions(queues=["report", "default"], stop_when_empty=True)
         )
@@ -286,7 +286,7 @@ def test_tentativi_backoff_e_job_falliti(app: Application) -> None:
     app.resolve(Queue).push(Fallisce("rotto"))
     w = worker(app, orologio)
 
-    with righe_del_log("remige.queue") as righe:
+    with log_lines("remige.queue") as righe:
         assert w.run(WorkerOptions(stop_when_empty=True)) == 1  # tentativo 1: torna in coda tra 5 s
         assert w.run(WorkerOptions(stop_when_empty=True)) == 0
         orologio.ora += 5
@@ -316,7 +316,7 @@ def test_ogni_riga_del_worker_ha_i_suoi_campi(app: Application) -> None:
     app.resolve(Queue).push(Saluta("Ada"))
     app.resolve(Queue).push(Fallisce("rotto"))
     w = worker(app, orologio)
-    with campi_del_log("remige.queue") as campi:
+    with log_fields("remige.queue") as campi:
         w.run(WorkerOptions(stop_when_empty=True))
         orologio.ora += 5
         w.run(WorkerOptions(stop_when_empty=True))
@@ -360,7 +360,7 @@ def test_ogni_riga_del_worker_ha_i_suoi_campi(app: Application) -> None:
 
 def test_should_retry_false_fallisce_subito(app: Application) -> None:
     app.resolve(Queue).push(DatoSbagliato("x"))
-    with righe_del_log("remige.queue") as righe:
+    with log_lines("remige.queue") as righe:
         assert worker(app, Orologio()).run(WorkerOptions(stop_when_empty=True)) == 1
     # al primo di 3 tentativi, senza riprovare
     assert righe[-1] == (
@@ -394,7 +394,7 @@ def test_job_illeggibile_va_tra_i_falliti(app: Application) -> None:
                 {"queue": "default", "payload": payload, "attempts": 0, "available_at": 0, "created_at": 0}
             )
         db.commit()
-    with righe_del_log("remige.queue") as righe, campi_del_log("remige.queue") as campi:
+    with log_lines("remige.queue") as righe, log_fields("remige.queue") as campi:
         assert worker(app, Orologio()).run(WorkerOptions(stop_when_empty=True)) == 2
     assert campi == [
         {"event.name": "remige.job.unreadable", "remige.job.id": 1, "remige.job.queue": "default"},

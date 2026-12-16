@@ -131,7 +131,7 @@ def health_of(app: Application) -> Health:
         from .._activation import inactive
 
         raise ConfigError(
-            inactive(app, "salute", "Servono i controlli di salute (health_app, --health-port)")
+            inactive(app, "health", "Servono i controlli di salute (health_app, --health-port)")
         )
     return app.resolve(Health)
 

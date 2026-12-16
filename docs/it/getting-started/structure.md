@@ -9,7 +9,7 @@ struttura consigliata, che segue quei default.
 nasce quando serve.
 
 ```text
-mio_progetto/
+my_project/
 ├── app/
 │   ├── commands/            # i comandi remige del progetto (sottoclassi di Command)
 │   ├── events/              # gli eventi (remige make:event)
@@ -111,7 +111,7 @@ Per uno script o un servizio piccolo basta un file: `app.py` (o `main.py`) con l
 `app`, che `remige` trova lo stesso.
 
 ```text
-servizio/
+service/
 ├── app.py
 ├── database/
 │   └── migrations/

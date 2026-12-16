@@ -16,7 +16,7 @@ from remige.exceptions import ConfigError
 from remige.modules.database import Database
 from remige.modules.schedule import Schedule, Scheduler, ScheduleStore, ScheduleTableError, ScheduleWorker
 
-from ...helpers import campi_del_log, righe_del_log
+from ...helpers import log_fields, log_lines
 from ..queue.sample import LOG
 
 LUNEDI_8 = datetime(2026, 12, 14, 8, 0)
@@ -32,7 +32,7 @@ def _log_vuoto() -> Iterator[None]:
 @pytest.fixture
 def log() -> Iterator[list[str]]:
     """Le righe che lo scheduler scrive nel log ``remige.schedule``."""
-    with righe_del_log("remige.schedule") as righe:
+    with log_lines("remige.schedule") as righe:
         yield righe
 
 
@@ -70,7 +70,7 @@ def test_ogni_riga_dello_scheduler_ha_i_suoi_campi() -> None:
     schedule = Schedule()
     schedule.call(lambda: scrivi("fatta")).daily_at("08:00").name("report")
     schedule.call(rompi).every_minute().name("si rompe")
-    with campi_del_log("remige.schedule") as campi, righe_del_log("remige.schedule") as righe:
+    with log_fields("remige.schedule") as campi, log_lines("remige.schedule") as righe:
         scheduler(schedule).run()
     # una misura sola: il testo e il campo dicono lo stesso tempo
     assert righe[1] == f"INFO Attività report: fatta in {campi[1]['remige.task.duration_ms']} ms"
@@ -123,7 +123,7 @@ def test_il_provider_lo_dice_all_avvio() -> None:
             schedule.call(lambda: None).without_overlapping()
 
     with pytest.raises(
-        ConfigError, match="tiene il lucchetto nel database, ma il modulo database non è attivo"
+        ConfigError, match="tiene il lucchetto nel database, but the database module is not active"
     ):
         Application(providers=[ScheduleProvider, Attivita])
 
@@ -239,7 +239,7 @@ def test_without_overlapping_un_giro_alla_volta(app: Application, log: list[str]
     assert [r.status for r in runner.run(LUNEDI_8)] == ["fatto"]
 
     ora.adesso = LUNEDI_8.replace(second=30)  # rilanciata nello stesso minuto: già fatta
-    with campi_del_log("remige.schedule") as campi:
+    with log_fields("remige.schedule") as campi:
         risultati = runner.run(LUNEDI_8)
     assert campi == [
         {

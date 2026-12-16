@@ -1,94 +1,94 @@
-"""Eccezioni del framework Remige.
+"""Exceptions of the Remige framework.
 
-Tutte derivano da :class:`RemigeError`, così un'applicazione può intercettare
-qualunque errore del framework con un solo ``except RemigeError``.
+They all derive from :class:`RemigeError`, so an application can catch
+any framework error with a single ``except RemigeError``.
 """
 
 from __future__ import annotations
 
 
 class RemigeError(Exception):
-    """Classe base di tutte le eccezioni di Remige."""
+    """Base class of all Remige exceptions."""
 
 
 class ServiceNotRegisteredError(RemigeError):
-    """Il servizio richiesto non è registrato e non si può costruire da solo.
+    """The requested service is not registered and cannot be built on its own.
 
-    Succede con classi astratte, ``Protocol`` e tipi predefiniti (``str``, ``int``...):
-    vanno registrati indicando l'implementazione o la factory.
+    This happens with abstract classes, ``Protocol`` and built-in types (``str``, ``int``...):
+    register them with their implementation or a factory.
     """
 
 
 class UnresolvableDependencyError(RemigeError):
-    """Un parametro del costruttore (o della factory) non si può risolvere.
+    """A constructor (or factory) parameter cannot be resolved.
 
-    Per esempio perché non ha un'annotazione di tipo, o il suo tipo non è registrato
-    e il parametro non ha un valore di default.
+    For example because it has no type annotation, or its type is not registered
+    and the parameter has no default value.
     """
 
 
 class CircularDependencyError(RemigeError):
-    """Due o più servizi dipendono l'uno dall'altro (``A -> B -> A``)."""
+    """Two or more services depend on each other (``A -> B -> A``)."""
 
 
 class ScopeMismatchError(RemigeError):
-    """Un servizio dipende da un altro che vive meno di lui.
+    """A service depends on another one that lives shorter than it does.
 
-    Il caso tipico: un ``app_singleton`` che riceve una connessione ``scoped``. La
-    terrebbe viva oltre la fine della richiesta, condividendola tra richieste diverse.
+    The typical case: an ``app_singleton`` that receives a ``scoped`` connection. It
+    would keep it alive past the end of the request, sharing it between requests.
     """
 
 
 class NoActiveScopeError(RemigeError):
-    """Si è tentato di risolvere una dipendenza ``scoped`` fuori da uno scope attivo.
+    """A ``scoped`` dependency was resolved outside an active scope.
 
-    Succede quando si risolve un servizio ``scoped`` (o si chiama un metodo
-    ``@transactional``) senza prima essere entrati in ``app.scope()`` o
+    This happens when you resolve a ``scoped`` service (or call a
+    ``@transactional`` method) without first entering ``app.scope()`` or
     ``app.run_in_context(...)``.
     """
 
 
 class InvalidScopeError(RemigeError, ValueError):
-    """È stato registrato un servizio con uno scope non valido."""
+    """A service was registered with an invalid scope."""
 
 
 class AsyncResourceError(RemigeError, TypeError):
-    """Una risorsa asincrona (es. ``commit()`` coroutine) è usata da codice sincrono.
+    """An asynchronous resource (e.g. a coroutine ``commit()``) is used from synchronous code.
 
-    Succede, per esempio, decorando con ``@transactional`` una funzione ``def`` mentre
-    la connessione registrata è asincrona (asyncpg, ``AsyncSession`` di SQLAlchemy, ...):
-    il commit non potrebbe essere atteso. Soluzione: usare una funzione ``async def``.
+    This happens, for example, when ``@transactional`` decorates a ``def`` function while
+    the registered connection is asynchronous (asyncpg, SQLAlchemy's ``AsyncSession``, ...):
+    the commit could not be awaited. Fix: use an ``async def`` function.
     """
 
 
 class ConfigError(RemigeError, ValueError):
-    """Un'impostazione obbligatoria manca o ha un valore non valido."""
+    """A required setting is missing or has an invalid value."""
 
 
 class UnsafePathError(RemigeError, ValueError):
-    """Un percorso esce dalla cartella consentita (es. ``../../etc/passwd``).
+    """A path goes outside the allowed folder (e.g. ``../../etc/passwd``).
 
-    Lo solleva lo storage per i percorsi dei file e l'estrazione degli archivi zip
-    per i nomi dei file contenuti (attacco *zip slip*).
+    Raised by storage for file paths, and by zip extraction for the names
+    of the files inside the archive (*zip slip* attack).
     """
 
 
 class MigrationError(RemigeError):
-    """Una migrazione del database non è valida o è fallita.
+    """A database migration is invalid or failed.
 
-    Le modifiche della migrazione fallita sono annullate; quelle eseguite prima restano.
+    The changes of the failed migration are rolled back; those that ran before it stay.
     """
 
 
 class SeederError(RemigeError):
-    """Un seeder non esiste o è fallito.
+    """A seeder does not exist or failed.
 
-    Tutto quello che i seeder hanno scritto in quell'esecuzione è annullato.
+    Everything the seeders wrote in that run is rolled back.
     """
 
 
 class DataTransferError(RemigeError):
-    """Un ``db:export``/``db:import`` (o un file SQL di un seeder) non è valido o è fallito.
+    """A ``db:export``/``db:import`` (or a seeder's SQL file) is invalid or failed.
 
-    Un import fallito non lascia nulla: il file è eseguito in un'unica transazione.
+    A failed import leaves nothing behind: the file runs in a single transaction.
     """

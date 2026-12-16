@@ -9,39 +9,39 @@ container le trova da solo.
 Un servizio dichiara quello che gli serve con i **tipi** dei parametri del costruttore:
 
 ```python
-class Registrazione:
-    def __init__(self, utenti: UtenteRepository, mailer: Mailer) -> None:
-        self.utenti = utenti
+class SignUp:
+    def __init__(self, users: UserRepository, mailer: Mailer) -> None:
+        self.users = users
         self.mailer = mailer
 ```
 
-`app.resolve(Registrazione)` legge la firma, risolve `UtenteRepository` e `Mailer` (e le loro
+`app.resolve(SignUp)` legge la firma, risolve `UserRepository` e `Mailer` (e le loro
 dipendenze, ricorsivamente) e costruisce il servizio. Il tipo restituito è proprio
-`Registrazione`: mypy e l'editor lo sanno, senza chiavi di testo né cast.
+`SignUp`: mypy e l'editor lo sanno, senza chiavi di testo né cast.
 
-<!-- test: esegui -->
+<!-- test: run -->
 ```python
 from remige import Application
 
 
-class Orologio:
-    def ora(self) -> str:
+class Clock:
+    def now(self) -> str:
         return "12:00"
 
 
-class Saluto:
-    def __init__(self, orologio: Orologio) -> None:
-        self.orologio = orologio
+class Greeting:
+    def __init__(self, clock: Clock) -> None:
+        self.clock = clock
 
-    def testo(self) -> str:
-        return f"Sono le {self.orologio.ora()}, ciao!"
+    def text(self) -> str:
+        return f"It's {self.clock.now()}, hello!"
 
 
 app = Application()
-print(app.resolve(Saluto).testo())   # Sono le 12:00, ciao!
+print(app.resolve(Greeting).text())   # It's 12:00, hello!
 ```
 
-Nessuna registrazione: `Saluto` e `Orologio` sono **classi concrete**, e il container le
+Nessuna registrazione: `Greeting` e `Clock` sono **classi concrete**, e il container le
 costruisce da solo.
 
 ### Le regole
@@ -69,12 +69,12 @@ Le classi concrete non vanno registrate. Si registra un servizio quando serve di
 costruisce o **quanto** deve vivere:
 
 ```python
-app.transient(Validatore)                                  # nuovo a ogni richiesta del servizio
-app.scoped(Connessione, apri_connessione)                  # uno per scope, con una factory
-app.singleton(Pagamenti, PagamentiConCarta)                # interfaccia -> implementazione
+app.transient(Validator)                                   # nuovo a ogni richiesta del servizio
+app.scoped(DbConnection, open_connection)                  # uno per scope, con una factory
+app.singleton(Payments, CardPayments)                      # interfaccia -> implementazione
 app.instance(Config, config)                               # un oggetto già pronto
 
-app.register(Validatore, factory=None, scope="transient")  # la forma generale
+app.register(Validator, factory=None, scope="transient")   # la forma generale
 ```
 
 - La **chiave** è sempre una classe: concreta, astratta o un `Protocol`.
@@ -94,22 +94,22 @@ Il codice chiede l'**interfaccia**, la registrazione sceglie l'**implementazione
 from abc import ABC, abstractmethod
 
 
-class Pagamenti(ABC):
+class Payments(ABC):
     @abstractmethod
-    def addebita(self, cliente: str, importo: int) -> str: ...
+    def charge(self, customer: str, amount: int) -> str: ...
 
 
-class StripePagamenti(Pagamenti):
-    def addebita(self, cliente: str, importo: int) -> str:
+class StripePayments(Payments):
+    def charge(self, customer: str, amount: int) -> str:
         ...
 
 
 class Checkout:
-    def __init__(self, pagamenti: Pagamenti) -> None:   # non sa quale implementazione riceve
-        self.pagamenti = pagamenti
+    def __init__(self, payments: Payments) -> None:   # non sa quale implementazione riceve
+        self.payments = payments
 
 
-app.singleton(Pagamenti, StripePagamenti)
+app.singleton(Payments, StripePayments)
 ```
 
 Per cambiare fornitore si cambia una riga nel provider, e nei test si sostituisce con un finto
@@ -122,16 +122,16 @@ parametri presi dalla configurazione), si registra una **funzione**. I suoi para
 vengono risolti dal container, come quelli di un costruttore:
 
 ```python
-def crea_client(config: Config) -> ClientHttp:
-    return ClientHttp(base_url=config.require("API_URL"), timeout=10)
+def make_client(config: Config) -> HttpClient:
+    return HttpClient(base_url=config.require("API_URL"), timeout=10)
 
 
-app.singleton(ClientHttp, crea_client)
+app.singleton(HttpClient, make_client)
 ```
 
 ### Oggetti già pronti
 
-`app.instance(Tipo, oggetto)` registra un oggetto creato da te, come `app_singleton`. Remige non
+`app.instance(Type, obj)` registra un oggetto creato da te, come `app_singleton`. Remige non
 lo chiude allo spegnimento: lo possiede chi l'ha creato.
 
 ## Risolvere i servizi
@@ -139,15 +139,15 @@ lo chiude allo spegnimento: lo possiede chi l'ha creato.
 | Dove | Come |
 |---|---|
 | in un servizio, comando, seeder | nel costruttore (consigliato) |
-| nel codice di avvio, negli script, nei test | `app.resolve(Tipo)` |
-| in una funzione senza costruttore (un endpoint) | `resolve(Tipo)`, dallo scope attivo |
+| nel codice di avvio, negli script, nei test | `app.resolve(Type)` |
+| in una funzione senza costruttore (un endpoint) | `resolve(Type)`, dallo scope attivo |
 
 ```python
 from remige import resolve
 
 with app.scope():
-    app.resolve(Registrazione).registra("ada@example.com")   # dall'applicazione
-    resolve(Registrazione).registra("alan@example.com")      # dallo scope attivo
+    app.resolve(SignUp).register("ada@example.com")    # dall'applicazione
+    resolve(SignUp).register("alan@example.com")       # dallo scope attivo
 ```
 
 ## Gli errori

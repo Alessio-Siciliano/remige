@@ -406,7 +406,7 @@ class JobTask(Task):
         if not app.container.is_registered(Queue):
             from .._activation import inactive
 
-            raise LookupError(inactive(app, "coda", "schedule.job() mette il job in coda"))
+            raise LookupError(inactive(app, "queue", "schedule.job() mette il job in coda"))
         app.run_in_context(_push, app.resolve(Queue), self.job, self.queue)
 
 

@@ -93,7 +93,7 @@ oggetto che va a capo o un'intestazione vietata danno subito `InvalidMessage`, c
 che dice cosa correggere. Così l'errore esce nel punto del codice che lo causa, non in un worker
 cinque minuti dopo.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige.modules.mail import Attachment, Message
 
@@ -186,7 +186,7 @@ testo conviene ancora: la usano le anteprime delle notifiche e degli smartwatch,
 schermo, i programmi di posta solo testo, e alcuni filtri antispam penalizzano le email solo
 HTML. La conversione:
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige.modules.mail import html_to_text
 
@@ -252,7 +252,7 @@ l'allegato. Se manca, Remige lo ricava dal nome; se il nome non ha un'estensione
 guarda i primi byte (PDF, PNG, JPEG, GIF, WebP); se ancora non lo sa, usa
 `application/octet-stream`, cioè "dati qualunque".
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige.modules.mail import Attachment
 
@@ -319,7 +319,7 @@ byte del contenuto (PDF, PNG, JPEG, GIF, WebP: utile per i file senza estensione
 Per un'estensione che Remige non conosce, aggiungila alla tabella una volta, per esempio nel
 `boot()` di un tuo provider:
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige.modules.mail import MIME_TYPES, Attachment, guess_mimetype
 
@@ -459,7 +459,7 @@ la coda (es. `mail`, con un worker suo: `remige queue:work --queue mail`). Con
 `QUEUE_DRIVER=sync`, in sviluppo, il job parte subito, ma passa comunque dal JSON come in
 produzione: un dato che non si può mettere in coda dà errore anche lì.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige import Application, Config, MailProvider, QueueProvider
 from remige.modules.mail import Mailer, Message, Transport
@@ -817,7 +817,7 @@ Con il modulo [Eventi](events.md) attivo (`EventsProvider`) il `Mailer` lancia d
 Usi tipici: aggiungere `[STAGING]` all'oggetto fuori dalla produzione, bloccare le email verso
 gli indirizzi che hanno chiesto di non riceverne più, registrare ogni invio nel database.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from dataclasses import replace
 
@@ -890,7 +890,7 @@ Message-ID: <4f0c9e2b8a1d4c7e9f3a6b5d2c1e0f9a@negozio.it>
 Invia **subito**, senza coda, un'email con il nome dell'applicazione, l'ambiente e il trasporto
 usato. `--subject` cambia l'oggetto. Con `MAIL_DRIVER=log` o `file` lo dice ("non è partita
 davvero"), e con `MAIL_TO_OVERRIDE` dice dove è andata. Se l'invio non riesce scrive il
-`MailError` nel log (`Comando mail:test fallito: smtp (...): utente e password rifiutati...`)
+`MailError` nel log (`Command mail:test failed: smtp (...): utente e password rifiutati...`)
 ed esce con codice `1`.
 
 Per un controllo continuo, il server SMTP può entrare nei controlli di
@@ -901,7 +901,7 @@ Per un controllo continuo, il server SMTP può entrare nei controlli di
 `FakeMailer` tiene le email invece di inviarle. Mettilo al posto del `Mailer` e controlla cosa è
 partito:
 
-<!-- test: esegui -->
+<!-- test: run -->
 ```python
 from remige import Application, Config, MailProvider
 from remige.modules.mail import Attachment, FakeMailer, Mailer, Message
@@ -1106,7 +1106,7 @@ Per tenere SMTP come riserva, un failover:
 **5. Provalo senza inviare**: la parte che conta è la traduzione del `Message` nei campi
 dell'API, e si controlla senza rete:
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 import base64
 import json

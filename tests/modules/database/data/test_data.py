@@ -163,7 +163,7 @@ def test_export_opzioni(app: Application, capsys: pytest.CaptureFixture[str]) ->
     assert '"migrations"' not in uscita  # la tabella delle migrazioni di MIGRATIONS_TABLE
 
     assert app.console.run(["db:export", "--schema-only", "--data-only"]) == 2  # si escludono
-    assert "l'opzione --data-only: non va con --schema-only" in capsys.readouterr().err
+    assert "argument --data-only: not allowed with argument --schema-only" in capsys.readouterr().err
 
 
 def test_import_di_un_file_che_non_esiste(
@@ -210,7 +210,7 @@ def test_import_in_produzione_serve_conferma_o_force(
     monkeypatch.setattr("builtins.input", _risponde("n"))
     assert app.console.run(["db:import", str(file)]) == 1
     assert "Comando annullato." in capsys.readouterr().out
-    monkeypatch.setattr("builtins.input", _risponde("s"))
+    monkeypatch.setattr("builtins.input", _risponde("y"))
     assert app.console.run(["db:import", str(file)]) == 0
 
     file.write_text("CREATE TABLE u (a INTEGER);\n", encoding="utf-8")

@@ -22,7 +22,7 @@ usano insieme, anche nello stesso servizio.
 Copia il codice in `app.py` ed eseguilo con `python app.py`: usa un database SQLite in
 memoria, non serve altro.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python title="app.py"
 from dataclasses import dataclass
 
@@ -154,7 +154,7 @@ al costruttore come `Classe(**riga)`, quindi va bene una **dataclass**, un model
 Un esempio con i tre casi più comuni: campi **obbligatori**, campi **facoltativi** e una
 colonna che nella classe ha un **altro nome**.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from dataclasses import FrozenInstanceError, dataclass, replace
 

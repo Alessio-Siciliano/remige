@@ -125,7 +125,7 @@ dichiari tu il database con `--dialect`.
 
 ```text
 $ DATABASE_URL=sqlite:///app.sqlite3 remige db:import backup-pg.sql
-2026-12-15 10:12:40,551 ERROR    remige: Comando db:import fallito: backup-pg.sql è SQL per postgresql, ma il database è sqlite: rigeneralo con
+2026-12-15 10:12:40,551 ERROR    remige: Command db:import failed: backup-pg.sql è SQL per postgresql, ma il database è sqlite: rigeneralo con
 `remige db:export FILE --dialect sqlite` (o `remige migrate --pretend --output FILE --dialect sqlite`).
 ```
 

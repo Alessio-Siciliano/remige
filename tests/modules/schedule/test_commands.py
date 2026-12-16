@@ -15,7 +15,7 @@ from remige import Application, Config, DatabaseProvider, ScheduleProvider, Serv
 from remige.modules.schedule import Schedule, Scheduler
 from remige.modules.schedule import commands as schedule_commands
 
-from ...helpers import campi_del_log, righe_del_log
+from ...helpers import log_fields, log_lines
 from ..queue.sample import LOG
 
 LUNEDI_8 = datetime(2026, 12, 14, 8, 0)
@@ -78,7 +78,7 @@ def test_il_provider_raccoglie_le_attivita_con_ambiente_e_fuso() -> None:
 
 def test_schedule_run(capsys: pytest.CaptureFixture[str]) -> None:
     app = app_con(Attivita)
-    with righe_del_log("remige.schedule") as righe:
+    with log_lines("remige.schedule") as righe:
         assert app.console.run(["schedule:run"]) == 0
     assert LOG == ["ciao"]
     assert righe[0] == "DEBUG Attività saluta: in corso"
@@ -93,7 +93,7 @@ def test_schedule_run_con_un_errore_esce_con_1() -> None:
 def test_schedule_run_senza_niente_da_fare() -> None:
     app = app_con(Attivita)
     app.resolve(Scheduler).clock = lambda: LUNEDI_8.replace(hour=10, minute=7)
-    with righe_del_log("remige.schedule") as righe, campi_del_log("remige.schedule") as campi:
+    with log_lines("remige.schedule") as righe, log_fields("remige.schedule") as campi:
         assert app.console.run(["schedule:run"]) == 0
     assert righe == ["DEBUG Nessuna attività da eseguire alle 10:07."]
     assert campi == [{"event.name": "remige.scheduler.idle"}]
@@ -104,10 +104,8 @@ def test_schedule_run_e_work_senza_database_per_i_lucchetti(capsys: pytest.Captu
     app.resolve(Schedule).call(saluta).without_overlapping()  # aggiunta dopo l'avvio
     assert app.console.run(["schedule:run"]) == 1
     assert app.console.run(["schedule:work"]) == 1
-    assert (
-        capsys.readouterr().out.count("tiene il lucchetto nel database, ma il modulo database non è attivo")
-        == 2
-    )
+    message = "tiene il lucchetto nel database, but the database module is not active"
+    assert capsys.readouterr().out.count(message) == 2
 
 
 def test_schedule_work(monkeypatch: pytest.MonkeyPatch, _segnali: list[Any]) -> None:
@@ -130,7 +128,7 @@ def test_schedule_work(monkeypatch: pytest.MonkeyPatch, _segnali: list[Any]) -> 
 
     monkeypatch.setattr(schedule_commands, "ScheduleWorker", FintoWorker)
     app = app_con(Attivita)
-    with righe_del_log("remige.schedule") as righe, campi_del_log("remige.schedule") as campi:
+    with log_lines("remige.schedule") as righe, log_fields("remige.schedule") as campi:
         assert app.console.run(["schedule:work"]) == 0
     assert campi == [
         {"event.name": "remige.scheduler.started"},
@@ -251,7 +249,7 @@ def test_schedule_prune_in_produzione_chiede(tmp_path: Path, capsys: pytest.Capt
     attivita_tolta(app)
     capsys.readouterr()
     assert app.console.run(["schedule:prune"]) == 1  # niente terminale: non può chiedere
-    assert capsys.readouterr().out.endswith("usa --force per procedere.\nNon ho cancellato niente.\n")
+    assert capsys.readouterr().out.endswith("use --force to go ahead.\nNon ho cancellato niente.\n")
     assert app.console.run(["schedule:prune", "--force"]) == 0
     assert capsys.readouterr().out.endswith("Cancellate: 1.\n")
 

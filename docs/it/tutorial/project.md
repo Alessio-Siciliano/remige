@@ -12,7 +12,7 @@ database è un file.
 
 Nella cartella dove tieni i tuoi progetti:
 
-<!-- test: crea il progetto -->
+<!-- test: create the project -->
 ```bash
 remige new newsletter --sqlite --fastapi
 cd newsletter

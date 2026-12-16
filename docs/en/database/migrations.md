@@ -213,7 +213,7 @@ it's empty"):
 
 ```text
 $ remige migrate
-2026-12-15 10:12:40,551 ERROR    remige: Comando migrate fallito: La migrazione '2026_03_01_000000_add_phone_to_users_table' (up) è fallita: Valore obbligatorio mancante in users.newsletter. Le righe già nella tabella hanno bisogno di un valore: a una colonna nuova dai un default(...) o nullable(); prima di rendere obbligatoria una colonna con change(), riempi le righe in cui è vuota.
+2026-12-15 10:12:40,551 ERROR    remige: Command migrate failed: La migrazione '2026_03_01_000000_add_phone_to_users_table' (up) è fallita: Valore obbligatorio mancante in users.newsletter. Le righe già nella tabella hanno bisogno di un valore: a una colonna nuova dai un default(...) o nullable(); prima di rendere obbligatoria una colonna con change(), riempi le righe in cui è vuota.
 ```
 
 A `UNIQUE` constraint or a primary key on repeated values, and a `CHECK` that the existing

@@ -15,7 +15,7 @@ from remige import ConfigError
 from remige.modules.mail import Attachment, InvalidMessage, MailError, Message, SmtpTransport
 from remige.modules.mail.smtp import smtp_error
 
-from ...helpers import campi_del_log, righe_del_log
+from ...helpers import log_fields, log_lines
 from .smtp_server import FakeSmtpServer
 
 
@@ -44,7 +44,7 @@ def test_consegna_al_server(smtp_server: FakeSmtpServer) -> None:
         attachments=[Attachment("fattura.pdf", b"%PDF-1.7")],
         message_id="<1@negozio.it>",
     )
-    with righe_del_log("remige.mail") as righe, campi_del_log("remige.mail") as campi:
+    with log_lines("remige.mail") as righe, log_fields("remige.mail") as campi:
         assert trasporto(smtp_server).send(inviata) == ()
     [campi_inviata] = campi
     assert isinstance(campi_inviata.pop("remige.mail.duration_ms"), int)
@@ -91,7 +91,7 @@ def test_una_connessione_sola_per_piu_email(smtp_server: FakeSmtpServer) -> None
 
 def test_alcuni_destinatari_rifiutati(smtp_server: FakeSmtpServer) -> None:
     smtp_server.reject_rcpt["nessuno@example.com"] = (550, "utente sconosciuto")
-    with righe_del_log("remige.mail") as righe:
+    with log_lines("remige.mail") as righe:
         rifiutati = trasporto(smtp_server).send(email(to=["ada@example.com", "nessuno@example.com"]))
     assert rifiutati == ("nessuno@example.com",)
     assert righe[0].endswith(" ms, 1 destinatario")  # solo quelli accettati

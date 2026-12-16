@@ -1,17 +1,17 @@
-"""Configurazione dell'applicazione: valori letti dalle variabili d'ambiente e da ``.env``.
+"""Application configuration: values read from environment variables and from ``.env``.
 
-Ogni ``Application`` ha una :class:`Config`, che si può chiedere nel costruttore di
-qualsiasi servizio. I moduli inclusi in Remige (database, mail, storage, ...) la
-usano per leggere host, password, percorsi.
+Every ``Application`` has a :class:`Config`, which any service can ask for in its
+constructor. The modules included in Remige (database, mail, storage, ...) use it
+to read hosts, passwords and paths.
 
-Esempio di ``.env``::
+Example ``.env``::
 
-    APP_NAME="La mia app"
+    APP_NAME="My app"
     DATABASE_URL=sqlite:///database.sqlite3
     MAIL_DRIVER=smtp
     MAIL_HOST=smtp.example.com
 
-Le variabili d'ambiente vere hanno la precedenza su quelle del file ``.env``.
+Real environment variables take precedence over those in the ``.env`` file.
 """
 
 from __future__ import annotations
@@ -22,23 +22,23 @@ from pathlib import Path
 
 from .exceptions import ConfigError
 
-_TRUE = frozenset({"1", "true", "yes", "on", "si", "sì"})
+_TRUE = frozenset({"1", "true", "yes", "on"})
 _FALSE = frozenset({"0", "false", "no", "off", ""})
 
 
 class Config:
-    """Impostazioni dell'applicazione, come coppie chiave/valore testuali con letture tipizzate."""
+    """Application settings, as text key/value pairs with typed reads."""
 
     def __init__(self, values: Mapping[str, str] | None = None) -> None:
         self._values: dict[str, str] = dict(values or {})
 
     @classmethod
     def load(cls, env_file: str | Path | None = ".env", environ: Mapping[str, str] | None = None) -> Config:
-        """Legge ``env_file`` (se esiste) e poi le variabili d'ambiente, che hanno la precedenza.
+        """Reads ``env_file`` (if it exists), then the environment variables, which take precedence.
 
         Args:
-            env_file: percorso del file ``.env``; ``None`` per non leggerne nessuno.
-            environ: le variabili d'ambiente (default: ``os.environ``).
+            env_file: path of the ``.env`` file; ``None`` to read none.
+            environ: the environment variables (default: ``os.environ``).
         """
         values: dict[str, str] = {}
         if env_file is not None and Path(env_file).is_file():
@@ -47,42 +47,42 @@ class Config:
         return cls(values)
 
     def get(self, key: str, default: str | None = None) -> str | None:
-        """Il valore di ``key``, o ``default`` se non c'è."""
+        """The value of ``key``, or ``default`` if it is not set."""
         return self._values.get(key, default)
 
     def require(self, key: str) -> str:
-        """Il valore di ``key``; solleva :class:`ConfigError` se manca."""
+        """The value of ``key``; raises :class:`ConfigError` if it is missing."""
         value = self._values.get(key)
         if value is None:
-            raise ConfigError(f"Manca l'impostazione obbligatoria '{key}' (variabile d'ambiente o .env).")
+            raise ConfigError(f"The required setting '{key}' is missing (environment variable or .env).")
         return value
 
     def get_str(self, key: str, default: str) -> str:
-        """Il valore di ``key`` come testo, o ``default``."""
+        """The value of ``key`` as text, or ``default``."""
         return self._values.get(key, default)
 
     def get_int(self, key: str, default: int) -> int:
-        """Il valore di ``key`` come intero, o ``default``."""
+        """The value of ``key`` as an integer, or ``default``."""
         value = self._values.get(key)
         if value is None or value.strip() == "":
             return default
         try:
             return int(value)
         except ValueError:
-            raise ConfigError(f"'{key}' deve essere un numero intero, non '{value}'.") from None
+            raise ConfigError(f"'{key}' must be an integer, not '{value}'.") from None
 
     def get_float(self, key: str, default: float | None) -> float | None:
-        """Il valore di ``key`` come numero decimale, o ``default``."""
+        """The value of ``key`` as a decimal number, or ``default``."""
         value = self._values.get(key)
         if value is None or value.strip() == "":
             return default
         try:
             return float(value)
         except ValueError:
-            raise ConfigError(f"'{key}' deve essere un numero, non '{value}'.") from None
+            raise ConfigError(f"'{key}' must be a number, not '{value}'.") from None
 
     def get_bool(self, key: str, default: bool) -> bool:
-        """Il valore di ``key`` come booleano (``true/false``, ``1/0``, ``yes/no``, ``on/off``)."""
+        """The value of ``key`` as a boolean (``true/false``, ``1/0``, ``yes/no``, ``on/off``)."""
         value = self._values.get(key)
         if value is None:
             return default
@@ -91,10 +91,10 @@ class Config:
             return True
         if normalized in _FALSE:
             return False
-        raise ConfigError(f"'{key}' deve essere vero o falso (true/false, 1/0), non '{value}'.")
+        raise ConfigError(f"'{key}' must be true or false (true/false, 1/0), not '{value}'.")
 
     def get_path(self, key: str, default: str | Path) -> Path:
-        """Il valore di ``key`` come percorso, o ``default``."""
+        """The value of ``key`` as a path, or ``default``."""
         return Path(self._values.get(key, str(default)))
 
     def __contains__(self, key: object) -> bool:
@@ -102,10 +102,10 @@ class Config:
 
 
 def parse_env_file(text: str) -> dict[str, str]:
-    """Interpreta il contenuto di un file ``.env``.
+    """Parses the content of a ``.env`` file.
 
-    Supporta righe ``CHIAVE=valore``, il prefisso ``export``, i commenti con ``#``
-    e i valori tra virgolette singole o doppie.
+    Supports ``KEY=value`` lines, the ``export`` prefix, ``#`` comments
+    and values in single or double quotes.
     """
     values: dict[str, str] = {}
     for number, raw_line in enumerate(text.splitlines(), start=1):
@@ -116,11 +116,11 @@ def parse_env_file(text: str) -> dict[str, str]:
         key, separator, value = line.partition("=")
         key = key.strip()
         if not separator or not key:
-            raise ConfigError(f".env, riga {number}: atteso CHIAVE=valore, trovato '{raw_line}'.")
+            raise ConfigError(f".env, line {number}: expected KEY=value, found '{raw_line}'.")
         value = value.strip()
         if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
             value = value[1:-1]
         elif " #" in value:
-            value = value.split(" #", 1)[0].rstrip()  # commento a fine riga
+            value = value.split(" #", 1)[0].rstrip()  # comment at the end of the line
         values[key] = value
     return values

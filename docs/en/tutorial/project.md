@@ -12,7 +12,7 @@ file.
 
 In the folder where you keep your projects:
 
-<!-- test: crea il progetto -->
+<!-- test: create the project -->
 ```bash
 remige new newsletter --sqlite --fastapi
 cd newsletter

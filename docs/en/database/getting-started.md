@@ -210,7 +210,7 @@ PostgreSQL.
 | `NotNullViolation` | a required column left empty |
 | `IntegrityError` | the parent of all three; on its own, any other constraint (a `CHECK`, for example) |
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige.modules.database import Database, UniqueViolation
 

@@ -62,7 +62,7 @@ The example puts a job in the queue and launches an [event](events.md) whose lis
 `queued = True`: they both end up in the queue. Copy it into `app.py` and run it with
 `python app.py`.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python title="app.py"
 from dataclasses import dataclass
 

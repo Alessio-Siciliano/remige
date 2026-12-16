@@ -191,14 +191,14 @@ def test_il_provider_raccoglie_i_controlli_dei_provider() -> None:
 @pytest.mark.parametrize(
     ("impostazione", "valore", "errore"),
     [
-        ("HEALTH_TIMEOUT", "x", "'HEALTH_TIMEOUT' deve essere un numero, non 'x'."),
-        ("HEALTH_QUEUE_MAX_WAIT", "5m", "'HEALTH_QUEUE_MAX_WAIT' deve essere un numero intero, non '5m'."),
+        ("HEALTH_TIMEOUT", "x", "'HEALTH_TIMEOUT' must be a number, not 'x'."),
+        ("HEALTH_QUEUE_MAX_WAIT", "5m", "'HEALTH_QUEUE_MAX_WAIT' must be an integer, not '5m'."),
         (
             "HEALTH_SCHEDULE_MAX_DELAY",
             "x",
-            "'HEALTH_SCHEDULE_MAX_DELAY' deve essere un numero intero, non 'x'.",
+            "'HEALTH_SCHEDULE_MAX_DELAY' must be an integer, not 'x'.",
         ),
-        ("HEALTH_MAIL", "forse", "'HEALTH_MAIL' deve essere vero o falso (true/false, 1/0), non 'forse'."),
+        ("HEALTH_MAIL", "forse", "'HEALTH_MAIL' must be true or false (true/false, 1/0), not 'forse'."),
     ],
 )
 def test_un_impostazione_sbagliata_ferma_l_avvio(impostazione: str, valore: str, errore: str) -> None:

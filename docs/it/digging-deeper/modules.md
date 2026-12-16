@@ -106,8 +106,8 @@ class Cambi:
 ```
 
 ```text
-'Cache' è richiesto da 'Cambi', ma il modulo cache non è attivo.
-Per attivarlo aggiungi CacheProvider ai provider dell'applicazione, in bootstrap/app.py:
+'Cache' is required by 'Cambi', but the cache module is not active.
+To turn it on, add CacheProvider to the application's providers, in bootstrap/app.py:
 
     from remige import CacheProvider
 
@@ -116,7 +116,7 @@ Per attivarlo aggiungi CacheProvider ai provider dell'applicazione, in bootstrap
         CacheProvider,
     ]
 
-Guida: https://alessio-siciliano.github.io/remige/it/digging-deeper/cache/
+Guide: https://alessio-siciliano.github.io/remige/digging-deeper/cache/
 ```
 
 L'errore è un `ServiceNotRegisteredError` e arriva quando il servizio viene costruito (alla
@@ -130,8 +130,8 @@ parametro facoltativo non dà errore: con `cache: Cache | None` il servizio rice
 non partirebbero mai e i listener non ascolterebbero niente, in silenzio.
 
 ```text
-AppProvider ha schedule(), ma il modulo scheduler non è attivo.
-Per attivarlo aggiungi ScheduleProvider ai provider dell'applicazione, in bootstrap/app.py:
+AppProvider has schedule(), but the scheduler module is not active.
+To turn it on, add ScheduleProvider to the application's providers, in bootstrap/app.py:
 ...
 ```
 
@@ -148,7 +148,7 @@ Per attivarlo aggiungi ScheduleProvider ai provider dell'applicazione, in bootst
 | `ZipArchiver` | `StorageProvider` | quando viene costruito |
 
 Gli errori di configurazione sono dei `ConfigError`, con un messaggio che dice cosa fare, senza
-traceback: `Errore: ...` se arrivano all'avvio, una riga `ERROR` nel log se arrivano durante un
+traceback: `Error: ...` se arrivano all'avvio, una riga `ERROR` nel log se arrivano durante un
 comando.
 
 Alcuni moduli invece **si adattano** a quelli accesi, senza errori: `remige health` controlla
@@ -172,7 +172,7 @@ Un servizio esporta gli utenti in CSV, li comprime in uno zip e li invia per ema
 nel costruttore, e non sa come è configurato: il database potrebbe essere un file o in memoria,
 l'email potrebbe partire davvero o finire nel log. Lo decidono le impostazioni.
 
-<!-- test: esegui -->
+<!-- test: run -->
 ```python
 import logging
 

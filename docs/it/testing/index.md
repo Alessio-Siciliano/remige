@@ -14,10 +14,10 @@ Il modo più semplice: costruisci il servizio a mano.
 from remige.modules.mail import FakeMailer
 
 
-def test_benvenuto_manda_la_mail() -> None:
+def test_welcome_sends_the_email() -> None:
     mailer = FakeMailer()  # un Mailer che tiene le email invece di inviarle
-    Benvenuto(mailer).invia("ada@example.com", "Ada")   # niente Application
-    mailer.assert_sent(to="ada@example.com", subject="Benvenuta!")
+    Welcome(mailer).send("ada@example.com", "Ada")   # niente Application
+    mailer.assert_sent(to="ada@example.com", subject="Welcome!")
 ```
 
 Va bene per la logica di un servizio. Quando entrano in gioco scope, transazioni o molte
@@ -61,7 +61,7 @@ ha già questa fixture, in `tests/conftest.py`.
 
 ## Sostituire un servizio: `override`
 
-`app.override(Tipo, oggetto)` sostituisce un servizio **solo dentro il blocco `with`**: chi lo
+`app.override(Type, obj)` sostituisce un servizio **solo dentro il blocco `with`**: chi lo
 chiede (anche indirettamente, via autowiring) riceve l'oggetto finto. All'uscita torna quello
 vero.
 
@@ -69,24 +69,24 @@ vero.
 from remige.modules.mail import FakeMailer, Mailer
 
 
-def test_registrazione_manda_la_mail(app: Application) -> None:
-    finto = FakeMailer()
-    with app.override(Mailer, finto), app.scope():
-        app.resolve(Registrazione).registra("ada@example.com")
-    assert finto.sent_to("ada@example.com")
+def test_sign_up_sends_the_email(app: Application) -> None:
+    fake = FakeMailer()
+    with app.override(Mailer, fake), app.scope():
+        app.resolve(SignUp).register("ada@example.com")
+    assert fake.sent_to("ada@example.com")
 ```
 
 - L'oggetto mantiene lo scope del servizio originale: un `override` di `Connection` vale per
   lo scope, e `@transactional` continua a funzionare.
 - Remige non lo chiude e non lo mette in cache: lo possiede il test.
 - Se il tipo non è un `Protocol`, l'oggetto deve esserne un'istanza (`TypeError` altrimenti).
-- `with app.override(...) as finto:` restituisce l'oggetto, comodo per crearlo al volo.
+- `with app.override(...) as fake:` restituisce l'oggetto, comodo per crearlo al volo.
 
 ## I finti dei moduli inclusi
 
 | Modulo | Per i test | Cosa controlli |
 |---|---|---|
-| Mail | `FakeMailer` | `sent`, `queued`, `sent_to(indirizzo)`, `assert_sent(...)`, `assert_queued(...)` ([dettagli](../digging-deeper/mail.md#nei-test)) |
+| Mail | `FakeMailer` | `sent`, `queued`, `sent_to(address)`, `assert_sent(...)`, `assert_queued(...)` ([dettagli](../digging-deeper/mail.md#nei-test)) |
 | Storage | `MemoryStorage`, o `STORAGE_DRIVER=memory` | `get_text(...)`, `files(...)` |
 | Cache | `MemoryCache(clock=...)`; `DatabaseCache` su SQLite per `add` e lucchetti tra processi | il tempo che passa, senza aspettare ([dettagli](../digging-deeper/cache.md#nei-test)) |
 | Log | `app.override(logging.Logger, logging.getLogger("test"))` + `caplog` | le righe scritte ([dettagli](../digging-deeper/logging.md#nei-test)) |
@@ -108,12 +108,12 @@ migrazioni, poi prova il codice.
 from remige.modules.database import Connection, Migrator
 
 
-def test_catalogo(app: Application) -> None:
+def test_catalog(app: Application) -> None:
     with app.scope():
         app.resolve(Migrator).migrate()          # le tabelle del progetto
-        catalogo = app.resolve(Catalogo)
-        catalogo.aggiungi("Matita", 120)
-        assert catalogo.tutti() == [{"nome": "Matita", "prezzo": 120}]
+        catalog = app.resolve(Catalog)
+        catalog.add("Pencil", 120)
+        assert catalog.all() == [{"name": "Pencil", "price": 120}]
 ```
 
 Per i dati di partenza usa un [seeder](../database/seeding.md#7-nei-test):
@@ -123,7 +123,7 @@ from remige.modules.database import SeederRunner
 
 with app.scope():
     app.resolve(Migrator).migrate()
-    app.resolve(SeederRunner).seed("CatalogoSeeder")
+    app.resolve(SeederRunner).seed("CatalogSeeder")
 ```
 
 !!! tip "PostgreSQL vero solo dove serve"
@@ -159,11 +159,11 @@ Con un altro framework ASGI l'idea è la stessa: costruisci l'app web con l'appl
 test, e chiamala con il client di test di quel framework.
 
 ```python
-def test_aggiungi_un_prodotto(app: Application, client: TestClient) -> None:
-    risposta = client.post("/prodotti", json={"nome": "Matita", "prezzo": 120})
-    assert risposta.status_code == 201
+def test_add_a_product(app: Application, client: TestClient) -> None:
+    response = client.post("/products", json={"name": "Pencil", "price": 120})
+    assert response.status_code == 201
     with app.scope():  # quello che l'API ha salvato, letto direttamente dal database
-        assert app.resolve(Connection).table("prodotti").count() == 1
+        assert app.resolve(Connection).table("products").count() == 1
 ```
 
 ## I comandi
@@ -175,17 +175,17 @@ Un comando è una classe come le altre: si costruisce con le sue dipendenze e si
 import argparse
 
 
-def test_aggiungi_prodotto(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
+def test_add_product(app: Application, capsys: pytest.CaptureFixture[str]) -> None:
     with app.scope():
         app.resolve(Migrator).migrate()
-        comando = app.resolve(AggiungiProdottoCommand)
-        codice = comando.handle(argparse.Namespace(nome="Matita", prezzo=120))
-    assert codice == 0
-    assert "Matita: 1.20 €" in capsys.readouterr().out
+        command = app.resolve(AddProductCommand)
+        code = command.handle(argparse.Namespace(name="Pencil", price=120))
+    assert code == 0
+    assert "Pencil: 1.20 €" in capsys.readouterr().out
 ```
 
-Per provare anche il parsing degli argomenti c'è `app.console.run(["catalogo:aggiungi",
-"Matita", "--prezzo", "120"])`, che restituisce il codice di uscita. Apre **il suo** scope,
+Per provare anche il parsing degli argomenti c'è `app.console.run(["catalog:add",
+"Pencil", "--price", "120"])`, che restituisce il codice di uscita. Apre **il suo** scope,
 come `remige`, e vede il database del test perché è un file.
 
 ## Codice asincrono
@@ -198,8 +198,8 @@ import pytest
 
 
 @pytest.mark.asyncio
-async def test_catalogo_async(app: Application) -> None:
+async def test_catalog_async(app: Application) -> None:
     async with app.scope_async():
-        prodotti = await app.resolve(CatalogoAsync).tutti()
-    assert prodotti == []
+        products = await app.resolve(AsyncCatalog).all()
+    assert products == []
 ```

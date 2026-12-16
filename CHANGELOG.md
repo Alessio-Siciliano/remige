@@ -6,6 +6,23 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+### ⚠️ Cambiamenti incompatibili
+- I messaggi di Remige passano all'inglese, un pezzo alla volta
+  ([#12](https://github.com/Alessio-Siciliano/remige/issues/12)). Primo pezzo, il nucleo
+  ([#85](https://github.com/Alessio-Siciliano/remige/issues/85)): il comando `remige` e il suo
+  `--help`, gli errori di configurazione, del container e degli scope, i moduli non attivi.
+  Esempi: `Error: 'MAIL_PORT' must be an integer, not '25x'.` invece di
+  `Errore: 'MAIL_PORT' deve essere un numero intero, non '25x'.`; `Unknown command 'x'.` invece
+  di `Comando 'x' sconosciuto.`; `..., but the queue module is not active.` invece di
+  `..., ma il modulo coda non è attivo.`. Gli errori degli argomenti dei comandi sono quelli
+  standard di Python (`usage:`, `error: the following arguments are required: ...`). Va
+  aggiornato chi confronta il testo di questi messaggi. I link nei messaggi portano alla guida
+  in inglese.
+- `si` e `sì` non valgono più come vero: `Config.get_bool` accetta `1`, `true`, `yes`, `on`
+  (e `0`, `false`, `no`, `off` o vuoto per falso), quindi `HEALTH_MAIL=sì` nel `.env` ora ferma
+  l'avvio con `'HEALTH_MAIL' must be true or false (true/false, 1/0), not 'sì'.`. Allo stesso
+  modo la conferma dei comandi in produzione chiede `[y/N]` e accetta solo `y` o `yes`.
+
 ## [0.1.0a11] - 2026-12-16
 
 Un rilascio piccolo, di pulizia dopo il log. Le impostazioni `HEALTH_*` e `APP_PREVIOUS_KEYS`

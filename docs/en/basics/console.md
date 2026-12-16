@@ -15,10 +15,11 @@ the constructor, like any other service.
 >
 > The built-in commands are written the same way: they have no privileges over yours.
 
-!!! note "Remige's CLI speaks Italian"
-    Remige's own messages, the help of the built-in commands and the names of their
-    placeholders (`CARTELLA`, `TABELLA`, `NOME`, ...) are in Italian. The terminal output on
-    this page is shown exactly as Remige prints it.
+!!! note "Messages still in Italian"
+    Remige is moving its messages to English, one module at a time. The `remige` command itself
+    is already in English; the help and the messages of some built-in commands, and the names of
+    their placeholders (`CARTELLA`, `TABELLA`, `NOME`, ...), are still in Italian. The terminal
+    output on this page is shown exactly as Remige prints it today.
 
 ## Writing a command
 
@@ -93,18 +94,18 @@ New users: 42
 
 ```text
 $ remige --help
-uso: remige <comando> [argomenti] [opzioni]
+usage: remige <command> [arguments] [options]
 
-Remige 0.1.0a6: i comandi dell'applicazione.
+Remige 0.1.0a6: the application's commands.
 
-opzioni:
-  -h, --help            mostra questo aiuto ed esce
-  -V, --version         mostra la versione ed esce
-  --app MODULO:VARIABILE
-                        l'applicazione da usare (default: bootstrap/app.py,
-                        app.py o main.py)
+options:
+  -h, --help            show this help message and exit
+  -V, --version         show the version and exit
+  --app MODULE:VARIABLE
+                        the application to use (default: bootstrap/app.py,
+                        app.py or main.py)
 
-comandi:
+commands:
  db
   db:export           Scrive schema e dati in SQL (un file, o uno per tabella),
                       per questo database o per un altro
@@ -121,7 +122,7 @@ comandi:
  report
   report:users        Show how many users signed up in the last few days
 
-Aiuto su un comando: remige <comando> --help
+Help on a command: remige <command> --help
 ```
 
 A command's help lists its arguments and options, with the `help=` text of
@@ -129,12 +130,12 @@ A command's help lists its arguments and options, with the `help=` text of
 
 ```text
 $ remige report:users --help
-uso: remige report:users [-h] [--days DAYS]
+usage: remige report:users [-h] [--days DAYS]
 
 Show how many users signed up in the last few days
 
-opzioni:
-  -h, --help   mostra questo aiuto ed esce
+options:
+  -h, --help   show this help message and exit
   --days DAYS  how many days to consider
 ```
 
@@ -142,12 +143,12 @@ A mistyped command gets a suggestion:
 
 ```text
 $ remige migrat
-Comando 'migrat' sconosciuto.
-Forse cercavi: migrate, migrate:reset, migrate:fresh
-I comandi disponibili: remige --help
+Unknown command 'migrat'.
+Did you mean: migrate, migrate:reset, migrate:fresh
+Available commands: remige --help
 ```
 
-Commands without a prefix (e.g. `serve`) end up in the `generali` group; giving yours a prefix
+Commands without a prefix (e.g. `serve`) end up in the `general` group; giving yours a prefix
 (`report:users`, `report:sales`) keeps them together in the list.
 
 `remige` finds `bootstrap/app.py` on its own. It looks for the `app` variable, in this order:
@@ -162,13 +163,12 @@ just `new`. Every other command stops, without touching anything:
 
 ```text
 $ remige migrate
-Errore: Nessuna applicazione trovata in questa cartella (cercate: bootstrap/app.py, app.py, main.py, con una variabile `app`).
-Crea un progetto con `remige new`, o indica la tua applicazione con `remige --app modulo:app`.
+Error: No application found in this folder (looked for: bootstrap/app.py, app.py, main.py, with an `app` variable).
+Create a project with `remige new`, or name your application with `remige --app module:app`.
 ```
 
-("No application found in this folder... Create a project with `remige new`, or point to your
-application with `remige --app module:app`.") So a `remige migrate` run in the wrong folder never
-touches a database by mistake, even if there is a `.env` with a `DATABASE_URL` there.
+So a `remige migrate` run in the wrong folder never touches a database by mistake, even if there
+is a `.env` with a `DATABASE_URL` there.
 
 If `remige` is not on the `PATH` (e.g. a virtualenv that isn't activated), `python -m remige ...`
 does the same thing.
@@ -177,15 +177,15 @@ If a command fails, `remige` writes it to the log and exits with code `1`:
 
 ```text
 $ remige migrate
-2026-12-15 10:12:40,551 ERROR    remige: Comando migrate fallito: La migrazione '2026_03_01_000000_add_phone_to_users_table' (up) è fallita: ...
+2026-12-15 10:12:40,551 ERROR    remige: Command migrate failed: La migrazione '2026_03_01_000000_add_phone_to_users_table' (up) è fallita: ...
 ```
 
-("Command migrate failed".) A Remige error has a message that says what to do, without a
+A Remige error has a message that says what to do, without a
 traceback; any other error also has the traceback. If the log goes to a file and not to the
 terminal ([`LOG_CHANNELS`](../digging-deeper/logging.md#where-the-log-goes-the-channels)), the
 terminal says where to look
-(`Comando fallito: i dettagli sono nel log (storage/logs/app-2026-12-15.log).`). The errors that come
-before the application exists, like the one above, stay `Errore: ...` on the standard error.
+(`Command failed: the details are in the log (storage/logs/app-2026-12-15.log).`). The errors that come
+before the application exists, like the one above, stay `Error: ...` on the standard error.
 All the cases are in [Logging](../digging-deeper/logging.md#errors-nobody-handles).
 
 **At the end of every command**, even after an error or a Ctrl+C, `remige` closes the
@@ -260,7 +260,7 @@ $ remige db:import ../other/data.sql     # ../other/data.sql
 name stops right away, before writing anything.
 
 **Production and `--force`.** With `APP_ENV=production` the commands that change the database
-ask for confirmation (`[s/N]`). Without a terminal (an automated deployment) they cannot ask:
+ask for confirmation (`[y/N]`). Without a terminal (an automated deployment) they cannot ask:
 they refuse, and you need `--force`. Outside production `--force` changes nothing.
 
 | Asks for confirmation (has `--force`) | Never asks |
@@ -269,7 +269,7 @@ they refuse, and you need `--force`. Outside production `--force` changes nothin
 
 ```text
 $ APP_ENV=production remige migrate
-Siamo in produzione (APP_ENV=production). Procedere? [s/N] n
+This is production (APP_ENV=production). Go ahead? [y/N] n
 Comando annullato.
 $ APP_ENV=production remige migrate --force        # in the deployment
 Eseguita: 2026_12_10_090000_create_users_table
@@ -637,7 +637,7 @@ Importato: database/imports/customers.sql (6 istruzioni)
 |---|---|
 | `-h`, `--help` | the help of `remige`, or of a command (`remige migrate --help`) |
 | `-V`, `--version` | the Remige version |
-| `--app MODULO:VARIABILE` | the application to use, before the command |
+| `--app MODULE:VARIABLE` | the application to use, before the command |
 
 ```text
 $ remige --app my_project.app:app migrate:status

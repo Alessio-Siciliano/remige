@@ -1,4 +1,4 @@
-"""Test dei ServiceProvider: prima register() di tutti, poi boot() di tutti."""
+"""Tests for ServiceProviders: first register() of all of them, then boot() of all of them."""
 
 from __future__ import annotations
 
@@ -10,19 +10,19 @@ import pytest
 from remige import Application, Command, ServiceProvider
 
 
-class Configurazione:
+class Settings:
     def __init__(self) -> None:
-        self.nome = "app"
+        self.name = "app"
 
 
-class Eventi:
-    """Registra l'ordine delle fasi dei provider."""
+class Phases:
+    """Records the order of the provider phases."""
 
-    righe: list[str] = []
+    lines: list[str] = []
 
 
-class VersioneCommand(Command):
-    name = "versione"
+class VersionCommand(Command):
+    name = "version"
 
     def handle(self, args: argparse.Namespace) -> int:
         return 0
@@ -30,49 +30,49 @@ class VersioneCommand(Command):
 
 class ConfigProvider(ServiceProvider):
     def register(self) -> None:
-        Eventi.righe.append("config.register")
-        self.app.singleton(Configurazione)
+        Phases.lines.append("config.register")
+        self.app.singleton(Settings)
 
     def boot(self) -> None:
-        Eventi.righe.append("config.boot")
+        Phases.lines.append("config.boot")
 
 
 class ConsoleProvider(ServiceProvider):
     def register(self) -> None:
-        Eventi.righe.append("console.register")
+        Phases.lines.append("console.register")
 
     def boot(self) -> None:
-        # In boot() i servizi degli altri provider sono già registrati.
-        Eventi.righe.append(f"console.boot:{self.app.resolve(Configurazione).nome}")
-        self.app.console.add(VersioneCommand)
+        # In boot() the other providers' services are already registered.
+        Phases.lines.append(f"console.boot:{self.app.resolve(Settings).name}")
+        self.app.console.add(VersionCommand)
 
 
 @pytest.fixture(autouse=True)
-def _azzera_eventi() -> Iterator[None]:
-    """Ogni test parte con il registro delle fasi vuoto."""
-    Eventi.righe = []
+def _reset_phases() -> Iterator[None]:
+    """Every test starts with an empty record of the phases."""
+    Phases.lines = []
     yield
 
 
-def test_tutti_i_register_prima_di_tutti_i_boot() -> None:
+def test_every_register_runs_before_any_boot() -> None:
     Application(providers=[ConsoleProvider, ConfigProvider])
-    assert Eventi.righe == ["console.register", "config.register", "console.boot:app", "config.boot"]
+    assert Phases.lines == ["console.register", "config.register", "console.boot:app", "config.boot"]
 
 
-def test_provider_aggiunto_dopo_l_avvio_fa_subito_boot() -> None:
+def test_provider_added_after_boot_boots_right_away() -> None:
     app = Application(providers=[ConfigProvider])
     app.register_provider(ConsoleProvider)
-    assert Eventi.righe[-2:] == ["console.register", "console.boot:app"]
-    assert "versione" in app.console.commands
+    assert Phases.lines[-2:] == ["console.register", "console.boot:app"]
+    assert "version" in app.console.commands
 
 
-def test_i_provider_sono_accessibili_dall_application() -> None:
+def test_providers_are_accessible_from_the_application() -> None:
     app = Application(providers=[ConfigProvider])
     assert isinstance(app.providers[0], ConfigProvider)
 
 
-def test_boot_chiamato_due_volte_non_ripete_i_provider() -> None:
+def test_calling_boot_twice_does_not_repeat_the_providers() -> None:
     app = Application(providers=[ConfigProvider])
     app.boot()
     app.boot()
-    assert Eventi.righe.count("config.boot") == 1
+    assert Phases.lines.count("config.boot") == 1

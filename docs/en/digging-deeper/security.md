@@ -145,7 +145,7 @@ guessed, and guesses the signature one piece at a time (a *timing attack*). Remi
 
 ### The first example
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige import Application, Config, SecurityProvider
 from remige.modules.security import Hasher
@@ -177,7 +177,7 @@ False
 
 ### What the stored hash looks like
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige.modules.security import Hasher
 
@@ -445,7 +445,7 @@ Any key shorter than 32 characters raises `ConfigError`.
 
 ### The first example
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige import Application, Config, SecurityProvider
 from remige.modules.security import BadSignature, Signer
@@ -479,7 +479,7 @@ signature").
 
 ### What a signed token looks like
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 import base64
 
@@ -591,7 +591,7 @@ reset link in a mailbox could reuse it. To make it single-use, put in the data s
 **changes when the link is used**: for a reset, the end of the current password hash. After the
 reset the hash is different, and the old link no longer matches.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige import Application, Config, SecurityProvider
 from remige.modules.security import Hasher, Signer
@@ -669,7 +669,7 @@ Without it, asking for `Encrypter` gives the error
 
 ### The first example
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige import Application, Config, SecurityProvider
 from remige.modules.security import DecryptionError, Encrypter
@@ -700,7 +700,7 @@ rejected: Impossibile decifrare: dato modificato, o cifrato con un'altra chiave.
 
 ### What encrypted data looks like
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 import base64
 
@@ -862,7 +862,7 @@ config = Config(
 A project created with `remige new` already has them. To test expiry without waiting, build a
 `Signer` with a fake clock: a function that returns the time you decide.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 from remige.modules.security import Keys, SignatureExpired, Signer
 
@@ -1058,7 +1058,7 @@ If the token doesn't leave your application, you don't need a JWE: `Encrypter` a
 encrypted and authenticated data, which nobody can read or change. It has no expiry of its own
 like `Signer`: you put it in the data and check it yourself.
 
-<!-- test: esegui e confronta -->
+<!-- test: run and compare -->
 ```python
 import time
 
