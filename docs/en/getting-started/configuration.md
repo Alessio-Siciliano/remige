@@ -81,6 +81,35 @@ installalo con `pip install "remige[postgres]"`.
 
 Database connections, on the other hand, are only opened when needed.
 
+!!! tip "Checking the configuration before a deploy"
+
+    You don't need a dedicated command: **every `remige` command checks `.env` as soon as it
+    starts**, before doing anything else. In a deploy the first step, usually `remige migrate`,
+    is already the check: with a wrong setting it stops with the message and exit code `1`, and
+    the deploy doesn't go on.
+
+    ```console
+    $ remige migrate
+    Errore: 'MAIL_PORT' deve essere un numero intero, non '25x'.
+    $ echo $?
+    1
+    ```
+
+    This checks how the settings are written, not whether the services answer. For that there
+    is [`remige health`](../digging-deeper/health.md#3-the-remige-health-command): it connects
+    to the database and the other services and, with `HEALTH_MAIL=true`, to the mail server
+    too, with username and password. `remige health --ready` exits with `1` if a critical
+    service doesn't answer.
+
+    Three things to know:
+
+    - **One error at a time**: Remige stops at the first one. You fix it and run again.
+    - **The enabled modules and the chosen drivers are checked**: `MAIL_PORT` counts only with
+      `MAIL_DRIVER=smtp`, `DB_POOL_MAX` only with `DatabaseProvider`.
+    - **A misspelled name doesn't show**: `LOG_LEVLE=INFO` is ignored, and the default applies.
+      If a setting seems to have no effect, compare its name with
+      [All settings](#all-settings).
+
 ## The environment: `APP_ENV`
 
 `APP_ENV` says where the application runs: `local` (the default), `testing`, `staging`,

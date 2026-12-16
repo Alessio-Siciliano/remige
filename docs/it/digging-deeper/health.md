@@ -768,6 +768,9 @@ def test_pagamenti_avvisa_se_il_gateway_non_risponde() -> None:
 | `HEALTH_SCHEDULE_MAX_DELAY` | `180` | secondi di tolleranza prima di dire che un'attività dello scheduler non è partita |
 | `HEALTH_MAIL` | `false` | `true` per controllare anche il server SMTP |
 
+Un valore sbagliato (`HEALTH_TIMEOUT=x`, `HEALTH_MAIL=forse`) ferma l'avvio con un messaggio
+chiaro, come le impostazioni degli altri moduli, anche se il controllo che lo usa non c'è.
+
 ## Comandi
 
 | Comando | Cosa fa |

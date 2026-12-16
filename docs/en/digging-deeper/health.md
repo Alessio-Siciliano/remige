@@ -777,6 +777,9 @@ def test_payments_warns_if_the_gateway_doesnt_answer() -> None:
 | `HEALTH_SCHEDULE_MAX_DELAY` | `180` | seconds of tolerance before saying a scheduler task didn't start |
 | `HEALTH_MAIL` | `false` | `true` to check the SMTP server too |
 
+A wrong value (`HEALTH_TIMEOUT=x`, `HEALTH_MAIL=maybe`) stops the startup with a clear message,
+like the settings of the other modules, even if the check that uses it isn't there.
+
 ## Commands
 
 | Command | What it does |

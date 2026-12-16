@@ -79,6 +79,34 @@ installalo con `pip install "remige[postgres]"`.
 
 Le connessioni al database invece si aprono solo quando servono.
 
+!!! tip "Controllare la configurazione prima del deploy"
+
+    Non serve un comando apposta: **ogni comando `remige` controlla il `.env` appena parte**,
+    prima di fare qualunque altra cosa. Nel deploy il primo passo, di solito `remige migrate`,
+    è già il controllo: con un'impostazione sbagliata si ferma con il messaggio e con il codice
+    di uscita `1`, e il deploy non va avanti.
+
+    ```console
+    $ remige migrate
+    Errore: 'MAIL_PORT' deve essere un numero intero, non '25x'.
+    $ echo $?
+    1
+    ```
+
+    Questo controlla come sono scritte le impostazioni, non se i servizi rispondono. Per quello
+    c'è [`remige health`](../digging-deeper/health.md#3-il-comando-remige-health): si collega al
+    database e agli altri servizi e, con `HEALTH_MAIL=true`, anche al server di posta, con
+    utente e password. `remige health --ready` esce con `1` se un servizio critico non risponde.
+
+    Tre cose da sapere:
+
+    - **Un errore alla volta**: Remige si ferma al primo. Lo correggi e rilanci.
+    - **Si controllano i moduli attivi e i driver scelti**: `MAIL_PORT` conta solo con
+      `MAIL_DRIVER=smtp`, `DB_POOL_MAX` solo con `DatabaseProvider`.
+    - **Un nome scritto male non si vede**: `LOG_LEVLE=INFO` viene ignorato, e vale il default.
+      Se un'impostazione sembra non avere effetto, confronta il nome con
+      [Tutte le impostazioni](#tutte-le-impostazioni).
+
 ## L'ambiente: `APP_ENV`
 
 `APP_ENV` dice dove gira l'applicazione: `local` (il default), `testing`, `staging`,
