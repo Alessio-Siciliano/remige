@@ -1,4 +1,4 @@
-"""Il provider della coda: sceglie l'implementazione con ``QUEUE_DRIVER``."""
+"""The queue provider: it picks the implementation with ``QUEUE_DRIVER``."""
 
 from __future__ import annotations
 
@@ -11,19 +11,19 @@ from .queues import DatabaseQueue, Queue, SyncQueue
 
 
 class QueueProvider(ServiceProvider):
-    """Registra la :class:`Queue` scelta da ``QUEUE_DRIVER`` (singleton) e i comandi ``queue:*``."""
+    """Registers the :class:`Queue` picked by ``QUEUE_DRIVER`` (singleton) and the ``queue:*`` commands."""
 
     def register(self) -> None:
         self.app.singleton(Queue, queue_from_config)
 
     def boot(self) -> None:
-        # Crea subito la coda: un'impostazione sbagliata ferma l'avvio, non il primo job.
+        # Create the queue right away: a wrong setting stops the startup, not the first job.
         self.app.resolve(Queue)
         self.app.console.add(*QUEUE_COMMANDS)
 
 
 def queue_from_config(config: Config, app: Application) -> Queue:
-    """Crea la :class:`Queue` indicata dalle impostazioni ``QUEUE_*``."""
+    """Creates the :class:`Queue` the ``QUEUE_*`` settings ask for."""
     driver = config.get_str("QUEUE_DRIVER", "sync").lower()
     default_queue = config.get_str("QUEUE_NAME", "default")
     if driver == "sync":
@@ -34,7 +34,9 @@ def queue_from_config(config: Config, app: Application) -> Queue:
         if not app.container.is_registered(Database):
             from .._activation import inactive
 
-            raise ConfigError(inactive(app, "database", "QUEUE_DRIVER=database salva i job nel database"))
+            raise ConfigError(
+                inactive(app, "database", "QUEUE_DRIVER=database saves the jobs in the database")
+            )
         return DatabaseQueue(
             app.resolve(Database),
             table=config.get_str("QUEUE_TABLE", "jobs"),
@@ -42,4 +44,4 @@ def queue_from_config(config: Config, app: Application) -> Queue:
             retry_after=config.get_int("QUEUE_RETRY_AFTER", 90),
             default_queue=default_queue,
         )
-    raise ConfigError(f"QUEUE_DRIVER '{driver}' non valido. Ammessi: sync, database.")
+    raise ConfigError(f"Invalid QUEUE_DRIVER '{driver}'. Allowed: sync, database.")

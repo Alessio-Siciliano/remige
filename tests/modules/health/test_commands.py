@@ -146,7 +146,7 @@ def test_queue_work_con_health_port(
     visto: dict[str, int] = {}
 
     def gira(worker: Worker, options: Any) -> int:
-        porta = int(righe[-1].split("Controlli di salute su :")[1].split(" ")[0])
+        porta = int(righe[-1].split("Health checks on :")[1].split(" ")[0])
         visto["livez"], visto["readyz"] = chiedi(porta, "/livez"), chiedi(porta, "/readyz")
         segnali[0][1](signal.SIGTERM, None)  # arriva SIGTERM: si ferma, e non è più pronto
         visto["dopo"] = chiedi(porta, "/readyz")
@@ -156,7 +156,7 @@ def test_queue_work_con_health_port(
     porta_libera = 0
     with log_lines("remige.health") as righe, log_fields("remige.health") as campi:
         assert app.console.run(["queue:work", "--health-port", str(porta_libera)]) == 0
-    assert righe[0].startswith("INFO Controlli di salute su :")
+    assert righe[0].startswith("INFO Health checks on :")
     porta = int(righe[0].split(":")[1].split(" ")[0])
     assert campi == [{"event.name": "remige.health.listening", "remige.health.port": porta}]
     assert visto == {"livez": 200, "readyz": 200, "dopo": 503}
@@ -203,7 +203,7 @@ def test_schedule_work_con_health_port(segnali: list[Any], monkeypatch: pytest.M
     visto: list[int] = []
 
     def gira(worker: ScheduleWorker, max_minutes: int | None = None) -> int:
-        porta = int(righe[-1].split("Controlli di salute su :")[1].split(" ")[0])
+        porta = int(righe[-1].split("Health checks on :")[1].split(" ")[0])
         visto.append(chiedi(porta, "/livez"))
         segnali[0][1](signal.SIGTERM, None)
         visto.append(chiedi(porta, "/readyz"))
@@ -213,7 +213,7 @@ def test_schedule_work_con_health_port(segnali: list[Any], monkeypatch: pytest.M
     with log_lines("remige.health") as righe, log_lines("remige.schedule") as scheduler:
         assert app.console.run(["schedule:work", "--health-port", "0"]) == 0
     assert visto == [200, 503]
-    assert scheduler[-1] == "INFO Scheduler fermato."
+    assert scheduler[-1] == "INFO Scheduler stopped."
 
 
 def test_senza_health_provider_lo_dice(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

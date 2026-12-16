@@ -174,8 +174,8 @@ La riga si legge come è scritta:
 
 ```text
 $ remige schedule:table
-Creato: database/migrations/2026_12_14_110000_create_scheduled_tasks_table.py
-Ora: remige migrate
+Created: database/migrations/2026_12_14_110000_create_scheduled_tasks_table.py
+Next: remige migrate
 ```
 
 Il file è pronto, non c'è niente da aggiungere:
@@ -197,7 +197,7 @@ class CreateScheduledTasksTable(Migration):
             table.big_integer("created_at")  # quando è comparsa la prima volta
             table.big_integer("last_due_at").nullable()  # l'ultima volta che toccava a lei
             table.big_integer("last_run_at").nullable()  # l'ultima volta che è partita
-            table.string("last_status").nullable()  # in corso, fatta o fallita
+            table.string("last_status").nullable()  # running, done o failed
             table.integer("last_duration_ms").nullable()  # quanto è durata
             table.text("last_error").nullable()  # perché è fallita
             table.string("locked_by").nullable()  # chi la sta eseguendo (without_overlapping)
@@ -220,7 +220,7 @@ Migrated: 2026_12_14_110000_create_scheduled_tasks_table
 
 ```text
 $ remige schedule:list
-Quando     Prossima          Attività
+Schedule   Next              Task
 0 8 * * 1  2026-12-21 08:00  SendWeeklySummary   (without_overlapping)
 ```
 
@@ -237,14 +237,14 @@ remige schedule:work
 ```
 
 ```text
-2026-12-18 17:40:02,118 INFO     remige.schedule: Scheduler avviato: controllo le attività all'inizio di ogni minuto. Ctrl+C per fermarlo.
+2026-12-18 17:40:02,118 INFO     remige.schedule: Scheduler started: checking the tasks at the start of every minute. Ctrl+C to stop it.
 ```
 
 Resta acceso, e lunedì alle 8 scrive:
 
 ```text
-2026-12-21 08:00:00,003 DEBUG    remige.schedule: Attività SendWeeklySummary: in corso
-2026-12-21 08:00:00,023 INFO     remige.schedule: Attività SendWeeklySummary: fatta in 20 ms
+2026-12-21 08:00:00,003 DEBUG    remige.schedule: Task SendWeeklySummary: running
+2026-12-21 08:00:00,023 INFO     remige.schedule: Task SendWeeklySummary: done in 20 ms
 ```
 
 L'email è in coda: la spedisce il worker, e con `MAIL_DRIVER=log` compare nel terminale del

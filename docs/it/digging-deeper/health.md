@@ -482,8 +482,8 @@ con gli stessi tre indirizzi:
 
 ```text
 $ remige queue:work --health-port 8081
-2026-12-14 10:00:00,101 INFO     remige.health: Controlli di salute su :8081 (/livez, /readyz, /healthz).
-2026-12-14 10:00:00,102 INFO     remige.queue: Worker avviato sulle code: default. Ctrl+C per fermarlo.
+2026-12-14 10:00:00,101 INFO     remige.health: Health checks on :8081 (/livez, /readyz, /healthz).
+2026-12-14 10:00:00,102 INFO     remige.queue: Worker started on the queues: default. Ctrl+C to stop it.
 ```
 
 Per un worker, però, "essere vivo" vuol dire una cosa precisa: **il suo ciclo gira ancora**.
@@ -776,8 +776,8 @@ chiaro, come le impostazioni degli altri moduli, anche se il controllo che lo us
 | Comando | Cosa fa |
 |---|---|
 | `remige health [--ready] [--only NOMI] [--json]` | esegue i controlli; esce con 1 se un controllo critico fallisce |
-| `remige queue:work --health-port PORTA` | il worker, con `/livez`, `/readyz` e `/healthz` su quella porta |
-| `remige schedule:work --health-port PORTA` | lo scheduler, con gli stessi indirizzi |
+| `remige queue:work --health-port PORT` | il worker, con `/livez`, `/readyz` e `/healthz` su quella porta |
+| `remige schedule:work --health-port PORT` | lo scheduler, con gli stessi indirizzi |
 
 ## Cosa non c'è
 

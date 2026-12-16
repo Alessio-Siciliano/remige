@@ -388,7 +388,7 @@ email, how long it took. In `text` they don't show; in `json` they go to `attrib
 them you filter and chart without reading the text:
 
 ```json
-{"severity_text": "INFO", "body": "Job SendMail: fatto in 120 ms",
+{"severity_text": "INFO", "body": "Job SendMail: done in 120 ms",
  "attributes": {"logger": "remige.queue", ...,
    "event.name": "remige.job.done",
    "remige.job.name": "SendMail", "remige.job.id": 1234, "remige.job.queue": "default",
@@ -461,10 +461,10 @@ To keep them together, every JSON line has two more fields:
 
 ```json
 {"body": "New user subscribed", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "00f067aa0ba902b7", ...}
-{"body": "Job SendMail: in corso", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "b7ad6b7169203331", ...}
-{"body": "Job SendMail: fallito (tentativo 1 di 3, 5012 ms), riprovo tra 60 s: timeout", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "b7ad6b7169203331", ...}
-{"body": "Job SendMail: in corso", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "e1c2d3f405a6b7c8", ...}
-{"body": "Job SendMail: fatto in 120 ms", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "e1c2d3f405a6b7c8", ...}
+{"body": "Job SendMail: running", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "b7ad6b7169203331", ...}
+{"body": "Job SendMail: failed (attempt 1 of 3, 5012 ms), retrying in 60 s: timeout", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "b7ad6b7169203331", ...}
+{"body": "Job SendMail: running", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "e1c2d3f405a6b7c8", ...}
+{"body": "Job SendMail: done in 120 ms", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "e1c2d3f405a6b7c8", ...}
 ```
 
 - **`trace_id` is the whole story**: the same from the request to the job's last line, even if
@@ -523,7 +523,7 @@ LOG_FORMAT=%(asctime)s [%(trace_id)s] %(levelname)s %(name)s: %(message)s
 ```
 
 ```text
-2026-12-15 10:00:03,412 [4bf92f3577b34da6a3ce929d0e0e4736] INFO remige.queue: Job SendMail: fatto in 120 ms
+2026-12-15 10:00:03,412 [4bf92f3577b34da6a3ce929d0e0e4736] INFO remige.queue: Job SendMail: done in 120 ms
 ```
 
 ### The trace id in your code: `current_trace_id()`
@@ -720,8 +720,8 @@ logger, with the traceback. So no error stays out of the log, and none ends up t
 
 | Where | Who writes the error |
 |---|---|
-| a queued job | the worker: `Job X: fallito ...` ([Queues](queues.md)) |
-| a scheduled task | the scheduler: `Attività X: fallita ...` ([Scheduling](scheduling.md#9-logs-and-errors)) |
+| a queued job | the worker: `Job X: failed ...` ([Queues](queues.md)) |
+| a scheduled task | the scheduler: `Task X: failed ...` ([Scheduling](scheduling.md#9-logs-and-errors)) |
 | a web request | the web server (uvicorn), with the 500 response |
 | your `except` | you, if you need to, with `log.exception(...)` |
 | a `remige` command | `remige`: `ERROR` |

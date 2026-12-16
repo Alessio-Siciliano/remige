@@ -1,17 +1,17 @@
-"""Le espressioni cron: ``"*/15 9-18 * * mon-fri"``, cinque campi separati da spazi.
+"""Cron expressions: ``"*/15 9-18 * * mon-fri"``, five fields separated by spaces.
 
 ::
 
-    ┌──────── minuto (0-59)
-    │ ┌────── ora (0-23)
-    │ │ ┌──── giorno del mese (1-31)
-    │ │ │ ┌── mese (1-12 o jan-dec)
-    │ │ │ │ ┌ giorno della settimana (0-7 o sun-sat; 0 e 7 sono domenica)
+    ┌──────── minute (0-59)
+    │ ┌────── hour (0-23)
+    │ │ ┌──── day of month (1-31)
+    │ │ │ ┌── month (1-12 or jan-dec)
+    │ │ │ │ ┌ day of week (0-7 or sun-sat; 0 and 7 are Sunday)
     * * * * *
 
-In ogni campo: ``*`` (tutti), un numero, un intervallo ``9-18``, una lista ``1,15``, un passo
-``*/15`` o ``9-18/2``. Come in cron, se sono limitati sia il giorno del mese sia quello della
-settimana, basta che ne valga uno.
+In each field: ``*`` (all), a number, a range ``9-18``, a list ``1,15``, a step
+``*/15`` or ``9-18/2``. As in cron, if both the day of month and the day of week are
+restricted, either one is enough.
 """
 
 from __future__ import annotations
@@ -32,44 +32,44 @@ ALIASES = {
     "@midnight": "0 0 * * *",
     "@hourly": "0 * * * *",
 }
-#: i campi, nell'ordine: nome (per gli errori), minimo, massimo, nomi ammessi.
+#: the fields, in order: name (for the errors), minimum, maximum, allowed names.
 FIELDS: tuple[tuple[str, int, int, dict[str, int]], ...] = (
-    ("minuto", 0, 59, {}),
-    ("ora", 0, 23, {}),
-    ("giorno del mese", 1, 31, {}),
-    ("mese", 1, 12, MONTHS),
-    ("giorno della settimana", 0, 7, WEEKDAYS),
+    ("minute", 0, 59, {}),
+    ("hour", 0, 23, {}),
+    ("day of month", 1, 31, {}),
+    ("month", 1, 12, MONTHS),
+    ("day of week", 0, 7, WEEKDAYS),
 )
-#: oltre questi anni senza una data valida l'espressione non scatta mai (es. ``0 0 31 2 *``).
+#: after these years without a valid date the expression never fires (e.g. ``0 0 31 2 *``).
 SEARCH_YEARS = 5
 
 
 @dataclass(frozen=True)
 class Cron:
-    """Un'espressione cron già controllata: ``Cron.parse("0 2 * * *").matches(adesso)``."""
+    """A cron expression already checked: ``Cron.parse("0 2 * * *").matches(now)``."""
 
     expression: str
     minutes: frozenset[int]
     hours: frozenset[int]
     days: frozenset[int]
     months: frozenset[int]
-    weekdays: frozenset[int]  # 0 = domenica ... 6 = sabato
+    weekdays: frozenset[int]  # 0 = Sunday ... 6 = Saturday
     any_day: bool
     any_weekday: bool
 
     @classmethod
     def parse(cls, expression: str) -> Cron:
-        """Legge l'espressione.
+        """Reads the expression.
 
         Raises:
-            ValueError: se non è un'espressione cron valida, con il campo sbagliato.
+            ValueError: if it's not a valid cron expression, with the wrong field.
         """
         text = ALIASES.get(expression.strip().lower(), expression.strip())
         parts = text.split()
         if len(parts) != 5:
             raise ValueError(
-                f"Espressione cron '{expression}' non valida: servono 5 campi "
-                "(minuto ora giorno mese giorno-della-settimana), es. '0 2 * * *'."
+                f"Invalid cron expression '{expression}': it needs 5 fields "
+                "(minute hour day month day-of-week), e.g. '0 2 * * *'."
             )
         values = [
             _field(part, name, low, high, names, expression)
@@ -87,7 +87,7 @@ class Cron:
         )
 
     def matches(self, when: datetime) -> bool:
-        """``True`` se l'espressione scatta nel minuto di ``when`` (secondi ignorati)."""
+        """``True`` if the expression fires in the minute of ``when`` (seconds ignored)."""
         return (
             when.minute in self.minutes
             and when.hour in self.hours
@@ -104,13 +104,13 @@ class Cron:
             return in_week
         if self.any_weekday:
             return in_month
-        return in_month or in_week  # come cron: tutti e due limitati, ne basta uno
+        return in_month or in_week  # as cron: both restricted, either one is enough
 
     def next_after(self, when: datetime) -> datetime:
-        """Il primo minuto **dopo** ``when`` in cui l'espressione scatta (stesso fuso di ``when``).
+        """The first minute **after** ``when`` in which the expression fires (same zone as ``when``).
 
         Raises:
-            ValueError: se non scatta mai (es. il 31 febbraio).
+            ValueError: if it never fires (e.g. February 31).
         """
         moment = when.replace(second=0, microsecond=0, tzinfo=None) + timedelta(minutes=1)
         limit = moment.year + SEARCH_YEARS
@@ -126,20 +126,22 @@ class Cron:
                 moment += timedelta(minutes=1)
             else:
                 return moment.replace(tzinfo=when.tzinfo)
-        raise ValueError(f"L'espressione cron '{self.expression}' non scatta mai.")
+        raise ValueError(f"The cron expression '{self.expression}' never fires.")
 
     def last_before(self, when: datetime) -> datetime:
-        """L'ultimo minuto, fino a ``when`` compreso, in cui l'espressione scatta (stesso fuso di ``when``).
+        """The last minute, up to ``when`` included, in which the expression fires (same zone as ``when``).
 
         Raises:
-            ValueError: se non scatta mai.
+            ValueError: if it never fires.
         """
         moment = when.replace(second=0, microsecond=0, tzinfo=None)
         limit = moment.year - SEARCH_YEARS
         minute = timedelta(minutes=1)
         while moment.year >= limit:
             if moment.month not in self.months:
-                moment = moment.replace(day=1, hour=0, minute=0) - minute  # l'ultimo minuto del mese prima
+                moment = (
+                    moment.replace(day=1, hour=0, minute=0) - minute
+                )  # the last minute of the previous month
             elif not self.day_matches(moment.date()):
                 moment = datetime.combine(moment.date(), datetime.min.time()) - minute
             elif moment.hour not in self.hours:
@@ -148,7 +150,7 @@ class Cron:
                 moment -= minute
             else:
                 return moment.replace(tzinfo=when.tzinfo)
-        raise ValueError(f"L'espressione cron '{self.expression}' non scatta mai.")
+        raise ValueError(f"The cron expression '{self.expression}' never fires.")
 
     def __str__(self) -> str:
         return self.expression
@@ -157,20 +159,20 @@ class Cron:
 def _field(
     text: str, name: str, low: int, high: int, names: dict[str, int], expression: str
 ) -> frozenset[int]:
-    """I valori di un campo: ``*/15`` → {0, 15, 30, 45}."""
+    """The values of a field: ``*/15`` → {0, 15, 30, 45}."""
 
     def error(detail: str) -> ValueError:
-        return ValueError(f"Espressione cron '{expression}': {name} '{text}' non valido ({detail}).")
+        return ValueError(f"Cron expression '{expression}': invalid {name} '{text}' ({detail}).")
 
     def number(value: str) -> int:
         value = value.lower()
         if value in names:
             return names[value]
         if not value.isdigit():
-            raise error(f"'{value}' non è un numero")
+            raise error(f"'{value}' is not a number")
         result = int(value)
         if not low <= result <= high:
-            raise error(f"ammessi da {low} a {high}")
+            raise error(f"allowed from {low} to {high}")
         return result
 
     found: set[int] = set()
@@ -179,7 +181,7 @@ def _field(
         step = 1
         if slash:
             if not step_text.isdigit() or int(step_text) == 0:
-                raise error("il passo dopo '/' è un numero maggiore di zero")
+                raise error("the step after '/' is a number greater than zero")
             step = int(step_text)
         if base == "*":
             start, end = low, high
@@ -187,7 +189,7 @@ def _field(
             first, _, last = base.partition("-")
             start, end = number(first), number(last)
             if start > end:
-                raise error(f"l'intervallo {base} va dal più piccolo al più grande")
+                raise error(f"write the range {base} from the smaller number to the larger")
         else:
             start = number(base)
             end = high if slash else start

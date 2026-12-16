@@ -1,4 +1,4 @@
-"""Il :class:`Worker`: il processo che esegue i job della coda (``remige queue:work``)."""
+"""The :class:`Worker`: the process that runs the queued jobs (``remige queue:work``)."""
 
 from __future__ import annotations
 
@@ -25,32 +25,32 @@ logger = logging.getLogger("remige.queue")
 
 @dataclass(frozen=True)
 class WorkerOptions:
-    """Le opzioni di ``queue:work``."""
+    """The options of ``queue:work``."""
 
     queues: Sequence[str] = ("default",)
-    #: secondi di attesa quando la coda è vuota, prima di guardare di nuovo.
+    #: seconds to wait when the queue is empty, before looking again.
     sleep: float = 3.0
-    #: esce quando la coda è vuota, invece di aspettare.
+    #: exit when the queue is empty, instead of waiting.
     stop_when_empty: bool = False
-    #: esce dopo questo numero di job (0: mai).
+    #: exit after this number of jobs (0: never).
     max_jobs: int = 0
-    #: esce dopo questi secondi (0: mai), finito il job in corso.
+    #: exit after these seconds (0: never), once the current job is done.
     max_time: float = 0.0
 
 
 class Worker:
-    """Prende i job dalla coda uno alla volta e li esegue, ognuno in uno **scope suo**.
+    """Takes the jobs from the queue one at a time and runs them, each in **its own scope**.
 
-    - riuscito: il job esce dalla coda;
-    - fallito con tentativi rimasti: torna in coda, dopo il ``backoff`` del job;
-    - fallito all'ultimo tentativo, con un errore che ``job.should_retry()`` dice di non
-      riprovare, o illeggibile: passa in ``failed_jobs`` e il worker chiama ``job.failed(errore)``.
+    - succeeded: the job leaves the queue;
+    - failed with attempts left: it goes back on the queue, after the job's ``backoff``;
+    - failed on the last attempt, with an error that ``job.should_retry()`` says not to
+      try again, or unreadable: it moves to ``failed_jobs`` and the worker calls ``job.failed(error)``.
 
-    Un errore in un job non ferma il worker: viene scritto nel log e si passa al prossimo.
+    An error in a job doesn't stop the worker: it's written to the log and the worker moves on.
 
-    Ogni evento è una riga del logger ``remige.queue``: ``DEBUG`` per un job in corso, ``INFO``
-    per uno fatto, ``WARNING`` per un job fallito che verrà riprovato, ``ERROR`` per uno fallito all'ultimo
-    tentativo o illeggibile.
+    Every event is a line of the ``remige.queue`` logger: ``DEBUG`` for a running job, ``INFO``
+    for a done one, ``WARNING`` for a failed job that will be retried, ``ERROR`` for one that failed
+    on the last attempt or is unreadable.
     """
 
     def __init__(
@@ -65,23 +65,23 @@ class Worker:
         self.clock = clock
         self.sleeper = sleeper
         self._stop = False
-        #: l'ultima volta che il ciclo è passato a guardare la coda (secondi Unix).
+        #: the last time the loop looked at the queue (Unix seconds).
         self.heartbeat = clock()
 
     def stop(self) -> None:
-        """Chiede di fermarsi dopo il job in corso (lo usa il segnale SIGTERM)."""
+        """Asks to stop after the current job (the SIGTERM signal uses it)."""
         self._stop = True
 
     def alive(self) -> bool:
-        """``True`` se il ciclo è passato da poco: entro ``retry_after`` + 60 secondi.
+        """``True`` if the loop went round recently: within ``retry_after`` + 60 seconds.
 
-        Un job più lungo di ``retry_after`` torna comunque disponibile per un altro worker, quindi
-        oltre quel limite questo worker è da considerare bloccato (lo usa ``/livez``).
+        A job longer than ``retry_after`` becomes available to another worker anyway, so
+        past that limit this worker is to be considered stuck (``/livez`` uses it).
         """
         return self.clock() - self.heartbeat <= self.queue.retry_after + 60
 
     def run(self, options: WorkerOptions) -> int:
-        """Esegue i job finché non è il momento di fermarsi; restituisce quanti ne ha eseguiti."""
+        """Runs the jobs until it's time to stop; returns how many it ran."""
         started = self.clock()
         processed = 0
         db = self.queue.database.connect()
@@ -105,10 +105,10 @@ class Worker:
         return processed
 
     def process(self, db: Connection, reserved: Reserved) -> bool:
-        """Esegue un job preso dalla coda; ``True`` se è riuscito.
+        """Runs a job taken from the queue; ``True`` if it succeeded.
 
-        Ogni tentativo è un pezzo nuovo (``span_id``) della storia di chi ha messo in coda il
-        job (``trace_id``): nel log le sue righe si legano a quelle della richiesta.
+        Every attempt is a new piece (``span_id``) of the story of whoever queued the
+        job (``trace_id``): in the log its lines are tied to those of the request.
         """
         with _trace.traced(_trace.from_payload(reserved.payload)):
             return self._process(db, reserved)
@@ -117,10 +117,10 @@ class Worker:
         try:
             job: Job = loads(reserved.payload)
             if not isinstance(job, Job):
-                raise PayloadError("il testo in coda non è un Job.")
-        except Exception as exc:  # noqa: BLE001 - illeggibile: inutile riprovarlo
+                raise PayloadError("the queued text isn't a Job.")
+        except Exception as exc:  # noqa: BLE001 - unreadable: no use trying it again
             logger.error(
-                "Job #%s: illeggibile: %s",
+                "Job #%s: unreadable: %s",
                 reserved.id,
                 exc,
                 extra={
@@ -133,25 +133,25 @@ class Worker:
             return False
 
         name = job.description()
-        # i campi della riga, per chi legge il log in JSON (nel testo non si vedono)
+        # the fields of the line, for whoever reads the JSON log (the text doesn't show them)
         fields = {
             "remige.job.name": name,
             "remige.job.id": reserved.id,
             "remige.job.queue": reserved.queue,
             "remige.job.attempt": reserved.attempts,
         }
-        logger.debug("Job %s: in corso", name, extra={"event.name": "remige.job.started", **fields})
-        start = self.clock()  # dopo la riga "in corso": la durata è quella del job, non anche del log
+        logger.debug("Job %s: running", name, extra={"event.name": "remige.job.started", **fields})
+        start = self.clock()  # after the "running" line: the duration is the job's, not the log's too
         try:
             self._execute(job)
-        except Exception as exc:  # noqa: BLE001 - un job fallito non ferma il worker
-            elapsed = self._ms(start)  # una misura sola: il testo e il campo dicono lo stesso tempo
-            attempt = f"tentativo {reserved.attempts} di {job.max_tries()}, {elapsed} ms"
+        except Exception as exc:  # noqa: BLE001 - a failed job doesn't stop the worker
+            elapsed = self._ms(start)  # a single measure: the text and the field say the same time
+            attempt = f"attempt {reserved.attempts} of {job.max_tries()}, {elapsed} ms"
             fields |= {"remige.job.max_tries": job.max_tries(), "remige.job.duration_ms": elapsed}
             if reserved.attempts < job.max_tries() and job.should_retry(exc):
                 delay = job.retry_delay(reserved.attempts)
                 logger.warning(
-                    "Job %s: fallito (%s), riprovo tra %s s: %s",
+                    "Job %s: failed (%s), retrying in %s s: %s",
                     name,
                     attempt,
                     delay,
@@ -161,7 +161,7 @@ class Worker:
                 self.queue.release(db, reserved.id, delay, int(self.clock()))
             else:
                 logger.error(
-                    "Job %s: fallito definitivamente (%s): %s",
+                    "Job %s: failed for good (%s): %s",
                     name,
                     attempt,
                     exc,
@@ -171,10 +171,10 @@ class Worker:
                 self.queue.fail(db, reserved, _describe(exc), int(self.clock()))
                 self._failed(job, exc)
             return False
-        elapsed = self._ms(start)  # appena finito il job: il suo tempo, non anche quello del database
+        elapsed = self._ms(start)  # as soon as the job is done: its time, not the database's too
         self.queue.delete(db, reserved.id)
         logger.info(
-            "Job %s: fatto in %s ms",
+            "Job %s: done in %s ms",
             name,
             elapsed,
             extra={"event.name": "remige.job.done", **fields, "remige.job.duration_ms": elapsed},
@@ -188,7 +188,7 @@ class Worker:
             self.app.run_in_context(_call, job)
 
     def _failed(self, job: Job, error: BaseException) -> None:
-        """``job.failed(errore)``, in uno scope suo: un errore qui finisce nel log, non ferma il worker."""
+        """``job.failed(error)``, in its own scope: an error here is logged, it doesn't stop the worker."""
         try:
             if job.failed_is_async():
                 asyncio.run(self.app.run_in_context_async(_failed_async, job, error))
@@ -196,7 +196,7 @@ class Worker:
                 self.app.run_in_context(job.failed, error)
         except Exception:  # noqa: BLE001
             logger.exception(
-                "Job %s: errore in failed()",
+                "Job %s: error in failed()",
                 job.description(),
                 extra={"event.name": "remige.job.failed_hook_error", "remige.job.name": job.description()},
             )
@@ -210,7 +210,7 @@ def _call(job: Job) -> None:
 
 
 async def _call_async(job: Job) -> None:
-    await job.call(get_active_scope())  # is_async(): handle è async def
+    await job.call(get_active_scope())  # is_async(): handle is async def
 
 
 async def _failed_async(job: Job, error: BaseException) -> None:
@@ -218,5 +218,5 @@ async def _failed_async(job: Job, error: BaseException) -> None:
 
 
 def _describe(error: BaseException) -> str:
-    """L'errore con il traceback, per ``failed_jobs``."""
+    """The error with its traceback, for ``failed_jobs``."""
     return "".join(traceback.format_exception(error)).strip()

@@ -1,4 +1,4 @@
-"""Le code: sync, database (con il worker), fake; i job dentro le transazioni."""
+"""The queues: sync, database (with the worker), fake; the jobs inside transactions."""
 
 from __future__ import annotations
 
@@ -32,24 +32,24 @@ from remige.modules.queue import (
 from ...helpers import log_fields, log_lines
 from .sample import (
     LOG,
-    ContaUtenti,
-    DatoSbagliato,
-    FailedRotto,
-    Fallisce,
-    FallisceAsync,
-    Saluta,
-    SalutaAsync,
+    BadData,
+    BrokenFailed,
+    CountUsers,
+    Fails,
+    FailsAsync,
+    Greet,
+    GreetAsync,
 )
 
 
 @pytest.fixture(autouse=True)
-def _log_vuoto() -> Iterator[None]:
+def _empty_log() -> Iterator[None]:
     LOG.clear()
     yield
     LOG.clear()
 
 
-def crea_app(tmp_path: Path, driver: str = "database", **extra: str) -> Application:
+def make_app(tmp_path: Path, driver: str = "database", **extra: str) -> Application:
     tmp_path.mkdir(parents=True, exist_ok=True)
     config = {
         "DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}",
@@ -68,384 +68,382 @@ def crea_app(tmp_path: Path, driver: str = "database", **extra: str) -> Applicat
 
 @pytest.fixture
 def app(tmp_path: Path) -> Application:
-    app = crea_app(tmp_path)
+    app = make_app(tmp_path)
     assert app.console.run(["queue:table"]) == 0
     assert app.console.run(["migrate"]) == 0
     return app
 
 
-def coda(app: Application) -> DatabaseQueue:
+def database_queue(app: Application) -> DatabaseQueue:
     queue = app.resolve(Queue)
     assert isinstance(queue, DatabaseQueue)
     return queue
 
 
-class Orologio:
-    """Un orologio finto: il worker non aspetta davvero."""
+class FakeClock:
+    """A fake clock: the worker doesn't really wait."""
 
     def __init__(self) -> None:
-        self.ora = time.time()  # i job in coda hanno l'ora vera
-        self.attese: list[float] = []
+        self.now = time.time()  # the queued jobs have the real time
+        self.sleeps: list[float] = []
 
     def __call__(self) -> float:
-        return self.ora
+        return self.now
 
-    def dormi(self, secondi: float) -> None:
-        self.attese.append(secondi)
-        self.ora += secondi
-
-
-def worker(app: Application, orologio: Orologio) -> Worker:
-    return Worker(app, coda(app), clock=orologio, sleeper=orologio.dormi)
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
 
 
-# -- configurazione ----------------------------------------------------------------------------
+def worker(app: Application, clock: FakeClock) -> Worker:
+    return Worker(app, database_queue(app), clock=clock, sleeper=clock.sleep)
 
 
-def test_driver_dalla_configurazione(tmp_path: Path) -> None:
-    assert isinstance(crea_app(tmp_path / "a", "sync").resolve(Queue), SyncQueue)
-    queue = coda(crea_app(tmp_path / "b", QUEUE_NAME="alta", QUEUE_RETRY_AFTER="30"))
-    assert (queue.default_queue, queue.retry_after, queue.table) == ("alta", 30, "jobs")
-    with pytest.raises(ConfigError, match="QUEUE_DRIVER 'redis'"):
+# -- configuration ---------------------------------------------------------------------------
+
+
+def test_driver_from_the_configuration(tmp_path: Path) -> None:
+    assert isinstance(make_app(tmp_path / "a", "sync").resolve(Queue), SyncQueue)
+    queue = database_queue(make_app(tmp_path / "b", QUEUE_NAME="high", QUEUE_RETRY_AFTER="30"))
+    assert (queue.default_queue, queue.retry_after, queue.table) == ("high", 30, "jobs")
+    with pytest.raises(ConfigError, match="Invalid QUEUE_DRIVER 'redis'"):
         Application(providers=[QueueProvider], config=Config({"QUEUE_DRIVER": "redis"}))
     with pytest.raises(ConfigError, match="DatabaseProvider"):
         Application(providers=[QueueProvider], config=Config({"QUEUE_DRIVER": "database"}))
 
 
-def test_job_non_validi(tmp_path: Path) -> None:
+def test_invalid_jobs(tmp_path: Path) -> None:
     queue = FakeQueue()
-    with pytest.raises(TypeError, match="non è un job"):
-        queue.push("non un job")  # type: ignore[arg-type]
-    with pytest.raises(ValueError, match="negativo"):
-        queue.push(Saluta("x"), delay=-1)
+    with pytest.raises(TypeError, match="isn't a job"):
+        queue.push("not a job")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="negative"):
+        queue.push(Greet("x"), delay=-1)
 
 
 # -- sync ------------------------------------------------------------------------------------
 
 
-def test_sync_esegue_subito_in_uno_scope_suo(tmp_path: Path) -> None:
-    app = crea_app(tmp_path, "sync")
+def test_sync_runs_at_once_in_its_own_scope(tmp_path: Path) -> None:
+    app = make_app(tmp_path, "sync")
     queue = app.resolve(Queue)
-    queue.push(Saluta("Ada"))
+    queue.push(Greet("Ada"))
     with app.scope():
-        app.resolve(Queue).push(ContaUtenti("utenti"))
-    assert LOG == ["ciao Ada", "utenti: 2"]
+        app.resolve(Queue).push(CountUsers("users"))
+    assert LOG == ["hello Ada", "users: 2"]
     with pytest.raises(AsyncResourceError, match="push_async"):
-        queue.push(SalutaAsync("Ada"))
+        queue.push(GreetAsync("Ada"))
 
 
 async def test_sync_async(tmp_path: Path) -> None:
-    app = crea_app(tmp_path, "sync")
-    await app.resolve(Queue).push_async(SalutaAsync("Ada"))
-    await app.resolve(Queue).push_async(Saluta("Bob"))
-    assert LOG == ["ciao async Ada", "ciao Bob"]
+    app = make_app(tmp_path, "sync")
+    await app.resolve(Queue).push_async(GreetAsync("Ada"))
+    await app.resolve(Queue).push_async(Greet("Bob"))
+    assert LOG == ["hello async Ada", "hello Bob"]
 
 
-# -- dentro una transazione -----------------------------------------------------------------
+# -- inside a transaction --------------------------------------------------------------------
 
 
-class Servizio:
+class Service:
     def __init__(self, db: Connection, queue: Queue) -> None:
         self.db = db
         self.queue = queue
 
     @transactional(Connection)
-    def registra(self, nome: str, fallisci: bool = False) -> None:
-        self.db.execute("INSERT INTO users (name) VALUES (?)", (nome,))
-        self.queue.push(Saluta(nome))
-        assert f"ciao {nome}" not in LOG  # dentro la transazione il job aspetta
-        if fallisci:
+    def register(self, name: str, fail: bool = False) -> None:
+        self.db.execute("INSERT INTO users (name) VALUES (?)", (name,))
+        self.queue.push(Greet(name))
+        assert f"hello {name}" not in LOG  # inside the transaction the job waits
+        if fail:
             raise ValueError("rollback")
 
 
-class ServizioAsync:
+class AsyncService:
     def __init__(self, db: AsyncConnection, queue: Queue) -> None:
         self.db = db
         self.queue = queue
 
     @transactional(AsyncConnection)
-    async def registra(self, nome: str) -> None:
-        await self.db.execute("INSERT INTO users (name) VALUES (?)", (nome,))
-        await self.queue.push_async(SalutaAsync(nome))
-        assert f"ciao async {nome}" not in LOG
+    async def register(self, name: str) -> None:
+        await self.db.execute("INSERT INTO users (name) VALUES (?)", (name,))
+        await self.queue.push_async(GreetAsync(name))
+        assert f"hello async {name}" not in LOG
 
 
-def test_nella_transazione_il_job_parte_dopo_il_commit(tmp_path: Path) -> None:
-    app = crea_app(tmp_path, "sync")
+def test_in_a_transaction_the_job_starts_after_the_commit(tmp_path: Path) -> None:
+    app = make_app(tmp_path, "sync")
     with app.scope():
-        app.resolve(Servizio).registra("Ada")
-    assert LOG == ["ciao Ada"]
+        app.resolve(Service).register("Ada")
+    assert LOG == ["hello Ada"]
     with app.scope(), pytest.raises(ValueError):
-        app.resolve(Servizio).registra("Bob", fallisci=True)
-    assert LOG == ["ciao Ada"]  # con il rollback il job non è mai partito
+        app.resolve(Service).register("Bob", fail=True)
+    assert LOG == ["hello Ada"]  # with the rollback the job never started
 
 
-async def test_nella_transazione_async(tmp_path: Path) -> None:
-    app = crea_app(tmp_path, "sync")
+async def test_in_an_async_transaction(tmp_path: Path) -> None:
+    app = make_app(tmp_path, "sync")
     async with app.scope_async():
-        await app.resolve(ServizioAsync).registra("Ada")
-    assert LOG == ["ciao async Ada"]
+        await app.resolve(AsyncService).register("Ada")
+    assert LOG == ["hello async Ada"]
 
 
-def test_fake_queue_nella_transazione(tmp_path: Path) -> None:
-    app = crea_app(tmp_path, "sync")
+def test_fake_queue_in_a_transaction(tmp_path: Path) -> None:
+    app = make_app(tmp_path, "sync")
     with app.override(Queue, FakeQueue()) as fake:
         with app.scope(), pytest.raises(ValueError):
-            app.resolve(Servizio).registra("Bob", fallisci=True)
+            app.resolve(Service).register("Bob", fail=True)
         fake.assert_nothing_pushed()
         with app.scope():
-            app.resolve(Servizio).registra("Ada")
-    fake.assert_pushed(Saluta, lambda job: job.nome == "Ada", queue="default")
+            app.resolve(Service).register("Ada")
+    fake.assert_pushed(Greet, lambda job: job.name == "Ada", queue="default")
     assert LOG == []
 
 
 # -- fake ------------------------------------------------------------------------------------
 
 
-def test_fake_queue_e_le_sue_verifiche() -> None:
+def test_fake_queue_and_its_assertions() -> None:
     queue = FakeQueue()
     queue.assert_nothing_pushed()
-    queue.push(Saluta("Ada"), delay=60)
-    queue.push(ContaUtenti("x"))
+    queue.push(Greet("Ada"), delay=60)
+    queue.push(CountUsers("x"))
     assert [item.queue for item in queue.pushed] == ["default", "report"]
     assert queue.pushed[0].delay == 60
-    assert queue.jobs(Saluta) == [Saluta("Ada")]
-    queue.assert_pushed(Saluta)
-    queue.assert_pushed_times(Saluta, 1)
-    queue.assert_not_pushed(Fallisce)
-    with pytest.raises(AssertionError, match="con la condizione data e sulla coda 'altra'"):
-        queue.assert_pushed(Saluta, lambda job: job.nome == "Bob", queue="altra")
-    with pytest.raises(AssertionError, match="Nessun job Fallisce in coda."):
-        queue.assert_pushed(Fallisce)
-    with pytest.raises(AssertionError, match="1 volte invece di 2"):
-        queue.assert_pushed_times(Saluta, 2)
-    with pytest.raises(AssertionError, match="è stato messo in coda"):
-        queue.assert_not_pushed(Saluta)
-    with pytest.raises(AssertionError, match="Saluta, ContaUtenti"):
+    assert queue.jobs(Greet) == [Greet("Ada")]
+    queue.assert_pushed(Greet)
+    queue.assert_pushed_times(Greet, 1)
+    queue.assert_not_pushed(Fails)
+    with pytest.raises(AssertionError, match="with the given condition and on the queue 'other'"):
+        queue.assert_pushed(Greet, lambda job: job.name == "Bob", queue="other")
+    with pytest.raises(AssertionError, match="No Fails job was queued."):
+        queue.assert_pushed(Fails)
+    with pytest.raises(AssertionError, match="queued 1 times instead of 2"):
+        queue.assert_pushed_times(Greet, 2)
+    with pytest.raises(AssertionError, match="Greet was queued"):
+        queue.assert_not_pushed(Greet)
+    with pytest.raises(AssertionError, match="Greet, CountUsers"):
         queue.assert_nothing_pushed()
 
 
-# -- database e worker ---------------------------------------------------------------------
+# -- database and worker ---------------------------------------------------------------------
 
 
-def test_worker_esegue_i_job_in_ordine_e_per_coda(app: Application) -> None:
+def test_the_worker_runs_the_jobs_in_order_and_by_queue(app: Application) -> None:
     queue = app.resolve(Queue)
-    queue.push(Saluta("Ada"))
-    queue.push(ContaUtenti("utenti"))  # coda "report"
-    queue.push(Saluta("Bob"), queue="report")
+    queue.push(Greet("Ada"))
+    queue.push(CountUsers("users"))  # queue "report"
+    queue.push(Greet("Bob"), queue="report")
     with app.scope():
-        assert coda(app).size(app.resolve(Connection)) == 3
-        assert coda(app).size(app.resolve(Connection), "report") == 2
+        assert database_queue(app).size(app.resolve(Connection)) == 3
+        assert database_queue(app).size(app.resolve(Connection), "report") == 2
 
-    with log_lines("remige.queue") as righe:
-        eseguiti = worker(app, Orologio()).run(
+    with log_lines("remige.queue") as lines:
+        processed = worker(app, FakeClock()).run(
             WorkerOptions(queues=["report", "default"], stop_when_empty=True)
         )
-    assert eseguiti == 3
-    assert LOG == ["utenti: 2", "ciao Bob", "ciao Ada"]  # prima la coda "report"
-    assert [riga.split(" in 0 ms")[0] for riga in righe] == [
-        "DEBUG Job ContaUtenti: in corso",
-        "INFO Job ContaUtenti: fatto",
-        "DEBUG Job Saluta: in corso",
-        "INFO Job Saluta: fatto",
-        "DEBUG Job Saluta: in corso",
-        "INFO Job Saluta: fatto",
+    assert processed == 3
+    assert LOG == ["users: 2", "hello Bob", "hello Ada"]  # the "report" queue first
+    assert [line.split(" in 0 ms")[0] for line in lines] == [
+        "DEBUG Job CountUsers: running",
+        "INFO Job CountUsers: done",
+        "DEBUG Job Greet: running",
+        "INFO Job Greet: done",
+        "DEBUG Job Greet: running",
+        "INFO Job Greet: done",
     ]
     with app.scope():
-        assert coda(app).size(app.resolve(Connection)) == 0
+        assert database_queue(app).size(app.resolve(Connection)) == 0
 
 
-def test_leggere_e_poi_mettere_in_coda_fuori_da_una_transazione(app: Application) -> None:
-    """#44: con SQLite la lettura teneva il file bloccato e il job non si salvava ("database
-    is locked" dopo 5 secondi). Succede in un'attività pianificata, un job, un comando."""
+def test_read_and_then_queue_outside_a_transaction(app: Application) -> None:
+    """#44: with SQLite the read kept the file locked and the job wasn't saved ("database
+    is locked" after 5 seconds). It happens in a scheduled task, a job, a command."""
     with app.scope():
-        assert app.resolve(Connection).table("users").count() == 2  # la connessione dello scope legge
-        app.resolve(Queue).push(Saluta("Ada"))  # e la coda scrive con una connessione sua
-    with app.scope():  # il job è salvato: lo vede chiunque cominci dopo, come il worker
-        assert coda(app).size(app.resolve(Connection)) == 1
+        assert app.resolve(Connection).table("users").count() == 2  # the scope's connection reads
+        app.resolve(Queue).push(Greet("Ada"))  # and the queue writes with a connection of its own
+    with app.scope():  # the job is saved: whoever starts afterwards sees it, like the worker
+        assert database_queue(app).size(app.resolve(Connection)) == 1
 
 
-def test_job_con_attesa(app: Application) -> None:
-    orologio = Orologio()
-    app.resolve(Queue).push(Saluta("dopo"), delay=60)
-    w = worker(app, orologio)
-    assert w.run(WorkerOptions(stop_when_empty=True)) == 0  # non ancora disponibile
-    orologio.ora += 61
+def test_job_with_a_delay(app: Application) -> None:
+    clock = FakeClock()
+    app.resolve(Queue).push(Greet("later"), delay=60)
+    w = worker(app, clock)
+    assert w.run(WorkerOptions(stop_when_empty=True)) == 0  # not available yet
+    clock.now += 61
     assert w.run(WorkerOptions(stop_when_empty=True)) == 1
-    assert LOG == ["ciao dopo"]
+    assert LOG == ["hello later"]
 
 
-def test_job_async_nel_worker(app: Application) -> None:
-    app.resolve(Queue).push(SalutaAsync("Ada"))
-    assert worker(app, Orologio()).run(WorkerOptions(stop_when_empty=True)) == 1
-    assert LOG == ["ciao async Ada"]
+def test_async_job_in_the_worker(app: Application) -> None:
+    app.resolve(Queue).push(GreetAsync("Ada"))
+    assert worker(app, FakeClock()).run(WorkerOptions(stop_when_empty=True)) == 1
+    assert LOG == ["hello async Ada"]
 
 
-def test_tentativi_backoff_e_job_falliti(app: Application) -> None:
-    orologio = Orologio()
-    app.resolve(Queue).push(Fallisce("rotto"))
-    w = worker(app, orologio)
+def test_attempts_backoff_and_failed_jobs(app: Application) -> None:
+    clock = FakeClock()
+    app.resolve(Queue).push(Fails("broken"))
+    w = worker(app, clock)
 
-    with log_lines("remige.queue") as righe:
-        assert w.run(WorkerOptions(stop_when_empty=True)) == 1  # tentativo 1: torna in coda tra 5 s
+    with log_lines("remige.queue") as lines:
+        assert w.run(WorkerOptions(stop_when_empty=True)) == 1  # attempt 1: back on the queue in 5 s
         assert w.run(WorkerOptions(stop_when_empty=True)) == 0
-        orologio.ora += 5
-        assert w.run(WorkerOptions(stop_when_empty=True)) == 1  # tentativo 2: tra 30 s
-        orologio.ora += 30
-        assert w.run(WorkerOptions(stop_when_empty=True)) == 1  # tentativo 3: fallito
-    problemi = [riga for riga in righe if not riga.startswith("DEBUG")]
-    assert problemi == [
-        "WARNING Job Fallisce: fallito (tentativo 1 di 3, 0 ms), riprovo tra 5 s: rotto",
-        "WARNING Job Fallisce: fallito (tentativo 2 di 3, 0 ms), riprovo tra 30 s: rotto",
-        "ERROR Job Fallisce: fallito definitivamente (tentativo 3 di 3, 0 ms): rotto",
+        clock.now += 5
+        assert w.run(WorkerOptions(stop_when_empty=True)) == 1  # attempt 2: in 30 s
+        clock.now += 30
+        assert w.run(WorkerOptions(stop_when_empty=True)) == 1  # attempt 3: failed
+    problems = [line for line in lines if not line.startswith("DEBUG")]
+    assert problems == [
+        "WARNING Job Fails: failed (attempt 1 of 3, 0 ms), retrying in 5 s: broken",
+        "WARNING Job Fails: failed (attempt 2 of 3, 0 ms), retrying in 30 s: broken",
+        "ERROR Job Fails: failed for good (attempt 3 of 3, 0 ms): broken",
     ]
-    assert LOG == ["fallito: rotto"]
+    assert LOG == ["failed: broken"]
 
     with app.scope():
         db = app.resolve(Connection)
-        falliti = coda(app).failed(db)
-        assert coda(app).size(db) == 0
-    assert len(falliti) == 1
-    assert falliti[0].name == "Fallisce"
-    assert falliti[0].queue == "default"
-    assert "RuntimeError: rotto" in falliti[0].exception
+        failed = database_queue(app).failed(db)
+        assert database_queue(app).size(db) == 0
+    assert len(failed) == 1
+    assert failed[0].name == "Fails"
+    assert failed[0].queue == "default"
+    assert "RuntimeError: broken" in failed[0].exception
 
 
-def test_ogni_riga_del_worker_ha_i_suoi_campi(app: Application) -> None:
-    orologio = Orologio()
-    app.resolve(Queue).push(Saluta("Ada"))
-    app.resolve(Queue).push(Fallisce("rotto"))
-    w = worker(app, orologio)
-    with log_fields("remige.queue") as campi:
+def test_every_line_of_the_worker_has_its_fields(app: Application) -> None:
+    clock = FakeClock()
+    app.resolve(Queue).push(Greet("Ada"))
+    app.resolve(Queue).push(Fails("broken"))
+    w = worker(app, clock)
+    with log_fields("remige.queue") as fields:
         w.run(WorkerOptions(stop_when_empty=True))
-        orologio.ora += 5
+        clock.now += 5
         w.run(WorkerOptions(stop_when_empty=True))
-        orologio.ora += 30
+        clock.now += 30
         w.run(WorkerOptions(stop_when_empty=True))
 
-    saluta = {"remige.job.name": "Saluta", "remige.job.id": 1, "remige.job.queue": "default"}
-    fallisce = {"remige.job.name": "Fallisce", "remige.job.id": 2, "remige.job.queue": "default"}
-    durata = {"remige.job.duration_ms": 0}
-    assert campi == [
-        {"event.name": "remige.job.started", **saluta, "remige.job.attempt": 1},
-        {"event.name": "remige.job.done", **saluta, "remige.job.attempt": 1, **durata},
-        {"event.name": "remige.job.started", **fallisce, "remige.job.attempt": 1},
+    greet = {"remige.job.name": "Greet", "remige.job.id": 1, "remige.job.queue": "default"}
+    fails = {"remige.job.name": "Fails", "remige.job.id": 2, "remige.job.queue": "default"}
+    duration = {"remige.job.duration_ms": 0}
+    assert fields == [
+        {"event.name": "remige.job.started", **greet, "remige.job.attempt": 1},
+        {"event.name": "remige.job.done", **greet, "remige.job.attempt": 1, **duration},
+        {"event.name": "remige.job.started", **fails, "remige.job.attempt": 1},
         {
             "event.name": "remige.job.retry",
-            **fallisce,
+            **fails,
             "remige.job.attempt": 1,
             "remige.job.max_tries": 3,
-            **durata,
+            **duration,
             "remige.job.retry_in_s": 5,
         },
-        {"event.name": "remige.job.started", **fallisce, "remige.job.attempt": 2},
+        {"event.name": "remige.job.started", **fails, "remige.job.attempt": 2},
         {
             "event.name": "remige.job.retry",
-            **fallisce,
+            **fails,
             "remige.job.attempt": 2,
             "remige.job.max_tries": 3,
-            **durata,
+            **duration,
             "remige.job.retry_in_s": 30,
         },
-        {"event.name": "remige.job.started", **fallisce, "remige.job.attempt": 3},
+        {"event.name": "remige.job.started", **fails, "remige.job.attempt": 3},
         {
             "event.name": "remige.job.failed",
-            **fallisce,
+            **fails,
             "remige.job.attempt": 3,
             "remige.job.max_tries": 3,
-            **durata,
+            **duration,
         },
     ]
 
 
-def test_should_retry_false_fallisce_subito(app: Application) -> None:
-    app.resolve(Queue).push(DatoSbagliato("x"))
-    with log_lines("remige.queue") as righe:
-        assert worker(app, Orologio()).run(WorkerOptions(stop_when_empty=True)) == 1
-    # al primo di 3 tentativi, senza riprovare
-    assert righe[-1] == (
-        "ERROR Job DatoSbagliato: fallito definitivamente (tentativo 1 di 3, 0 ms): valore non valido: x"
-    )
-    assert LOG == ["fallito subito: valore non valido: x"]
+def test_should_retry_false_fails_at_once(app: Application) -> None:
+    app.resolve(Queue).push(BadData("x"))
+    with log_lines("remige.queue") as lines:
+        assert worker(app, FakeClock()).run(WorkerOptions(stop_when_empty=True)) == 1
+    # on the first of 3 attempts, without trying again
+    assert lines[-1] == "ERROR Job BadData: failed for good (attempt 1 of 3, 0 ms): invalid value: x"
+    assert LOG == ["failed at once: invalid value: x"]
     with app.scope():
-        assert len(coda(app).failed(app.resolve(Connection))) == 1
+        assert len(database_queue(app).failed(app.resolve(Connection))) == 1
 
 
-def test_failed_async_e_failed_che_fallisce(app: Application, caplog: pytest.LogCaptureFixture) -> None:
-    app.resolve(Queue).push(FallisceAsync())
-    app.resolve(Queue).push(FailedRotto())
-    assert worker(app, Orologio()).run(WorkerOptions(stop_when_empty=True)) == 2
-    assert LOG == ["fallito async: async rotto"]
-    assert "Job FailedRotto: errore in failed()" in caplog.text
-    [record] = [r for r in caplog.records if r.getMessage() == "Job FailedRotto: errore in failed()"]
+def test_async_failed_and_failed_that_fails(app: Application, caplog: pytest.LogCaptureFixture) -> None:
+    app.resolve(Queue).push(FailsAsync())
+    app.resolve(Queue).push(BrokenFailed())
+    assert worker(app, FakeClock()).run(WorkerOptions(stop_when_empty=True)) == 2
+    assert LOG == ["failed async: async broken"]
+    assert "Job BrokenFailed: error in failed()" in caplog.text
+    [record] = [r for r in caplog.records if r.getMessage() == "Job BrokenFailed: error in failed()"]
     assert record.__dict__["event.name"] == "remige.job.failed_hook_error"
-    assert record.__dict__["remige.job.name"] == "FailedRotto"
+    assert record.__dict__["remige.job.name"] == "BrokenFailed"
 
 
-def test_job_illeggibile_va_tra_i_falliti(app: Application) -> None:
+def test_an_unreadable_job_goes_among_the_failed_ones(app: Application) -> None:
     with app.scope():
         db = app.resolve(Connection)
         for payload in [
-            '{"rotto"',
-            '{"__remige__":"dataclass","class":"tests.modules.queue.sample:Indirizzo",'
-            '"fields":{"citta":"Roma","cap":"00100"}}',
+            '{"broken"',
+            '{"__remige__":"dataclass","class":"tests.modules.queue.sample:Address",'
+            '"fields":{"city":"Rome","zip_code":"00100"}}',
         ]:
             db.table("jobs").insert(
                 {"queue": "default", "payload": payload, "attempts": 0, "available_at": 0, "created_at": 0}
             )
         db.commit()
-    with log_lines("remige.queue") as righe, log_fields("remige.queue") as campi:
-        assert worker(app, Orologio()).run(WorkerOptions(stop_when_empty=True)) == 2
-    assert campi == [
+    with log_lines("remige.queue") as lines, log_fields("remige.queue") as fields:
+        assert worker(app, FakeClock()).run(WorkerOptions(stop_when_empty=True)) == 2
+    assert fields == [
         {"event.name": "remige.job.unreadable", "remige.job.id": 1, "remige.job.queue": "default"},
         {"event.name": "remige.job.unreadable", "remige.job.id": 2, "remige.job.queue": "default"},
     ]
-    assert [riga.split(": ")[:2] for riga in righe] == [
-        ["ERROR Job #1", "illeggibile"],
-        ["ERROR Job #2", "illeggibile"],
+    assert [line.split(": ")[:2] for line in lines] == [
+        ["ERROR Job #1", "unreadable"],
+        ["ERROR Job #2", "unreadable"],
     ]
     with app.scope():
-        falliti = coda(app).failed(app.resolve(Connection))
-    assert [job.name for job in falliti] == ["?", "Indirizzo"]
-    assert "non è un Job" in falliti[1].exception
+        failed = database_queue(app).failed(app.resolve(Connection))
+    assert [job.name for job in failed] == ["?", "Address"]
+    assert "isn't a Job" in failed[1].exception
 
 
-def test_un_job_preso_da_un_worker_caduto_torna_disponibile(app: Application) -> None:
-    adesso = int(time.time())
-    app.resolve(Queue).push(Saluta("Ada"))
+def test_a_job_taken_by_a_crashed_worker_becomes_available_again(app: Application) -> None:
+    now = int(time.time())
+    app.resolve(Queue).push(Greet("Ada"))
     with app.scope():
         db = app.resolve(Connection)
-        preso = coda(app).reserve(db, ["default"], adesso)
-        assert preso is not None and preso.attempts == 1
-        assert coda(app).reserve(db, ["default"], adesso + 10) is None  # ancora "in lavorazione"
-        di_nuovo = coda(app).reserve(db, ["default"], adesso + 90)  # retry_after passato
-        assert di_nuovo is not None and di_nuovo.attempts == 2
+        taken = database_queue(app).reserve(db, ["default"], now)
+        assert taken is not None and taken.attempts == 1
+        assert database_queue(app).reserve(db, ["default"], now + 10) is None  # still "in progress"
+        again = database_queue(app).reserve(db, ["default"], now + 90)  # retry_after has passed
+        assert again is not None and again.attempts == 2
 
 
-def test_opzioni_del_worker(app: Application) -> None:
+def test_worker_options(app: Application) -> None:
     queue = app.resolve(Queue)
-    for nome in ("a", "b", "c"):
-        queue.push(Saluta(nome))
-    orologio = Orologio()
-    assert worker(app, orologio).run(WorkerOptions(max_jobs=2)) == 2
+    for name in ("a", "b", "c"):
+        queue.push(Greet(name))
+    clock = FakeClock()
+    assert worker(app, clock).run(WorkerOptions(max_jobs=2)) == 2
 
-    w = worker(app, orologio)
+    w = worker(app, clock)
     w.stop()
-    assert w.run(WorkerOptions()) == 0  # fermato prima di iniziare
+    assert w.run(WorkerOptions()) == 0  # stopped before starting
 
-    assert worker(app, orologio).run(WorkerOptions(max_time=0.5, sleep=1)) == 1  # poi il tempo scade
-    assert LOG == ["ciao a", "ciao b", "ciao c"]
-    assert orologio.attese == [1]
+    assert worker(app, clock).run(WorkerOptions(max_time=0.5, sleep=1)) == 1  # then the time runs out
+    assert LOG == ["hello a", "hello b", "hello c"]
+    assert clock.sleeps == [1]
 
 
 def test_retry_forget_flush(app: Application) -> None:
     queue = app.resolve(Queue)
     for _ in range(3):
-        queue.push(FailedRotto())
-    worker(app, Orologio()).run(WorkerOptions(stop_when_empty=True))
+        queue.push(BrokenFailed())
+    worker(app, FakeClock()).run(WorkerOptions(stop_when_empty=True))
     with app.scope():
         db = app.resolve(Connection)
-        dbq = coda(app)
+        dbq = database_queue(app)
         ids = [job.id for job in dbq.failed(db)]
         assert dbq.retry(db, [ids[0]]) == 1
         assert dbq.size(db) == 1
@@ -456,34 +454,34 @@ def test_retry_forget_flush(app: Application) -> None:
         assert dbq.retry(db) == 0
 
 
-def test_nome_di_un_job_fallito() -> None:
-    assert FailedJob(1, "q", "non json", "", 0).name == "?"
+def test_name_of_a_failed_job() -> None:
+    assert FailedJob(1, "q", "not json", "", 0).name == "?"
     assert FailedJob(1, "q", "[1, 2]", "", 0).name == "?"
     assert FailedJob(1, "q", '{"class": "a.b:Job"}', "", 0).name == "Job"
 
 
-def test_la_coda_si_chiede_in_un_provider(tmp_path: Path) -> None:
+def test_the_queue_is_asked_for_in_a_provider(tmp_path: Path) -> None:
     class AppProvider(ServiceProvider):
         def boot(self) -> None:
-            self.app.resolve(Queue).push(Saluta("dal provider"))
+            self.app.resolve(Queue).push(Greet("the provider"))
 
     Application(providers=[QueueProvider, AppProvider], config=Config({"QUEUE_DRIVER": "sync"}))
-    assert LOG == ["ciao dal provider"]
+    assert LOG == ["hello the provider"]
 
 
-async def test_push_async_sulle_code_che_salvano(app: Application) -> None:
-    await app.resolve(Queue).push_async(Saluta("Ada"))
+async def test_push_async_on_the_queues_that_save(app: Application) -> None:
+    await app.resolve(Queue).push_async(Greet("Ada"))
     fake = FakeQueue()
-    await fake.push_async(Saluta("Bob"))
-    assert fake.jobs(Saluta) == [Saluta("Bob")]
+    await fake.push_async(Greet("Bob"))
+    assert fake.jobs(Greet) == [Greet("Bob")]
     with app.scope():
-        assert coda(app).size(app.resolve(Connection)) == 1
+        assert database_queue(app).size(app.resolve(Connection)) == 1
 
 
-def test_un_comando_della_coda_deve_implementare_run(app: Application) -> None:
+def test_a_queue_command_must_implement_run(app: Application) -> None:
     import argparse
 
     from remige.modules.queue.commands import _DatabaseQueueCommand
 
     with pytest.raises(NotImplementedError, match="run"):
-        _DatabaseQueueCommand(app.resolve(Queue)).run(coda(app), argparse.Namespace())
+        _DatabaseQueueCommand(app.resolve(Queue)).run(database_queue(app), argparse.Namespace())

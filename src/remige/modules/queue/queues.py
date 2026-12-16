@@ -1,11 +1,11 @@
-"""Le code: :class:`Queue` e le sue implementazioni, scelte da ``QUEUE_DRIVER``.
+"""The queues: :class:`Queue` and its implementations, picked by ``QUEUE_DRIVER``.
 
     ============  ===========================================================================
-    ``sync``      :class:`SyncQueue`: esegue il job subito, senza worker (default, sviluppo)
-    ``database``  :class:`DatabaseQueue`: salva il job in una tabella; lo esegue ``queue:work``
+    ``sync``      :class:`SyncQueue`: runs the job right away, no worker (default, development)
+    ``database``  :class:`DatabaseQueue`: saves the job in a table; ``queue:work`` runs it
     ============  ===========================================================================
 
-Nei test: :class:`FakeQueue`, che registra i job senza eseguirli.
+In tests: :class:`FakeQueue`, which records the jobs without running them.
 """
 
 from __future__ import annotations
@@ -32,35 +32,35 @@ if TYPE_CHECKING:
 
 
 class Queue(ABC):
-    """Mette i job in coda: ``queue.push(InviaReport(utente_id=7))``.
+    """Puts the jobs on the queue: ``queue.push(SendReport(user_id=7))``.
 
-    Dentro un metodo ``@transactional`` il job entra in coda solo **dopo il commit**: con il
-    rollback non parte, così non lavora su dati che non esistono.
+    Inside a ``@transactional`` method the job goes on the queue only **after the commit**: with a
+    rollback it never starts, so it doesn't work on data that doesn't exist.
     """
 
-    #: ``True`` se il job è eseguito dallo stesso processo che lo mette in coda (sync, fake).
+    #: ``True`` if the job is run by the same process that queues it (sync, fake).
     same_process = False
 
     def __init__(self, default_queue: str = "default") -> None:
-        #: la coda dei job che non ne indicano una.
+        #: the queue of the jobs that don't name one.
         self.default_queue = default_queue
 
     def push(self, job: Job, *, delay: float | timedelta = 0, queue: str | None = None) -> None:
-        """Mette ``job`` in coda.
+        """Puts ``job`` on the queue.
 
         Args:
-            job: il lavoro, un'istanza di una dataclass sottoclasse di :class:`Job`.
-            delay: dopo quanti secondi (o ``timedelta``) può partire.
-            queue: il nome della coda; senza, quella del job o ``QUEUE_NAME``.
+            job: the work, an instance of a dataclass subclass of :class:`Job`.
+            delay: after how many seconds (or a ``timedelta``) it can start.
+            queue: the name of the queue; without it, the job's own or ``QUEUE_NAME``.
 
         Raises:
-            TypeError: se ``job`` non è un job valido o ha dati che non si possono salvare.
+            TypeError: if ``job`` isn't a valid job or has data that can't be saved.
         """
         name, payload, seconds = self._prepare(job, delay, queue)
         _after_commit(lambda: self._store(job, payload, name, seconds))
 
     async def push_async(self, job: Job, *, delay: float | timedelta = 0, queue: str | None = None) -> None:
-        """Come :meth:`push`, da codice ``async``: serve con ``QUEUE_DRIVER=sync`` e un job ``async``."""
+        """Like :meth:`push`, from ``async`` code: needed with ``QUEUE_DRIVER=sync`` and an ``async`` job."""
         name, payload, seconds = self._prepare(job, delay, queue)
         outcome = _after_commit(lambda: self._store_async(job, payload, name, seconds))
         if inspect.isawaitable(outcome):
@@ -68,28 +68,26 @@ class Queue(ABC):
 
     def _prepare(self, job: Job, delay: float | timedelta, queue: str | None) -> tuple[str, str, float]:
         if not isinstance(job, Job) or not dataclasses.is_dataclass(job):
-            raise TypeError(
-                f"{type(job).__qualname__} non è un job: dev'essere una @dataclass sottoclasse di Job."
-            )
-        job.handler()  # un job senza handle() è un errore subito, non nel worker
+            raise TypeError(f"{type(job).__qualname__} isn't a job: it must be a @dataclass subclass of Job.")
+        job.handler()  # a job without handle() is an error right away, not in the worker
         seconds = delay.total_seconds() if isinstance(delay, timedelta) else float(delay)
         if seconds < 0:
-            raise ValueError(f"delay non può essere negativo: {delay!r}.")
-        # il job continua la storia di chi lo mette in coda: nel log hanno lo stesso trace_id
+            raise ValueError(f"delay can't be negative: {delay!r}.")
+        # the job continues the story of whoever queues it: in the log they have the same trace_id
         trace = _trace.current()
         payload = dumps(job, self.same_process, trace.trace_id if trace else None)
         return queue or job.queue_name() or self.default_queue, payload, seconds
 
     @abstractmethod
     def _store(self, job: Job, payload: str, queue: str, delay: float) -> None:
-        """Salva (o esegue) il job: l'implementazione di ogni coda."""
+        """Saves (or runs) the job: each queue's implementation."""
 
     async def _store_async(self, job: Job, payload: str, queue: str, delay: float) -> None:
         self._store(job, payload, queue, delay)
 
 
 def _after_commit(action: Callable[[], Any]) -> Any:
-    """Esegue ``action`` dopo il commit, se c'è una transazione in corso; altrimenti subito."""
+    """Runs ``action`` after the commit, if a transaction is open; otherwise right away."""
     try:
         scope = get_active_scope()
     except NoActiveScopeError:
@@ -101,11 +99,11 @@ def _after_commit(action: Callable[[], Any]) -> Any:
 
 
 class SyncQueue(Queue):
-    """Esegue il job **subito**, in uno scope suo, come farebbe il worker. Niente da avviare.
+    """Runs the job **right away**, in its own scope, like the worker would. Nothing to start.
 
-    Utile in sviluppo: il job passa comunque da JSON e ritorno, quindi un dato che non si
-    può mettere in coda dà errore anche qui. ``delay`` è ignorato e non ci sono altri
-    tentativi: un errore arriva a chi ha chiamato :meth:`push`.
+    Handy in development: the job still goes to JSON and back, so data that can't be put on
+    the queue gives an error here too. ``delay`` is ignored and there are no more
+    attempts: an error reaches whoever called :meth:`push`.
     """
 
     same_process = True
@@ -118,10 +116,10 @@ class SyncQueue(Queue):
         copy: Job = loads(payload)
         if copy.is_async():
             raise AsyncResourceError(
-                f"Il job {copy.description()} è async: con QUEUE_DRIVER=sync mettilo in coda con "
+                f"The job {copy.description()} is async: with QUEUE_DRIVER=sync put it on the queue with "
                 "`await queue.push_async(...)`."
             )
-        with _trace.traced(_trace.from_payload(payload)):  # come nel worker: un pezzo suo
+        with _trace.traced(_trace.from_payload(payload)):  # like in the worker: a piece of its own
             self.app.run_in_context(_run_sync, copy)
 
     async def _store_async(self, job: Job, payload: str, queue: str, delay: float) -> None:
@@ -142,7 +140,7 @@ async def _run_async(job: Job) -> None:
 
 @dataclass(frozen=True)
 class Reserved:
-    """Un job preso dal worker: la riga della tabella ``jobs``."""
+    """A job taken by the worker: the row of the ``jobs`` table."""
 
     id: int
     queue: str
@@ -152,7 +150,7 @@ class Reserved:
 
 @dataclass(frozen=True)
 class FailedJob:
-    """Un job fallito, nella tabella ``failed_jobs``."""
+    """A failed job, in the ``failed_jobs`` table."""
 
     id: int
     queue: str
@@ -162,7 +160,7 @@ class FailedJob:
 
     @property
     def name(self) -> str:
-        """Il nome del job, letto dal JSON senza importarne la classe."""
+        """The name of the job, read from the JSON without importing its class."""
         import json
 
         try:
@@ -173,12 +171,12 @@ class FailedJob:
 
 
 class DatabaseQueue(Queue):
-    """La coda in una tabella del database: ``push`` inserisce, ``remige queue:work`` esegue.
+    """The queue in a database table: ``push`` inserts, ``remige queue:work`` runs.
 
-    Le tabelle (``jobs`` e ``failed_jobs``) si creano con una migrazione:
-    ``remige queue:table`` e poi ``remige migrate``.
+    The tables (``jobs`` and ``failed_jobs``) are created with a migration:
+    ``remige queue:table`` and then ``remige migrate``.
 
-    I tempi sono secondi Unix (interi): funzionano uguali su ogni database.
+    Times are Unix seconds (integers): they work the same on every database.
     """
 
     def __init__(
@@ -193,7 +191,7 @@ class DatabaseQueue(Queue):
         self.database = database
         self.table = table
         self.failed_table = failed_table
-        #: dopo quanti secondi un job preso da un worker che non ha finito torna disponibile.
+        #: after how many seconds a job taken by a worker that didn't finish is available again.
         self.retry_after = retry_after
 
     def _store(self, job: Job, payload: str, queue: str, delay: float) -> None:
@@ -214,14 +212,14 @@ class DatabaseQueue(Queue):
         finally:
             db.close()
 
-    # -- il worker ----------------------------------------------------------------------------
+    # -- the worker ---------------------------------------------------------------------------
 
     def reserve(self, db: Connection, queues: Iterable[str], now: int | None = None) -> Reserved | None:
-        """Prende il prossimo job disponibile delle code ``queues`` (nell'ordine), o ``None``.
+        """Takes the next available job of the queues ``queues`` (in order), or ``None``.
 
-        Lo segna come preso (``reserved_at``) e conta il tentativo, in un'unica istruzione:
-        due worker non prendono mai lo stesso job. Su PostgreSQL con ``FOR UPDATE SKIP
-        LOCKED``, così i worker non si aspettano a vicenda.
+        It marks it as taken (``reserved_at``) and counts the attempt, in a single statement:
+        two workers never take the same job. On PostgreSQL with ``FOR UPDATE SKIP
+        LOCKED``, so the workers don't wait for each other.
         """
         now = int(time.time()) if now is None else now
         lock = " FOR UPDATE SKIP LOCKED" if self.database.scheme.startswith("postgres") else ""
@@ -240,18 +238,18 @@ class DatabaseQueue(Queue):
         return None
 
     def delete(self, db: Connection, job_id: int) -> None:
-        """Toglie il job dalla coda: è finito."""
+        """Removes the job from the queue: it's done."""
         db.table(self.table).where("id", job_id).delete()
         db.commit()
 
     def release(self, db: Connection, job_id: int, delay: int, now: int | None = None) -> None:
-        """Rimette il job in coda, disponibile tra ``delay`` secondi: un altro tentativo."""
+        """Puts the job back on the queue, available in ``delay`` seconds: another attempt."""
         now = int(time.time()) if now is None else now
         db.table(self.table).where("id", job_id).update({"reserved_at": None, "available_at": now + delay})
         db.commit()
 
     def fail(self, db: Connection, job: Reserved, exception: str, now: int | None = None) -> None:
-        """Sposta il job in ``failed_jobs``: tentativi finiti (o job illeggibile)."""
+        """Moves the job to ``failed_jobs``: no attempts left (or an unreadable job)."""
         now = int(time.time()) if now is None else now
         db.table(self.failed_table).insert(
             {"queue": job.queue, "payload": job.payload, "exception": exception, "failed_at": now}
@@ -260,16 +258,16 @@ class DatabaseQueue(Queue):
         db.commit()
 
     def size(self, db: Connection, queue: str | None = None) -> int:
-        """Quanti job ci sono in coda (di una coda, o di tutte)."""
+        """How many jobs are queued (on one queue, or on all of them)."""
         query = db.table(self.table)
         if queue is not None:
             query.where("queue", queue)
         return query.count()
 
-    # -- i job falliti ------------------------------------------------------------------------
+    # -- the failed jobs ----------------------------------------------------------------------
 
     def failed(self, db: Connection) -> list[FailedJob]:
-        """I job falliti, dal più vecchio."""
+        """The failed jobs, oldest first."""
         rows = db.table(self.failed_table).order_by("id").get()
         return [
             FailedJob(
@@ -283,7 +281,7 @@ class DatabaseQueue(Queue):
         ]
 
     def retry(self, db: Connection, ids: Iterable[int] | None = None, now: int | None = None) -> int:
-        """Rimette in coda i job falliti (``ids``, o tutti) con i tentativi da capo; restituisce quanti."""
+        """Puts the failed jobs (``ids``, or all) back on the queue with fresh attempts; returns how many."""
         now = int(time.time()) if now is None else now
         query = db.table(self.failed_table).order_by("id")
         if ids is not None:
@@ -305,13 +303,13 @@ class DatabaseQueue(Queue):
         return len(rows)
 
     def forget(self, db: Connection, job_id: int) -> bool:
-        """Elimina un job fallito; ``False`` se non c'era."""
+        """Deletes a failed job; ``False`` if it wasn't there."""
         deleted = db.table(self.failed_table).where("id", job_id).delete()
         db.commit()
         return deleted > 0
 
     def flush(self, db: Connection) -> int:
-        """Elimina tutti i job falliti; restituisce quanti."""
+        """Deletes all the failed jobs; returns how many."""
         count = db.table(self.failed_table).count()
         db.table(self.failed_table).truncate()
         db.commit()
@@ -323,7 +321,7 @@ class DatabaseQueue(Queue):
 
 @dataclass(frozen=True)
 class Pushed:
-    """Un job messo in coda in un test, con :class:`FakeQueue`."""
+    """A job queued in a test, with :class:`FakeQueue`."""
 
     job: Job
     queue: str
@@ -331,15 +329,15 @@ class Pushed:
 
 
 class FakeQueue(Queue):
-    """Per i test: registra i job in :attr:`pushed` invece di eseguirli.
+    """For tests: records the jobs in :attr:`pushed` instead of running them.
 
     ::
 
         with app.override(Queue, FakeQueue()) as queue:
             ...
-        queue.assert_pushed(InviaReport, lambda job: job.utente_id == 7)
+        queue.assert_pushed(SendReport, lambda job: job.user_id == 7)
 
-    Come le code vere, dentro una transazione registra il job solo dopo il commit.
+    Like the real queues, inside a transaction it records the job only after the commit.
     """
 
     same_process = True
@@ -352,13 +350,13 @@ class FakeQueue(Queue):
         self.pushed.append(Pushed(job, queue, delay))
 
     def jobs[J: Job](self, job_class: type[J]) -> list[J]:
-        """I job di quella classe messi in coda."""
+        """The queued jobs of that class."""
         return [item.job for item in self.pushed if isinstance(item.job, job_class)]
 
     def assert_pushed[J: Job](
         self, job_class: type[J], where: Callable[[J], bool] | None = None, *, queue: str | None = None
     ) -> None:
-        """Almeno un job di quella classe (che rispetta ``where``, sulla coda ``queue``) in coda."""
+        """At least one job of that class (matching ``where``, on the queue ``queue``) was queued."""
         matching = [
             item
             for item in self.pushed
@@ -367,30 +365,30 @@ class FakeQueue(Queue):
             and (queue is None or item.queue == queue)
         ]
         if not matching:
-            raise AssertionError(f"Nessun job {job_class.__qualname__} in coda{_described(where, queue)}.")
+            raise AssertionError(f"No {job_class.__qualname__} job was queued{_described(where, queue)}.")
 
     def assert_pushed_times(self, job_class: type[Job], times: int) -> None:
         count = len(self.jobs(job_class))
         if count != times:
-            raise AssertionError(f"{job_class.__qualname__} in coda {count} volte invece di {times}.")
+            raise AssertionError(f"{job_class.__qualname__} queued {count} times instead of {times}.")
 
     def assert_not_pushed(self, job_class: type[Job]) -> None:
         if self.jobs(job_class):
-            raise AssertionError(f"{job_class.__qualname__} è stato messo in coda.")
+            raise AssertionError(f"{job_class.__qualname__} was queued.")
 
     def assert_nothing_pushed(self) -> None:
         if self.pushed:
             names = ", ".join(type(item.job).__qualname__ for item in self.pushed)
-            raise AssertionError(f"Nessun job doveva andare in coda; invece: {names}.")
+            raise AssertionError(f"No job should have been queued; instead: {names}.")
 
 
 def _described(where: object, queue: str | None) -> str:
     parts = []
     if where is not None:
-        parts.append("con la condizione data")
+        parts.append("with the given condition")
     if queue is not None:
-        parts.append(f"sulla coda '{queue}'")
-    return (" " + " e ".join(parts)) if parts else ""
+        parts.append(f"on the queue '{queue}'")
+    return (" " + " and ".join(parts)) if parts else ""
 
 
 __all__ = [

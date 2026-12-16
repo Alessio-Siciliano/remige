@@ -41,6 +41,27 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   `Email (non inviata, MAIL_DRIVER=log)` con `Da:`, `A:`, `Oggetto:`. Nelle risposte del server
   gli indirizzi dei destinatari diventano `<recipient>` invece di `<destinatario>`.
   L'argomento di `mail:test` si chiama `address` invece di `indirizzo`.
+- La coda e lo scheduler parlano inglese
+  ([#89](https://github.com/Alessio-Siciliano/remige/issues/89)): righe del log del worker e
+  dello scheduler, comandi `queue:*`, `schedule:*` e `make:job` (l'argomento si chiama `name`),
+  errori delle espressioni cron. Esempi: `Job SendInvoice: done in 120 ms` invece di
+  `Job SendInvoice: fatto in 120 ms`; `Task backup: failed (12 ms): ...` invece di
+  `Attività backup: fallita (12 ms): ...`; le colonne di `schedule:list` sono
+  `Schedule  Next  Task`. Va aggiornato chi cerca queste righe nel log, ad esempio un allarme.
+- `TaskResult.status` vale `"done"`, `"failed"` o `"skipped"` invece di `"fatto"`, `"fallito"`
+  o `"saltato"`. Nella tabella `scheduled_tasks` la colonna `last_status` salva `running`,
+  `done` e `failed` invece di `in corso`, `fatta` e `fallita`. Le righe scritte dalle versioni
+  prima prendono il valore nuovo alla prossima esecuzione dell'attività; fino ad allora il
+  controllo di salute non segnala un'attività fallita prima dell'aggiornamento. Per
+  aggiornarle subito:
+
+  ```sql
+  UPDATE scheduled_tasks SET last_status = CASE last_status
+      WHEN 'in corso' THEN 'running'
+      WHEN 'fatta' THEN 'done'
+      WHEN 'fallita' THEN 'failed'
+      ELSE last_status END;
+  ```
 
 ### Cambiato
 - `remige new` e i comandi `make:*` scrivono file in inglese: commenti, docstring, nomi dei test

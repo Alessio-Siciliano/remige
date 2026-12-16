@@ -1,4 +1,4 @@
-"""Job, eventi e listener di prova: in un modulo, come in un progetto, così il worker li ritrova."""
+"""Sample jobs, events and listeners: in a module, as in a project, so the worker finds them again."""
 
 from __future__ import annotations
 
@@ -10,115 +10,115 @@ from typing import Any, ClassVar
 from remige.modules.database import Connection
 from remige.modules.queue import Job
 
-#: quello che i job e i listener hanno fatto, per controllarlo nei test.
+#: what the jobs and the listeners did, to check it in the tests.
 LOG: list[str] = []
 
 
-class Livello(Enum):
-    BASSO = 1
-    ALTO = 2
+class Level(Enum):
+    LOW = 1
+    HIGH = 2
 
 
 @dataclass
-class Indirizzo:
-    citta: str
-    cap: str
+class Address:
+    city: str
+    zip_code: str
 
 
 @dataclass
-class Saluta(Job):
-    nome: str
+class Greet(Job):
+    name: str
 
     def handle(self) -> None:
-        LOG.append(f"ciao {self.nome}")
+        LOG.append(f"hello {self.name}")
 
 
 @dataclass
-class ContaUtenti(Job):
-    etichetta: str
+class CountUsers(Job):
+    label: str
     queue = "report"
 
     def handle(self, db: Connection) -> None:
-        LOG.append(f"{self.etichetta}: {db.fetch_value('SELECT count(*) FROM users')}")
+        LOG.append(f"{self.label}: {db.fetch_value('SELECT count(*) FROM users')}")
 
 
 @dataclass
-class SalutaAsync(Job):
-    nome: str
+class GreetAsync(Job):
+    name: str
 
     async def handle(self) -> None:
-        LOG.append(f"ciao async {self.nome}")
+        LOG.append(f"hello async {self.name}")
 
 
 @dataclass
-class Fallisce(Job):
-    motivo: str
+class Fails(Job):
+    reason: str
     tries = 3
     backoff: ClassVar[Any] = [5, 30]
 
     def handle(self) -> None:
-        raise RuntimeError(self.motivo)
+        raise RuntimeError(self.reason)
 
     def failed(self, error: BaseException) -> None:
-        LOG.append(f"fallito: {error}")
+        LOG.append(f"failed: {error}")
 
 
 @dataclass
-class DatoSbagliato(Job):
-    """Riprovare non serve: should_retry() lo dice al worker."""
+class BadData(Job):
+    """Trying again is no use: should_retry() tells the worker."""
 
-    valore: str
+    value: str
     tries = 3
 
     def handle(self) -> None:
-        raise ValueError(f"valore non valido: {self.valore}")
+        raise ValueError(f"invalid value: {self.value}")
 
     def should_retry(self, error: BaseException) -> bool:
         return not isinstance(error, ValueError)
 
     def failed(self, error: BaseException) -> None:
-        LOG.append(f"fallito subito: {error}")
+        LOG.append(f"failed at once: {error}")
 
 
 @dataclass
-class FallisceAsync(Job):
+class FailsAsync(Job):
     async def handle(self) -> None:
-        raise RuntimeError("async rotto")
+        raise RuntimeError("async broken")
 
     async def failed(self, error: BaseException) -> None:
-        LOG.append(f"fallito async: {error}")
+        LOG.append(f"failed async: {error}")
 
 
 @dataclass
-class FailedRotto(Job):
+class BrokenFailed(Job):
     def handle(self) -> None:
-        raise RuntimeError("primo errore")
+        raise RuntimeError("first error")
 
     def failed(self, error: BaseException) -> None:
-        raise RuntimeError("anche failed è rotto")
+        raise RuntimeError("failed is broken too")
 
 
 @dataclass
-class TuttiITipi(Job):
-    quando: date
-    livello: Livello
-    indirizzo: Indirizzo
-    etichette: list[str] = field(default_factory=list)
+class AllTypes(Job):
+    when: date
+    level: Level
+    address: Address
+    tags: list[str] = field(default_factory=list)
 
     def handle(self) -> None:
-        LOG.append(f"{self.quando} {self.livello.name} {self.indirizzo.citta} {self.etichette}")
+        LOG.append(f"{self.when} {self.level.name} {self.address.city} {self.tags}")
 
 
 @dataclass
-class SenzaTipo(Job):
-    def handle(self, servizio) -> None:  # type: ignore[no-untyped-def]
-        LOG.append("mai")
+class Untyped(Job):
+    def handle(self, service) -> None:  # type: ignore[no-untyped-def]
+        LOG.append("never")
 
 
 @dataclass
-class ConDefault(Job):
-    def handle(self, volte: int = 2) -> None:
-        LOG.append(f"volte {volte}")
+class WithDefault(Job):
+    def handle(self, times: int = 2) -> None:
+        LOG.append(f"times {times}")
 
 
 # -- eventi e listener -----------------------------------------------------------------------
@@ -198,6 +198,6 @@ class InCodaSemplice:
 
 
 @dataclass
-class ParametriVari(Job):
-    def handle(self, *args: Any, senza_tipo=4, **kwargs: Any) -> None:  # type: ignore[no-untyped-def]
-        LOG.append(f"vari {senza_tipo}")
+class VariousParameters(Job):
+    def handle(self, *args: Any, untyped=4, **kwargs: Any) -> None:  # type: ignore[no-untyped-def]
+        LOG.append(f"various {untyped}")

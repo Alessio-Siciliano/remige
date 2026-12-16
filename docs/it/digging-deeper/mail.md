@@ -593,7 +593,7 @@ un filtro su `remige.mail.duration_ms`. Tutti i campi sono nella
 **Un'email che non parte non ha una riga del mailer:** c'è `MailError`, e la scrive nel log
 chi la riceve, una volta sola.
 
-- In coda: il worker, `Job SendMail "Invoice": fallito ...` (`WARNING` se riprova, `ERROR`
+- In coda: il worker, `Job SendMail "Invoice": failed ...` (`WARNING` se riprova, `ERROR`
   all'ultimo tentativo, con il traceback).
 - Con `send()` in una richiesta web, se non la gestisci: il server web (uvicorn), con la
   risposta 500.

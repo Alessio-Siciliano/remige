@@ -597,7 +597,7 @@ seconds" becomes a filter on `remige.mail.duration_ms`. All the fields are in th
 **An email that doesn't leave has no line from the mailer:** there is `MailError`, and whoever
 receives it writes it to the log, once.
 
-- In the queue: the worker, `Job SendMail "Invoice": fallito ...` (`WARNING` if it retries,
+- In the queue: the worker, `Job SendMail "Invoice": failed ...` (`WARNING` if it retries,
   `ERROR` at the last attempt, with the traceback).
 - With `send()` in a web request, if you don't handle it: the web server (uvicorn), with the
   500 response.

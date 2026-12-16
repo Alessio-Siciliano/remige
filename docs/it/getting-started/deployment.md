@@ -139,7 +139,7 @@ Con `QUEUE_DRIVER=database` la [coda](../digging-deeper/queues.md) vuole un work
 accanto al server web: la stessa immagine, un altro comando.
 
 ```text
-remige queue:work --queue mail,default --max-time 3600
+remige queue:work --queue emails,default --max-time 3600
 ```
 
 - riavvialo a ogni deploy, dopo le migrazioni: carica il codice solo all'avvio;

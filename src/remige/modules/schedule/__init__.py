@@ -1,28 +1,28 @@
-"""Lo scheduler: attività a orari fissi, scritte nel codice invece che nel crontab.
+"""The scheduler: tasks at fixed times, written in code instead of in the crontab.
 
-Le attività si scrivono nel metodo ``schedule()`` di un provider::
+Tasks are written in the ``schedule()`` method of a provider::
 
     class AppProvider(ServiceProvider):
         def schedule(self, schedule: Schedule) -> None:
             schedule.command("db:export backup.sql").daily_at("02:00")
-            schedule.call(PulisciSessioni).every_fifteen_minutes()
-            schedule.job(MandaReport(mese="corrente")).weekly_on("monday", "08:00")
+            schedule.call(ClearSessions).every_fifteen_minutes()
+            schedule.job(SendReport(month="current")).weekly_on("monday", "08:00")
 
-e le lancia ``remige schedule:run``, chiamato ogni minuto da cron (o da un CronJob
-Kubernetes), oppure ``remige schedule:work``, che resta acceso e fa da cron.
+and ``remige schedule:run`` runs them, called every minute by cron (or by a Kubernetes
+CronJob), or ``remige schedule:work``, which stays on and acts as cron.
 
-Impostazioni (variabili d'ambiente o ``.env``):
+Settings (environment variables or ``.env``):
 
-    ``SCHEDULE_TIMEZONE``  il fuso degli orari, es. ``Europe/Rome`` (default: quello del server)
-    ``SCHEDULE_TABLE``     la tabella con lo stato delle attività e i lucchetti di
-                           ``without_overlapping`` (default ``scheduled_tasks``; vuole il database)
+    ``SCHEDULE_TIMEZONE``  the time zone of the times, e.g. ``Europe/Rome`` (default: the server's)
+    ``SCHEDULE_TABLE``     the table with the state of the tasks and the locks of
+                           ``without_overlapping`` (default ``scheduled_tasks``; needs the database)
 
-Il pacchetto:
+The package:
 
-- ``cron.py``: :class:`Cron`, le espressioni cron;
-- ``schedule.py``: :class:`Schedule` e le attività (:class:`Task`);
-- ``runner.py``: :class:`Scheduler` (``schedule:run``) e :class:`ScheduleWorker` (``schedule:work``);
-- ``state.py``: :class:`ScheduleStore`, lo stato delle attività e i lucchetti nel database;
+- ``cron.py``: :class:`Cron`, the cron expressions;
+- ``schedule.py``: :class:`Schedule` and the tasks (:class:`Task`);
+- ``runner.py``: :class:`Scheduler` (``schedule:run``) and :class:`ScheduleWorker` (``schedule:work``);
+- ``state.py``: :class:`ScheduleStore`, the state of the tasks and the locks in the database;
 - ``commands.py``: ``schedule:run``, ``schedule:work``, ``schedule:list``, ``schedule:table``,
   ``schedule:prune``.
 """
@@ -47,9 +47,9 @@ from .state import ScheduleStore, ScheduleTableError, TaskState
 
 
 class ScheduleProvider(ServiceProvider):
-    """Registra :class:`Schedule` e :class:`Scheduler`, e i comandi ``schedule:*``.
+    """Registers :class:`Schedule` and :class:`Scheduler`, and the ``schedule:*`` commands.
 
-    Lo :class:`Schedule` si riempie con il metodo ``schedule()`` dei provider.
+    The :class:`Schedule` is filled by the ``schedule()`` method of the providers.
     """
 
     def register(self) -> None:
@@ -58,12 +58,12 @@ class ScheduleProvider(ServiceProvider):
 
     def boot(self) -> None:
         self.app.console.add(*SCHEDULE_COMMANDS)
-        # legge subito le attività: un orario sbagliato o un'opzione senza database ferma l'avvio
+        # reads the tasks right away: a wrong time or an option without the database stops the startup
         self.app.resolve(Scheduler).check()
 
 
 def schedule_from_providers(app: Application, config: Config) -> Schedule:
-    """Lo :class:`Schedule`, riempito dal metodo ``schedule()`` di ogni provider che ce l'ha."""
+    """The :class:`Schedule`, filled by the ``schedule()`` method of every provider that has one."""
     schedule = Schedule(
         environment=config.get_str("APP_ENV", "local"),
         timezone=config.get("SCHEDULE_TIMEZONE") or None,
@@ -76,12 +76,12 @@ def schedule_from_providers(app: Application, config: Config) -> Schedule:
 
 
 def scheduler_from_app(app: Application, config: Config) -> Scheduler:
-    """Lo :class:`Scheduler`, con lo stato e i lucchetti nel database se c'è il modulo database."""
+    """The :class:`Scheduler`, with the state and the locks in the database if the database module is on."""
     return Scheduler(app, app.resolve(Schedule), store_from_app(app, config))
 
 
 def store_from_app(app: Application, config: Config) -> ScheduleStore | None:
-    """Lo :class:`ScheduleStore` sulla tabella ``SCHEDULE_TABLE``, o ``None`` senza database."""
+    """The :class:`ScheduleStore` on the ``SCHEDULE_TABLE`` table, or ``None`` without the database."""
     from ..database import Database
 
     if not app.container.is_registered(Database):

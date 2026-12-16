@@ -1,12 +1,13 @@
-"""I job in coda come testo JSON, e ritorno: :func:`dumps` e :func:`loads`.
+"""The queued jobs as JSON text, and back: :func:`dumps` and :func:`loads`.
 
-Si salvano i **dati** del job (i campi della dataclass), non l'oggetto Python: niente
-``pickle``, che eseguirebbe codice arbitrario se qualcuno scrivesse nella tabella della coda.
+What is saved is the job's **data** (the fields of the dataclass), not the Python object: no
+``pickle``, which would run arbitrary code if someone wrote into the queue table.
 
-Tipi ammessi nei campi: ``None``, ``bool``, ``int``, ``float``, ``str``, liste, tuple,
-dizionari con chiavi di testo, ``datetime``, ``date``, ``time``, ``timedelta``, ``Decimal``,
-``UUID``, ``bytes``, gli ``Enum`` e altre dataclass con campi di questi tipi. Una connessione,
-un servizio o un file aperto no: nel job va l'``id``, e il resto si chiede in ``handle()``.
+Types allowed in the fields: ``None``, ``bool``, ``int``, ``float``, ``str``, lists, tuples,
+dicts with string keys, ``datetime``, ``date``, ``time``, ``timedelta``, ``Decimal``,
+``UUID``, ``bytes``, ``Enum`` members and other dataclasses with fields of these types. Not a
+connection, a service or an open file: the job gets the ``id``, and the rest is asked for in
+``handle()``.
 """
 
 from __future__ import annotations
@@ -22,31 +23,31 @@ from uuid import UUID
 
 from .._classpath import class_path, load_class
 
-#: la chiave che segna un valore con un tipo che JSON non ha.
+#: the key that marks a value with a type JSON doesn't have.
 TAG = "__remige__"
 
 
 class PayloadError(TypeError):
-    """Un valore che non si può mettere in coda, o un testo che non è un job valido."""
+    """A value that can't be put on the queue, or a text that isn't a valid job."""
 
 
 class UnsupportedValue(PayloadError):
-    """Un valore di un tipo che non si può scrivere come testo (una connessione, un client...)."""
+    """A value of a type that can't be written as text (a connection, a client...)."""
 
     def __init__(self, message: str, where: str, kind: str) -> None:
         super().__init__(message)
-        #: dove si trova il valore, es. ``job.cliente``.
+        #: where the value is, e.g. ``job.customer``.
         self.where = where
-        #: il nome del suo tipo.
+        #: the name of its type.
         self.kind = kind
 
 
 def dumps(value: Any, same_process: bool = False, trace_id: str | None = None) -> str:
-    """Il valore come testo JSON. Solleva :class:`PayloadError` per un tipo non ammesso.
+    """The value as JSON text. Raises :class:`PayloadError` for a type that isn't allowed.
 
-    ``same_process``: il testo sarà letto dallo stesso processo (vedi :func:`class_path`).
-    ``trace_id``: la storia a cui appartiene il job, salvata accanto ai suoi campi: il worker
-    la continua (vedi ``remige._trace``). :func:`loads` la ignora.
+    ``same_process``: the text will be read by the same process (see :func:`class_path`).
+    ``trace_id``: the story the job belongs to, saved next to its fields: the worker
+    continues it (see ``remige._trace``). :func:`loads` ignores it.
     """
     encoded = encode(value, "job", same_process)
     if trace_id and isinstance(encoded, dict):
@@ -55,16 +56,16 @@ def dumps(value: Any, same_process: bool = False, trace_id: str | None = None) -
 
 
 def loads(text: str) -> Any:
-    """Il valore salvato con :func:`dumps`."""
+    """The value saved with :func:`dumps`."""
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise PayloadError(f"Il job in coda non è JSON valido: {exc}.") from None
+        raise PayloadError(f"The queued job isn't valid JSON: {exc}.") from None
     return decode(data)
 
 
 def encode(value: Any, where: str, same_process: bool = False) -> Any:
-    """Il valore in una forma che JSON sa scrivere; ``where`` dice dov'è, per gli errori."""
+    """The value in a form JSON can write; ``where`` says where it is, for the errors."""
     if value is None or isinstance(value, bool | int | float | str):
         return value
     if isinstance(value, Enum):
@@ -98,7 +99,7 @@ def encode(value: Any, where: str, same_process: bool = False) -> Any:
         out: dict[str, Any] = {}
         for key, item in value.items():
             if not isinstance(key, str) or key == TAG:
-                raise PayloadError(f"{where}: le chiavi dei dizionari devono essere testi, non {key!r}.")
+                raise PayloadError(f"{where}: dict keys must be strings, not {key!r}.")
             out[key] = encode(item, f"{where}[{key!r}]", same_process)
         return out
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
@@ -109,15 +110,15 @@ def encode(value: Any, where: str, same_process: bool = False) -> Any:
         }
         return {TAG: "dataclass", "class": _path(type(value), where, same_process), "fields": fields}
     raise UnsupportedValue(
-        f"{where}: un valore di tipo {type(value).__qualname__} non si può mettere in coda. "
-        "Usa tipi semplici (id, testi, numeri, date): i servizi si chiedono in handle().",
+        f"{where}: a value of type {type(value).__qualname__} can't be put on the queue. "
+        "Use simple types (ids, strings, numbers, dates): ask for the services in handle().",
         where,
         type(value).__qualname__,
     )
 
 
 def decode(value: Any) -> Any:
-    """Il contrario di :func:`encode`."""
+    """The opposite of :func:`encode`."""
     if isinstance(value, list):
         return [decode(item) for item in value]
     if not isinstance(value, dict):
@@ -128,7 +129,7 @@ def decode(value: Any) -> Any:
     try:
         return _DECODERS[kind](value)
     except KeyError:
-        raise PayloadError(f"Tipo '{kind}' sconosciuto nel job in coda.") from None
+        raise PayloadError(f"Unknown type '{kind}' in the queued job.") from None
     except ImportError as exc:
         raise PayloadError(str(exc)) from exc
 
@@ -136,14 +137,14 @@ def decode(value: Any) -> Any:
 def _dataclass(value: dict[str, Any]) -> Any:
     cls = load_class(value["class"])
     if not dataclasses.is_dataclass(cls):
-        raise PayloadError(f"'{value['class']}' non è una dataclass.")
+        raise PayloadError(f"'{value['class']}' isn't a dataclass.")
     return cls(**{key: decode(item) for key, item in value["fields"].items()})
 
 
 def _enum(value: dict[str, Any]) -> Any:
     cls = load_class(value["class"])
     if not issubclass(cls, Enum):
-        raise PayloadError(f"'{value['class']}' non è un Enum.")
+        raise PayloadError(f"'{value['class']}' isn't an Enum.")
     return cls(decode(value["value"]))
 
 

@@ -19,7 +19,7 @@ from remige.modules.queue import DatabaseQueue, Job, Queue, Worker, WorkerOption
 from remige.modules.schedule import Schedule, Scheduler
 
 from .helpers import unconfigured_logging
-from .modules.queue.sample import Fallisce, Saluta
+from .modules.queue.sample import Fails, Greet
 
 TRACEPARENT = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
 
@@ -186,12 +186,12 @@ def work(app: Application) -> None:
 def test_a_job_continues_the_story_of_whoever_queued_it(tmp_path: Path, traces: Traces) -> None:
     app = app_with_queue(tmp_path)
     with _trace.traced() as request:
-        app.resolve(Queue).push(Saluta("Ada"))
-    app.resolve(Queue).push(Saluta("Bob"))  # outside a unit of work
+        app.resolve(Queue).push(Greet("Ada"))
+    app.resolve(Queue).push(Greet("Bob"))  # outside a unit of work
     work(app)
 
-    ada = [t for m, *t in traces if m.startswith("Job Saluta")][:2]
-    bob = [t for m, *t in traces if m.startswith("Job Saluta")][2:]
+    ada = [t for m, *t in traces if m.startswith("Job Greet")][:2]
+    bob = [t for m, *t in traces if m.startswith("Job Greet")][2:]
     assert {trace_id for trace_id, _ in ada} == {request.trace_id}  # the request's story
     assert {span_id for _, span_id in ada} - {request.span_id} == {ada[0][1]}  # a piece of its own
     assert bob[0][0] not in ("", request.trace_id)  # a new story
@@ -200,12 +200,12 @@ def test_a_job_continues_the_story_of_whoever_queued_it(tmp_path: Path, traces: 
 def test_every_attempt_is_a_new_piece_of_the_same_story(tmp_path: Path, traces: Traces) -> None:
     app = app_with_queue(tmp_path)
     with _trace.traced() as request:
-        app.resolve(Queue).push(Fallisce("broken"))
+        app.resolve(Queue).push(Fails("broken"))
     work(app)
     work(app)
     work(app)
 
-    attempts = [t for m, *t in traces if m.startswith("Job Fallisce: in corso")]
+    attempts = [t for m, *t in traces if m.startswith("Job Fails: running")]
     assert len(attempts) == 3
     assert {trace_id for trace_id, _ in attempts} == {request.trace_id}
     assert len({span_id for _, span_id in attempts}) == 3
@@ -249,8 +249,8 @@ def test_every_task_is_a_new_story(traces: Traces) -> None:
     schedule.call(lambda: None).every_minute().name("second")
     Scheduler(Application(), schedule, None, clock=lambda: datetime(2026, 12, 14, 8, 0)).run()
 
-    first = {tuple(t) for m, *t in traces if m.startswith("Attività first")}
-    second = {tuple(t) for m, *t in traces if m.startswith("Attività second")}
+    first = {tuple(t) for m, *t in traces if m.startswith("Task first")}
+    second = {tuple(t) for m, *t in traces if m.startswith("Task second")}
     assert len(first) == 1 and len(second) == 1  # running and done: same piece
     assert first != second and "" not in next(iter(first))
 
