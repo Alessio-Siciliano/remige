@@ -133,6 +133,9 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   condivisa da tutte (un volume Docker, un `PersistentVolumeClaim` `ReadWriteMany`, un volume
   NFS). Tolte dalla guida e dal docstring di `Attachment.from_storage` le frasi su un bucket nel
   cloud: Remige non ha un driver per i bucket.
+- La guida dello storage spiega come leggere e scrivere un JSON con `put`, `path` e il modulo
+  `json` di Python, in una riga, senza funzioni apposta
+  ([#103](https://github.com/Alessio-Siciliano/remige/issues/103), passo 4).
 
 ## [0.1.0a11] - 2026-12-16
 
