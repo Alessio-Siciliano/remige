@@ -420,13 +420,40 @@ Mailgun).
 
 ## Inviare: subito, in coda, a gruppi
 
-| Metodo | Cosa fa | Restituisce |
+| Funzione | Async | Cosa fa |
 |---|---|---|
-| `send(email)` | invia adesso, e aspetta il server | l'email partita, o `None` se un listener l'ha fermata |
-| `queue(email, delay=0)` | la mette in coda: la invia il worker | l'email, con il suo `message_id` |
-| `send_many([...])` | invia adesso più email, con una connessione sola | le email partite |
-| `await send_async(email)` | come `send`, da codice `async` | come `send` |
-| `await queue_async(email)` | come `queue`, da codice `async` | come `queue` |
+| `Mailer(transport, *, sender=None, reply_to=None, to_override=None, queue=None, app=None)` | — | il servizio: lo crea `MailProvider` dalle impostazioni `MAIL_*`; lo crei tu solo per un trasporto tuo ([dettagli](#un-trasporto-per-il-provider-x-passo-per-passo)). `app` serve per eventi, coda e allegati dallo Storage |
+| `send(message)` | `send_async` | invia adesso e aspetta il server; restituisce l'email partita, o `None` se un listener l'ha fermata. `send_async` invia in un thread, senza fermare l'event loop, e attende i listener `async` |
+| `queue(message, *, delay=0, queue=None)` | `queue_async` | la mette in coda (serve `QueueProvider`): la invia il worker, con fino a 3 tentativi. Restituisce l'email con il suo `message_id`. `delay` in secondi o `timedelta`; `queue` al posto di `MAIL_QUEUE` |
+| `send_many(messages)` | — | invia adesso più email, con una connessione sola; restituisce quelle partite |
+| `prepare(message, *, override=True)` | — | l'email come la riceverebbe il trasporto: mittente e `reply_to` predefiniti, `message_id`, e `MAIL_TO_OVERRIDE` (non con `override=False`). Non legge gli allegati da file e Storage |
+| `Message(to, subject, text=None, html=None, sender=None, cc=(), bcc=(), reply_to=(), attachments=(), headers={}, unsubscribe=(), tags=(), message_id=None)` | — | un'email, controllata subito: un errore solleva `InvalidMessage` qui, non all'invio ([i campi](#tutti-i-campi)) |
+| `Message.to_email(default_sender=None, *, include_bcc=False)` | — | l'email in formato MIME (`email.message.EmailMessage`), per un trasporto che invia l'email grezza; `Bcc` solo con `include_bcc=True` |
+| `Address(email, name="")` | — | un indirizzo con un nome facoltativo, controllato subito; `Message` accetta anche stringhe, quindi serve di rado |
+| `Address.parse(value)` | — | un solo indirizzo da una stringa (`"Ada <ada@example.com>"`) o da un `Address`; `InvalidMessage` se non è esattamente uno |
+| `parse_addresses(value, field)` | — | gli indirizzi di `value` (una stringa, anche con le virgole, un `Address`, una lista, o `None`) come tupla di `Address`; `field` è il nome nei messaggi di errore |
+| `Attachment(filename, content=None, mimetype=None, path=None, storage_path=None, content_id=None)` | — | un allegato dalla memoria: `Attachment("report.csv", data)`. Esattamente una fonte tra `content`, `path` e `storage_path`; il tipo, se manca, è ricavato dal nome |
+| `Attachment.from_path(path, filename=None, mimetype=None, *, content_id=None)` | — | un file su disco, letto all'invio; `InvalidMessage` subito se non esiste |
+| `Attachment.from_storage(path, filename=None, mimetype=None, *, content_id=None)` | — | un file nello [Storage](storage.md), letto all'invio: quello giusto per le email in coda |
+| `Attachment.inline(content_id, content, mimetype=None, filename=None)` | — | un'immagine dentro l'HTML, mostrata con `<img src="cid:...">` |
+| `guess_mimetype(filename, content=None)` | — | il tipo MIME dal nome (prima `MIME_TYPES`, poi quelli di Python), altrimenti dai primi byte di `content`, altrimenti `application/octet-stream` |
+| `html_to_text(html)` | — | il testo leggibile di un HTML: senza tag, con i link scritti per intero (dà il `text` quando scrivi solo `html`) |
+| `MailSending.cancel()` | — | in un listener di `MailSending`: l'email non parte, e `send` restituisce `None` |
+| `LogTransport(log=None)` | — | scrive l'email nel log invece di inviarla (`MAIL_DRIVER=log`) |
+| `FileTransport(directory)` | — | salva ogni email in un file `.eml` nella cartella `directory` (`MAIL_DRIVER=file`) |
+| `SmtpTransport(host, port=587, username=None, password=None, starttls=True, use_ssl=False, timeout=10.0, insecure_login=False, name="smtp", keepalive=0, max_per_connection=100)` | — | invia via SMTP (`MAIL_DRIVER=smtp`); dopo `max_per_connection` email riapre la connessione |
+| `smtp_from_config(config, prefix="MAIL_", name="smtp")` | — | un `SmtpTransport` dalle impostazioni `MAIL_HOST`, `MAIL_PORT`..., o da un altro prefisso (es. `MAIL_BACKUP_`) |
+| `FailoverTransport(transports)` | — | prova i trasporti in ordine (almeno due) finché uno riesce (`MAIL_DRIVER=failover`) |
+| `Transport.send(message)` | — | il metodo da scrivere in un trasporto tuo: consegna l'email pronta; restituisce i destinatari rifiutati, o `None` |
+| `Transport.describe()` | — | il trasporto in una riga, per `remige mail:test` e i messaggi di errore (di default: il nome della classe) |
+| `Transport.session()` | — | un context manager per più email di fila (`send_many`): di default chiama `send` per ognuna; SMTP usa una connessione sola |
+| `Transport.close()` | — | libera le risorse (es. una connessione tenuta aperta); la chiama `Mailer.close()`. Di default non fa niente |
+| `FakeMailer(*, sender=None, reply_to=None, to_override=None)` | — | per i test: un `Mailer` che non invia niente e tiene le email, preparate, in `sent` e `queued` (`QueuedMail`: `message`, `delay`, `queue`); anche i metodi async |
+| `FakeMailer.sent_to(address)` | — | le email inviate a `address` (in `to`, `cc` o `bcc`) |
+| `FakeMailer.assert_sent(*, to=None, subject=None, where=None, times=None)` | — | controlla che sia partita almeno un'email che corrisponde (esattamente `times`, se lo dai) e le restituisce |
+| `FakeMailer.assert_queued(*, to=None, subject=None, where=None, times=None)` | — | lo stesso, per le email in coda |
+| `FakeMailer.assert_nothing_sent()` | — | controlla che non sia partita nessuna email |
+| `FakeMailer.assert_nothing_queued()` | — | controlla che non sia stata messa in coda nessuna email |
 
 Prima di inviare, il `Mailer` **prepara** l'email: mette il mittente e il `reply_to`
 predefiniti se mancano, assegna un `message_id` unico (con il dominio del mittente,
@@ -941,13 +968,8 @@ def test_sign_up() -> None:
 test_sign_up()
 ```
 
-| Metodo / attributo | Cosa |
-|---|---|
-| `sent`, `queued` | le email inviate (`Message`) e messe in coda (`QueuedMail`: `message`, `delay`, `queue`) |
-| `sent_to(address)` | le email inviate a un indirizzo (in `to`, `cc` o `bcc`) |
-| `assert_sent(to=, subject=, where=, times=)` | almeno una (o esattamente `times`) che corrisponde; le restituisce |
-| `assert_queued(...)` | lo stesso, per le email in coda |
-| `assert_nothing_sent()`, `assert_nothing_queued()` | nessuna email |
+Le email sono in `sent` e `queued` (`QueuedMail`: `message`, `delay`, `queue`); le
+verifiche sono nella [tabella delle funzioni](#inviare-subito-in-coda-a-gruppi).
 
 Le email del `FakeMailer` sono **preparate** come quelle vere (mittente predefinito,
 `message_id`, testo dall'HTML), così il test vede quello che vedrebbe chi le riceve; gli

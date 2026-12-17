@@ -34,6 +34,20 @@ job partono subito, senza worker), e `remige` ha `queue:work`, `queue:table`, `q
 `queue:retry`, `queue:forget`, `queue:flush` e `make:job`. Con `QUEUE_DRIVER=database` serve
 anche `DatabaseProvider`: senza, l'avvio si ferma e lo dice.
 
+## Funzioni
+
+| Funzione | Async | Cosa fa |
+|---|---|---|
+| `push(job, *, delay=0, queue=None)` | `push_async` | mette `job` in coda: `delay` in secondi (o un `timedelta`), `queue` il nome della coda. Dentro una transazione, solo dopo il commit. `push_async` serve con `QUEUE_DRIVER=sync` e un job con `async def handle` ([dettagli](#2-mettere-in-coda-un-job)) |
+| `Job.failed(error)` | — | da sovrascrivere: chiamato una volta, dopo l'ultimo tentativo, con l'ultima eccezione. Può essere `async def` |
+| `Job.should_retry(error)` | — | da sovrascrivere: `False` e il job fallisce subito, senza i tentativi rimasti. Di default `True` |
+| `FakeQueue(default_queue="default")` | — | per i test: registra i job nella lista `pushed` (job, coda e ritardo) invece di eseguirli |
+| `FakeQueue.jobs(job_class)` | — | i job registrati di quella classe, per guardarli |
+| `FakeQueue.assert_pushed(job_class, where=None, *, queue=None)` | — | controlla che ne sia andato in coda almeno uno (con `where`, uno per cui restituisce `True`; con `queue`, su quella coda) |
+| `FakeQueue.assert_pushed_times(job_class, times)` | — | controlla che ne siano andati in coda esattamente `times` |
+| `FakeQueue.assert_not_pushed(job_class)` | — | controlla che non ne sia andato in coda nessuno |
+| `FakeQueue.assert_nothing_pushed()` | — | controlla che non sia andato in coda nessun job |
+
 ## Le parole, spiegate semplici
 
 | Parola | Cos'è |
@@ -550,14 +564,7 @@ def test_payment_queues_the_invoice(app: Application) -> None:
     assert queue.jobs(SendInvoice)[0].order_id == 7
 ```
 
-| Metodo | Controlla che |
-|---|---|
-| `assert_pushed(Job, where=None, queue=None)` | sia andato in coda almeno un `Job` (che soddisfa `where`, su quella coda) |
-| `assert_pushed_times(Job, n)` | ne siano andati in coda esattamente `n` |
-| `assert_not_pushed(Job)` | non ne sia andato in coda nessuno |
-| `assert_nothing_pushed()` | non sia andato in coda nessun job |
-| `jobs(Job)` | (non è un controllo) i `Job` messi in coda, per guardarli |
-| `pushed` | (non è un controllo) tutto quello che è andato in coda, con coda e ritardo |
+I controlli sono nella [tabella delle funzioni](#funzioni).
 
 Come la coda vera, `FakeQueue` rispetta le transazioni (rollback, nessun job) e controlla che i
 dati si possano salvare.

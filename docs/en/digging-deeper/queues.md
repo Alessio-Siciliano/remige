@@ -35,6 +35,20 @@ jobs run right away, without a worker), and `remige` gets `queue:work`, `queue:t
 `QUEUE_DRIVER=database` you also need `DatabaseProvider`: without it, startup stops and says
 so.
 
+## Functions
+
+| Function | Async | What it does |
+|---|---|---|
+| `push(job, *, delay=0, queue=None)` | `push_async` | puts `job` on the queue: `delay` in seconds (or a `timedelta`), `queue` the queue's name. Inside a transaction, only after the commit. `push_async` is needed with `QUEUE_DRIVER=sync` and an `async def handle` job ([details](#2-pushing-a-job)) |
+| `Job.failed(error)` | — | yours to override: called once, after the last attempt, with the last exception. It can be `async def` |
+| `Job.should_retry(error)` | — | yours to override: `False` and the job fails at once, without the attempts left. By default `True` |
+| `FakeQueue(default_queue="default")` | — | for tests: records the jobs in the `pushed` list (job, queue and delay) instead of running them |
+| `FakeQueue.jobs(job_class)` | — | the recorded jobs of that class, to inspect them |
+| `FakeQueue.assert_pushed(job_class, where=None, *, queue=None)` | — | checks that at least one was pushed (with `where`, one for which it returns `True`; with `queue`, on that queue) |
+| `FakeQueue.assert_pushed_times(job_class, times)` | — | checks that exactly `times` were pushed |
+| `FakeQueue.assert_not_pushed(job_class)` | — | checks that none was pushed |
+| `FakeQueue.assert_nothing_pushed()` | — | checks that no job at all was pushed |
+
 ## The words, in plain terms
 
 | Word | What it is |
@@ -553,14 +567,7 @@ def test_payment_queues_the_invoice(app: Application) -> None:
     assert queue.jobs(SendInvoice)[0].order_id == 7
 ```
 
-| Method | Checks that |
-|---|---|
-| `assert_pushed(Job, where=None, queue=None)` | at least one `Job` was pushed (that satisfies `where`, on that queue) |
-| `assert_pushed_times(Job, n)` | exactly `n` were pushed |
-| `assert_not_pushed(Job)` | none was pushed |
-| `assert_nothing_pushed()` | no job at all |
-| `jobs(Job)` | (not an assertion) the `Job`s pushed, to inspect them |
-| `pushed` | (not an assertion) everything pushed, with queue and delay |
+The assertions are in [the table of functions](#functions).
 
 Like the real queue, `FakeQueue` respects transactions (a rollback, no job) and checks that
 the data can be saved.

@@ -27,6 +27,12 @@ scritta).
 2026-12-11 09:15:02,114 INFO     shop: Order 42 confirmed
 ```
 
+Oltre al logger, Remige ti dà una funzione, in `remige`:
+
+| Funzione | Async | Cosa fa |
+|---|---|---|
+| `current_trace_id()` | — | il `trace_id` della richiesta, del job, del task o del comando in corso, lo stesso delle righe del log; `None` fuori da un'unità di lavoro ([dettagli](#il-trace-id-nel-tuo-codice-current_trace_id)) |
+
 ## Sempre acceso
 
 Quando nasce, l'`Application` collega al terminale (lo standard output) due logger:
@@ -178,6 +184,41 @@ Il livello di un canale può anche essere **più basso** di `LOG_LEVEL`: con
 `LOG_LEVEL=WARNING` e `LOG_CHANNELS=console,daily:DEBUG` il terminale mostra solo i problemi e
 il file tiene ogni dettaglio, per quando serve indagare.
 
+### Il terminale: `console`
+
+```ini title=".env"
+LOG_CHANNELS=console
+```
+
+Ogni riga va sullo standard output, il terminale di chi ha avviato il processo. È il default,
+quindi lo scrivi solo per renderlo esplicito, oppure insieme ad altri canali
+(`LOG_CHANNELS=console,daily`). Docker, Kubernetes e systemd raccolgono il terminale di ogni
+processo: lì è l'unico canale che serve ([quale scegliere](#quale-scegliere)).
+
+### Sempre lo stesso file: `file`
+
+```ini title=".env"
+LOG_CHANNELS=file
+LOG_FILE=/var/log/shop/app.log
+```
+
+Ogni riga si aggiunge in fondo a `/var/log/shop/app.log`, e Remige non lo rinomina né lo cancella
+mai: il file cresce finché qualcun altro non se ne occupa. È il lavoro di `logrotate`. Remige
+tiene il file aperto, quindi di' a `logrotate` di svuotarlo con `copytruncate` invece di
+spostarlo: dopo uno spostamento, Remige continuerebbe a scrivere nel file spostato.
+
+```text title="/etc/logrotate.d/shop"
+/var/log/shop/app.log {
+    daily
+    rotate 14
+    compress
+    missingok
+    copytruncate
+}
+```
+
+Se `logrotate` non ti serve, usa `daily`: fa lo stesso da solo.
+
 ### Un file al giorno: `daily`
 
 ```ini title=".env"
@@ -258,6 +299,17 @@ storage/logs/
     - **`tail -f` segue il file che ha aperto.** Dopo mezzanotte `daily` scrive nel file del
       giorno dopo: rilancia il comando, e `$(date +%F)` prende la data nuova.
     - **`app-*.log` è già in ordine di tempo**, perché la data nel nome è anno-mese-giorno.
+
+### Nessun log: `null`
+
+```ini title=".env"
+LOG_CHANNELS=null
+```
+
+Nessuna riga viene scritta: per uno strumento da riga di comando che deve restare in silenzio, o
+per uno script il cui output lo legge un altro programma. `null` non può stare con altri canali.
+Se un comando `remige` fallisce, l'errore arriva comunque sullo standard error
+([un comando che fallisce](#un-comando-remige-che-fallisce)).
 
 ### Quale scegliere
 

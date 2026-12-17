@@ -231,6 +231,34 @@ points there. The code doesn't change.
 STORAGE_ROOT=/mnt/shared/storage
 ```
 
+!!! warning "The log doesn't go in the shared folder"
+    `LOG_FILE` doesn't depend on `STORAGE_ROOT`: `LOG_FILE=storage/logs/app.log` starts from the
+    folder the application runs in, so it stays on the local disk even when the storage is on a
+    shared folder. Leave it there. If `LOG_FILE` points to the shared
+    folder, every instance writes to the same file. On a network folder the lines written by
+    different machines can get mixed, and you can't tell which instance wrote which line.
+
+    In containers, use the `console` channel: the platform collects the log of every instance on
+    its own. With files, give each instance its own file, on a disk that isn't shared
+    ([the channels](logging.md#where-the-log-goes-the-channels)).
+
+    === "Containers"
+
+        ```ini title=".env.production"
+        STORAGE_ROOT=/mnt/shared/storage
+        LOG_CHANNELS=console
+        ```
+
+    === "Servers, with files"
+
+        ```ini title=".env.production"
+        STORAGE_ROOT=/mnt/shared/storage
+        LOG_CHANNELS=console,daily
+        LOG_FILE=/var/log/shop/app.log
+        ```
+
+        `/var/log/shop` is on the local disk of each server: every machine keeps its own files.
+
 ## In tests
 
 The tests use the real files, in a temporary folder: the `tests/conftest.py` of

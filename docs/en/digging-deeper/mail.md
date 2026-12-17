@@ -418,13 +418,40 @@ in the email: if your provider reads them from a header, put it in `headers` (fo
 
 ## Sending: now, queued, in batches
 
-| Method | What it does | Returns |
+| Function | Async | What it does |
 |---|---|---|
-| `send(email)` | sends now, and waits for the server | the email sent, or `None` if a listener stopped it |
-| `queue(email, delay=0)` | puts it in the queue: the worker sends it | the email, with its `message_id` |
-| `send_many([...])` | sends several emails now, over one connection | the emails sent |
-| `await send_async(email)` | like `send`, from `async` code | like `send` |
-| `await queue_async(email)` | like `queue`, from `async` code | like `queue` |
+| `Mailer(transport, *, sender=None, reply_to=None, to_override=None, queue=None, app=None)` | — | the service: `MailProvider` creates it from the `MAIL_*` settings; you create one only for a transport of yours ([details](#a-transport-for-provider-x-step-by-step)). `app` is for events, the queue and Storage attachments |
+| `send(message)` | `send_async` | sends now and waits for the server; returns the email sent, or `None` if a listener stopped it. `send_async` sends in a thread, without blocking the event loop, and awaits `async` listeners |
+| `queue(message, *, delay=0, queue=None)` | `queue_async` | puts it in the queue (needs `QueueProvider`): the worker sends it, with up to 3 tries. Returns the email with its `message_id`. `delay` in seconds or `timedelta`; `queue` instead of `MAIL_QUEUE` |
+| `send_many(messages)` | — | sends several emails now, over one connection; returns those sent |
+| `prepare(message, *, override=True)` | — | the email as the transport would receive it: default sender and `reply_to`, `message_id`, and `MAIL_TO_OVERRIDE` (not with `override=False`). It doesn't read attachments from files and Storage |
+| `Message(to, subject, text=None, html=None, sender=None, cc=(), bcc=(), reply_to=(), attachments=(), headers={}, unsubscribe=(), tags=(), message_id=None)` | — | an email, checked right away: a mistake raises `InvalidMessage` here, not when sending ([the fields](#all-the-fields)) |
+| `Message.to_email(default_sender=None, *, include_bcc=False)` | — | the email in MIME format (`email.message.EmailMessage`), for a transport that sends the raw email; `Bcc` only with `include_bcc=True` |
+| `Address(email, name="")` | — | an address with an optional name, checked right away; `Message` also accepts strings, so you rarely need it |
+| `Address.parse(value)` | — | a single address from a string (`"Ada <ada@example.com>"`) or an `Address`; `InvalidMessage` if it isn't exactly one |
+| `parse_addresses(value, field)` | — | the addresses in `value` (a string, also with commas, an `Address`, a list, or `None`) as a tuple of `Address`; `field` is the name in error messages |
+| `Attachment(filename, content=None, mimetype=None, path=None, storage_path=None, content_id=None)` | — | an attachment from memory: `Attachment("report.csv", data)`. Exactly one source among `content`, `path` and `storage_path`; the type, if missing, is guessed from the name |
+| `Attachment.from_path(path, filename=None, mimetype=None, *, content_id=None)` | — | a file on disk, read when sending; `InvalidMessage` right away if it doesn't exist |
+| `Attachment.from_storage(path, filename=None, mimetype=None, *, content_id=None)` | — | a file in the [Storage](storage.md), read when sending: the right one for queued emails |
+| `Attachment.inline(content_id, content, mimetype=None, filename=None)` | — | an image inside the HTML, shown with `<img src="cid:...">` |
+| `guess_mimetype(filename, content=None)` | — | the MIME type from the name (first `MIME_TYPES`, then Python's), otherwise from the first bytes of `content`, otherwise `application/octet-stream` |
+| `html_to_text(html)` | — | the readable text of an HTML: without tags, with links written out in full (it gives `text` when you write only `html`) |
+| `MailSending.cancel()` | — | in a `MailSending` listener: the email doesn't leave, and `send` returns `None` |
+| `LogTransport(log=None)` | — | writes the email to the log instead of sending it (`MAIL_DRIVER=log`) |
+| `FileTransport(directory)` | — | saves each email to a `.eml` file in `directory` (`MAIL_DRIVER=file`) |
+| `SmtpTransport(host, port=587, username=None, password=None, starttls=True, use_ssl=False, timeout=10.0, insecure_login=False, name="smtp", keepalive=0, max_per_connection=100)` | — | sends via SMTP (`MAIL_DRIVER=smtp`); after `max_per_connection` emails it reopens the connection |
+| `smtp_from_config(config, prefix="MAIL_", name="smtp")` | — | an `SmtpTransport` from the `MAIL_HOST`, `MAIL_PORT`... settings, or from another prefix (e.g. `MAIL_BACKUP_`) |
+| `FailoverTransport(transports)` | — | tries the transports in order (at least two) until one succeeds (`MAIL_DRIVER=failover`) |
+| `Transport.send(message)` | — | the method to write in a transport of yours: delivers the ready email; returns the refused recipients, or `None` |
+| `Transport.describe()` | — | the transport in one line, for `remige mail:test` and error messages (default: the class name) |
+| `Transport.session()` | — | a context manager for several emails in a row (`send_many`): by default it calls `send` for each one; SMTP uses one connection |
+| `Transport.close()` | — | frees the resources (e.g. a connection kept open); `Mailer.close()` calls it. By default it does nothing |
+| `FakeMailer(*, sender=None, reply_to=None, to_override=None)` | — | for tests: a `Mailer` that sends nothing and keeps the emails, prepared, in `sent` and `queued` (`QueuedMail`: `message`, `delay`, `queue`); the async methods too |
+| `FakeMailer.sent_to(address)` | — | the emails sent to `address` (in `to`, `cc` or `bcc`) |
+| `FakeMailer.assert_sent(*, to=None, subject=None, where=None, times=None)` | — | checks that at least one matching email was sent (exactly `times`, if given) and returns them |
+| `FakeMailer.assert_queued(*, to=None, subject=None, where=None, times=None)` | — | the same, for queued emails |
+| `FakeMailer.assert_nothing_sent()` | — | checks that no email was sent |
+| `FakeMailer.assert_nothing_queued()` | — | checks that no email was queued |
 
 Before sending, the `Mailer` **prepares** the email: it sets the default sender and `reply_to`
 if missing, assigns a unique `message_id` (with the sender's domain, `<4f0c...@shop.com>`),
@@ -945,13 +972,8 @@ def test_sign_up() -> None:
 test_sign_up()
 ```
 
-| Method / attribute | What |
-|---|---|
-| `sent`, `queued` | the emails sent (`Message`) and queued (`QueuedMail`: `message`, `delay`, `queue`) |
-| `sent_to(address)` | the emails sent to an address (in `to`, `cc` or `bcc`) |
-| `assert_sent(to=, subject=, where=, times=)` | at least one (or exactly `times`) matching; returns them |
-| `assert_queued(...)` | the same, for queued emails |
-| `assert_nothing_sent()`, `assert_nothing_queued()` | no emails |
+The emails are in `sent` and `queued` (`QueuedMail`: `message`, `delay`, `queue`); the
+assertions are in [the table of functions](#sending-now-queued-in-batches).
 
 `FakeMailer` emails are **prepared** like real ones (default sender, `message_id`, text from the
 HTML), so the test sees what the recipient would see; attachments from files and Storage aren't

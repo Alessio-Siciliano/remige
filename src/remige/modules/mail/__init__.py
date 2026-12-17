@@ -194,6 +194,7 @@ __all__ = [
     "guess_mimetype",
     "html_to_text",
     "mailer_from_config",
+    "parse_addresses",
     "smtp_from_config",
     "smtp_transports",
     "transport_from_config",

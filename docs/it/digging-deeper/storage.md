@@ -231,6 +231,34 @@ La soluzione è una **cartella condivisa**: ogni istanza monta lo stesso volume,
 STORAGE_ROOT=/mnt/shared/storage
 ```
 
+!!! warning "Il log non va nella cartella condivisa"
+    `LOG_FILE` non dipende da `STORAGE_ROOT`: `LOG_FILE=storage/logs/app.log` parte dalla
+    cartella in cui gira l'applicazione, quindi resta sul disco locale anche quando lo storage è
+    su una cartella condivisa. Lascialo lì. Se `LOG_FILE` punta alla cartella
+    condivisa, ogni istanza scrive nello stesso file. Su una cartella di rete le righe scritte da
+    macchine diverse possono mescolarsi, e non si capisce quale istanza ha scritto quale riga.
+
+    Nei container usa il canale `console`: la piattaforma raccoglie da sola il log di ogni istanza.
+    Con i file, dai a ogni istanza il suo file, su un disco che non è condiviso
+    ([i canali](logging.md#dove-va-il-log-i-canali)).
+
+    === "Container"
+
+        ```ini title=".env.production"
+        STORAGE_ROOT=/mnt/shared/storage
+        LOG_CHANNELS=console
+        ```
+
+    === "Server, con i file"
+
+        ```ini title=".env.production"
+        STORAGE_ROOT=/mnt/shared/storage
+        LOG_CHANNELS=console,daily
+        LOG_FILE=/var/log/shop/app.log
+        ```
+
+        `/var/log/shop` è sul disco locale di ogni server: ogni macchina tiene i suoi file.
+
 ## Nei test
 
 I test usano i file veri, in una cartella temporanea: il `tests/conftest.py` di `remige new`

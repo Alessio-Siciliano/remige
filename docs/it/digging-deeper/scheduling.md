@@ -44,6 +44,45 @@ di aggiungere `ScheduleProvider` (altrimenti le attività non partirebbero mai, 
 scheduler ricordi le esecuzioni (la tabella di `schedule:table`); `schedule.job(...)` vuole
 anche `QueueProvider`.
 
+## Funzioni
+
+| Funzione | Async | Cosa fa |
+|---|---|---|
+| `Schedule(environment="local", timezone=None)` | — | l'elenco delle attività. Lo crea Remige e lo passa al `schedule()` dei provider; nei test lo chiedi con `app.resolve(Schedule)` |
+| `command(line)` | — | aggiunge un comando `remige` con i suoi argomenti, come lo scriveresti: `command("db:export backup.sql")` |
+| `call(target)` | — | aggiunge una classe con `handle()` (creata dal container) o una funzione; può essere `async` |
+| `job(job, *, queue=None)` | — | aggiunge un [job](queues.md): all'ora prevista va in coda (`queue`: quale) e lo esegue un worker |
+| `due(now)` | — | le attività che partono nel minuto di `now`, nell'ordine in cui sono scritte |
+| `Task.cron(expression)` | — | quando, come espressione cron: `cron("*/10 8-18 * * 1-5")` |
+| `Task.every_minute()` | — | ogni minuto (anche senza nessuna frequenza) |
+| `Task.every_two_minutes()`, `every_five_minutes()`, `every_ten_minutes()`, `every_fifteen_minutes()`, `every_thirty_minutes()` | — | ogni 2, 5, 10, 15, 30 minuti |
+| `Task.hourly()` | — | all'inizio di ogni ora |
+| `Task.hourly_at(minute)` | — | ogni ora, a quel minuto |
+| `Task.every_two_hours()`, `every_six_hours()` | — | ogni 2 o 6 ore, allo scoccare dell'ora |
+| `Task.daily()` | — | ogni giorno a mezzanotte |
+| `Task.daily_at(at)` | — | ogni giorno a quell'ora: `daily_at("02:30")` |
+| `Task.at(at)` | — | l'ora, per i giorni scelti con gli altri metodi: `mondays().at("08:00")` |
+| `Task.twice_daily(first=1, second=13)` | — | due volte al giorno, all'inizio di quelle ore |
+| `Task.weekly()` | — | ogni domenica a mezzanotte |
+| `Task.weekly_on(day, at="00:00")` | — | ogni settimana, in quel giorno e a quell'ora |
+| `Task.monthly()` | — | il primo del mese a mezzanotte |
+| `Task.monthly_on(day=1, at="00:00")` | — | ogni mese, in quel giorno e a quell'ora |
+| `Task.yearly()` | — | il primo gennaio a mezzanotte |
+| `Task.days(*days)` | — | solo quei giorni della settimana, per nome (`"monday"`, `"mon"`) o numero (0 e 7: domenica) |
+| `Task.weekdays()`, `weekends()` | — | dal lunedì al venerdì; sabato e domenica |
+| `Task.mondays()`, `tuesdays()`, ... `sundays()` | — | solo quel giorno della settimana |
+| `Task.between(start, end)` | — | solo tra questi orari, estremi compresi; con `start` dopo `end` la finestra passa la mezzanotte |
+| `Task.when(condition)` | — | solo se `condition()` restituisce `True` (chiamata solo quando è l'ora) |
+| `Task.environments(*names)` | — | solo in questi ambienti (`APP_ENV`) |
+| `Task.timezone(zone)` | — | il fuso orario degli orari di questa attività: `timezone("Europe/Rome")` |
+| `Task.name(title)` | — | il nome mostrato nel log e in `schedule:list` |
+| `Task.without_overlapping(expires_after=1440)` | — | mai due esecuzioni insieme, nemmeno su server diversi; il blocco scade comunque dopo `expires_after` minuti. Vuole il database |
+| `Task.title` | — | il nome mostrato: quello dato con `name()`, o la descrizione dell'attività |
+| `Task.run(app)` | — | esegue l'attività subito (una `call` in uno scope suo); un errore è un'eccezione |
+
+I metodi di frequenza e di condizione restituiscono l'attività, quindi si scrivono uno dopo
+l'altro: `schedule.call(SyncOrders).weekdays().at("09:00").environments("production")`.
+
 ## Le parole, spiegate semplici
 
 | Parola | Cos'è |
