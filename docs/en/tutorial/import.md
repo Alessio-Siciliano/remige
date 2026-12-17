@@ -131,8 +131,6 @@ The work is in a service, like everything else; the command will only call it.
 ```python title="app/services/subscriber_import.py"
 """Subscribers from a CSV file: the list of a newsletter that already existed."""
 
-import csv
-import io
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -160,9 +158,9 @@ class SubscriberImport:
     def run(self, path: str) -> ImportResult:
         """Imports the file at `path`, in the storage, and says how it went."""
         result = ImportResult()
-        rows = csv.DictReader(io.StringIO(self.storage.path(path).read_text()))  # (1)!
-        if "email" not in (rows.fieldnames or []):
-            raise ValueError("the file needs an 'email' column")
+        rows = self.storage.read_csv(path)  # (1)!
+        if rows and "email" not in rows[0]:
+            raise ValueError("the file needs an 'email' column.")
         subscribers: dict[str, str | None] = {}  # email → name, once per address
         for line, row in enumerate(rows, start=2):  # line 1 is the header
             email = normalize(row["email"] or "")
@@ -191,9 +189,9 @@ class SubscriberImport:
         return len(new)
 ```
 
-1.  `path` gives the file's path inside the storage, and `read_text` reads it, as text. If the
-    file isn't there, it raises `FileNotFoundError`: the command turns it into a message. `csv.DictReader` gives each line
-    as a dictionary, with the names of the first line as keys.
+1.  `read_csv` reads the file from the storage: each line becomes a dictionary, with the names
+    of the first line as keys. If the file isn't there, it raises `FileNotFoundError`; if it
+    isn't a readable CSV, `ValueError`: the command turns both into a message.
 2.  New confirmed subscribers change the number of chapter 9: the cache forgets it. `save` is
     `@transactional`, so here the commit has already happened.
 3.  Already confirmed: they confirmed on the old newsletter, so they get no confirmation
@@ -241,7 +239,7 @@ class ImportSubscribersCommand(Command):
             print(f"Nothing imported: '{args.path}' isn't in the storage.")
             return 1  # (1)!
         except ValueError as error:
-            print(f"Nothing imported: {error}.")
+            print(f"Nothing imported: {error}")
             return 1
         print(f"Imported: {result.imported}")
         print(f"Already subscribed: {result.already_subscribed}")

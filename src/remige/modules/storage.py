@@ -25,6 +25,8 @@ relative to the folder the application runs from.
 
 from __future__ import annotations
 
+import csv
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 from ..exceptions import UnsafePathError
@@ -56,6 +58,68 @@ class Storage:
         if not base.is_dir():
             return []
         return sorted(p.relative_to(self.root).as_posix() for p in base.rglob("*") if p.is_file())
+
+    def read_csv(
+        self, path: str, *, delimiter: str = ",", encoding: str = "utf-8-sig"
+    ) -> list[dict[str, str]]:
+        """The rows of a CSV file, as dictionaries with the names of the header as keys.
+
+        The values are text; a row with fewer values gets ``""`` for the missing ones. The
+        default encoding reads UTF-8 with or without the BOM that Excel sometimes adds.
+
+        Raises:
+            FileNotFoundError: if the file doesn't exist.
+            ValueError: if the file isn't text in ``encoding``, or a row has more values than
+                the header has columns.
+        """
+        try:
+            with self.path(path).open(newline="", encoding=encoding) as file:
+                reader = csv.DictReader(file, delimiter=delimiter, restval="")
+                rows: list[dict[str, str]] = []
+                for row in reader:
+                    if None in row:  # the values beyond the header
+                        raise ValueError(
+                            f"'{path}', line {reader.line_num}: more values than the columns of the header."
+                        )
+                    rows.append(row)
+                return rows
+        except UnicodeDecodeError:
+            name = "utf-8" if encoding.lower() == "utf-8-sig" else encoding
+            hint = ' If it comes from Excel, try encoding="cp1252".' if name.lower().startswith("utf") else ""
+            raise ValueError(f"'{path}' is not {name} text.{hint}") from None
+
+    def write_csv(
+        self,
+        path: str,
+        rows: Iterable[Mapping[str, object]],
+        *,
+        fieldnames: Sequence[str] | None = None,
+        delimiter: str = ",",
+        encoding: str = "utf-8",
+    ) -> None:
+        """Write ``rows`` to a CSV file, header first; the folders are created, the file overwritten.
+
+        The header is ``fieldnames`` or, if omitted, the keys of the first row. A row without a
+        column gets an empty value; with no rows and no ``fieldnames`` the file is empty.
+
+        Raises:
+            ValueError: if a row has a column that isn't in the header (nothing is written).
+        """
+        rows = list(rows)
+        header = list(fieldnames) if fieldnames is not None else list(rows[0]) if rows else []
+        for number, row in enumerate(rows, start=1):
+            extra = [str(key) for key in row if key not in header]
+            if extra:
+                raise ValueError(
+                    f"'{path}': row {number} has columns that aren't in the header: {', '.join(extra)}."
+                )
+        file = self.path(path)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        with file.open("w", newline="", encoding=encoding) as out:
+            writer = csv.DictWriter(out, fieldnames=header, delimiter=delimiter)
+            if header:
+                writer.writeheader()
+            writer.writerows(rows)
 
 
 class StorageProvider(ServiceProvider):
