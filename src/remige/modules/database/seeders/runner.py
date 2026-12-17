@@ -16,7 +16,7 @@ from ....container import resolve
 from ....exceptions import DataTransferError, MigrationError, SeederError
 from ..connection import Connection
 from ..data import script
-from ..data.files import SqlFiles
+from ..data.files import _sql_files
 from ..data.importer import DataImporter
 from ..database import Database
 from ..schema import Schema
@@ -115,7 +115,7 @@ class SeederRunner:
             missing = f"The SQL file '{path}' doesn't exist in {self.path} or in {self.sql_path}."
         if found is None:
             raise SeederError(missing)
-        files = SqlFiles.sql_files(found) if found.is_dir() else [found]
+        files = _sql_files(found) if found.is_dir() else [found]
         if not files:
             raise SeederError(f"No .sql files in the folder '{found}'.")
         scripts = [(file.name, file.read_text(encoding="utf-8")) for file in files]
