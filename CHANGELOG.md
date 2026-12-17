@@ -6,6 +6,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### ⚠️ Breaking changes
+- **`SqlFiles.sql_files(folder)` is gone** (#17): it only listed the `.sql` files of a folder,
+  for `db:import` and the seeders, which still do the same. `write_folder` already returns the
+  paths it wrote; for another folder, `sorted(folder.glob("*.sql"))`.
+
 ### Documentation
 - The pages for cache, events, health and security each have a table of their functions, with
   the async variant in its own column (#111). The parameter names in the tables match the code:

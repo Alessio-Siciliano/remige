@@ -91,11 +91,6 @@ class SqlFiles:
         temporary.rename(folder)
         return [folder / name for name in written]
 
-    @staticmethod
-    def sql_files(folder: Path) -> list[Path]:
-        """The ``.sql`` files of a folder (not of its subfolders), in name order."""
-        return sorted(file for file in folder.iterdir() if file.suffix == ".sql" and file.is_file())
-
     def to_import(self, name: str | Path | None) -> list[Path]:
         """The files that ``remige db:import [name]`` runs, in order.
 
@@ -108,7 +103,7 @@ class SqlFiles:
         """
         path = self.import_path if name is None else self.import_path_of(name)
         if path.is_dir():
-            files = self.sql_files(path)
+            files = _sql_files(path)
             if not files:
                 raise DataTransferError(f"No .sql files in the folder '{path}'.")
             return files
@@ -118,6 +113,14 @@ class SqlFiles:
         if path.suffix != ".sql":
             raise DataTransferError(f"'{path}' isn't a .sql file.")
         return [path]
+
+
+def _sql_files(folder: Path) -> list[Path]:
+    """The ``.sql`` files of a folder (not of its subfolders), in name order.
+
+    For ``db:import`` of a folder and for the seeders' ``run_sql_file``.
+    """
+    return sorted(file for file in folder.iterdir() if file.suffix == ".sql" and file.is_file())
 
 
 def _resolve(name: str | Path, folder: Path) -> Path:

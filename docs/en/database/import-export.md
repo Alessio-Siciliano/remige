@@ -671,7 +671,6 @@ these classes.
 | `SqlFiles.import_path_of(name)` | — | `name` inside `database/imports`, unless it is absolute or starts with `./` or `../` |
 | `SqlFiles.export_path_of(name)` | — | `name` inside `database/exports`, with the same rule |
 | `SqlFiles.to_import(name)` | — | the files that `db:import [name]` runs, in order: with `None` the `.sql` files of the imports folder, with a folder its `.sql` files, with a file that file (it must end in `.sql`); `DataTransferError` if there is nothing to import |
-| `SqlFiles.sql_files(folder)` | — | the `.sql` files of a folder (not of its subfolders), in name order |
 | `SqlFiles.export_file(now=None, folder=False)` | — | the path of an export without a name, `database/exports/export_<date>_<time>.sql`, or with `folder=True` the folder |
 | `SqlFiles.write(file, lines)` | — | writes the lines to `file` through a `.tmp` file, creating the folder: if something fails, no half-written file |
 | `SqlFiles.write_folder(folder, files)` | — | writes the `(name, lines)` pairs to a new folder and returns the paths; `DataTransferError` if the folder already exists, and if something fails the folder isn't there |
@@ -725,9 +724,9 @@ with app.scope():
     db, scheme = app.resolve(Connection), app.resolve(Database).scheme
     files = SqlFiles(app.resolve(Config))
     folder = files.export_file(folder=True)              # database/exports/export_<date>_<time>
-    files.write_folder(folder, DataExporter(db, scheme).export_files(dialect="postgresql"))
+    written = files.write_folder(folder, DataExporter(db, scheme).export_files(dialect="postgresql"))
 
-    scripts = [(f.name, f.read_text(encoding="utf-8")) for f in files.sql_files(folder)]
+    scripts = [(f.name, f.read_text(encoding="utf-8")) for f in written]
     DataImporter(db, scheme).run_scripts(scripts, name=folder.name)   # all or nothing
 ```
 

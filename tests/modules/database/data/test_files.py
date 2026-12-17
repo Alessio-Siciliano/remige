@@ -10,6 +10,7 @@ import pytest
 
 from remige import Config, DataTransferError
 from remige.modules.database.data import SqlFiles
+from remige.modules.database.data.files import _sql_files
 
 
 def test_the_default_folders() -> None:
@@ -110,7 +111,7 @@ def test_write_folder(tmp_path: Path) -> None:
     written = SqlFiles(Config({})).write_folder(folder, [("002_b.sql", ["B;"]), ("001_a.sql", ["A;"])])
     assert written == [folder / "002_b.sql", folder / "001_a.sql"]
     assert (folder / "001_a.sql").read_text(encoding="utf-8") == "A;\n"
-    assert SqlFiles.sql_files(folder) == [folder / "001_a.sql", folder / "002_b.sql"]
+    assert _sql_files(folder) == [folder / "001_a.sql", folder / "002_b.sql"]
     assert sorted(p.name for p in (tmp_path / "sql").iterdir()) == ["export"]
 
 
@@ -131,9 +132,9 @@ def test_failed_write_folder_leaves_no_folder(tmp_path: Path) -> None:
     assert list(tmp_path.iterdir()) == []
 
 
-def test_sql_files_only_the_sql_files(tmp_path: Path) -> None:
+def test_only_the_sql_files_of_a_folder(tmp_path: Path) -> None:
     (tmp_path / "002_b.sql").write_text("")
     (tmp_path / "001_a.sql").write_text("")
     (tmp_path / "readme.txt").write_text("")
     (tmp_path / "inside.sql").mkdir()
-    assert [p.name for p in SqlFiles.sql_files(tmp_path)] == ["001_a.sql", "002_b.sql"]
+    assert [p.name for p in _sql_files(tmp_path)] == ["001_a.sql", "002_b.sql"]
