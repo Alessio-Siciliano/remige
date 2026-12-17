@@ -13,6 +13,12 @@ Paths are always **relative** to the storage folder and written with ``/``.
 A path that tries to escape it (``../secrets``, ``/etc/passwd``) raises
 :class:`~remige.exceptions.UnsafePathError`.
 
+To read, open, move or delete a file, ask for its path and use Python::
+
+    file = storage.path("imports/old.csv")   # a pathlib.Path inside the folder
+    text = file.read_text()
+    file.unlink(missing_ok=True)
+
 Settings: ``STORAGE_ROOT`` (default ``storage``), the folder of the files. A relative path is
 relative to the folder the application runs from.
 """
@@ -43,26 +49,6 @@ class Storage:
         full = self.path(path)
         full.parent.mkdir(parents=True, exist_ok=True)
         full.write_bytes(content.encode("utf-8") if isinstance(content, str) else content)
-
-    def get_bytes(self, path: str) -> bytes:
-        """Read a file as bytes. Raises ``FileNotFoundError`` if it doesn't exist."""
-        return self.path(path).read_bytes()
-
-    def get_text(self, path: str, encoding: str = "utf-8") -> str:
-        """Read a file as text. Raises ``FileNotFoundError`` if it doesn't exist."""
-        return self.get_bytes(path).decode(encoding)
-
-    def exists(self, path: str) -> bool:
-        """``True`` if the file exists."""
-        return self.path(path).is_file()
-
-    def delete(self, path: str) -> bool:
-        """Delete a file; ``True`` if it existed."""
-        full = self.path(path)
-        if not full.is_file():
-            return False
-        full.unlink()
-        return True
 
     def files(self, directory: str = "") -> list[str]:
         """All the files inside ``directory`` (subfolders included), sorted."""

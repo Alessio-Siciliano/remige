@@ -95,11 +95,16 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   `tests/conftest.py` di `remige new`. Un `STORAGE_DRIVER` rimasto nel `.env` viene ignorato:
   i progetti già creati devono cambiare il loro `conftest.py`, altrimenti i test scrivono nella
   cartella `storage/` del progetto.
-- `Storage.get` si chiama `get_bytes`, accanto a `get_text`: il nome dice cosa restituisce.
-  Tolti anche `normalize_path` e `storage_from_config`, che servivano solo dentro il modulo: il
+- Tolti `normalize_path` e `storage_from_config`, che servivano solo dentro il modulo: il
   modulo espone `Storage` e `StorageProvider`. Un percorso con `..` che resta dentro la
   cartella (`reports/../summary.csv`) ora è accettato; quelli che ne escono sono rifiutati come
   prima.
+- Lo `Storage` tiene solo le funzioni che fanno più di una riga di Python: `put`, `files` e
+  `path` ([#103](https://github.com/Alessio-Siciliano/remige/issues/103), passo 2). Tolti `get`,
+  `get_text`, `exists` e `delete`: per leggere, aprire, spostare, copiare o cancellare un file
+  si chiede il percorso e si usa Python, per esempio `storage.path("imports/old.csv").read_text()`
+  invece di `storage.get_text("imports/old.csv")`, `storage.path(...).unlink(missing_ok=True)`
+  invece di `storage.delete(...)`. La guida ha una tabella con il codice per ogni operazione.
 
 ### Cambiato
 - `remige new` e i comandi `make:*` scrivono file in inglese: commenti, docstring, nomi dei test

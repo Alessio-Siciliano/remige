@@ -160,7 +160,7 @@ class SubscriberImport:
     def run(self, path: str) -> ImportResult:
         """Imports the file at `path`, in the storage, and says how it went."""
         result = ImportResult()
-        rows = csv.DictReader(io.StringIO(self.storage.get_text(path)))  # (1)!
+        rows = csv.DictReader(io.StringIO(self.storage.path(path).read_text()))  # (1)!
         if "email" not in (rows.fieldnames or []):
             raise ValueError("the file needs an 'email' column")
         subscribers: dict[str, str | None] = {}  # email → nome, una volta per indirizzo
@@ -191,8 +191,8 @@ class SubscriberImport:
         return len(new)
 ```
 
-1.  `get_text` legge il file dallo storage, come testo. Se il file non c'è, solleva
-    `FileNotFoundError`: il comando lo trasforma in un messaggio. `csv.DictReader` dà ogni riga
+1.  `path` dà il percorso del file dentro lo storage, e `read_text` lo legge come testo. Se il
+    file non c'è, solleva `FileNotFoundError`: il comando lo trasforma in un messaggio. `csv.DictReader` dà ogni riga
     come un dizionario, con i nomi della prima riga come chiavi.
 2.  Nuovi iscritti confermati cambiano il numero del capitolo 9: la cache lo dimentica. `save`
     è `@transactional`, quindi qui il commit è già avvenuto.

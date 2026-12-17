@@ -1,4 +1,4 @@
-"""Storage tests: reading and writing in the folder, the path guards and the provider."""
+"""Storage tests: writing and listing in the folder, the path guards and the provider."""
 
 from __future__ import annotations
 
@@ -15,20 +15,17 @@ def storage(tmp_path: Path) -> Storage:
     return Storage(tmp_path)
 
 
-def test_write_read_delete(storage: Storage, tmp_path: Path) -> None:
-    storage.put("reports/january.csv", "a;b\n1;2\n")
-    storage.put("reports/2026/february.bin", b"\x00\x01")
+def test_put_and_files(storage: Storage, tmp_path: Path) -> None:
+    storage.put("reports/january.csv", "a;b\n1;2\n")  # text, as UTF-8
+    storage.put("reports/2026/february.bin", b"\x00\x01")  # bytes; the folders are created
 
     assert (tmp_path / "reports" / "january.csv").read_text() == "a;b\n1;2\n"  # a real file on disk
-    assert storage.exists("reports/january.csv")
-    assert storage.get_text("reports/january.csv") == "a;b\n1;2\n"
-    assert storage.get_bytes("reports/./2026/february.bin") == b"\x00\x01"
+    assert storage.path("reports/./2026/february.bin").read_bytes() == b"\x00\x01"
     assert storage.files("reports") == ["reports/2026/february.bin", "reports/january.csv"]
     assert storage.files() == storage.files("reports")
-    assert storage.delete("reports/january.csv")
-    assert not storage.delete("reports/january.csv")
-    with pytest.raises(FileNotFoundError):
-        storage.get_bytes("reports/january.csv")
+
+    storage.put("reports/january.csv", "new")  # overwrites
+    assert storage.path("reports/january.csv").read_text() == "new"
 
 
 def test_files_of_a_missing_folder(storage: Storage) -> None:

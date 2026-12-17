@@ -166,8 +166,8 @@ def test_database_that_does_not_answer(tmp_path: Path) -> None:
 
 
 class ScatterbrainedStorage(Storage):
-    def get_bytes(self, path: str) -> bytes:
-        return b"other"
+    def put(self, path: str, content: bytes | str) -> None:
+        super().put(path, "other")
 
 
 class ForgetfulCache(MemoryCache):

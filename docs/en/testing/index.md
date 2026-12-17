@@ -87,7 +87,7 @@ def test_sign_up_sends_the_email(app: Application) -> None:
 | Module | For tests | What you check |
 |---|---|---|
 | Mail | `FakeMailer` | `sent`, `queued`, `sent_to(address)`, `assert_sent(...)`, `assert_queued(...)` ([details](../digging-deeper/mail.md#in-tests)) |
-| Storage | `STORAGE_ROOT` in `tmp_path`: real files, in a new folder for every test | `get_text(...)`, `files(...)` ([details](../digging-deeper/storage.md#in-tests)) |
+| Storage | `STORAGE_ROOT` in `tmp_path`: real files, in a new folder for every test | `files(...)`, `path(...).read_text()` ([details](../digging-deeper/storage.md#in-tests)) |
 | Cache | `MemoryCache(clock=...)`; `DatabaseCache` on SQLite for `add` and locks across processes | time passing, without waiting ([details](../digging-deeper/cache.md#in-tests)) |
 | Log | `app.override(logging.Logger, logging.getLogger("test"))` + `caplog` | the lines written ([details](../digging-deeper/logging.md#in-tests)) |
 | Database | a SQLite file in `tmp_path` | the rows, with `fetch_all` |
