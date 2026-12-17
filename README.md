@@ -48,7 +48,7 @@
 
 > 📖 **Documentation:** <https://alessio-siciliano.github.io/remige/> (in English and
 > [Italian](https://alessio-siciliano.github.io/remige/it/)), with guides, examples and the full
-> command reference. Code comments and CLI messages are in Italian.
+> command reference. The code, its messages and the CLI are in English.
 
 ## What it is
 

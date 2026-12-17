@@ -1,64 +1,75 @@
 # Changelog
 
-Tutte le modifiche rilevanti a questo progetto sono documentate qui.
-Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/)
-e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
+All notable changes to this project are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### ⚠️ Cambiamenti incompatibili
-- **I token firmati e i dati cifrati con le versioni precedenti non si leggono più.** `Signer` ed
-  `Encrypter` ricavano le loro chiavi da `APP_KEY` con le etichette `remige:signing` e
-  `remige:encryption` invece di `remige:firma` e `remige:cifratura`: con le stesse chiavi
-  escono chiavi derivate diverse. `APP_PREVIOUS_KEYS` non aiuta, perché l'etichetta vale per
-  tutte le chiavi. Chi aveva link firmati o valori cifrati salvati deve rigenerarli.
-- I messaggi di Remige passano all'inglese, un pezzo alla volta
-  ([#12](https://github.com/Alessio-Siciliano/remige/issues/12)). Primo pezzo, il nucleo
-  ([#85](https://github.com/Alessio-Siciliano/remige/issues/85)): il comando `remige` e il suo
-  `--help`, gli errori di configurazione, del container e degli scope, i moduli non attivi.
-  Esempi: `Error: 'MAIL_PORT' must be an integer, not '25x'.` invece di
-  `Errore: 'MAIL_PORT' deve essere un numero intero, non '25x'.`; `Unknown command 'x'.` invece
-  di `Comando 'x' sconosciuto.`; `..., but the queue module is not active.` invece di
-  `..., ma il modulo coda non è attivo.`. Gli errori degli argomenti dei comandi sono quelli
-  standard di Python (`usage:`, `error: the following arguments are required: ...`). Va
-  aggiornato chi confronta il testo di questi messaggi. I link nei messaggi portano alla guida
-  in inglese.
-- `si` e `sì` non valgono più come vero: `Config.get_bool` accetta `1`, `true`, `yes`, `on`
-  (e `0`, `false`, `no`, `off` o vuoto per falso), quindi `HEALTH_MAIL=sì` nel `.env` ora ferma
-  l'avvio con `'HEALTH_MAIL' must be true or false (true/false, 1/0), not 'sì'.`. Allo stesso
-  modo la conferma dei comandi in produzione chiede `[y/N]` e accetta solo `y` o `yes`.
-- Il modulo database parla inglese
-  ([#87](https://github.com/Alessio-Siciliano/remige/issues/87)): errori di integrità, query
-  builder, schema, migrazioni, seeder, import/export e i comandi `db:*`, `migrate*`, `schema:*`,
-  `make:migration`, `make:seeder`, con il loro `--help`. Esempi: `Duplicate value in
-  users.email.` invece di `Valore già presente in users.email.`; `Migrated: ...`, `Created: ...`,
-  `Seeded: ...` e `Nothing to migrate.` invece di `Eseguita: ...`, `Creata: ...`,
-  `Seeder eseguito: ...` e `Nessuna migrazione da eseguire.`; `migrate:status` scrive `pending`
-  invece di `in sospeso`. L'argomento di `make:migration` e `make:seeder` si chiama `name`.
-  `make:migration` non riconosce più i nomi italiani `crea_tabella_<tabella>`: usa
-  `create_<tabella>_table`.
-- Il modulo mail parla inglese
-  ([#88](https://github.com/Alessio-Siciliano/remige/issues/88)): errori di `Message`, degli
-  indirizzi e dei trasporti, `MailError`, le asserzioni del `FakeMailer`, le righe del log e
-  `mail:test`. Esempi: `Email "Welcome": sent with smtp (smtp.example.com:587) in 120 ms, 1 recipient` invece di
-  `Email "Welcome": inviata con smtp (smtp.example.com:587) in 120 ms, 1 destinatario`; con `MAIL_DRIVER=log`
-  `Email (not sent, MAIL_DRIVER=log)` con `From:`, `To:`, `Subject:` invece di
-  `Email (non inviata, MAIL_DRIVER=log)` con `Da:`, `A:`, `Oggetto:`. Nelle risposte del server
-  gli indirizzi dei destinatari diventano `<recipient>` invece di `<destinatario>`.
-  L'argomento di `mail:test` si chiama `address` invece di `indirizzo`.
-- La coda e lo scheduler parlano inglese
-  ([#89](https://github.com/Alessio-Siciliano/remige/issues/89)): righe del log del worker e
-  dello scheduler, comandi `queue:*`, `schedule:*` e `make:job` (l'argomento si chiama `name`),
-  errori delle espressioni cron. Esempi: `Job SendInvoice: done in 120 ms` invece di
-  `Job SendInvoice: fatto in 120 ms`; `Task backup: failed (12 ms): ...` invece di
-  `Attività backup: fallita (12 ms): ...`; le colonne di `schedule:list` sono
-  `Schedule  Next  Task`. Va aggiornato chi cerca queste righe nel log, ad esempio un allarme.
-- `TaskResult.status` vale `"done"`, `"failed"` o `"skipped"` invece di `"fatto"`, `"fallito"`
-  o `"saltato"`. Nella tabella `scheduled_tasks` la colonna `last_status` salva `running`,
-  `done` e `failed` invece di `in corso`, `fatta` e `fallita`. Le righe scritte dalle versioni
-  prima prendono il valore nuovo alla prossima esecuzione dell'attività; fino ad allora il
-  controllo di salute non segnala un'attività fallita prima dell'aggiornamento. Per
-  aggiornarle subito:
+## [0.1.0a12] - 2026-12-17
+
+Remige speaks English: messages, logs, commands, `--help`, docstrings, comments and names,
+including the files created by `remige new` and `make:*`. The guide stays in Italian and in
+English, with the same code in both languages. It breaks existing code in several places: tokens
+signed and data encrypted with previous versions can no longer be read, `si`/`sì` no longer
+count as true, and any code that compares message text or searches log lines needs updating. The
+`archive` module has been removed. Storage is now a single class on the `STORAGE_ROOT` folder,
+with `put`, `files`, `path` (for everything else you use Python), `read_csv` and `write_csv`.
+The guide explains how to share storage across several instances, and the logo has new text.
+These release notes, and those of every earlier version, are now in English too.
+
+### ⚠️ Breaking changes
+- **Tokens signed and data encrypted with previous versions can no longer be read.** `Signer`
+  and `Encrypter` derive their keys from `APP_KEY` with the labels `remige:signing` and
+  `remige:encryption` instead of `remige:firma` and `remige:cifratura`: the same keys produce
+  different derived keys. `APP_PREVIOUS_KEYS` does not help, because the label applies to all
+  keys. If you had stored signed links or encrypted values, you must generate them again.
+- Remige's messages move to English, one piece at a time
+  ([#12](https://github.com/Alessio-Siciliano/remige/issues/12)). First piece, the core
+  ([#85](https://github.com/Alessio-Siciliano/remige/issues/85)): the `remige` command and its
+  `--help`, configuration, container and scope errors, inactive modules.
+  Examples: `Error: 'MAIL_PORT' must be an integer, not '25x'.` instead of
+  `Errore: 'MAIL_PORT' deve essere un numero intero, non '25x'.`; `Unknown command 'x'.` instead
+  of `Comando 'x' sconosciuto.`; `..., but the queue module is not active.` instead of
+  `..., ma il modulo coda non è attivo.`. Command argument errors are the standard Python ones
+  (`usage:`, `error: the following arguments are required: ...`). Update any code that
+  compares the text of these messages. Links in messages point to the English guide.
+- `si` and `sì` no longer count as true: `Config.get_bool` accepts `1`, `true`, `yes`, `on`
+  (and `0`, `false`, `no`, `off` or empty for false), so `HEALTH_MAIL=sì` in the `.env` now stops
+  startup with `'HEALTH_MAIL' must be true or false (true/false, 1/0), not 'sì'.`. Likewise,
+  the confirmation for commands in production asks `[y/N]` and accepts only `y` or `yes`.
+- The database module speaks English
+  ([#87](https://github.com/Alessio-Siciliano/remige/issues/87)): integrity errors, query
+  builder, schema, migrations, seeders, import/export and the `db:*`, `migrate*`, `schema:*`,
+  `make:migration`, `make:seeder` commands, with their `--help`. Examples: `Duplicate value in
+  users.email.` instead of `Valore già presente in users.email.`; `Migrated: ...`, `Created: ...`,
+  `Seeded: ...` and `Nothing to migrate.` instead of `Eseguita: ...`, `Creata: ...`,
+  `Seeder eseguito: ...` and `Nessuna migrazione da eseguire.`; `migrate:status` prints `pending`
+  instead of `in sospeso`. The argument of `make:migration` and `make:seeder` is called `name`.
+  `make:migration` no longer recognizes the Italian names `crea_tabella_<tabella>`: use
+  `create_<table>_table`.
+- The mail module speaks English
+  ([#88](https://github.com/Alessio-Siciliano/remige/issues/88)): errors from `Message`,
+  addresses and transports, `MailError`, the `FakeMailer` assertions, log lines and
+  `mail:test`. Examples: `Email "Welcome": sent with smtp (smtp.example.com:587) in 120 ms, 1 recipient` instead of
+  `Email "Welcome": inviata con smtp (smtp.example.com:587) in 120 ms, 1 destinatario`; with `MAIL_DRIVER=log`
+  `Email (not sent, MAIL_DRIVER=log)` with `From:`, `To:`, `Subject:` instead of
+  `Email (non inviata, MAIL_DRIVER=log)` with `Da:`, `A:`, `Oggetto:`. In server responses,
+  recipient addresses become `<recipient>` instead of `<destinatario>`.
+  The argument of `mail:test` is called `address` instead of `indirizzo`.
+- The queue and the scheduler speak English
+  ([#89](https://github.com/Alessio-Siciliano/remige/issues/89)): worker and scheduler log
+  lines, the `queue:*`, `schedule:*` and `make:job` commands (the argument is called `name`),
+  cron expression errors. Examples: `Job SendInvoice: done in 120 ms` instead of
+  `Job SendInvoice: fatto in 120 ms`; `Task backup: failed (12 ms): ...` instead of
+  `Attività backup: fallita (12 ms): ...`; the columns of `schedule:list` are
+  `Schedule  Next  Task`. Update any code that searches for these lines in the log, for example
+  an alert.
+- `TaskResult.status` is `"done"`, `"failed"` or `"skipped"` instead of `"fatto"`, `"fallito"`
+  or `"saltato"`. In the `scheduled_tasks` table the `last_status` column stores `running`,
+  `done` and `failed` instead of `in corso`, `fatta` and `fallita`. Rows written by earlier
+  versions get the new value the next time the task runs; until then the health check does not
+  report a task that failed before the upgrade. To update them right away:
 
   ```sql
   UPDATE scheduled_tasks SET last_status = CASE last_status
@@ -67,839 +78,849 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
       WHEN 'fallita' THEN 'failed'
       ELSE last_status END;
   ```
-- Cache, log, eventi, health e security parlano inglese
-  ([#90](https://github.com/Alessio-Siciliano/remige/issues/90)): errori delle impostazioni
-  `CACHE_*` e `LOG_*`, comandi `cache:*`, `event:list`, `make:event`, `make:listener`, `health`,
-  `key:generate`, gli errori di `Signer` ed `Encrypter`, le asserzioni di `FakeEvents`. Esempi:
-  `Invalid LOG_LEVEL 'X'. Allowed: ...` invece di `LOG_LEVEL 'X' non valido. Ammessi: ...`;
-  `Token expired.` invece di `Token scaduto.`; `remige health` scrive `Status: all ok` invece di
-  `Stato: tutto ok`. Nelle risposte JSON di `/healthz`, `/readyz` e `remige health --json` i
-  nomi dei controlli e gli stati (`ok`, `warn`, `fail`) non cambiano, ma il testo di `detail`
-  è in inglese (`/readyz` durante l'arresto dice `shutting down` invece di `in chiusura`). Gli
-  errori dei comandi `cache:*`, `schedule:*`, `key:generate` e `health --only` iniziano con
-  `Error:`. `cache:prune` scrive `Deleted 318 expired keys.` invece di
-  `Chiavi scadute cancellate: 318.`.
-- Tolto il modulo `remige.modules.archive` con `ZipArchiver`
-  ([#16](https://github.com/Alessio-Siciliano/remige/issues/16)): niente in Remige lo usava.
-  Chi crea o estrae zip usa `zipfile` della libreria standard, leggendo e scrivendo i file con
-  lo `Storage`. Archivi in più formati, anche con password, sono in
+- Cache, log, events, health and security speak English
+  ([#90](https://github.com/Alessio-Siciliano/remige/issues/90)): errors in the `CACHE_*` and
+  `LOG_*` settings, the `cache:*`, `event:list`, `make:event`, `make:listener`, `health`,
+  `key:generate` commands, `Signer` and `Encrypter` errors, the `FakeEvents` assertions.
+  Examples: `Invalid LOG_LEVEL 'X'. Allowed: ...` instead of
+  `LOG_LEVEL 'X' non valido. Ammessi: ...`; `Token expired.` instead of `Token scaduto.`;
+  `remige health` prints `Status: all ok` instead of `Stato: tutto ok`. In the JSON responses of
+  `/healthz`, `/readyz` and `remige health --json` the check names and statuses (`ok`, `warn`,
+  `fail`) do not change, but the `detail` text is in English (`/readyz` during shutdown says
+  `shutting down` instead of `in chiusura`). Errors from the `cache:*`, `schedule:*`,
+  `key:generate` and `health --only` commands start with `Error:`. `cache:prune` prints
+  `Deleted 318 expired keys.` instead of `Chiavi scadute cancellate: 318.`.
+- Removed the `remige.modules.archive` module with `ZipArchiver`
+  ([#16](https://github.com/Alessio-Siciliano/remige/issues/16)): nothing in Remige used it.
+  To create or extract zip files, use `zipfile` from the standard library, reading and writing
+  the files with `Storage`. Archives in more formats, also with a password, are tracked in
   [#101](https://github.com/Alessio-Siciliano/remige/issues/101).
-- Lo storage parla inglese: `Path not allowed: '../x' is outside the storage folder.` invece
-  di `Percorso non consentito: '../x'. Usa percorsi relativi, senza '..'.`. Con questo tutto il
-  codice di Remige è in inglese ([#12](https://github.com/Alessio-Siciliano/remige/issues/12)).
-- Lo storage è una classe sola che lavora sulla cartella `STORAGE_ROOT`
-  ([#103](https://github.com/Alessio-Siciliano/remige/issues/103), passo 1): tolti
-  `STORAGE_DRIVER`, `LocalStorage` e `MemoryStorage`. `Storage` non è più astratta: si crea
-  con `Storage(cartella)`. Nei test, al posto di `STORAGE_DRIVER=memory`, si imposta
-  `STORAGE_ROOT` su una cartella temporanea (`str(tmp_path / "storage")`), come fa ora il
-  `tests/conftest.py` di `remige new`. Un `STORAGE_DRIVER` rimasto nel `.env` viene ignorato:
-  i progetti già creati devono cambiare il loro `conftest.py`, altrimenti i test scrivono nella
-  cartella `storage/` del progetto.
-- Tolti `normalize_path` e `storage_from_config`, che servivano solo dentro il modulo: il
-  modulo espone `Storage` e `StorageProvider`. Un percorso con `..` che resta dentro la
-  cartella (`reports/../summary.csv`) ora è accettato; quelli che ne escono sono rifiutati come
-  prima.
-- Lo `Storage` tiene solo le funzioni che fanno più di una riga di Python: `put`, `files` e
-  `path` ([#103](https://github.com/Alessio-Siciliano/remige/issues/103), passo 2). Tolti `get`,
-  `get_text`, `exists` e `delete`: per leggere, aprire, spostare, copiare o cancellare un file
-  si chiede il percorso e si usa Python, per esempio `storage.path("imports/old.csv").read_text()`
-  invece di `storage.get_text("imports/old.csv")`, `storage.path(...).unlink(missing_ok=True)`
-  invece di `storage.delete(...)`. La guida ha una tabella con il codice per ogni operazione.
+- Storage speaks English: `Path not allowed: '../x' is outside the storage folder.` instead
+  of `Percorso non consentito: '../x'. Usa percorsi relativi, senza '..'.`. With this, all of
+  Remige's code is in English ([#12](https://github.com/Alessio-Siciliano/remige/issues/12)).
+- Storage is a single class that works on the `STORAGE_ROOT` folder
+  ([#103](https://github.com/Alessio-Siciliano/remige/issues/103), step 1): removed
+  `STORAGE_DRIVER`, `LocalStorage` and `MemoryStorage`. `Storage` is no longer abstract: you
+  create it with `Storage(folder)`. In tests, instead of `STORAGE_DRIVER=memory`, set
+  `STORAGE_ROOT` to a temporary folder (`str(tmp_path / "storage")`), as the
+  `tests/conftest.py` from `remige new` now does. A `STORAGE_DRIVER` left in the `.env` is
+  ignored: existing projects must change their `conftest.py`, otherwise the tests write into the
+  project's `storage/` folder.
+- Removed `normalize_path` and `storage_from_config`, which were only used inside the module:
+  the module exposes `Storage` and `StorageProvider`. A path with `..` that stays inside the
+  folder (`reports/../summary.csv`) is now accepted; paths that leave it are rejected as
+  before.
+- `Storage` keeps only the functions that do more than one line of Python: `put`, `files` and
+  `path` ([#103](https://github.com/Alessio-Siciliano/remige/issues/103), step 2). Removed `get`,
+  `get_text`, `exists` and `delete`: to read, open, move, copy or delete a file, ask for its
+  path and use Python, for example `storage.path("imports/old.csv").read_text()`
+  instead of `storage.get_text("imports/old.csv")`, `storage.path(...).unlink(missing_ok=True)`
+  instead of `storage.delete(...)`. The guide has a table with the code for each operation.
 
-### Aggiunto
-- `Storage.read_csv` e `Storage.write_csv`
-  ([#103](https://github.com/Alessio-Siciliano/remige/issues/103), passo 3): leggere e
-  scrivere un CSV in una riga, con le righe come dizionari. `read_csv` legge l'UTF-8 con o senza
-  il BOM di Excel, accetta `delimiter` ed `encoding`, e per un file non UTF-8 dice di provare
-  `encoding="cp1252"`. `write_csv` prende l'intestazione dalla prima riga (o da `fieldnames`),
-  crea le cartelle e non scrive niente se una riga ha una colonna in più. Il tutorial (capitoli
-  import e health) usa `read_csv`
+### Added
+- `Storage.read_csv` and `Storage.write_csv`
+  ([#103](https://github.com/Alessio-Siciliano/remige/issues/103), step 3): read and write a
+  CSV in one line, with rows as dictionaries. `read_csv` reads UTF-8 with or without Excel's
+  BOM, accepts `delimiter` and `encoding`, and for a non-UTF-8 file suggests trying
+  `encoding="cp1252"`. `write_csv` takes the header from the first row (or from `fieldnames`),
+  creates the folders and writes nothing if a row has an extra column. The tutorial (import and
+  health chapters) uses `read_csv`
   ([#105](https://github.com/Alessio-Siciliano/remige/issues/105)).
 
-### Cambiato
-- `remige new` e i comandi `make:*` scrivono file in inglese: commenti, docstring, nomi dei test
-  e link alla guida inglese ([#86](https://github.com/Alessio-Siciliano/remige/issues/86)).
-  `remige new` stampa `Created the project in shop/: 13 files.` invece di
-  `Creato il progetto in shop/: 13 file.`, e l'argomento si chiama `name` invece di `nome`
-  (`remige new [--sqlite | --postgres] [--fastapi] name`). Nel progetto nuovo la home
-  dell'API risponde con la chiave `status` invece di `stato`. I progetti già creati non
-  cambiano.
-- La guida mostra lo stesso codice e lo stesso output, in inglese, nelle pagine italiane e in
-  quelle inglesi; nelle pagine italiane si traducono solo i commenti. I diagrammi
-  dell'architettura e del ciclo di vita di uno scope hanno una versione per lingua
+### Changed
+- `remige new` and the `make:*` commands write files in English: comments, docstrings, test
+  names and links to the English guide ([#86](https://github.com/Alessio-Siciliano/remige/issues/86)).
+  `remige new` prints `Created the project in shop/: 13 files.` instead of
+  `Creato il progetto in shop/: 13 file.`, and the argument is called `name` instead of `nome`
+  (`remige new [--sqlite | --postgres] [--fastapi] name`). In the new project, the API home
+  responds with the key `status` instead of `stato`. Existing projects do not change.
+- The guide shows the same code and the same output, in English, in the Italian pages and in
+  the English ones; in the Italian pages only the comments are translated. The diagrams of the
+  architecture and of a scope's lifecycle have one version per language
   ([#91](https://github.com/Alessio-Siciliano/remige/issues/91)).
-- La guida dello storage ha una sezione nuova, "Più istanze": quando web e worker girano
-  separati, o l'applicazione gira in più copie, `STORAGE_ROOT` deve puntare a una cartella
-  condivisa da tutte (un volume Docker, un `PersistentVolumeClaim` `ReadWriteMany`, un volume
-  NFS). Tolte dalla guida e dal docstring di `Attachment.from_storage` le frasi su un bucket nel
-  cloud: Remige non ha un driver per i bucket.
-- La guida dello storage spiega come leggere e scrivere un JSON con `put`, `path` e il modulo
-  `json` di Python, in una riga, senza funzioni apposta
-  ([#103](https://github.com/Alessio-Siciliano/remige/issues/103), passo 4).
+- The storage guide has a new section, "Multiple instances": when web and worker run
+  separately, or the application runs in several copies, `STORAGE_ROOT` must point to a folder
+  shared by all of them (a Docker volume, a `ReadWriteMany` `PersistentVolumeClaim`, an NFS
+  volume). Removed from the guide and from the `Attachment.from_storage` docstring the sentences
+  about a cloud bucket: Remige has no driver for buckets.
+- The storage guide explains how to read and write JSON with `put`, `path` and Python's `json`
+  module, in one line, without dedicated functions
+  ([#103](https://github.com/Alessio-Siciliano/remige/issues/103), step 4).
+- The logo says "A modular, lightweight Python framework" instead of "Decorator-based...":
+  Remige does not use decorators for dependency injection
+  ([#83](https://github.com/Alessio-Siciliano/remige/issues/83)).
+- The CHANGELOG (every version), CONTRIBUTING and SECURITY are in English, like the code. The
+  only Italian left is the documentation site, in `docs/it/`.
 
 ## [0.1.0a11] - 2026-12-16
 
-Un rilascio piccolo, di pulizia dopo il log. Le impostazioni `HEALTH_*` e `APP_PREVIOUS_KEYS`
-si controllano all'avvio, così un `.env` sbagliato si scopre prima del deploy; con il failover
-il nome del server non compare più due volte negli errori. La guida spiega come controllare la
-configurazione prima del deploy e come leggere i file di log con `tail`, `grep`, `jq` e
-PowerShell. Due test instabili sono stati corretti.
+A small cleanup release after the log work. The `HEALTH_*` and `APP_PREVIOUS_KEYS` settings are
+checked at startup, so a wrong `.env` shows up before the deploy; with failover, the server name
+no longer appears twice in errors. The guide explains how to check the configuration before the
+deploy and how to read log files with `tail`, `grep`, `jq` and PowerShell. Two flaky tests were
+fixed.
 
-### Cambiato
-- Le impostazioni `HEALTH_*` (`HEALTH_TIMEOUT`, `HEALTH_QUEUE_MAX_WAIT`,
-  `HEALTH_SCHEDULE_MAX_DELAY`, `HEALTH_MAIL`) si controllano all'avvio, come quelle degli altri
-  moduli: un valore sbagliato ferma l'applicazione subito, invece di saltare fuori al primo
-  controllo di salute. Vale anche se il controllo che le usa non c'è: chi aveva un valore
-  sbagliato ma inutilizzato deve correggerlo.
-- `APP_PREVIOUS_KEYS` senza `APP_KEY` ferma l'avvio con un messaggio che lo spiega, invece di
-  dire "Manca APP_KEY" alla prima firma o cifratura.
+### Changed
+- The `HEALTH_*` settings (`HEALTH_TIMEOUT`, `HEALTH_QUEUE_MAX_WAIT`,
+  `HEALTH_SCHEDULE_MAX_DELAY`, `HEALTH_MAIL`) are checked at startup, like those of the other
+  modules: a wrong value stops the application right away, instead of turning up at the first
+  health check. This applies even if the check that uses them is not there: if you had a wrong
+  but unused value, you must fix it.
+- `APP_PREVIOUS_KEYS` without `APP_KEY` stops startup with a message that explains it, instead
+  of saying "Manca APP_KEY" at the first signing or encryption.
 
-### Corretto
-- Con `MAIL_DRIVER=failover` il nome del server compare una volta sola, sia nel `MailError`
-  quando nessun server riesce (`Nessun trasporto ha inviato l'email. smtp (...): connessione
-  rifiutata...; riserva (...): ...`) sia nella riga `WARNING` del log per ogni server che non
-  riesce. Prima compariva due volte (`smtp (...): smtp (...): ...`).
+### Fixed
+- With `MAIL_DRIVER=failover` the server name appears only once, both in the `MailError` when
+  no server succeeds (`Nessun trasporto ha inviato l'email. smtp (...): connessione
+  rifiutata...; riserva (...): ...`) and in the `WARNING` log line for each server that fails.
+  Before, it appeared twice (`smtp (...): smtp (...): ...`).
 
 ## [0.1.0a10] - 2026-12-15
 
-Il log rifatto, a piccoli passi: sempre acceso, con i canali (`LOG_CHANNELS`, anche un file al
-giorno che si pulisce da solo), il formato JSON con i nomi dei campi di OpenTelemetry
-(`LOG_FORMAT=json`), i campi di Remige su ogni riga (`event.name`, `remige.*`) e `trace_id` e
-`span_id` per seguire un lavoro dall'inizio alla fine. Worker, scheduler, mail e comandi
-`remige` scrivono nel log invece che con `print`, e gli indirizzi email non ci finiscono più.
-Ci sono diversi cambiamenti incompatibili: leggili prima di aggiornare.
+The log, rebuilt in small steps: always on, with channels (`LOG_CHANNELS`, including one file per
+day that cleans itself up), the JSON format with OpenTelemetry field names (`LOG_FORMAT=json`),
+Remige's fields on every line (`event.name`, `remige.*`) and `trace_id` and `span_id` to follow
+a piece of work from start to finish. Worker, scheduler, mail and `remige` commands write to the
+log instead of using `print`, and email addresses no longer end up there. There are several
+breaking changes: read them before upgrading.
 
-### ⚠️ Cambiamenti incompatibili
-- Senza `LOG_LEVEL` il livello del log segue `APP_ENV`: `DEBUG` in sviluppo (`APP_ENV=local`, il
-  default, o qualunque valore diverso da `production`), `INFO` con `APP_ENV=production`. Prima
-  era sempre `INFO`: in sviluppo ora si vedono anche le righe `debug`. Per tornare a prima,
-  `LOG_LEVEL=INFO` nel `.env`, che vince sempre.
-- Il log scrive sullo standard output invece che sullo standard error, quando `LOG_FILE` non
-  c'è. Chi leggeva il log da standard error, o separava i due flussi, va aggiornato.
-- Il logger dell'applicazione passa le righe al logger radice (prima `propagate=False`): se
-  configuri tu il `logging` di Python, le righe arrivano alla tua configurazione invece che
-  all'uscita di Remige. Nei test `caplog` le vede senza sostituire il logger.
-- Un `LOG_LEVEL` sbagliato ferma l'avvio anche senza `LogProvider`.
-- `remige queue:work` scrive le sue righe nel log (logger `remige.queue`) invece che con
-  `print`: hanno data e livello, e seguono `LOG_LEVEL`. Un job in corso è `DEBUG`, quindi in
-  produzione (`INFO`) non compare più; un job fatto è `INFO`: restano l'avvio, i job fatti,
-  l'arresto e i problemi (`LOG_LEVEL=DEBUG` per vedere tutto). `Worker(output=...)` non esiste più: le righe si leggono
-  dal log, nei test con `caplog`.
-- Allo stesso modo `remige schedule:run` e `remige schedule:work` scrivono nel log (logger
-  `remige.schedule`), una riga `Attività <nome>: <stato>`: in corso e saltata a `DEBUG`, fatta a
-  `INFO`, fallita a `ERROR` con il traceback. "Nessuna attività da eseguire alle 08:01" è `DEBUG`:
-  con cron in produzione non riempie più il log a ogni minuto. `Scheduler(output=...)` non esiste
-  più.
-- Le righe del log delle email hanno il formato `Email "<oggetto>": <stato>`, come job e
-  attività: cambia il testo delle righe del file salvato (`MAIL_DRIVER=file`), dell'email
-  fermata da un listener e del server del failover che non risponde. I destinatari rifiutati dal
-  server passano da `WARNING` a `ERROR`: per loro l'email non parte, e nessuna eccezione lo dice.
-  Va aggiornato chi cerca quelle frasi o quel livello nel log (ad esempio un allarme).
-- Un comando `remige` che fallisce scrive nel log `ERROR remige: Comando X fallito: ...` invece
-  di stampare `Errore: ...` sullo standard error: con data e livello, e in `LOG_FILE` se c'è. Un
-  errore di Remige resta senza traceback; ogni altro errore, che prima usciva come traceback
-  nudo di Python, ora è nel log con il traceback, e `remige` esce con codice 1 chiudendo i
-  servizi. Con `LOG_FILE` (o il tuo `logging`) il terminale dice dove guardare:
-  `Comando fallito: i dettagli sono nel log (storage/logs/app.log).`. Va aggiornato chi cercava
-  `Errore:` nell'output di un comando. Gli errori prima che l'applicazione esista (`remige` fuori
-  da un progetto, un `.env` sbagliato) restano `Errore: ...`.
-- La riga del log dei destinatari rifiutati dice quanti, non chi: `Email "Fattura": 1 destinatario
-  rifiutato dal server (gli indirizzi sono in MailSent.refused)`. Prima elencava gli indirizzi,
-  che sono dati personali. Gli indirizzi restano nell'evento `MailSent` (`refused`). Va aggiornato
-  chi cercava `destinatari rifiutati dal server:` nel log.
-- Il messaggio di `MailError` non contiene più gli indirizzi dei destinatari: finisce nel log, e
-  sono dati personali. Quando il server li rifiuta tutti, il messaggio dice quanti
-  (`il destinatario è stato rifiutato`, `tutti e 2 i destinatari rifiutati`) con la risposta del
-  server una volta per tipo, e gli indirizzi sono nel nuovo `MailError.refused`. In ogni
-  risposta del server riportata nel messaggio, gli indirizzi a cui stavi mandando l'email
-  diventano `<destinatario>`. Va aggiornato chi leggeva gli indirizzi dal testo dell'errore.
+### ⚠️ Breaking changes
+- Without `LOG_LEVEL` the log level follows `APP_ENV`: `DEBUG` in development (`APP_ENV=local`,
+  the default, or any value other than `production`), `INFO` with `APP_ENV=production`. Before,
+  it was always `INFO`: in development you now also see the `debug` lines. To go back,
+  set `LOG_LEVEL=INFO` in `.env`, which always wins.
+- The log writes to standard output instead of standard error, when there is no `LOG_FILE`.
+  Update any code that read the log from standard error, or separated the two streams.
+- The application logger passes lines on to the root logger (before, `propagate=False`): if you
+  configure Python's `logging` yourself, lines reach your configuration instead of Remige's
+  output. In tests, `caplog` sees them without replacing the logger.
+- A wrong `LOG_LEVEL` stops startup even without `LogProvider`.
+- `remige queue:work` writes its lines to the log (logger `remige.queue`) instead of using
+  `print`: they have a date and level, and follow `LOG_LEVEL`. A running job is `DEBUG`, so in
+  production (`INFO`) it no longer shows; a finished job is `INFO`: what remains is startup,
+  finished jobs, shutdown and problems (`LOG_LEVEL=DEBUG` to see everything).
+  `Worker(output=...)` no longer exists: read the lines from the log, in tests with `caplog`.
+- In the same way, `remige schedule:run` and `remige schedule:work` write to the log (logger
+  `remige.schedule`), one line `Attività <nome>: <stato>`: running and skipped at `DEBUG`, done
+  at `INFO`, failed at `ERROR` with the traceback. "Nessuna attività da eseguire alle 08:01" is
+  `DEBUG`: with cron in production it no longer fills the log every minute.
+  `Scheduler(output=...)` no longer exists.
+- Email log lines have the format `Email "<oggetto>": <stato>`, like jobs and scheduled tasks:
+  the text changes for the lines of the saved file (`MAIL_DRIVER=file`), of the email stopped by
+  a listener and of the failover server that does not respond. Recipients refused by the server
+  move from `WARNING` to `ERROR`: the email does not go out to them, and no exception says so.
+  Update any code that looks for those phrases or that level in the log (for example an alert).
+- A failing `remige` command writes `ERROR remige: Comando X fallito: ...` to the log instead of
+  printing `Errore: ...` to standard error: with date and level, and in `LOG_FILE` if set. A
+  Remige error stays without a traceback; any other error, which used to come out as a bare
+  Python traceback, is now in the log with the traceback, and `remige` exits with code 1,
+  closing the services. With `LOG_FILE` (or your own `logging`) the terminal says where to look:
+  `Comando fallito: i dettagli sono nel log (storage/logs/app.log).`. Update any code that looked
+  for `Errore:` in a command's output. Errors before the application exists (`remige` outside a
+  project, a wrong `.env`) stay `Errore: ...`.
+- The log line for refused recipients says how many, not who: `Email "Fattura": 1 destinatario
+  rifiutato dal server (gli indirizzi sono in MailSent.refused)`. Before, it listed the
+  addresses, which are personal data. The addresses remain in the `MailSent` event (`refused`).
+  Update any code that looked for `destinatari rifiutati dal server:` in the log.
+- The `MailError` message no longer contains the recipients' addresses: it ends up in the log,
+  and they are personal data. When the server refuses all of them, the message says how many
+  (`il destinatario è stato rifiutato`, `tutti e 2 i destinatari rifiutati`) with the server's
+  response once per kind, and the addresses are in the new `MailError.refused`. In every server
+  response quoted in the message, the addresses you were sending the email to become
+  `<destinatario>`. Update any code that read the addresses from the error text.
 
-### Aggiunto
-- Ogni riga del log di Remige ha i suoi campi, che con `LOG_FORMAT=json` finiscono in
-  `attributes`: `event.name`, un nome fisso per ogni evento (`remige.job.done`,
-  `remige.task.failed`, `remige.mail.sent`, `remige.command.failed`, ...), e i campi `remige.*`
-  del job (nome, numero, coda, tentativo, durata in ms), dell'attività (nome, quando parte,
-  durata), dell'email (oggetto, transport, durata, quanti destinatari) e del comando. Allarmi e
-  grafici si costruiscono su questi campi invece che sul testo, che può cambiare. Nel formato
-  testo non cambia niente.
-- I canali del log, con `LOG_CHANNELS`: dove va il log, anche in più posti insieme. `console` (il
-  terminale), `file` (sempre `LOG_FILE`), `daily` (un file al giorno, `app-2026-12-15.log`, che
-  cancella da solo quelli più vecchi di `LOG_RETENTION_DAYS` giorni, default 14) e `null` (da
-  nessuna parte). Ogni canale può avere il suo livello minimo dopo i due punti:
-  `LOG_CHANNELS=console,daily:WARNING` mette tutto sul terminale e solo i problemi nel file.
-  `daily` non rinomina mai i file, quindi più processi (server web, worker, scheduler) possono
-  scriverci insieme. Senza `LOG_CHANNELS` non cambia niente: il terminale, oppure `LOG_FILE` se
-  c'è. Un canale sbagliato ferma l'avvio con un `ConfigError`.
-- `LOG_FORMAT=json`: ogni riga del log diventa una riga JSON con i campi di OpenTelemetry
-  (`timestamp` con il fuso, `severity_text`, `severity_number`, `body`, `attributes`, `resource`),
-  per gli strumenti che raccolgono i log (Grafana Loki, Datadog, Elastic, il log del cloud). Il
-  traceback sta nella stessa riga (`exception.stacktrace`); `resource` dice `service.name`
-  (`APP_NAME`) e `deployment.environment.name` (`APP_ENV`). I campi passati con `extra`
-  (`log.info("Ordine confermato", extra={"order_id": 42})`) vanno in `attributes`. Il default
-  resta `text`, la riga di sempre.
-- `trace_id` e `span_id` (W3C Trace Context) in ogni riga del log in JSON: legano le righe dello
-  stesso lavoro. Ogni richiesta web, tentativo di un job, attività pianificata e comando `remige`
-  ha il suo `span_id`; un job eredita il `trace_id` di chi l'ha messo in coda (salvato nel
-  payload, senza migrazioni), così richiesta e job sono una storia sola anche in processi
-  diversi. Una richiesta con l'intestazione `traceparent` continua quella storia. In un formato
-  tuo si mostrano con `%(trace_id)s` e `%(span_id)s`; il formato `text` non cambia.
-- `current_trace_id()` (da `remige`): il `trace_id` del lavoro in corso, per mostrarlo all'utente
-  (es. "codice dell'errore") e ritrovare le righe del log; `None` fuori da un'unità di lavoro.
+### Added
+- Every Remige log line has its own fields, which with `LOG_FORMAT=json` end up in
+  `attributes`: `event.name`, a fixed name for each event (`remige.job.done`,
+  `remige.task.failed`, `remige.mail.sent`, `remige.command.failed`, ...), and the `remige.*`
+  fields of the job (name, number, queue, attempt, duration in ms), of the scheduled task (name,
+  when it starts, duration), of the email (subject, transport, duration, how many recipients)
+  and of the command. Build alerts and charts on these fields instead of on the text, which can
+  change. Nothing changes in the text format.
+- Log channels, with `LOG_CHANNELS`: where the log goes, even to several places at once.
+  `console` (the terminal), `file` (always `LOG_FILE`), `daily` (one file per day,
+  `app-2026-12-15.log`, which deletes on its own those older than `LOG_RETENTION_DAYS` days,
+  default 14) and `null` (nowhere). Each channel can have its own minimum level after a colon:
+  `LOG_CHANNELS=console,daily:WARNING` sends everything to the terminal and only problems to the
+  file. `daily` never renames files, so several processes (web server, worker, scheduler) can
+  write to it together. Without `LOG_CHANNELS` nothing changes: the terminal, or `LOG_FILE` if
+  set. A wrong channel stops startup with a `ConfigError`.
+- `LOG_FORMAT=json`: each log line becomes a JSON line with the OpenTelemetry fields
+  (`timestamp` with the time zone, `severity_text`, `severity_number`, `body`, `attributes`,
+  `resource`), for tools that collect logs (Grafana Loki, Datadog, Elastic, the cloud's log).
+  The traceback is in the same line (`exception.stacktrace`); `resource` gives `service.name`
+  (`APP_NAME`) and `deployment.environment.name` (`APP_ENV`). Fields passed with `extra`
+  (`log.info("Ordine confermato", extra={"order_id": 42})`) go into `attributes`. The default
+  stays `text`, the usual line.
+- `trace_id` and `span_id` (W3C Trace Context) in every JSON log line: they tie together the
+  lines of the same piece of work. Every web request, job attempt, scheduled task and `remige`
+  command has its own `span_id`; a job inherits the `trace_id` of whoever queued it (saved in the
+  payload, with no migrations), so request and job are a single story even in different
+  processes. A request with the `traceparent` header continues that story. In a format of your
+  own they show with `%(trace_id)s` and `%(span_id)s`; the `text` format does not change.
+- `current_trace_id()` (from `remige`): the `trace_id` of the current piece of work, to show to
+  the user (e.g. "error code") and find the log lines again; `None` outside a unit of work.
 
-### Cambiato
-- `LOG_FORMAT` accetta `text` (il default), `json` o un formato di `logging` con almeno un campo
-  `%(...)s`. Qualunque altro valore (es. `jsn`) ferma l'avvio con un `ConfigError`: prima ogni
-  riga del log diventava quel testo.
-- La cartella di `LOG_FILE` si crea da sola se manca (prima l'avvio falliva con un
-  `FileNotFoundError`); se non si può creare, l'avvio si ferma con un `ConfigError` che dice
-  quale cartella.
-- Un comando `remige` che fallisce dice dove guardare secondo i canali: il file di oggi con
-  `daily`, niente se la riga è già sul terminale. Se nessun canale la scrive (`LOG_CHANNELS=null`),
-  il messaggio va sullo standard error: `Comando fallito: ...`.
-- Il worker scrive una riga sola per ogni evento, con il livello giusto: `WARNING` per un job
-  fallito che verrà riprovato (`Job SendMail "Fattura": fallito (tentativo 1 di 3, 12 ms),
-  riprovo tra 60 s: ...`), `ERROR` con il traceback per uno fallito all'ultimo tentativo o illeggibile.
-  Prima un job fallito dava due righe, una stampata e una nel log. Anche l'avviso dei controlli
-  di salute (`--health-port`) e quello dell'arresto con `Ctrl+C` sono righe di log.
-- Anche lo scheduler scrive una riga sola per un'attività fallita, invece di una stampata
-  (`FALLITA`) e una nel log.
-- Un'email inviata con SMTP lascia una riga `INFO` nel log: `Email "Fattura": inviata con smtp
-  (smtp.example.com:587) in 120 ms, 1 destinatario`. Prima l'invio riuscito non lasciava
-  traccia. La riga dice quanti destinatari, non chi: gli indirizzi sono dati personali.
-- Il log è sempre acceso: `logging.Logger` si può chiedere nel costruttore senza attivare
-  niente, e `LogProvider` non serve più. I progetti che lo elencano continuano a funzionare.
-- Un errore che nessuno gestisce finisce nel log: `CRITICAL` se ferma il programma (uno
-  script, un tuo programma), `ERROR` se ferma un thread. Prima era il traceback nudo di Python
-  sullo standard error, fuori dal log. Remige imposta `sys.excepthook` e `threading.excepthook`
-  quando nasce l'`Application`, solo se sono ancora quelli di Python: un gancio tuo (o di Sentry)
-  resta com'è, e Ctrl+C resta come prima.
+### Changed
+- `LOG_FORMAT` accepts `text` (the default), `json` or a `logging` format with at least one
+  `%(...)s` field. Any other value (e.g. `jsn`) stops startup with a `ConfigError`: before, every
+  log line became that text.
+- The `LOG_FILE` folder is created automatically if missing (before, startup failed with a
+  `FileNotFoundError`); if it cannot be created, startup stops with a `ConfigError` that says
+  which folder.
+- A failing `remige` command says where to look based on the channels: today's file with
+  `daily`, nothing if the line is already on the terminal. If no channel writes it
+  (`LOG_CHANNELS=null`), the message goes to standard error: `Comando fallito: ...`.
+- The worker writes a single line for each event, with the right level: `WARNING` for a failed
+  job that will be retried (`Job SendMail "Fattura": fallito (tentativo 1 di 3, 12 ms),
+  riprovo tra 60 s: ...`), `ERROR` with the traceback for one that failed on the last attempt
+  or is unreadable. Before, a failed job gave two lines, one printed and one in the log. The
+  health check notice (`--health-port`) and the `Ctrl+C` shutdown notice are log lines too.
+- The scheduler also writes a single line for a failed scheduled task, instead of one printed
+  (`FALLITA`) and one in the log.
+- An email sent with SMTP leaves an `INFO` line in the log: `Email "Fattura": inviata con smtp
+  (smtp.example.com:587) in 120 ms, 1 destinatario`. Before, a successful send left no trace.
+  The line says how many recipients, not who: addresses are personal data.
+- The log is always on: `logging.Logger` can be requested in the constructor without enabling
+  anything, and `LogProvider` is no longer needed. Projects that list it keep working.
+- An error that nobody handles ends up in the log: `CRITICAL` if it stops the program (a
+  script, a program of yours), `ERROR` if it stops a thread. Before, it was the bare Python
+  traceback on standard error, outside the log. Remige sets `sys.excepthook` and
+  `threading.excepthook` when the `Application` is created, only if they are still Python's: a
+  hook of yours (or Sentry's) stays as it is, and Ctrl+C stays as before.
 
-### Corretto
-- Un'impostazione `LOG_` vuota nel `.env` vale come non scritta: `LOG_LEVEL=` usa il livello di
-  default invece di fermare l'avvio, `LOG_FORMAT=` il formato di sempre invece di righe senza data
-  né livello. `LOG_FILE=` e `LOG_CHANNELS=` lasciano il log sul terminale.
-- Le righe di Remige si vedono sempre, anche senza `LogProvider`: con `MAIL_DRIVER=log` (il
-  default) l'email non sparisce più in un progetto appena creato o con `uvicorn main:api`, e gli
-  avvisi di worker e scheduler escono con data, livello e nome invece che nudi. Quando nasce,
-  l'`Application` collega allo standard output (o a `LOG_FILE`) il logger dell'applicazione e
-  quello di Remige (`remige`, `remige.mail`, `remige.queue`, `remige.schedule`). Se il `logging`
-  di Python è già configurato (`logging.basicConfig()`, un `dictConfig`, pytest), prima o dopo
-  aver creato l'`Application`, le righe vanno lì, una volta sola
+### Fixed
+- An empty `LOG_` setting in `.env` counts as not written: `LOG_LEVEL=` uses the default level
+  instead of stopping startup, `LOG_FORMAT=` the usual format instead of lines without date or
+  level. `LOG_FILE=` and `LOG_CHANNELS=` leave the log on the terminal.
+- Remige's lines always show, even without `LogProvider`: with `MAIL_DRIVER=log` (the default)
+  the email no longer disappears in a freshly created project or with `uvicorn main:api`, and
+  worker and scheduler notices come out with date, level and name instead of bare. When it is
+  created, the `Application` connects the application logger and Remige's loggers (`remige`,
+  `remige.mail`, `remige.queue`, `remige.schedule`) to standard output (or to `LOG_FILE`). If
+  Python's `logging` is already configured (`logging.basicConfig()`, a `dictConfig`, pytest),
+  before or after creating the `Application`, the lines go there, only once
   ([#40](https://github.com/Alessio-Siciliano/remige/issues/40)).
 
 ## [0.1.0a9] - 2026-12-14
 
-I bug trovati scrivendo il tutorial: SQLite che legge e poi scrive mentre un'altra connessione
-scrive, gli errori delle ricostruzioni sulla tabella vera, `increment` uguale con ogni driver
-della cache. Attenzione al cambiamento incompatibile su `increment` con `CACHE_DRIVER=database`.
+The bugs found while writing the tutorial: SQLite reading and then writing while another
+connection writes, rebuild errors on the real table, `increment` behaving the same with every
+cache driver. Watch out for the breaking change on `increment` with `CACHE_DRIVER=database`.
 
-### ⚠️ Cambiamenti incompatibili
-- Con `CACHE_DRIVER=database`, `increment` e `decrement` su una chiave che non contiene un
-  intero danno `TypeError`, come la cache in memoria, invece di `CacheError` su PostgreSQL
-  (vedi sotto). Il codice che intercettava `CacheError` per questo caso va aggiornato.
+### ⚠️ Breaking changes
+- With `CACHE_DRIVER=database`, `increment` and `decrement` on a key that does not hold an
+  integer raise `TypeError`, like the in-memory cache, instead of `CacheError` on PostgreSQL
+  (see below). Update any code that caught `CacheError` for this case.
 
-### Corretto
-- Su SQLite, una connessione che legge e poi scrive mentre un'altra ha scritto (o sta
-  scrivendo) non fallisce più subito con `database is locked`: la transazione, che ha solo
-  letto, riparte e la scrittura aspetta il suo turno, come su PostgreSQL. Succedeva a una
-  richiesta che controlla qualcosa e poi scrive mentre il worker o lo scheduler scrivono:
-  con otto connessioni che leggono e scrivono insieme, prima andavano a buon fine 38
-  scritture su 400, ora tutte. Vale anche per `AsyncConnection`
+### Fixed
+- On SQLite, a connection that reads and then writes while another has written (or is
+  writing) no longer fails right away with `database is locked`: the transaction, which has
+  only read, restarts and the write waits its turn, as on PostgreSQL. It happened to a request
+  that checks something and then writes while the worker or the scheduler are writing: with
+  eight connections reading and writing together, before 38 writes out of 400 succeeded, now
+  all of them do. This also applies to `AsyncConnection`
   ([#46](https://github.com/Alessio-Siciliano/remige/issues/46)).
-- `increment` e `decrement` su una chiave che non contiene un intero (un testo, anche `"41"`,
-  un decimale, `True`) si comportano allo stesso modo con ogni driver: `TypeError`
-  ("increment(): la chiave 'nome' non contiene un intero."), e il valore resta com'è. Prima
-  su SQLite non c'era nessun errore e il valore veniva sovrascritto con un numero, perdendolo;
-  su PostgreSQL l'errore era un `CacheError` che chiedeva se la tabella esiste. Il controllo
-  sta nella stessa istruzione SQL della somma: `increment` resta atomico
+- `increment` and `decrement` on a key that does not hold an integer (a string, even `"41"`, a
+  float, `True`) behave the same with every driver: `TypeError`
+  ("increment(): la chiave 'nome' non contiene un intero."), and the value stays as it is.
+  Before, on SQLite there was no error and the value was overwritten with a number, losing it;
+  on PostgreSQL the error was a `CacheError` asking whether the table exists. The check is in
+  the same SQL statement as the sum: `increment` stays atomic
   ([#51](https://github.com/Alessio-Siciliano/remige/issues/51)).
-- Gli errori della cache nel database (tabella mancante, database che non risponde) non
-  aggiungono più "(increment funziona solo su chiavi che contengono un intero.)", che non
-  c'entrava.
-- Su SQLite, una modifica che ricostruisce la tabella e trova righe che non rispettano un
-  vincolo (una colonna nuova `NOT NULL` senza default, una chiave primaria su valori ripetuti,
-  un `CHECK`) dà l'errore sulla tabella vera, `users`, invece che su quella provvisoria
-  `__remige_tmp_users`; anche per i `CHECK`, che prima non avevano la tabella. È lo stesso
-  errore di PostgreSQL, e l'eccezione del driver resta in `__cause__`
+- Database cache errors (missing table, database not responding) no longer add
+  "(increment funziona solo su chiavi che contengono un intero.)", which was unrelated.
+- On SQLite, a change that rebuilds the table and finds rows that break a constraint (a new
+  `NOT NULL` column without a default, a primary key on repeated values, a `CHECK`) gives the
+  error on the real table, `users`, instead of the temporary one `__remige_tmp_users`; this
+  also holds for `CHECK`s, which before had no table. It is the same error as on PostgreSQL,
+  and the driver's exception stays in `__cause__`
   ([#32](https://github.com/Alessio-Siciliano/remige/issues/32)).
-- Una migrazione fermata da un vincolo dice anche la causa tipica e cosa fare, su ogni
-  database: per una colonna obbligatoria un `default(...)` o `nullable()`, per un vincolo
-  unico o un `CHECK` le righe da sistemare prima.
+- A migration stopped by a constraint also gives the typical cause and what to do, on every
+  database: for a required column a `default(...)` or `nullable()`, for a unique constraint or a
+  `CHECK` the rows to fix first.
 
 ## [0.1.0a8] - 2026-12-14
 
-Il tutorial completo nel sito, errori di integrità uguali con ogni database,
-`remige new --sqlite`, e SQLite in modo WAL. Attenzione al cambiamento incompatibile sulle
-eccezioni di integrità.
+The full tutorial on the site, the same integrity errors with every database,
+`remige new --sqlite`, and SQLite in WAL mode. Watch out for the breaking change on integrity
+exceptions.
 
-### ⚠️ Cambiamenti incompatibili
-- Una riga che viola un vincolo non solleva più l'eccezione del driver
-  (`sqlite3.IntegrityError`, `psycopg.errors.UniqueViolation`, ...) ma quella di Remige
-  (vedi sotto). Il codice che intercettava l'eccezione del driver va aggiornato: quella
-  originale resta in `__cause__`. Gli altri errori del driver non cambiano.
+### ⚠️ Breaking changes
+- A row that breaks a constraint no longer raises the driver's exception
+  (`sqlite3.IntegrityError`, `psycopg.errors.UniqueViolation`, ...) but Remige's (see below).
+  Update any code that caught the driver's exception: the original one stays in `__cause__`.
+  Other driver errors do not change.
 
-### Aggiunto
-- `remige new --sqlite`: il database attivo con un file SQLite, senza un server da installare.
-  `.env` punta a `database.sqlite3`, nella cartella del progetto e fuori da git; niente
-  dipendenza `remige[postgres]`. Esclude `--postgres`
+### Added
+- `remige new --sqlite`: the database enabled with a SQLite file, with no server to install.
+  `.env` points to `database.sqlite3`, in the project folder and outside git; no
+  `remige[postgres]` dependency. Excludes `--postgres`
   ([#36](https://github.com/Alessio-Siciliano/remige/issues/36)).
-- Errori di integrità uguali con ogni database: `UniqueViolation`, `ForeignKeyViolation`,
-  `NotNullViolation` e il loro padre `IntegrityError`, con la tabella, le colonne e il vincolo
-  quando il database li dice, e un messaggio che non contiene mai i valori. Valgono per
-  `execute`, `insert`, `update`, il query builder e il `commit()` (vincoli rimandati), anche
-  con la connessione asincrona ([#30](https://github.com/Alessio-Siciliano/remige/issues/30)).
-- Un tutorial nel sito: una newsletter costruita passo dopo passo, dalla prima riga alla
-  produzione. Dodici capitoli: cosa costruiamo, creare il progetto, la tabella degli
-  iscritti, iscriversi (servizio, endpoint e test), confermare l'indirizzo (email con un link
-  firmato), spedire da un worker (la coda nel database), reagire a una conferma (un evento e
-  due listener), un riepilogo ogni settimana (un'attività pianificata), contare gli iscritti
-  (la cache), importare gli iscritti (un comando e lo storage), log e controlli di salute, in
-  produzione (un'immagine container, PostgreSQL, Docker Compose, Kubernetes e i test in
-  GitHub Actions). Usa SQLite, quindi non serve un server; chi preferisce PostgreSQL trova
-  come fare nel capitolo 2. Il codice sta solo nelle pagine: un test ricompone il progetto in
-  ogni lingua e ne lancia i test
+- The same integrity errors with every database: `UniqueViolation`, `ForeignKeyViolation`,
+  `NotNullViolation` and their parent `IntegrityError`, with the table, the columns and the
+  constraint when the database reports them, and a message that never contains the values. They
+  apply to `execute`, `insert`, `update`, the query builder and `commit()` (deferred
+  constraints), also with the async connection
+  ([#30](https://github.com/Alessio-Siciliano/remige/issues/30)).
+- A tutorial on the site: a newsletter built step by step, from the first line to production.
+  Twelve chapters: what we are building, creating the project, the subscribers table,
+  subscribing (service, endpoint and tests), confirming the address (email with a signed link),
+  sending from a worker (the queue in the database), reacting to a confirmation (an event and
+  two listeners), a weekly summary (a scheduled task), counting subscribers (the cache),
+  importing subscribers (a command and storage), logs and health checks, in production (a
+  container image, PostgreSQL, Docker Compose, Kubernetes and tests in GitHub Actions). It uses
+  SQLite, so no server is needed; if you prefer PostgreSQL, chapter 2 shows how. The code lives
+  only in the pages: a test reassembles the project in each language and runs its tests
   ([#11](https://github.com/Alessio-Siciliano/remige/issues/11)).
 
-### Modificato
-- Gli strumenti per sviluppare Remige non sono più extra pubblicati su PyPI: `remige[dev]` e
-  `remige[docs]` non esistono più, ora sono i gruppi `dev` e `docs` del repository
-  (`uv sync`, `uv sync --group docs`). Gli extra per chi usa Remige restano `postgres` e
+### Changed
+- The tools for developing Remige are no longer extras published on PyPI: `remige[dev]` and
+  `remige[docs]` no longer exist, they are now the repository's `dev` and `docs` groups
+  (`uv sync`, `uv sync --group docs`). The extras for Remige users remain `postgres` and
   `crypto`.
-- I progetti creati da `remige new` possono testare gli endpoint che usano il database
+- Projects created by `remige new` can test endpoints that use the database
   ([#33](https://github.com/Alessio-Siciliano/remige/issues/33)):
-  - con `--fastapi`, `main.py` costruisce l'API in `create_api(application)` (gli endpoint
-    stanno su un `APIRouter`), e `tests/conftest.py` ha la fixture `client`: il `TestClient`
-    dell'API costruita con l'applicazione del test, con le migrazioni già eseguite;
-  - il database dei test è un file SQLite nella cartella temporanea del test invece di
-    `sqlite:///:memory:`, così le richieste all'API e i comandi, che aprono ognuno la sua
-    connessione, vedono le stesse tabelle del test.
+  - with `--fastapi`, `main.py` builds the API in `create_api(application)` (the endpoints
+    live on an `APIRouter`), and `tests/conftest.py` has the `client` fixture: the `TestClient`
+    of the API built with the test's application, with migrations already run;
+  - the test database is a SQLite file in the test's temporary folder instead of
+    `sqlite:///:memory:`, so API requests and commands, which each open their own
+    connection, see the same tables as the test.
 
-  I progetti già creati non cambiano.
+  Projects already created do not change.
 
-### Corretto
-- Scrivere una data (`date` o `datetime`) su SQLite non dà più `DeprecationWarning` su Python
-  3.12 e successivi: il driver SQLite di Remige ha i suoi adattatori, che scrivono lo stesso
-  testo di quelli di `sqlite3` ormai deprecati. I database già scritti si leggono come prima
+### Fixed
+- Writing a date (`date` or `datetime`) on SQLite no longer gives a `DeprecationWarning` on
+  Python 3.12 and later: Remige's SQLite driver has its own adapters, which write the same text
+  as the now deprecated `sqlite3` ones. Databases already written are read as before
   ([#35](https://github.com/Alessio-Siciliano/remige/issues/35)).
-- Con SQLite, leggere dal database e poi mettere un job in coda (`QUEUE_DRIVER=database`) fuori
-  da una transazione non si blocca più per 5 secondi con `database is locked`: succedeva in
-  un'attività pianificata, in un job, in un comando. Un file SQLite ora usa il modo WAL, in cui
-  chi legge non blocca chi scrive; accanto al file compaiono `-wal` e `-shm`, e il
-  `.gitignore` di `remige new` li esclude. WAL non funziona su un file system di rete
+- With SQLite, reading from the database and then queuing a job (`QUEUE_DRIVER=database`)
+  outside a transaction no longer hangs for 5 seconds with `database is locked`: it happened in
+  a scheduled task, in a job, in a command. A SQLite file now uses WAL mode, where readers do
+  not block writers; `-wal` and `-shm` files appear next to the file, and the `.gitignore` of
+  `remige new` excludes them. WAL does not work on a network file system
   ([#44](https://github.com/Alessio-Siciliano/remige/issues/44)).
-  Più connessioni aperte insieme su un file nuovo (API, worker e scheduler che partono
-  insieme, i controlli di salute in parallelo) aspettano che una lo passi a WAL invece di
-  ricevere `database is locked`; e una connessione che non riesce a prepararsi viene chiusa,
-  invece di essere lasciata al garbage collector (su Python 3.14 dava un `ResourceWarning`).
+  Several connections opened together on a new file (API, worker and scheduler starting
+  together, health checks in parallel) wait for one of them to switch it to WAL instead of
+  getting `database is locked`; and a connection that fails to set itself up is closed,
+  instead of being left to the garbage collector (on Python 3.14 it gave a `ResourceWarning`).
 
 ## [0.1.0a7] - 2026-12-13
 
-Nessuna modifica al codice di Remige: questa versione cambia solo come il pacchetto viene
-costruito, firmato e descritto.
+No changes to Remige's code: this version only changes how the package is built, signed and
+described.
 
-### Aggiunto
-- Wheel e sdist hanno un'attestazione di provenienza firmata con Sigstore anche sulla release
-  di GitHub, allegata come `remige-<versione>.sigstore.json`; come verificarla è in
-  `SECURITY.md` ([#9](https://github.com/Alessio-Siciliano/remige/issues/9)).
-- Su PyPI: il link alla documentazione e parole chiave che descrivono tutti i moduli, non solo
-  il container.
+### Added
+- Wheel and sdist have a provenance attestation signed with Sigstore on the GitHub release too,
+  attached as `remige-<versione>.sigstore.json`; how to verify it is in `SECURITY.md`
+  ([#9](https://github.com/Alessio-Siciliano/remige/issues/9)).
+- On PyPI: the link to the documentation and keywords that describe all the modules, not just
+  the container.
 
-### Modificato
-- Il pacchetto si costruisce con versioni esatte e verificate con hash di `hatchling` e `twine`,
-  fissate in `uv.lock`, come tutto quello che installa la CI
+### Changed
+- The package is built with exact, hash-verified versions of `hatchling` and `twine`, pinned in
+  `uv.lock`, like everything the CI installs
   ([#8](https://github.com/Alessio-Siciliano/remige/issues/8)).
-- Le note della release su GitHub sono la sezione del CHANGELOG di quella versione.
+- The GitHub release notes are the CHANGELOG section for that version.
 
 ## [0.1.0a6] - 2026-12-12
 
-### Aggiunto
-- **Cache nel database** (`CACHE_DRIVER=database`): `DatabaseCache` salva i valori in una
-  tabella (`CACHE_TABLE`, default `cache`) condivisa da tutti i processi e i pod. La tabella si
-  crea con `remige cache:table` e `remige migrate`.
-- Nuovi metodi della cache, uguali per tutti i driver:
-  - `many(chiavi, default=None)` e `set_many(valori, ttl=None)`: tante chiavi con una query sola;
-  - `add` (salva solo se la chiave non c'è), `increment` e `decrement`: atomici anche tra pod;
-  - `lock(nome, seconds=10, wait=10)`: un lucchetto condiviso, con `with`, `acquire()` e
-    `release()`; scade da solo e lo libera solo chi l'ha preso; `LockTimeout`;
-  - `remember(..., lock=True)`: con tanti processi, il valore lo calcola uno solo;
-  - `prune()`; `ttl` accetta anche un `timedelta`;
-  - le versioni async: `get_async`, `many_async`, `set_async`, `set_many_async`, `add_async`,
+### Added
+- **Cache in the database** (`CACHE_DRIVER=database`): `DatabaseCache` stores values in a
+  table (`CACHE_TABLE`, default `cache`) shared by all processes and pods. Create the table
+  with `remige cache:table` and `remige migrate`.
+- New cache methods, the same for every driver:
+  - `many(chiavi, default=None)` and `set_many(valori, ttl=None)`: many keys with a single query;
+  - `add` (stores only if the key is not there), `increment` and `decrement`: atomic even across
+    pods;
+  - `lock(nome, seconds=10, wait=10)`: a shared lock, with `with`, `acquire()` and
+    `release()`; it expires on its own and only the holder can release it; `LockTimeout`;
+  - `remember(..., lock=True)`: with many processes, only one computes the value;
+  - `prune()`; `ttl` also accepts a `timedelta`;
+  - the async versions: `get_async`, `many_async`, `set_async`, `set_many_async`, `add_async`,
     `has_async`, `delete_async`, `increment_async`, `decrement_async`, `remember_async`,
-    `lock_async` (con `async with`).
-- Comandi `remige cache:table`, `remige cache:clear` (con conferma in produzione, `--force`) e
-  `remige cache:prune`, da pianificare con `schedule.command("cache:prune").hourly()`.
-- Errori `CacheError` (database o tabella che non rispondono) e `CacheValueError` (un valore che
-  non si può salvare, segnalato subito nel `set`).
-- **Modulo mail rifatto** (`remige.modules.mail`, ora un pacchetto), solo con la libreria
-  standard:
-  - `Message` si controlla quando lo crei (`InvalidMessage`, con il messaggio che dice cosa
-    correggere): indirizzi in `to`, `cc`, `bcc`, `reply_to` come testo, lista o `Address`, nomi
-    con accenti, domini internazionali (punycode), un nome con la virgola tra virgolette;
-    oggetto su una riga; intestazioni tue in `headers` (quelle di Remige sono riservate);
-    `unsubscribe` (`List-Unsubscribe` e disiscrizione con un clic, RFC 8058); `tags`;
-    `message_id`. Ogni email ha `Date` e `Message-ID`.
-  - Solo HTML: il testo semplice viene ricavato dall'HTML (`html_to_text`).
-  - Allegati da memoria, da file (`Attachment.from_path`) o dallo Storage
-    (`Attachment.from_storage`, letto all'invio); il tipo si ricava dal nome con una tabella
-    di Remige (`MIME_TYPES`: `fattura.pdf` → `application/pdf`, `note.txt` → `text/plain`,
-    Office, OpenDocument, immagini moderne...) o dai primi byte; `charset=utf-8` per i file di
-    testo, `method=` per gli inviti `.ics`; immagini dentro l'HTML con `Attachment.inline`
+    `lock_async` (with `async with`).
+- Commands `remige cache:table`, `remige cache:clear` (asks for confirmation in production,
+  `--force`) and `remige cache:prune`, to schedule with `schedule.command("cache:prune").hourly()`.
+- Errors `CacheError` (database or table not responding) and `CacheValueError` (a value that
+  cannot be stored, reported right away in `set`).
+- **Mail module rewritten** (`remige.modules.mail`, now a package), with the standard library
+  only:
+  - `Message` is checked when you create it (`InvalidMessage`, with a message that says what to
+    fix): addresses in `to`, `cc`, `bcc`, `reply_to` as text, a list or `Address`, names with
+    accents, international domains (punycode), a name with a comma in quotes; subject on one
+    line; your own headers in `headers` (Remige's are reserved); `unsubscribe`
+    (`List-Unsubscribe` and one-click unsubscribe, RFC 8058); `tags`; `message_id`. Every
+    email has `Date` and `Message-ID`.
+  - HTML only: the plain text is derived from the HTML (`html_to_text`).
+  - Attachments from memory, from a file (`Attachment.from_path`) or from Storage
+    (`Attachment.from_storage`, read when sending); the type comes from the name via a Remige
+    table (`MIME_TYPES`: `fattura.pdf` → `application/pdf`, `note.txt` → `text/plain`,
+    Office, OpenDocument, modern images...) or from the first bytes; `charset=utf-8` for text
+    files, `method=` for `.ics` invitations; images inside the HTML with `Attachment.inline`
     (`cid:`).
-  - `Mailer` è il servizio, i **trasporti** consegnano: `LogTransport`, `FileTransport`
-    (`MAIL_DRIVER=file`, file `.eml` in `MAIL_PATH`), `SmtpTransport`, `FailoverTransport`
-    (`MAIL_DRIVER=failover`, `MAIL_FAILOVER=smtp,riserva,log`, con `MAIL_<NOME>_HOST`... per
-    gli altri server).
-  - `mailer.queue(email, delay=...)` e `queue_async`: l'email diventa un job `SendMail`, con 3
-    tentativi (dopo 1, 5 e 15 minuti) solo per gli errori temporanei; coda in `MAIL_QUEUE`.
-    `send_many` invia più email con una connessione sola; `send_async` non ferma l'event loop.
-  - `MailError` con `temporary`: gli errori SMTP diventano messaggi chiari (credenziali,
-    mittente, destinatari rifiutati, TLS, porta sbagliata, timeout) con l'impostazione da
-    controllare. I destinatari rifiutati mentre altri sono accettati finiscono nel log.
-  - Eventi `MailSending` (cambiare o fermare l'email) e `MailSent` (con i destinatari
-    rifiutati), con `EventsProvider`.
-  - `MAIL_REPLY_TO`, `MAIL_TO_OVERRIDE` (in staging tutte le email a questi indirizzi, gli
-    originali in `X-Remige-Original-To`/`-Cc`), `MAIL_TIMEOUT`.
-  - `MAIL_KEEPALIVE`: la connessione SMTP resta aperta per quei secondi dopo un invio e la
-    riusa l'email successiva (utile nel worker della coda); prima di riusarla manda `NOOP`,
-    così una connessione chiusa dal server si riapre senza inviare due volte. Si riapre
-    dopo 100 email e dopo un errore; `app.shutdown()` la chiude (`Mailer.close()`).
-    Con il failover `send_many` usa una connessione per server.
-  - Comando `remige mail:test INDIRIZZO [--subject]`.
-  - `FakeMailer` prepara le email come il `Mailer` vero e ha `queued`, `assert_sent`,
+  - `Mailer` is the service, the **transports** deliver: `LogTransport`, `FileTransport`
+    (`MAIL_DRIVER=file`, `.eml` files in `MAIL_PATH`), `SmtpTransport`, `FailoverTransport`
+    (`MAIL_DRIVER=failover`, `MAIL_FAILOVER=smtp,riserva,log`, with `MAIL_<NOME>_HOST`... for
+    the other servers).
+  - `mailer.queue(email, delay=...)` and `queue_async`: the email becomes a `SendMail` job, with
+    3 attempts (after 1, 5 and 15 minutes) only for temporary errors; queue in `MAIL_QUEUE`.
+    `send_many` sends several emails over a single connection; `send_async` does not block the
+    event loop.
+  - `MailError` with `temporary`: SMTP errors become clear messages (credentials, sender,
+    rejected recipients, TLS, wrong port, timeout) with the setting to check. Recipients
+    rejected while others are accepted end up in the log.
+  - Events `MailSending` (change or stop the email) and `MailSent` (with the rejected
+    recipients), with `EventsProvider`.
+  - `MAIL_REPLY_TO`, `MAIL_TO_OVERRIDE` (in staging, all emails go to these addresses, the
+    originals in `X-Remige-Original-To`/`-Cc`), `MAIL_TIMEOUT`.
+  - `MAIL_KEEPALIVE`: the SMTP connection stays open for that many seconds after a send and the
+    next email reuses it (useful in the queue worker); before reusing it, it sends `NOOP`, so a
+    connection closed by the server is reopened without sending twice. It is reopened after
+    100 emails and after an error; `app.shutdown()` closes it (`Mailer.close()`).
+    With failover, `send_many` uses one connection per server.
+  - Command `remige mail:test INDIRIZZO [--subject]`.
+  - `FakeMailer` prepares emails like the real `Mailer` and has `queued`, `assert_sent`,
     `assert_queued`, `assert_nothing_sent`, `assert_nothing_queued`.
-  - `HEALTH_MAIL=true` controlla anche i server SMTP del failover (`warn` se ne risponde solo
-    una parte).
-  - La guida spiega anche le API HTTP dei provider (vantaggi, limiti e come scrivere un
-    trasporto proprio), SPF, DKIM, DMARC e i requisiti di Gmail e Yahoo.
-- **`Job.should_retry(errore)`**: un job può dire che un errore non merita altri tentativi;
-  il worker lo manda subito tra i falliti.
-- I test di integrazione inviano email vere a [Mailpit](https://mailpit.axllent.org/), anche
-  nella CI.
+  - `HEALTH_MAIL=true` also checks the failover SMTP servers (`warn` if only some of them
+    respond).
+  - The guide also explains the providers' HTTP APIs (advantages, limits and how to write your
+    own transport), SPF, DKIM, DMARC and the Gmail and Yahoo requirements.
+- **`Job.should_retry(errore)`**: a job can say that an error does not deserve more attempts;
+  the worker sends it straight to the failed jobs.
+- The integration tests send real emails to [Mailpit](https://mailpit.axllent.org/), in CI
+  too.
 
-### Modificato
-- **Rompe la compatibilità: nessun modulo è più attivo di default.** `DEFAULT_PROVIDERS` non
-  esiste più: ogni modulo (database, mail, storage, cache, log, eventi, coda, scheduler,
-  sicurezza, salute) si accende mettendo il suo provider nella lista dei provider. Nei progetti
-  creati con `remige new` la lista è `ENABLED_PROVIDERS`, in `bootstrap/app.py`, e
-  `tests/conftest.py` la importa. Per aggiornare un progetto, sostituisci
-  `[*DEFAULT_PROVIDERS, AppProvider]` con i provider che usi davvero, es.
+### Changed
+- **Breaking: no module is active by default anymore.** `DEFAULT_PROVIDERS` no longer exists:
+  you turn on each module (database, mail, storage, cache, log, events, queue, scheduler,
+  security, health) by putting its provider in the provider list. In projects created with
+  `remige new` the list is `ENABLED_PROVIDERS`, in `bootstrap/app.py`, and
+  `tests/conftest.py` imports it. To update a project, replace
+  `[*DEFAULT_PROVIDERS, AppProvider]` with the providers you actually use, e.g.
   `[DatabaseProvider, MailProvider, AppProvider]`.
-- **Errori espliciti per un modulo non attivo.** Un servizio che chiede `Database`, `Mailer`,
-  `Cache`, `Events`, `Hasher`... senza il suo provider si ferma con un messaggio che dice quale
-  provider aggiungere, in quale file (`Application.defined_in`) e con quale import, più il link
-  alla guida. Le classi dei moduli spenti non vengono più costruite in silenzio dal container
-  (nuovo gancio `Container.explain_missing`).
-- **I provider con `schedule()`, `listen` o `health()` vengono controllati all'avvio**: senza
-  `ScheduleProvider`, `EventsProvider` o `HealthProvider`, `Application(...)` si ferma invece di
-  ignorarli. Lo stesso messaggio per `CACHE_DRIVER=database` o `QUEUE_DRIVER=database` senza
-  `DatabaseProvider`, un listener `queued` senza `QueueProvider`, `without_overlapping()` senza
-  database e `health_app()` senza `HealthProvider`.
-- **`remige` fuori da un progetto si ferma** con `ApplicationNotFound` ("Nessuna applicazione
-  trovata in questa cartella..."), invece di usare un'applicazione di ripiego: funzionano solo
-  `remige new`, `--help` e `--version`. Così `remige migrate` nella cartella sbagliata non tocca
-  mai un database.
-- **`remige new`**: il progetto parte senza moduli attivi; `--postgres` aggiunge
-  `DatabaseProvider` (e un test con le migrazioni), `--fastapi` non monta più `/health` (i
-  controlli di salute sono facoltativi: la guida spiega come aggiungerli). Senza `--postgres`
-  i passi stampati non contengono più `remige migrate`.
-- **La cache salva i valori come JSON anche in memoria**, con la stessa codifica dei job in coda
-  (dataclass, date, `Decimal`, enum, `UUID`, `bytes`, tuple...). `MemoryCache.get` restituisce
-  una copia, non più l'oggetto salvato, e un valore che non si può scrivere (una connessione,
-  un client, un `set`) dà `CacheValueError` invece di essere tenuto così com'è.
-- `cache_from_config(config, app)` riceve anche l'applicazione; il modulo `remige.modules.cache`
-  è ora un pacchetto (gli import pubblici non cambiano).
-- **Il comando `remige` chiude i servizi alla fine** (`app.shutdown()`), anche dopo un errore
-  o un Ctrl+C: il pool del database, la connessione SMTP, i tuoi `app_singleton` con
-  `close()`. Per i comandi `async` con `await app.shutdown_async()` nel loop del comando.
-  `app.console.run()` non chiude niente.
-- **Rompe la compatibilità, mail:** `SmtpMailer` e `LogMailer` diventano i trasporti
-  `SmtpTransport` e `LogTransport`; `Mailer` non è più un'interfaccia astratta ma il servizio
-  (`Mailer(transport, sender=..., app=...)`): un servizio di invio tuo implementa `Transport`.
-  `mailer_from_config(config, app)` riceve l'applicazione. `Message.text` non è più
-  obbligatorio (basta `html`), gli indirizzi diventano `Address` (`message.to` è una tupla) e
-  il tipo di un allegato senza `mimetype` si ricava dal nome invece di essere
-  `application/octet-stream`. `send()` restituisce l'email inviata. Il codice che chiede
-  `Mailer` e chiama `send(Message(...))` non cambia.
-- L'interfaccia `Cache` per un driver tuo: si implementano le operazioni di base (`_read`,
-  `_write`, `_add`, `_increment`, `_delete`, `_clear`, `_prune`) invece di `get`/`set`/
+- **Explicit errors for a module that is not active.** A service that asks for `Database`,
+  `Mailer`, `Cache`, `Events`, `Hasher`... without its provider stops with a message that says
+  which provider to add, in which file (`Application.defined_in`) and with which import, plus
+  the link to the guide. The container no longer silently builds the classes of disabled
+  modules (new hook `Container.explain_missing`).
+- **Providers with `schedule()`, `listen` or `health()` are checked at startup**: without
+  `ScheduleProvider`, `EventsProvider` or `HealthProvider`, `Application(...)` stops instead of
+  ignoring them. The same message for `CACHE_DRIVER=database` or `QUEUE_DRIVER=database`
+  without `DatabaseProvider`, a `queued` listener without `QueueProvider`,
+  `without_overlapping()` without a database and `health_app()` without `HealthProvider`.
+- **`remige` outside a project stops** with `ApplicationNotFound` ("Nessuna applicazione
+  trovata in questa cartella..."), instead of using a fallback application: only
+  `remige new`, `--help` and `--version` work. This way `remige migrate` in the wrong folder
+  never touches a database.
+- **`remige new`**: the project starts with no active modules; `--postgres` adds
+  `DatabaseProvider` (and a test with the migrations), `--fastapi` no longer mounts `/health`
+  (health checks are optional: the guide explains how to add them). Without `--postgres`
+  the printed steps no longer contain `remige migrate`.
+- **The cache stores values as JSON in memory too**, with the same encoding as queued jobs
+  (dataclasses, dates, `Decimal`, enums, `UUID`, `bytes`, tuples...). `MemoryCache.get` returns
+  a copy, no longer the stored object, and a value that cannot be written (a connection, a
+  client, a `set`) gives `CacheValueError` instead of being kept as it is.
+- `cache_from_config(config, app)` also receives the application; the `remige.modules.cache`
+  module is now a package (the public imports do not change).
+- **The `remige` command closes the services at the end** (`app.shutdown()`), even after an
+  error or a Ctrl+C: the database pool, the SMTP connection, your `app_singleton` with
+  `close()`. For `async` commands, with `await app.shutdown_async()` in the command's loop.
+  `app.console.run()` closes nothing.
+- **Breaking, mail:** `SmtpMailer` and `LogMailer` become the transports `SmtpTransport` and
+  `LogTransport`; `Mailer` is no longer an abstract interface but the service
+  (`Mailer(transport, sender=..., app=...)`): your own sending service implements `Transport`.
+  `mailer_from_config(config, app)` receives the application. `Message.text` is no longer
+  required (`html` is enough), addresses become `Address` (`message.to` is a tuple) and the
+  type of an attachment without `mimetype` comes from its name instead of being
+  `application/octet-stream`. `send()` returns the sent email. Code that asks for `Mailer` and
+  calls `send(Message(...))` does not change.
+- The `Cache` interface for your own driver: you implement the basic operations (`_read`,
+  `_write`, `_add`, `_increment`, `_delete`, `_clear`, `_prune`) instead of `get`/`set`/
   `delete`/`clear`.
 
 ## [0.1.0a5] - 2026-12-12
 
-### Aggiunto
-- **Salute dell'applicazione** (`remige.modules.health`, `HealthProvider` in
+### Added
+- **Application health** (`remige.modules.health`, `HealthProvider` in
   `DEFAULT_PROVIDERS`):
-  - `remige health` (`--ready`, `--only`, `--json`): esegue i controlli tutti insieme, ognuno
-    con un tempo massimo (`HEALTH_TIMEOUT`); esce con 1 solo se un controllo critico fallisce.
-  - I controlli dei moduli presenti: `database` (`SELECT 1`, avvisa se ci sono migrazioni da
-    eseguire) e `storage`, critici; `cache`; `queue` (job in ritardo, bloccati a metà, falliti)
-    e `scheduler` (attività non partite o fallite), che avvisano soltanto; `mail` con
-    `HEALTH_MAIL=true`.
-  - I tuoi controlli nel metodo `health()` dei provider: `health.check(nome, ClasseOFunzione,
-    critical=..., timeout=...)`, con `Result.ok`, `Result.warn`, `Result.fail`.
-  - `health_app(app)` in `remige.asgi`: `/livez`, `/readyz` e `/healthz` da montare nell'app
-    web; in produzione i dettagli solo con `HEALTH_TOKEN`.
-  - `--health-port` per `queue:work` e `schedule:work`: gli stessi indirizzi, con un battito
-    che dice se il ciclo gira ancora.
-  - `remige new --fastapi` monta già `health_app` su `/health`.
-- **`remige schedule:prune`**: cancella le righe delle attività tolte dal codice (con conferma
-  in produzione); `schedule:list` avvisa quando ce ne sono.
-- **Password, firme e cifratura** (`remige.modules.security`, `SecurityProvider` in
+  - `remige health` (`--ready`, `--only`, `--json`): runs all the checks together, each one
+    with a time limit (`HEALTH_TIMEOUT`); exits with 1 only if a critical check fails.
+  - The checks of the installed modules: `database` (`SELECT 1`, warns if there are migrations
+    to run) and `storage`, critical; `cache`; `queue` (late jobs, jobs stuck halfway, failed
+    jobs) and `scheduler` (scheduled tasks that did not start or failed), which only warn;
+    `mail` with `HEALTH_MAIL=true`.
+  - Your own checks in the providers' `health()` method: `health.check(nome, ClasseOFunzione,
+    critical=..., timeout=...)`, with `Result.ok`, `Result.warn`, `Result.fail`.
+  - `health_app(app)` in `remige.asgi`: `/livez`, `/readyz` and `/healthz` to mount in the web
+    app; in production, details only with `HEALTH_TOKEN`.
+  - `--health-port` for `queue:work` and `schedule:work`: the same endpoints, with a heartbeat
+    that says whether the loop is still running.
+  - `remige new --fastapi` already mounts `health_app` on `/health`.
+- **`remige schedule:prune`**: deletes the rows of scheduled tasks removed from the code (asks
+  for confirmation in production); `schedule:list` warns when there are some.
+- **Passwords, signatures and encryption** (`remige.modules.security`, `SecurityProvider` in
   `DEFAULT_PROVIDERS`):
-  - `Hasher`: password con `hashlib.scrypt` (`hash`, `verify`, `needs_rehash`); `verify(password,
-    None)` dura quanto un controllo vero, per non rivelare quali utenti esistono; costo in
+  - `Hasher`: passwords with `hashlib.scrypt` (`hash`, `verify`, `needs_rehash`); `verify(password,
+    None)` takes as long as a real check, so it does not reveal which users exist; cost in
     `HASH_SCRYPT_N`.
-  - `Signer`: testi e dati JSON firmati con HMAC-SHA256 (`sign`/`unsign`, `dumps`/`loads`), con
-    scadenza (`expires_in`) e `purpose` obbligatorio; `BadSignature` e `SignatureExpired`.
-  - `Encrypter`: cifratura AES-256-GCM (`encrypt`/`decrypt`, `encrypt_json`/`decrypt_json`) con
-    il nuovo extra `remige[crypto]`; `DecryptionError`.
-  - `APP_KEY`, da cui `Signer` ed `Encrypter` ricavano chiavi distinte (HKDF); `APP_PREVIOUS_KEYS`
-    per cambiarla senza rompere niente. Comando `remige key:generate` (`--show`, `--rotate`,
-    `--force`). `remige new` crea già la chiave nel `.env` del progetto.
-- **`remige new`**: crea un progetto nuovo, pronto da installare, migrare e testare: `app/`,
-  `bootstrap/app.py`, un provider con esempi commentati (servizi, comandi, eventi, attività
-  pianificate), `tests/` con una fixture `app` e un primo test, `.env`, `.env.example`,
-  `.gitignore`, `pyproject.toml` e `README.md`. `--postgres` imposta PostgreSQL e la dipendenza
-  `remige[postgres]`; `--fastapi` aggiunge `main.py` con `RemigeMiddleware` e il suo test.
-  `remige new .` usa la cartella corrente. Non sovrascrive mai niente e non carica
-  l'applicazione, quindi funziona anche fuori da un progetto.
-- Documentazione: le pagine "Salute dell'applicazione" (con gli YAML per GKE) e "Password, firme e cifratura" (con `APP_KEY` in un Secret di Kubernetes e il cambio con `rollout restart`); la sezione "Creare un progetto" in Installazione; "Un progetto vero" del primo
-  progetto parte da `remige new`.
+  - `Signer`: texts and JSON data signed with HMAC-SHA256 (`sign`/`unsign`, `dumps`/`loads`),
+    with expiry (`expires_in`) and a required `purpose`; `BadSignature` and `SignatureExpired`.
+  - `Encrypter`: AES-256-GCM encryption (`encrypt`/`decrypt`, `encrypt_json`/`decrypt_json`)
+    with the new `remige[crypto]` extra; `DecryptionError`.
+  - `APP_KEY`, from which `Signer` and `Encrypter` derive separate keys (HKDF);
+    `APP_PREVIOUS_KEYS` to change it without breaking anything. Command `remige key:generate`
+    (`--show`, `--rotate`, `--force`). `remige new` already creates the key in the project's
+    `.env`.
+- **`remige new`**: creates a new project, ready to install, migrate and test: `app/`,
+  `bootstrap/app.py`, a provider with commented examples (services, commands, events, scheduled
+  tasks), `tests/` with an `app` fixture and a first test, `.env`, `.env.example`,
+  `.gitignore`, `pyproject.toml` and `README.md`. `--postgres` sets up PostgreSQL and the
+  `remige[postgres]` dependency; `--fastapi` adds `main.py` with `RemigeMiddleware` and its test.
+  `remige new .` uses the current folder. It never overwrites anything and does not load the
+  application, so it also works outside a project.
+- Docs: the pages "Application health" (with the YAML for GKE) and "Passwords, signatures and encryption" (with `APP_KEY` in a Kubernetes Secret and the change with `rollout restart`); the section "Creating a project" in Installation; "A real project" in the first
+  project starts from `remige new`.
 
-### Cambiato
-- **Lo scheduler ha una tabella sola, `scheduled_tasks`**, al posto di `schedule_locks`: una
-  riga per attività, con com'è andato l'ultimo giro (`last_due_at`, `last_run_at`,
-  `last_status`, `last_duration_ms`, `last_error`) e il lucchetto di `without_overlapping()`.
-  Lo stato si scrive a ogni giro e lo usa `remige health`; senza la tabella le attività senza
-  `without_overlapping()` partono lo stesso. `SCHEDULE_TABLE` ora vale `scheduled_tasks`.
-  **Da 0.1.0a4:** `remige schedule:table` e `remige migrate`; poi, quando vuoi, una migrazione
-  che toglie `schedule_locks`. `ScheduleLocks` e `LockTableError` diventano `ScheduleStore` e
-  `ScheduleTableError`.
+### Changed
+- **The scheduler has a single table, `scheduled_tasks`**, instead of `schedule_locks`: one
+  row per scheduled task, with how the last run went (`last_due_at`, `last_run_at`,
+  `last_status`, `last_duration_ms`, `last_error`) and the `without_overlapping()` lock.
+  The state is written on every run and `remige health` uses it; without the table, scheduled
+  tasks without `without_overlapping()` still run. `SCHEDULE_TABLE` is now `scheduled_tasks`.
+  **From 0.1.0a4:** `remige schedule:table` and `remige migrate`; then, when you want, a
+  migration that drops `schedule_locks`. `ScheduleLocks` and `LockTableError` become
+  `ScheduleStore` and `ScheduleTableError`.
 
 ## [0.1.0a4] - 2026-12-11
 
-### Aggiunto
-- **Query builder** (`remige.modules.database.query`): `db.table("users")` su `Connection` e
-  `AsyncConnection` costruisce la query in Python, con i nomi tra virgolette e i valori sempre
-  come parametri. Comprende:
-  - `where` (anche con operatore, `None` come `IS NULL` e gruppi tra parentesi con una
-    funzione), `or_where`, `where_in`/`where_not_in`, `where_null`/`where_not_null`,
-    `where_between`, `where_column` e `where_raw`;
-  - `select` (con alias e funzioni di aggregazione), `select_raw`, `distinct`, `join`,
+### Added
+- **Query builder** (`remige.modules.database.query`): `db.table("users")` on `Connection` and
+  `AsyncConnection` builds the query in Python, with names in quotes and values always as
+  parameters. It includes:
+  - `where` (also with an operator, `None` as `IS NULL` and groups in parentheses with a
+    function), `or_where`, `where_in`/`where_not_in`, `where_null`/`where_not_null`,
+    `where_between`, `where_column` and `where_raw`;
+  - `select` (with aliases and aggregate functions), `select_raw`, `distinct`, `join`,
     `left_join`, `group_by`, `having`, `order_by`, `latest`/`oldest`, `limit`, `offset`;
   - `get`, `first`, `find`, `value`, `pluck`, `exists`, `count`/`sum`/`avg`/`min`/`max`,
-    `paginate` (una `Page` con `to_dict()` per le risposte JSON) e `chunk` per le tabelle grandi;
-  - `insert` (più righe in una sola `INSERT`), `insert_get_id` (`RETURNING`), `update`,
-    `increment`/`decrement`, `delete` e `truncate`; `update` e `delete` senza `where` sono un
-    errore;
-  - `to_sql()` per vedere l'SQL senza eseguirlo; nelle parti scritte a mano il segnaposto è
-    sempre `?`, tradotto in `%s` per PostgreSQL.
-- **Righe come oggetti**: `into(Classe)` nel query builder e `into=` in `fetch_all`/`fetch_one`
-  creano `Classe(**riga)` (dataclass, modelli Pydantic, ...), con i tipi per mypy.
-- **Eventi e listener** (`remige.modules.events`): `events.dispatch(UtenteRegistrato(...))`
-  consegna l'evento ai listener (classi con `handle(evento)`, create dal container nello scope
-  corrente, o funzioni), collegati nel dizionario `listen` di un provider o con
-  `events.listen()`. Un listener collegato a una classe riceve anche le sue sottoclassi.
-  - `after_commit = True` sul listener: dentro `@transactional` parte dopo il commit, e con il
-    rollback non parte;
-  - `queued = True`: il listener gira in coda, con `tries`, `backoff`, `queue` e
+    `paginate` (a `Page` with `to_dict()` for JSON responses) and `chunk` for large tables;
+  - `insert` (several rows in a single `INSERT`), `insert_get_id` (`RETURNING`), `update`,
+    `increment`/`decrement`, `delete` and `truncate`; `update` and `delete` without `where` are
+    an error;
+  - `to_sql()` to see the SQL without running it; in the hand-written parts the placeholder is
+    always `?`, translated to `%s` for PostgreSQL.
+- **Rows as objects**: `into(Classe)` in the query builder and `into=` in `fetch_all`/`fetch_one`
+  create `Classe(**riga)` (dataclasses, Pydantic models, ...), with types for mypy.
+- **Events and listeners** (`remige.modules.events`): `events.dispatch(UtenteRegistrato(...))`
+  delivers the event to the listeners (classes with `handle(evento)`, created by the container
+  in the current scope, or functions), wired in a provider's `listen` dictionary or with
+  `events.listen()`. A listener wired to a class also receives its subclasses.
+  - `after_commit = True` on the listener: inside `@transactional` it runs after the commit,
+    and on rollback it does not run;
+  - `queued = True`: the listener runs on the queue, with `tries`, `backoff`, `queue` and
     `failed(evento, errore)`;
-  - `dispatch_async` per i listener `async`; `FakeEvents` per i test;
-  - comandi `event:list`, `make:event`, `make:listener` (`EVENTS_PATH`, `LISTENERS_PATH`).
-- **Code e job** (`remige.modules.queue`): un job è una dataclass sottoclasse di `Job`, con i
-  dati nei campi e le dipendenze nei parametri di `handle()`. `queue.push(job, delay=, queue=)`
-  dentro una transazione mette in coda dopo il commit.
-  - driver `sync` (default: esegue subito, in uno scope suo) e `database` (tabelle `jobs` e
-    `failed_jobs`; su PostgreSQL più worker con `FOR UPDATE SKIP LOCKED`);
-  - i job salvati come JSON, niente `pickle`: tipi semplici, date, `Decimal`, `UUID`, `Enum`,
-    dataclass annidate; un dato non salvabile è un errore già al `push`;
-  - `tries`, `backoff` (anche una lista per tentativo), `failed(errore)` e `QUEUE_RETRY_AFTER`
-    per i job di un worker caduto;
-  - comandi `queue:work` (`--queue` con priorità, `--once`, `--stop-when-empty`, `--max-jobs`,
-    `--max-time`; con `SIGTERM` finisce il job in corso), `queue:table`, `queue:failed`,
-    `queue:retry`, `queue:forget`, `queue:flush`, `make:job`; `FakeQueue` per i test;
-  - impostazioni `QUEUE_DRIVER`, `QUEUE_NAME`, `QUEUE_TABLE`, `QUEUE_FAILED_TABLE`,
+  - `dispatch_async` for `async` listeners; `FakeEvents` for tests;
+  - commands `event:list`, `make:event`, `make:listener` (`EVENTS_PATH`, `LISTENERS_PATH`).
+- **Queues and jobs** (`remige.modules.queue`): a job is a dataclass subclass of `Job`, with the
+  data in its fields and the dependencies in the parameters of `handle()`. `queue.push(job,
+  delay=, queue=)` inside a transaction queues the job after the commit.
+  - drivers `sync` (default: runs right away, in its own scope) and `database` (tables `jobs`
+    and `failed_jobs`; on PostgreSQL, several workers with `FOR UPDATE SKIP LOCKED`);
+  - jobs stored as JSON, no `pickle`: simple types, dates, `Decimal`, `UUID`, `Enum`, nested
+    dataclasses; data that cannot be stored is an error already at `push`;
+  - `tries`, `backoff` (also a list per attempt), `failed(errore)` and `QUEUE_RETRY_AFTER`
+    for the jobs of a crashed worker;
+  - commands `queue:work` (`--queue` with priority, `--once`, `--stop-when-empty`, `--max-jobs`,
+    `--max-time`; with `SIGTERM` it finishes the current job), `queue:table`, `queue:failed`,
+    `queue:retry`, `queue:forget`, `queue:flush`, `make:job`; `FakeQueue` for tests;
+  - settings `QUEUE_DRIVER`, `QUEUE_NAME`, `QUEUE_TABLE`, `QUEUE_FAILED_TABLE`,
     `QUEUE_RETRY_AFTER`, `JOBS_PATH`.
-- **Scheduler** (`remige.modules.schedule`): le attività a orari fissi si scrivono nel metodo
-  `schedule(self, schedule)` di un provider, con `schedule.command("db:export backup.sql")`,
-  `schedule.call(Classe o funzione)` (dipendenze dal container) e `schedule.job(Job(...))`
-  (messo in coda).
-  - frequenze (`every_minute` ... `every_thirty_minutes`, `hourly`, `hourly_at`, `daily_at`,
-    `twice_daily`, `weekly_on`, `monthly_on`, `yearly`), giorni (`weekdays`, `weekends`,
-    `days`, `mondays` ...) e `cron("...")` con un parser cron proprio, senza dipendenze;
-  - condizioni `between`, `when`, `environments`; `timezone` per attività e
-    `SCHEDULE_TIMEZONE` (default: l'ora del server);
-  - `without_overlapping()`: mai due esecuzioni insieme, ovunque: sullo stesso server, tra
-    server diversi e tra un minuto e l'altro; finita, l'attività tiene il lucchetto fino alla
-    fine del suo minuto, così parte su un server solo. I lucchetti stanno in una tabella del database
-    (`schedule:table`, `SCHEDULE_TABLE`); senza database l'avvio si ferma e spiega cosa fare;
-  - comandi `schedule:run` (codice 1 se un'attività fallisce), `schedule:work` (resta acceso e
-    fa da cron; con `SIGTERM` aspetta le attività in corso), `schedule:list`, `schedule:table`;
-  - `Schedule.due(datetime)` per sapere, anche nei test, cosa parte a un certo orario.
-- `EventsProvider`, `QueueProvider` e `ScheduleProvider` in `DEFAULT_PROVIDERS`.
-- **Azioni dopo il commit**: `Scope.after_commit(funzione)` esegue la funzione al commit della
-  transazione `@transactional` più esterna (subito, se non c'è una transazione), e la scarta con
-  il rollback. Su questo si basano `after_commit` dei listener e il `push` dei job.
-- Le pagine del sito Eventi, Code e job e Attività pianificate, per chi non ha mai usato eventi,
-  code e cron, con esempi eseguibili.
-- **Il sito della documentazione**, in inglese (lingua predefinita) e in italiano (sotto `/it/`):
-  <https://alessio-siciliano.github.io/remige/> (MkDocs Material). Una homepage, e le guide
-  divise in sezioni: Per iniziare (installazione, il primo progetto, configurazione, struttura,
-  deploy), Architettura (ciclo di vita, container, provider, scope), Le basi (web, console),
-  Database, Approfondimenti (moduli, mail, storage, cache, log) e Test.
-- `pip install -e ".[docs]"` installa MkDocs; `mkdocs serve` mostra il sito in locale.
-- Il workflow CI, dopo test e integrazione, costruisce anche il sito con `--strict` (link e
-  ancore rotti fermano la build) e controlla i link esterni; a ogni push su `main` lo pubblica su
-  GitHub Pages.
-- `tests/test_docs.py`: ogni blocco `python` delle pagine deve essere codice valido, gli esempi
-  completi vengono eseguiti, e le due lingue devono avere le stesse pagine e gli stessi esempi.
+- **Scheduler** (`remige.modules.schedule`): scheduled tasks at fixed times are written in a
+  provider's `schedule(self, schedule)` method, with `schedule.command("db:export backup.sql")`,
+  `schedule.call(Classe o funzione)` (dependencies from the container) and
+  `schedule.job(Job(...))` (queued).
+  - frequencies (`every_minute` ... `every_thirty_minutes`, `hourly`, `hourly_at`, `daily_at`,
+    `twice_daily`, `weekly_on`, `monthly_on`, `yearly`), days (`weekdays`, `weekends`,
+    `days`, `mondays` ...) and `cron("...")` with its own cron parser, with no dependencies;
+  - conditions `between`, `when`, `environments`; `timezone` per scheduled task and
+    `SCHEDULE_TIMEZONE` (default: the server time);
+  - `without_overlapping()`: never two runs at once, anywhere: on the same server, across
+    different servers and from one minute to the next; once finished, the scheduled task keeps
+    the lock until the end of its minute, so it runs on one server only. The locks live in a
+    database table (`schedule:table`, `SCHEDULE_TABLE`); without a database, startup stops and
+    explains what to do;
+  - commands `schedule:run` (exit code 1 if a scheduled task fails), `schedule:work` (stays on
+    and acts as cron; with `SIGTERM` it waits for the running scheduled tasks),
+    `schedule:list`, `schedule:table`;
+  - `Schedule.due(datetime)` to know, in tests too, what runs at a given time.
+- `EventsProvider`, `QueueProvider` and `ScheduleProvider` in `DEFAULT_PROVIDERS`.
+- **Actions after commit**: `Scope.after_commit(funzione)` runs the function at the commit of
+  the outermost `@transactional` transaction (right away, if there is no transaction), and
+  discards it on rollback. Listener `after_commit` and job `push` are built on this.
+- The site pages Events, Queues and jobs, and Scheduled tasks, for those who have never used
+  events, queues and cron, with runnable examples.
+- **The documentation site**, in English (default language) and in Italian (under `/it/`):
+  <https://alessio-siciliano.github.io/remige/> (MkDocs Material). A homepage, and the guides
+  split into sections: Getting started (installation, the first project, configuration,
+  structure, deploy), Architecture (lifecycle, container, providers, scope), The basics (web,
+  console), Database, Digging deeper (modules, mail, storage, cache, log) and Testing.
+- `pip install -e ".[docs]"` installs MkDocs; `mkdocs serve` shows the site locally.
+- The CI workflow, after tests and integration, also builds the site with `--strict` (broken
+  links and anchors stop the build) and checks external links; on every push to `main` it
+  publishes it to GitHub Pages.
+- `tests/test_docs.py`: every `python` block in the pages must be valid code, complete examples
+  are run, and the two languages must have the same pages and the same examples.
 
-### Rimosso
-- La cartella `examples/`: gli esempi sono nelle pagine del sito, controllati dai test.
-- Le guide `docs/*.md`: il loro contenuto è nel sito (`docs/it/`, `docs/en/`).
+### Removed
+- The `examples/` folder: the examples are in the site pages, checked by the tests.
+- The guides `docs/*.md`: their content is in the site (`docs/it/`, `docs/en/`).
 
 ## [0.1.0a3] - 2026-12-11
 
-### Aggiunto
-- **Schema builder** in `remige.modules.database.schema`: tabelle, colonne, indici e vincoli
-  scritti in Python, con l'SQL generato per SQLite (3.35+) e PostgreSQL (17+). Nelle migrazioni è
-  `self.schema`; altrove si chiede `Schema` al container. Guida: `docs/schema.md`. Comprende:
-  - ogni modifica in un blocco `with`: `schema.create(...)` crea una tabella,
-    `schema.table(...)` la modifica, la rinomina (`rename()`) o la elimina (`drop()`,
-    `drop_if_exists()`); l'SQL parte alla chiusura del blocco;
-  - 30 tipi di colonna (`id`, `string`, `decimal`, `enum`, `json`, `uuid`, `ip_address`,
-    `datetime` con precisione, ...) e `custom()` per qualsiasi tipo del database;
-  - le opzioni `nullable`, `default`, `use_current`, `unique`, `index`, `primary`,
-    `references`, `collation`, `comment`, `starting_value`, le colonne calcolate
-    `stored_as`/`virtual_as` e `change()` (con `using()` per convertire i valori);
-  - indici su più colonne, parziali (`where`), su espressioni, con il metodo (`algorithm`,
-    PostgreSQL), full-text e spaziali (PostgreSQL); vincoli `CHECK` (`check`, `drop_check`);
-  - le opzioni di tabella `if_not_exists`, `temporary`, `strict`, `without_rowid`, `unlogged`;
+### Added
+- **Schema builder** in `remige.modules.database.schema`: tables, columns, indexes and constraints
+  written in Python, with the SQL generated for SQLite (3.35+) and PostgreSQL (17+). In migrations
+  it is `self.schema`; elsewhere you ask the container for `Schema`. Guide: `docs/schema.md`. It
+  includes:
+  - every change in a `with` block: `schema.create(...)` creates a table,
+    `schema.table(...)` changes it, renames it (`rename()`) or drops it (`drop()`,
+    `drop_if_exists()`); the SQL runs when the block closes;
+  - 30 column types (`id`, `string`, `decimal`, `enum`, `json`, `uuid`, `ip_address`,
+    `datetime` with precision, ...) and `custom()` for any database type;
+  - the options `nullable`, `default`, `use_current`, `unique`, `index`, `primary`,
+    `references`, `collation`, `comment`, `starting_value`, the computed columns
+    `stored_as`/`virtual_as` and `change()` (with `using()` to convert the values);
+  - indexes on several columns, partial (`where`), on expressions, with the method (`algorithm`,
+    PostgreSQL), full-text and spatial (PostgreSQL); `CHECK` constraints (`check`, `drop_check`);
+  - the table options `if_not_exists`, `temporary`, `strict`, `without_rowid`, `unlogged`;
   - `has_table`, `has_column`, `columns`, `tables`, `drop_all_tables`;
-  - su SQLite, `DROP COLUMN` nativo quando basta; le modifiche che SQLite non sa fare con
-    `ALTER TABLE` ricostruiscono la tabella partendo dalla sua `CREATE TABLE` originale: dati,
-    indici, trigger, viste, vincoli `CHECK`, collation, colonne calcolate e contatore
-    `AUTOINCREMENT` restano;
-  - `Schema.register_dialect()` per aggiungere il dialetto di un altro database.
-- Su SQLite, con le chiavi esterne attive, le migrazioni le sospendono e le controllano alla
-  fine, prima del commit: una migrazione che lascia riferimenti rotti fallisce.
-- `STUBS_PATH` (default `stubs`): i modelli del progetto per `make:migration` e `make:seeder`
-  hanno la precedenza su quelli inclusi.
-- `Connection.insert`, `update` e `delete` (e le versioni `await` di `AsyncConnection`): righe
-  scritte senza SQL, con il segnaposto del driver (`?`, `%s`); `None` diventa `IS NULL`, una
-  lista `IN (...)`, un `where` vuoto è un errore. `Database.register_driver(..., placeholder=...)`.
-- **Migrazioni di dati** documentate come il modo di caricare la configurazione al primo
-  avvio, una volta sola per database; `Schema.sync_auto_increment(...)` riallinea i contatori
-  dopo righe scritte con il loro id (PostgreSQL).
-- **Import ed export in SQL**, per il database della connessione o per un altro (`--dialect
-  sqlite|postgresql`). Guida: `docs/dati.md`.
-  - `remige db:export [FILE]` (`--table`, `--schema-only`, `--data-only`): schema e dati, con la
-    `CREATE TABLE` scritta dal dialetto di destinazione, i valori come li vuole quel database,
-    le chiavi esterne dopo i dati su PostgreSQL e i contatori riallineati;
-  - `remige db:import FILE`: esegue un file SQL in un'unica transazione, si ferma se il file è
-    per un altro database (intestazione `-- remige: dialect=...`);
-  - `remige migrate --pretend --output FILE [--dialect ...]` e `migrate:rollback --pretend
-    --output FILE`: l'SQL delle migrazioni pronto da eseguire, con la tabella `migrations`;
-  - `remige schema:import [--table] [--file] [--dialect] [--name]`: una migrazione dalle tabelle
-    che esistono già (o da un file SQL), registrata come eseguita se le tabelle ci sono;
-  - `remige make:seeder Nome --from-table tabella`: un seeder con le righe della tabella;
-  - `Seeder.run_sql_file("file.sql")`: un file SQL nella transazione dei seeder; con una
-    cartella (`run_sql_file("catalogo")`) tutti i suoi `.sql`, in ordine di nome;
-  - `remige db:export --per-table`: una cartella con un file per tabella (`001_teams.sql`, ...),
-    numerati nell'ordine delle chiavi esterne; su PostgreSQL le chiavi in un ultimo file.
-    `remige db:import CARTELLA` esegue tutti i suoi file in un'unica transazione;
-  - due cartelle per i file SQL, per non mischiarli: `database/imports`
-    (`IMPORTS_PATH`), da cui leggono `db:import`, `schema:import --file` e `run_sql_file()`,
-    e `database/exports` (`EXPORTS_PATH`), dove scrivono `db:export` e
-    `migrate --pretend --output`. Un percorso relativo vale dentro la cartella (`./` e i
-    percorsi assoluti valgono così come sono);
-  - `remige db:import` senza argomenti esegue tutti i `.sql` della cartella degli import, in
-    ordine di nome; con una sottocartella i suoi `.sql`; con un file, solo se è un `.sql`;
-    `db:export` senza nome scrive `export_<data>_<ora>.sql`, `db:export -` sullo schermo.
-- La lettura delle tabelle esistenti: `Schema.inspect()` → `TableInfo` (colonne, chiavi, indici,
-  `CHECK`), `reflect()` → la `Table` che le ricrea; nei dialetti `inspect`, `abstract_type`,
+  - on SQLite, native `DROP COLUMN` when that is enough; the changes SQLite cannot do with
+    `ALTER TABLE` rebuild the table starting from its original `CREATE TABLE`: data,
+    indexes, triggers, views, `CHECK` constraints, collations, computed columns and the
+    `AUTOINCREMENT` counter are kept;
+  - `Schema.register_dialect()` to add the dialect of another database.
+- On SQLite, with foreign keys on, migrations suspend them and check them at the
+  end, before the commit: a migration that leaves broken references fails.
+- `STUBS_PATH` (default `stubs`): the project's templates for `make:migration` and `make:seeder`
+  take precedence over the bundled ones.
+- `Connection.insert`, `update` and `delete` (and the `await` versions of `AsyncConnection`): rows
+  written without SQL, with the driver's placeholder (`?`, `%s`); `None` becomes `IS NULL`, a
+  list `IN (...)`, an empty `where` is an error. `Database.register_driver(..., placeholder=...)`.
+- **Data migrations** documented as the way to load the configuration at first
+  startup, only once per database; `Schema.sync_auto_increment(...)` realigns the counters
+  after rows written with their id (PostgreSQL).
+- **SQL import and export**, for the connection's database or for another one (`--dialect
+  sqlite|postgresql`). Guide: `docs/dati.md`.
+  - `remige db:export [FILE]` (`--table`, `--schema-only`, `--data-only`): schema and data, with the
+    `CREATE TABLE` written by the target dialect, the values as that database wants them,
+    the foreign keys after the data on PostgreSQL and the counters realigned;
+  - `remige db:import FILE`: runs an SQL file in a single transaction, stops if the file is
+    for another database (header `-- remige: dialect=...`);
+  - `remige migrate --pretend --output FILE [--dialect ...]` and `migrate:rollback --pretend
+    --output FILE`: the migrations' SQL ready to run, with the `migrations` table;
+  - `remige schema:import [--table] [--file] [--dialect] [--name]`: a migration from the tables
+    that already exist (or from an SQL file), recorded as run if the tables are there;
+  - `remige make:seeder Nome --from-table tabella`: a seeder with the table's rows;
+  - `Seeder.run_sql_file("file.sql")`: an SQL file in the seeders' transaction; with a
+    folder (`run_sql_file("catalogo")`) all its `.sql` files, in name order;
+  - `remige db:export --per-table`: a folder with one file per table (`001_teams.sql`, ...),
+    numbered in foreign key order; on PostgreSQL the keys go in a last file.
+    `remige db:import CARTELLA` runs all its files in a single transaction;
+  - two folders for SQL files, so they don't get mixed: `database/imports`
+    (`IMPORTS_PATH`), which `db:import`, `schema:import --file` and `run_sql_file()` read from,
+    and `database/exports` (`EXPORTS_PATH`), where `db:export` and
+    `migrate --pretend --output` write. A relative path is taken inside the folder (`./` and
+    absolute paths are taken as they are);
+  - `remige db:import` without arguments runs all the `.sql` files in the imports folder, in
+    name order; with a subfolder its `.sql` files; with a file, only if it is a `.sql`;
+    `db:export` without a name writes `export_<data>_<ora>.sql`, `db:export -` to the screen.
+- Reading existing tables: `Schema.inspect()` → `TableInfo` (columns, keys, indexes,
+  `CHECK`), `reflect()` → the `Table` that recreates them; in the dialects `inspect`, `abstract_type`,
   `portable_expression`, `sync_auto_increment_sql`.
-- `DataTransferError` per gli import e gli export falliti.
-- `docs/nuovo-database.md`: come aggiungere un database SQL, con un esempio completo.
-- `examples/database/imports/`: un file SQL di esempio da caricare con `remige db:import`.
-- **`remige --help`** completo e in italiano: uso, opzioni (`-h`, `-V/--version`, `--app`), i
-  comandi raggruppati per prefisso (`db:`, `make:`, `migrate`, ...) e come avere l'aiuto di un
-  comando; `remige --version`; un comando scritto male riceve un suggerimento ("Forse
-  cercavi: migrate"); gli errori sugli argomenti sono in italiano.
+- `DataTransferError` for failed imports and exports.
+- `docs/nuovo-database.md`: how to add an SQL database, with a complete example.
+- `examples/database/imports/`: a sample SQL file to load with `remige db:import`.
+- **`remige --help`** complete and in Italian: usage, options (`-h`, `-V/--version`, `--app`), the
+  commands grouped by prefix (`db:`, `make:`, `migrate`, ...) and how to get help for a
+  command; `remige --version`; a mistyped command gets a suggestion ("Forse
+  cercavi: migrate"); argument errors are in Italian.
 
-### Modificato
-- **SQLite controlla le chiavi esterne**: il driver esegue `PRAGMA foreign_keys = ON` a ogni
-  connessione (prima SQLite le ignorava). Una riga che riferisce una riga inesistente ora
-  fallisce con `IntegrityError`, come su PostgreSQL; migrazioni e `db:import` le sospendono e le
-  controllano alla fine.
-- Il modulo database è diviso in `schema/` (lo schema builder, con un dialetto per ogni
-  database in `schema/dialects/<database>/`), `migrations/`, `seeders/` e `commands/` (i
-  comandi). Il nome della cartella dice il ruolo e quello del file il contenuto, senza
-  suffissi: `dialects/postgres/dialect.py`, `migrations/generator.py`, `seeders/runner.py`.
-  `drivers.py` diventa `database.py`. I modelli dei file generati sono
-  file `.stub` in `migrations/stubs/` e `seeders/stubs/`. Struttura e convenzioni:
+### Changed
+- **SQLite checks foreign keys**: the driver runs `PRAGMA foreign_keys = ON` on every
+  connection (before, SQLite ignored them). A row that references a missing row now
+  fails with `IntegrityError`, as on PostgreSQL; migrations and `db:import` suspend them and
+  check them at the end.
+- The database module is split into `schema/` (the schema builder, with one dialect per
+  database in `schema/dialects/<database>/`), `migrations/`, `seeders/` and `commands/` (the
+  commands). The folder name says the role and the file name the content, without
+  suffixes: `dialects/postgres/dialect.py`, `migrations/generator.py`, `seeders/runner.py`.
+  `drivers.py` becomes `database.py`. The templates of the generated files are
+  `.stub` files in `migrations/stubs/` and `seeders/stubs/`. Structure and conventions:
   `docs/database.md`.
-- `make:migration` genera file che usano lo schema builder (`schema.create`, `schema.table`).
-- `migrate:fresh` elimina le tabelle con lo schema builder; su SQLite elimina anche le viste.
-- `--pretend` su SQLite esegue le migrazioni su una copia in memoria dello schema, senza dati:
-  l'SQL mostrato è quello vero, anche per le ricostruzioni, e le migrazioni in sospeso si vedono
-  a vicenda. Le letture di dati danno ancora risultati vuoti.
-- `make:seeder` genera un seeder che non fa nulla finché non lo scrivi (prima eseguiva
-  `execute("...")` e falliva con un errore SQL).
-- `docs/cli.md` ha il riferimento completo dei 13 comandi inclusi: ogni argomento e opzione,
-  le combinazioni ammesse e rifiutate, con esempi e output.
+- `make:migration` generates files that use the schema builder (`schema.create`, `schema.table`).
+- `migrate:fresh` drops the tables with the schema builder; on SQLite it also drops the views.
+- `--pretend` on SQLite runs the migrations on an in-memory copy of the schema, without data:
+  the SQL shown is the real one, rebuilds included, and pending migrations see each
+  other. Data reads still return empty results.
+- `make:seeder` generates a seeder that does nothing until you write it (before, it ran
+  `execute("...")` and failed with an SQL error).
+- `docs/cli.md` has the complete reference of the 13 bundled commands: every argument and option,
+  the allowed and rejected combinations, with examples and output.
 
-### Da fare (roadmap)
-- Altri driver opzionali come extra: Redis per la cache, MySQL, ...
-- Schema builder: dialetti per MySQL/MariaDB, poi SQL Server.
-- Scope come *Unit of Work*: commit/rollback automatico sul confine del contesto.
+### To do (roadmap)
+- More optional drivers as extras: Redis for the cache, MySQL, ...
+- Schema builder: dialects for MySQL/MariaDB, then SQL Server.
+- Scope as a *Unit of Work*: automatic commit/rollback at the context boundary.
 
 ## [0.1.0a2] - 2026-12-10
 
-### ⚠️ Cambiamenti incompatibili
-Remige passa dall'iniezione a decoratori alla **dependency injection a classi**.
+### ⚠️ Breaking changes
+Remige moves from decorator-based injection to **class-based dependency injection**.
 
-- I servizi si registrano **per classe** invece che per nome: `app.register(Connessione, ...)` al
-  posto di `app.register("db", ...)`, e `app.resolve(UserService)` restituisce un `UserService`.
-- Rimossi `@inject` e `@with_db`: le dipendenze si dichiarano nel **costruttore** e le transazioni
-  si gestiscono con `@transactional(Connessione)`.
-- CLI: rimosso il decoratore `@app.console.command(...)`; i comandi sono sottoclassi di `Command`
-  registrate con `app.console.add(...)`. Un comando inesistente ora restituisce exit code `2`
-  (convenzione di `argparse`) invece di `1`.
+- Services are registered **by class** instead of by name: `app.register(Connessione, ...)`
+  instead of `app.register("db", ...)`, and `app.resolve(UserService)` returns a `UserService`.
+- Removed `@inject` and `@with_db`: dependencies are declared in the **constructor** and
+  transactions are handled with `@transactional(Connessione)`.
+- CLI: removed the `@app.console.command(...)` decorator; commands are subclasses of `Command`
+  registered with `app.console.add(...)`. A missing command now returns exit code `2`
+  (the `argparse` convention) instead of `1`.
 
-### Aggiunto
-- **Moduli inclusi**, solo con la libreria standard, ognuno con interfaccia, implementazioni
-  scelte dalle impostazioni e provider; attivabili tutti con `DEFAULT_PROVIDERS`
-  (documentati in `docs/moduli.md`, esempio in `examples/04_moduli_inclusi.py`):
-  - `remige.modules.database`: database SQL; `Connection` per richiesta (righe come dizionari,
-    pronta per `@transactional`) e `Database`; driver SQLite e PostgreSQL (extra
-    `pip install "remige[postgres]"`, con psycopg 3), altri con `Database.register_driver()`;
-  - `remige.modules.mail`: `Mailer` con `SmtpMailer`, `LogMailer` e `FakeMailer`; `Message` con HTML,
-    cc/bcc e allegati;
-  - `remige.modules.storage`: `Storage` con `LocalStorage` e `MemoryStorage`, protetto dai percorsi che
-    escono dalla cartella;
-  - `remige.modules.archive`: `ZipArchiver`, protetto da *zip slip* e *zip bomb*;
-  - `remige.modules.cache`: `Cache` con `MemoryCache` (scadenza, `remember()`);
-  - `remige.modules.log`: `logging.Logger` configurato dalle impostazioni.
-- **Migrazioni del database**: file versionati in `database/migrations/`
-  con una sottoclasse di `Migration` (`up()`/`down()`), eseguiti a *batch* e ognuno in una
-  transazione. Comandi `make:migration`, `migrate`, `migrate:status`, `migrate:rollback`,
-  `migrate:reset`, `migrate:refresh`, `migrate:fresh` con le opzioni `--step`,
-  `--path`, `--force` e conferma con `APP_ENV=production`), aggiunti da `DatabaseProvider`;
-  `make:migration` precompila il file dal nome (`create_users_table`, `add_x_to_users_table`).
-  `Migrator` per usarle dal codice; `MigrationError`. Guida in `docs/migrazioni.md`, esempio in
+### Added
+- **Bundled modules**, standard library only, each with an interface, implementations
+  chosen by the settings and a provider; all can be turned on with `DEFAULT_PROVIDERS`
+  (documented in `docs/moduli.md`, example in `examples/04_moduli_inclusi.py`):
+  - `remige.modules.database`: SQL database; `Connection` per request (rows as dictionaries,
+    ready for `@transactional`) and `Database`; SQLite and PostgreSQL drivers (extra
+    `pip install "remige[postgres]"`, with psycopg 3), others with `Database.register_driver()`;
+  - `remige.modules.mail`: `Mailer` with `SmtpMailer`, `LogMailer` and `FakeMailer`; `Message` with
+    HTML, cc/bcc and attachments;
+  - `remige.modules.storage`: `Storage` with `LocalStorage` and `MemoryStorage`, protected from
+    paths that leave the folder;
+  - `remige.modules.archive`: `ZipArchiver`, protected from *zip slip* and *zip bomb*;
+  - `remige.modules.cache`: `Cache` with `MemoryCache` (expiry, `remember()`);
+  - `remige.modules.log`: `logging.Logger` configured from the settings.
+- **Database migrations**: versioned files in `database/migrations/`
+  with a subclass of `Migration` (`up()`/`down()`), run in *batches* and each in a
+  transaction. Commands `make:migration`, `migrate`, `migrate:status`, `migrate:rollback`,
+  `migrate:reset`, `migrate:refresh`, `migrate:fresh` with the options `--step`,
+  `--path`, `--force` and confirmation with `APP_ENV=production`), added by `DatabaseProvider`;
+  `make:migration` prefills the file from the name (`create_users_table`, `add_x_to_users_table`).
+  `Migrator` to use them from code; `MigrationError`. Guide in `docs/migrazioni.md`, example in
   `examples/database/migrations/`.
-- **Comando `remige`** (anche `python -m remige`): trova l'applicazione con
-  `--app modulo:variabile`, `REMIGE_APP`, `bootstrap/app.py`/`app.py`/`main.py`, o usa i moduli
-  inclusi; `remige migrate` funziona in un progetto con solo `.env` e `database/migrations/`.
-- **`AsyncConnection`** per gli endpoint `async def`: stessi metodi di `Connection` con `await`,
-  connessione aperta al primo uso e chiusa a fine scope; psycopg async per PostgreSQL, SQLite in un
-  thread. `Database.register_driver(..., async_driver=...)`.
-- **Seeder**: classi in `database/seeders/` con le dipendenze nel costruttore, eseguite in
-  un'unica transazione; `Seeder.call()` per chiamarne altri. Comandi `remige db:seed [--class]`,
-  `remige make:seeder` e opzione `--seed` di `migrate`, `migrate:fresh`, `migrate:refresh`.
-  `SeederRunner` per usarli dal codice; `SeederError`. Guida in `docs/seeder.md`, esempio in
+- **`remige` command** (also `python -m remige`): finds the application with
+  `--app modulo:variabile`, `REMIGE_APP`, `bootstrap/app.py`/`app.py`/`main.py`, or uses the
+  bundled modules; `remige migrate` works in a project with only `.env` and `database/migrations/`.
+- **`AsyncConnection`** for `async def` endpoints: the same methods as `Connection` with `await`,
+  connection opened on first use and closed at the end of the scope; async psycopg for PostgreSQL,
+  SQLite in a thread. `Database.register_driver(..., async_driver=...)`.
+- **Seeders**: classes in `database/seeders/` with dependencies in the constructor, run in
+  a single transaction; `Seeder.call()` to call others. Commands `remige db:seed [--class]`,
+  `remige make:seeder` and the `--seed` option of `migrate`, `migrate:fresh`, `migrate:refresh`.
+  `SeederRunner` to use them from code; `SeederError`. Guide in `docs/seeder.md`, example in
   `examples/database/seeders/`.
-- **`migrate --pretend`** e **`migrate:rollback --pretend`**: mostrano l'SQL senza eseguirlo.
-- **`remige schema:dump [--prune]`**: salva lo schema in `database/schema/<database>-schema.sql`
-  (`SCHEMA_PATH`); su un database vuoto `migrate` lo carica prima delle migrazioni successive.
-  PostgreSQL usa `pg_dump`/`psql`, con la password in `PGPASSWORD`.
-- **`app.override(Tipo, oggetto)`**: sostituisce un servizio dentro un `with`, per i test.
-- **Pool di connessioni** per PostgreSQL (`DB_POOL=true`, `DB_POOL_MIN`, `DB_POOL_MAX`,
-  `DB_POOL_TIMEOUT`), con `psycopg_pool` (ora nell'extra `postgres`), sincrono e asincrono:
-  le richieste prendono in prestito una connessione aperta e la restituiscono, dopo un rollback
-  delle modifiche non confermate. `Database.register_driver(..., pool=..., async_pool=...)`
-  per altri database.
-- **`Config`**: impostazioni lette da `.env` e variabili d'ambiente, con letture tipizzate;
-  ogni `Application` ne ha una, iniettabile ovunque. `ConfigError` e `UnsafePathError`.
-- **Autowiring per tipo**: il `Container` costruisce i servizi leggendo le annotazioni del
-  costruttore (o della factory), ricorsivamente. Le classi concrete non registrate si costruiscono
-  da sole; classi astratte e `Protocol` si collegano a un'implementazione
+- **`migrate --pretend`** and **`migrate:rollback --pretend`**: show the SQL without running it.
+- **`remige schema:dump [--prune]`**: saves the schema to `database/schema/<database>-schema.sql`
+  (`SCHEMA_PATH`); on an empty database `migrate` loads it before the later migrations.
+  PostgreSQL uses `pg_dump`/`psql`, with the password in `PGPASSWORD`.
+- **`app.override(Tipo, oggetto)`**: replaces a service inside a `with`, for tests.
+- **Connection pool** for PostgreSQL (`DB_POOL=true`, `DB_POOL_MIN`, `DB_POOL_MAX`,
+  `DB_POOL_TIMEOUT`), with `psycopg_pool` (now in the `postgres` extra), sync and async:
+  requests borrow an open connection and give it back, after a rollback
+  of uncommitted changes. `Database.register_driver(..., pool=..., async_pool=...)`
+  for other databases.
+- **`Config`**: settings read from `.env` and environment variables, with typed reads;
+  every `Application` has one, injectable anywhere. `ConfigError` and `UnsafePathError`.
+- **Autowiring by type**: the `Container` builds services by reading the annotations of the
+  constructor (or of the factory), recursively. Unregistered concrete classes build
+  themselves; abstract classes and `Protocol`s are bound to an implementation
   (`app.singleton(Mailer, SmtpMailer)`).
-- Scorciatoie di registrazione `app.transient()`, `app.scoped()`, `app.singleton()` e
-  `app.instance()` (oggetto già pronto, non chiuso da Remige allo `shutdown`).
-- **`ServiceProvider`** con le fasi `register()` e `boot()`:
-  `Application(providers=[...])` e `app.register_provider(...)`.
-- **`Command`**: comandi CLI a classi con argomenti e opzioni `argparse`, dipendenze nel
-  costruttore e `handle()` anche `async def`.
-- **`@transactional(Connessione)`**: commit/rollback attorno ai metodi dei servizi, anche con
-  driver async; le transazioni annidate si uniscono a quella esterna (un solo commit).
-- `resolve(Tipo)`: prende un servizio dallo scope attivo dove non c'è un costruttore (endpoint a
-  funzione, script).
-- Controlli sul grafo delle dipendenze: `CircularDependencyError`, `ScopeMismatchError` (un
-  `app_singleton` che dipende da un servizio `scoped`, anche indirettamente) e
+- Registration shortcuts `app.transient()`, `app.scoped()`, `app.singleton()` and
+  `app.instance()` (an object already built, not closed by Remige at `shutdown`).
+- **`ServiceProvider`** with the `register()` and `boot()` phases:
+  `Application(providers=[...])` and `app.register_provider(...)`.
+- **`Command`**: class-based CLI commands with `argparse` arguments and options, dependencies in the
+  constructor and `handle()` also `async def`.
+- **`@transactional(Connessione)`**: commit/rollback around service methods, also with
+  async drivers; nested transactions join the outer one (a single commit).
+- `resolve(Tipo)`: takes a service from the active scope where there is no constructor (function
+  endpoints, scripts).
+- Checks on the dependency graph: `CircularDependencyError`, `ScopeMismatchError` (an
+  `app_singleton` that depends on a `scoped` service, even indirectly) and
   `UnresolvableDependencyError`.
-- `RemigeMiddleware` (`remige.asgi`): middleware ASGI che apre uno scope per ogni richiesta HTTP o
-  connessione WebSocket e chiude gli `app_singleton` allo spegnimento del server (lifespan).
-  Nessuna dipendenza esterna; documentato in `docs/web.md`, esempio in `examples/03_fastapi.py`.
-- Supporto ai **driver asincroni**: `app.scope_async()` e il nuovo `app.shutdown_async()`
-  attendono `aclose()`/`close()` asincroni.
-- `AsyncResourceError`: sollevata quando una connessione async è usata da `@transactional` su un
-  metodo sincrono, invece di perdere il commit in silenzio.
-- Marcatore `py.typed` (PEP 561): i type checker ora usano le annotazioni di Remige.
-- Pubblicazione automatica su PyPI e release su GitHub quando si crea un tag `v*`
-  (`.github/workflows/release.yml`, con Trusted Publishing: nessun token salvato).
-- `.env.example` con tutte le impostazioni dei moduli inclusi.
-- `SECURITY.md` per segnalare vulnerabilità in privato; template per bug e proposte.
-- Copertura dei test misurata in CI (soglia minima 95%, oggi al 100%) e pubblicata su Codecov
-  (token nel secret `CODECOV_TOKEN`);
-  controllo dei tipi con mypy e della formattazione in CI; Dependabot aggiorna le GitHub Actions
-  ogni settimana.
-- CI: un job di integrazione prova il modulo database su un PostgreSQL vero (container di
-  servizio, `pytest -m integration tests/integration`).
+- `RemigeMiddleware` (`remige.asgi`): ASGI middleware that opens a scope for every HTTP request or
+  WebSocket connection and closes the `app_singleton`s when the server shuts down (lifespan).
+  No external dependencies; documented in `docs/web.md`, example in `examples/03_fastapi.py`.
+- Support for **async drivers**: `app.scope_async()` and the new `app.shutdown_async()`
+  await async `aclose()`/`close()`.
+- `AsyncResourceError`: raised when an async connection is used by `@transactional` on a
+  sync method, instead of silently losing the commit.
+- `py.typed` marker (PEP 561): type checkers now use Remige's annotations.
+- Automatic publishing to PyPI and GitHub release when a `v*` tag is created
+  (`.github/workflows/release.yml`, with Trusted Publishing: no stored token).
+- `.env.example` with all the settings of the bundled modules.
+- `SECURITY.md` to report vulnerabilities privately; templates for bugs and proposals.
+- Test coverage measured in CI (minimum threshold 95%, currently at 100%) and published on Codecov
+  (token in the `CODECOV_TOKEN` secret);
+  type checking with mypy and formatting checks in CI; Dependabot updates the GitHub Actions
+  every week.
+- CI: an integration job tests the database module on a real PostgreSQL (service
+  container, `pytest -m integration tests/integration`).
 
-### Modificato
-- `migrate:status` e le altre letture non creano più la tabella `migrations`: la crea il primo
-  `migrate`.
-- **Test riscritti con pytest**, in una cartella `tests/` che ricalca i pacchetti
-  (`tests/container`, `tests/modules/database/migrations`, ...): `pytest tests/container` prova
-  solo il container. I test unitari non usano servizi veri (PostgreSQL è simulato) e coprono il
-  100%; quelli su un PostgreSQL vero sono in `tests/integration`, con `pytest -m integration`.
-- Le migrazioni sono il sottopacchetto `remige.modules.database.migrations` (`migration`,
-  `migrator`, `stubs`, `commands`); gli import da `remige.modules.database` non cambiano.
-- README in inglese (anche la descrizione su PyPI); le guide in `docs/` restano in italiano.
-- **Le impostazioni si controllano all'avvio**: ogni provider dei moduli inclusi crea il suo
-  servizio in `boot()`, quindi un `DATABASE_URL` senza driver (o senza psycopg), `MAIL_HOST`
-  mancante o un `LOG_LEVEL` sbagliato fermano `Application(...)` invece della prima richiesta.
-  `Database.register_driver()` accetta `requires=(pacchetto, comando)` per questo controllo.
-- **Login SMTP in chiaro rifiutato**: con un utente, `SmtpMailer` richiede STARTTLS o SSL;
-  `MAIL_INSECURE_LOGIN=true` per i server locali che non li supportano.
-- `remige.modules.database` è ora un pacchetto (`connection`, `drivers`, `pool`, `migrations/`,
-  `provider`); gli import da `remige.modules.database` non cambiano.
-- SQLite apre le connessioni con `autocommit=False`: anche `CREATE`/`ALTER TABLE` stanno in una
-  transazione e il rollback le annulla.
-- **Avvio più veloce**: i moduli inclusi si caricano al primo uso, `asyncio` solo per i comandi
-  async e `smtplib`/`ssl` solo all'invio di un'email. `import remige` passa da ~105 a ~48 ms,
-  di cui ~43 sono la libreria standard di base (`typing`, `inspect`, `pathlib`, `logging`).
-- La versione si scrive solo in `__version__` (`src/remige/__init__.py`); `pyproject.toml` la legge
-  da lì. I link del README sono assoluti, così funzionano anche sulla pagina PyPI.
-- Pacchetto riorganizzato: il sottopacchetto `container/` raccoglie container, scope e contesto;
-  il sottopacchetto `modules/` raccoglie i moduli inclusi; nella radice stanno i moduli singoli
-  `application`, `config`, `console`, `provider`, `transactional` e `asgi`.
-- `run_in_context()` e `run_in_context_async()` sono tipizzati: restituiscono il tipo della
-  funzione eseguita.
-- Attivazione dello scope centralizzata in `activate_scope()` (`container/context.py`), usata sia da
-  `Application.scope()` sia da `Application.scope_async()`.
-- Documentazione: `docs/decoratori.md` sostituito da `docs/transazioni.md`; `docs/concetti.md` e
-  `docs/cli.md` riscritti per l'API a classi.
+### Changed
+- `migrate:status` and the other reads no longer create the `migrations` table: the first
+  `migrate` creates it.
+- **Tests rewritten with pytest**, in a `tests/` folder that mirrors the packages
+  (`tests/container`, `tests/modules/database/migrations`, ...): `pytest tests/container` tests
+  only the container. Unit tests use no real services (PostgreSQL is faked) and cover
+  100%; the ones on a real PostgreSQL are in `tests/integration`, with `pytest -m integration`.
+- Migrations are the `remige.modules.database.migrations` subpackage (`migration`,
+  `migrator`, `stubs`, `commands`); imports from `remige.modules.database` don't change.
+- README in English (the PyPI description too); the guides in `docs/` stay in Italian.
+- **Settings are checked at startup**: every provider of the bundled modules creates its
+  service in `boot()`, so a `DATABASE_URL` without a driver (or without psycopg), a missing
+  `MAIL_HOST` or a wrong `LOG_LEVEL` stop `Application(...)` instead of the first request.
+  `Database.register_driver()` accepts `requires=(pacchetto, comando)` for this check.
+- **Plaintext SMTP login rejected**: with a user, `SmtpMailer` requires STARTTLS or SSL;
+  `MAIL_INSECURE_LOGIN=true` for local servers that don't support them.
+- `remige.modules.database` is now a package (`connection`, `drivers`, `pool`, `migrations/`,
+  `provider`); imports from `remige.modules.database` don't change.
+- SQLite opens connections with `autocommit=False`: `CREATE`/`ALTER TABLE` are in a
+  transaction too, and rollback undoes them.
+- **Faster startup**: the bundled modules load on first use, `asyncio` only for async
+  commands and `smtplib`/`ssl` only when an email is sent. `import remige` goes from ~105 to
+  ~48 ms, of which ~43 are the base standard library (`typing`, `inspect`, `pathlib`, `logging`).
+- The version is written only in `__version__` (`src/remige/__init__.py`); `pyproject.toml` reads
+  it from there. README links are absolute, so they work on the PyPI page too.
+- Package reorganized: the `container/` subpackage holds container, scope and context;
+  the `modules/` subpackage holds the bundled modules; the root holds the single modules
+  `application`, `config`, `console`, `provider`, `transactional` and `asgi`.
+- `run_in_context()` and `run_in_context_async()` are typed: they return the type of the
+  function they run.
+- Scope activation centralized in `activate_scope()` (`container/context.py`), used by both
+  `Application.scope()` and `Application.scope_async()`.
+- Docs: `docs/decoratori.md` replaced by `docs/transazioni.md`; `docs/concetti.md` and
+  `docs/cli.md` rewritten for the class-based API.
 
-### Corretto
-- Con driver async `commit`, `rollback` e `close` venivano chiamati senza `await`: il commit non
-  avveniva e le connessioni restavano aperte (solo un `RuntimeWarning: coroutine was never awaited`).
-- La chiusura degli `app_singleton` ora registra gli errori nel logger `remige`, come quella delle
-  risorse `scoped`, invece di ignorarli.
-- Annotazioni dei context manager: `Generator`/`AsyncGenerator` al posto di `Iterator`
-  (deprecato con `@contextmanager`); aggiunto il tipo di ritorno mancante a `scope_async()`.
-- Esempi in `examples/` tipizzati: passano `mypy --strict` e `pyright` in modalità strict.
+### Fixed
+- With async drivers `commit`, `rollback` and `close` were called without `await`: the commit
+  didn't happen and connections stayed open (only a `RuntimeWarning: coroutine was never awaited`).
+- Closing the `app_singleton`s now logs errors to the `remige` logger, like closing
+  `scoped` resources, instead of ignoring them.
+- Context manager annotations: `Generator`/`AsyncGenerator` instead of `Iterator`
+  (deprecated with `@contextmanager`); added the missing return type to `scope_async()`.
+- Examples in `examples/` typed: they pass `mypy --strict` and `pyright` in strict mode.
 
 ## [0.1.0.dev1] - 2026-12-09
 
-### Aggiunto
-- `Application` istanziabile con `Container` dedicato (nessun Singleton globale).
-- Tre cicli di vita: `transient`, `scoped`, `app_singleton`.
-- Isolamento dello scope per contesto tramite `contextvars` (sicuro con asyncio e thread).
-- Decoratori `@inject` e `@with_db`, entrambi *async-aware*.
-- Creazione thread-safe degli `app_singleton`.
-- Chiusura ordinata delle risorse `scoped` a fine contesto e degli `app_singleton` allo `shutdown`.
-- CLI a decoratori (`app.console.command`), con esecuzione dei comandi dentro uno scope.
-- Suite di test completa, incluso il test di isolamento tra contesti concorrenti.
+### Added
+- `Application` instantiable with a dedicated `Container` (no global Singleton).
+- Three lifetimes: `transient`, `scoped`, `app_singleton`.
+- Scope isolation per context through `contextvars` (safe with asyncio and threads).
+- `@inject` and `@with_db` decorators, both *async-aware*.
+- Thread-safe creation of `app_singleton`s.
+- Orderly closing of `scoped` resources at the end of the context and of `app_singleton`s at
+  `shutdown`.
+- Decorator-based CLI (`app.console.command`), with commands run inside a scope.
+- Complete test suite, including the isolation test between concurrent contexts.

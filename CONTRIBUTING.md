@@ -1,132 +1,133 @@
-# Contribuire a Remige
+# Contributing to Remige
 
-Grazie per l'interesse! Remige è giovane: idee, issue e pull request sono benvenute.
+Thanks for your interest! Remige is young: ideas, issues and pull requests are welcome.
 
-## Issue, etichette e pull request
+## Issues, labels and pull requests
 
-Ogni lavoro parte da una **issue**, anche quello pianificato: così il CHANGELOG, i commit e le
-pull request rimandano tutti allo stesso posto. Issue, etichette, template e descrizioni delle
-pull request sono **in inglese**, per chiunque voglia partecipare, come il codice (vedi
-[Lingua](#lingua)).
+All work starts from an **issue**, planned work included: this way the CHANGELOG, the commits
+and the pull requests all point to the same place. Issues, labels, templates and pull request
+descriptions are **in English**, for anyone who wants to take part, like the code (see
+[Language](#language)).
 
-| Template | Per | Etichette che mette |
+| Template | For | Labels it adds |
 | --- | --- | --- |
-| Bug report | qualcosa che non fa quello che dice la documentazione | `bug` |
-| Feature request | un modulo nuovo, un miglioramento, un cambio di API | `feature`, `needs decision` |
-| Documentation | una pagina sbagliata, poco chiara, o un esempio che non va | `documentation` |
-| Task | il lavoro pianificato, ad esempio un punto della roadmap | nessuna: si scelgono a mano |
+| Bug report | something that doesn't do what the documentation says | `bug` |
+| Feature request | a new module, an improvement, an API change | `feature`, `needs decision` |
+| Documentation | a wrong or unclear page, or an example that doesn't work | `documentation` |
+| Task | planned work, for example a roadmap item | none: they are chosen by hand |
 
-Le vulnerabilità **non** vanno in una issue pubblica: si segnalano in privato, come spiega
+Vulnerabilities do **not** go in a public issue: report them privately, as explained in
 [SECURITY.md](https://github.com/Alessio-Siciliano/remige/blob/main/SECURITY.md).
 
-Le etichette:
+The labels:
 
-- **tipo**: `bug`, `feature`, `documentation`, `maintenance` (refactoring, CI, strumenti: nulla
-  cambia per chi usa Remige), `security`;
-- **area**: `area: container`, `area: mail`, `area: database`, ... una per modulo, più
-  `area: docs site` per il sito;
-- **stato**: `needs decision` (l'API o l'approccio vanno decisi prima di scrivere codice, con
-  esempi d'uso nella issue), `blocked`, `breaking change` (il codice di chi usa Remige smette
-  di funzionare: il CHANGELOG deve dire come aggiornarlo);
-- `dependencies` e `github_actions` le mette Dependabot; `duplicate`, `wontfix`, `question`,
-  `good first issue` e `help wanted` sono quelle di sempre.
+- **type**: `bug`, `feature`, `documentation`, `maintenance` (refactoring, CI, tools: nothing
+  changes for people who use Remige), `security`;
+- **area**: `area: container`, `area: mail`, `area: database`, ... one per module, plus
+  `area: docs site` for the site;
+- **status**: `needs decision` (the API or the approach must be decided before writing code, with
+  usage examples in the issue), `blocked`, `breaking change` (the code of people who use Remige
+  stops working: the CHANGELOG must say how to update it);
+- `dependencies` and `github_actions` are added by Dependabot; `duplicate`, `wontfix`,
+  `question`, `good first issue` and `help wanted` are the usual ones.
 
-Le issue da chiudere in una versione vanno nella sua **milestone** (es. `0.1.0a7`).
+The issues to close in a version go in its **milestone** (e.g. `0.1.0a7`).
 
-Su `main` **non si fa push**, nemmeno chi mantiene il progetto: ogni modifica arriva con una
-pull request, e si può unire solo quando la CI è verde (test su ogni versione di Python,
-integrazione, documentazione) e il ramo è aggiornato rispetto a `main`. Non servono
-approvazioni. Si unisce con un merge commit (o con lo squash per una PR piccola), così la
-storia tiene ogni commit; il rebase non si usa perché perderebbe le firme dei commit.
+**Nobody pushes** to `main`, not even the maintainers: every change comes through a pull
+request, and it can be merged only when the CI is green (tests on every Python version,
+integration, documentation) and the branch is up to date with `main`. No approvals are
+needed. Merge with a merge commit (or with a squash for a small PR), so the history keeps
+every commit; rebase is not used because it would lose the commit signatures.
 
 ```bash
-git switch -c fix/queued-attachments      # un ramo per la modifica
+git switch -c fix/queued-attachments      # one branch for the change
 git push -u origin fix/queued-attachments
-gh pr create --fill                       # titolo e testo dal commit, con il suo "Closes #N"
-gh pr merge --merge                       # quando la CI è verde
+gh pr create --fill                       # title and body from the commit, with its "Closes #N"
+gh pr merge --merge                       # when the CI is green
 git switch main && git pull
 ```
 
-Chi amministra il repository può unire una PR anche con la CI rossa (per un servizio esterno
-che non risponde, ad esempio), ma non può fare push diretti su `main`.
+Repository administrators can merge a PR even with a red CI (when an external service doesn't
+respond, for example), but they can't push directly to `main`.
 
-Un commit o una pull request che risolve una issue lo dice nel messaggio, con `Closes #12`: quando
-arriva su `main` GitHub chiude la issue da solo. Il template delle pull request ha già la riga
-`Closes #` e la lista dei controlli.
+A commit or a pull request that resolves an issue says so in its message, with `Closes #12`:
+when it reaches `main`, GitHub closes the issue on its own. The pull request template already
+has the `Closes #` line and the checklist.
 
-Nel `CHANGELOG.md` ogni voce rimanda alla sua issue con il **link completo**: dentro un file
-GitHub non trasforma `#12` in un link.
+In `CHANGELOG.md` every entry links to its issue with the **full link**: inside a file,
+GitHub doesn't turn `#12` into a link.
 
 ```markdown
-- `Mailer.send_many` riusa la stessa connessione SMTP
+- `Mailer.send_many` reuses the same SMTP connection
   ([#12](https://github.com/Alessio-Siciliano/remige/issues/12)).
 ```
 
-## Ambiente di sviluppo
+## Development environment
 
-Serve [uv](https://docs.astral.sh/uv/). Il file `uv.lock` fissa la versione esatta, con
-hash, di tutto quello che serve per sviluppare: in locale hai gli stessi pacchetti della CI.
+You need [uv](https://docs.astral.sh/uv/). The `uv.lock` file pins the exact version, with
+hashes, of everything needed for development: locally you have the same packages as the CI.
 
 ```bash
 git clone https://github.com/Alessio-Siciliano/remige.git
 cd remige
-uv sync --all-extras --all-groups   # crea .venv: Remige, gli extra, gli strumenti di sviluppo e MkDocs
-source .venv/bin/activate    # oppure, senza attivarlo: uv run pytest, uv run ruff check ...
+uv sync --all-extras --all-groups   # creates .venv: Remige, the extras, the dev tools and MkDocs
+source .venv/bin/activate    # or, without activating it: uv run pytest, uv run ruff check ...
 ```
 
-### Le dipendenze e `uv.lock`
+### Dependencies and `uv.lock`
 
-`uv.lock` si committa. Le dipendenze di Remige in `pyproject.toml` restano intervalli
-(`cryptography>=42`): chi installa `remige` da PyPI non usa il lock. Il lock serve alla CI e a
-chi sviluppa, ed è quello che la CI installa, verificando gli hash.
+`uv.lock` is committed. Remige's dependencies in `pyproject.toml` stay ranges
+(`cryptography>=42`): people who install `remige` from PyPI don't use the lock. The lock is for
+the CI and for development, and it is what the CI installs, checking the hashes.
 
-- **Extra o gruppo?** Gli extra (`postgres`, `crypto`) sono per chi usa Remige: finiscono su
-  PyPI e si installano con `pip install "remige[postgres]"`. Quello che serve solo a chi
-  sviluppa Remige va nei **gruppi** (`dev`, `docs`, `release`), che su PyPI non arrivano:
-  `uv sync` installa `dev` da solo, `--group docs` aggiunge MkDocs, `--all-groups` tutto.
-- Hai cambiato le dipendenze in `pyproject.toml`? Lancia `uv lock` e committa anche `uv.lock`:
-  la CI usa `uv sync --locked`, e si ferma se il lock non corrisponde.
-- Gli aggiornamenti li propone Dependabot ogni settimana, con una PR. A mano:
-  `uv lock --upgrade-package pytest` (uno) o `uv lock --upgrade` (tutti).
-- La CI usa uv 0.13.12, scritto in `.github/actions/setup/action.yml`: Dependabot non lo
-  aggiorna, va cambiato a mano (con una versione che `setup-uv` conosce, vedi
+- **Extra or group?** Extras (`postgres`, `crypto`) are for people who use Remige: they end up
+  on PyPI and are installed with `pip install "remige[postgres]"`. What only Remige's developers
+  need goes in **groups** (`dev`, `docs`, `release`), which don't reach PyPI: `uv sync`
+  installs `dev` on its own, `--group docs` adds MkDocs, `--all-groups` everything.
+- Did you change the dependencies in `pyproject.toml`? Run `uv lock` and commit `uv.lock` too:
+  the CI uses `uv sync --locked`, and stops if the lock doesn't match.
+- Dependabot proposes updates every week, with a PR. By hand:
+  `uv lock --upgrade-package pytest` (one) or `uv lock --upgrade` (all).
+- The CI uses uv 0.13.12, set in `.github/actions/setup/action.yml`: Dependabot doesn't
+  update it, it must be changed by hand (with a version that `setup-uv` knows, see
   `require-checksums`).
 
-## Eseguire i test
+## Running the tests
 
-I test usano [pytest](https://docs.pytest.org/) e la cartella `tests/` ricalca i pacchetti di
-`src/remige/`, così puoi lanciare solo la parte su cui lavori:
+The tests use [pytest](https://docs.pytest.org/) and the `tests/` folder mirrors the packages of
+`src/remige/`, so you can run only the part you are working on:
 
 ```text
 tests/
-├── container/                # autowiring, scope, concorrenza, override
+├── container/                # autowiring, scopes, concurrency, overrides
 ├── modules/
 │   ├── database/
-│   │   ├── migrations/       # migrator, --pretend, schema:dump, comandi
-│   │   ├── seeders/          # runner e comandi dei seeder
-│   │   └── test_pool.py ...  # connessioni, driver, pool
-│   ├── mail/ ...             # un pacchetto per i moduli più grandi
-│   └── test_log.py ...       # un file per quelli piccoli
-├── integration/              # contro servizi veri: PostgreSQL e un server SMTP (vedi sotto)
+│   │   ├── migrations/       # migrator, --pretend, schema:dump, commands
+│   │   ├── seeders/          # seeder runner and commands
+│   │   └── test_pool.py ...  # connections, drivers, pool
+│   ├── mail/ ...             # one package for the larger modules
+│   └── test_log.py ...       # one file for the small ones
+├── integration/              # against real services: PostgreSQL and an SMTP server (see below)
 └── test_*.py                 # application, config, console, CLI, ASGI, ...
 ```
 
 ```bash
-pytest                                        # tutti i test unitari
-pytest tests/container                        # un pacchetto
+pytest                                        # all unit tests
+pytest tests/container                        # one package
 pytest tests/modules/database/migrations
-pytest -k rollback                            # i test che contengono "rollback" nel nome
-pytest --cov                                  # con la copertura (la CI richiede almeno il 95%)
+pytest -k rollback                            # the tests with "rollback" in their name
+pytest --cov                                  # with coverage (the CI requires at least 95%)
 ```
 
-I **test unitari non usano servizi veri**: il database è SQLite in un file temporaneo,
-PostgreSQL è simulato (psycopg e psycopg_pool finti) e l'SMTP è un piccolo server finto dentro
-i test. Coprono da soli il 100% del codice.
+**Unit tests don't use real services**: the database is SQLite in a temporary file,
+PostgreSQL is simulated (fake psycopg and psycopg_pool) and SMTP is a small fake server inside
+the tests. On their own they cover 100% of the code.
 
-I **test di integrazione** (`tests/integration/`) verificano invece che l'SQL, i driver e
-l'invio delle email funzionino con servizi veri: PostgreSQL e [Mailpit](https://mailpit.axllent.org/),
-un server SMTP per i test. Non partono con `pytest`: vanno chiesti con `-m integration`, e in CI
-girano in un job a parte. Un test il cui servizio non è configurato viene saltato.
+**Integration tests** (`tests/integration/`) instead check that the SQL, the drivers and
+email sending work with real services: PostgreSQL and [Mailpit](https://mailpit.axllent.org/),
+an SMTP server for testing. They don't run with `pytest`: you ask for them with
+`-m integration`, and in CI they run in a separate job. A test whose service isn't configured
+is skipped.
 
 ```bash
 docker run -d --rm --name remige-pg -e POSTGRES_PASSWORD=remige -p 55432:5432 postgres:17
@@ -139,77 +140,81 @@ REMIGE_TEST_MAILPIT_SMTP=localhost:1025 REMIGE_TEST_MAILPIT_API=http://localhost
     pytest -m integration tests/integration
 ```
 
-## Documentazione
+## Documentation
 
-La documentazione è un sito ([MkDocs](https://www.mkdocs.org/) con il tema Material), in
-italiano e in inglese: le pagine sono in `docs/it/` e `docs/en/`, con gli stessi nomi di file.
-Il testo è nella lingua della pagina, il codice e l'output del terminale sono gli stessi, in
-inglese, in tutte e due: cambiano solo i commenti (vedi [Lingua](#lingua)).
+The documentation is a site ([MkDocs](https://www.mkdocs.org/) with the Material theme), in
+Italian and English: the pages are in `docs/it/` and `docs/en/`, with the same file names.
+The text is in the page's language; the code and the terminal output are the same, in
+English, in both: only the comments change (see [Language](#language)).
 
 ```bash
-mkdocs serve                 # bozza su http://127.0.0.1:8000, si aggiorna a ogni modifica
-mkdocs build --strict        # come la CI: si ferma su link e ancore rotti
-pytest tests/test_docs.py    # gli esempi di codice della documentazione
+mkdocs serve                 # preview on http://127.0.0.1:8000, updates on every change
+mkdocs build --strict        # like the CI: stops on broken links and anchors
+pytest tests/test_docs.py    # the documentation's code examples
 ```
 
-- Una modifica a una pagina va fatta **in entrambe le lingue**.
-- Gli esempi sono nelle pagine, non in file a parte. Ogni blocco `python` deve essere codice
-  valido; un blocco preceduto da `<!-- test: run -->` è un programma completo, e il test lo
-  esegue davvero.
-- Il menu e i titoli tradotti sono in `mkdocs.yml`; la homepage usa `docs/overrides/home.html`.
+- A change to a page must be made **in both languages**.
+- The examples are in the pages, not in separate files. Every `python` block must be valid
+  code; a block preceded by `<!-- test: run -->` is a complete program, and the test really
+  runs it.
+- The menu and the translated titles are in `mkdocs.yml`; the homepage uses
+  `docs/overrides/home.html`.
 
-## Stile del codice
+## Code style
 
-- `ruff check .` per il linting e `ruff format .` per la formattazione.
-- `mypy` e `mypy --strict tests` per i tipi: il progetto è `strict`, test compresi.
-- Messaggi di commit in stile
-  [Conventional Commits](https://www.conventionalcommits.org/it/) (es. `feat: ...`, `fix: ...`).
+- `ruff check .` for linting and `ruff format .` for formatting.
+- `mypy` and `mypy --strict tests` for types: the project is `strict`, tests included.
+- Commit messages in English, in
+  [Conventional Commits](https://www.conventionalcommits.org/en/) style (e.g. `feat: ...`,
+  `fix: ...`).
 
-## Lingua
+## Language
 
-Remige è **in inglese**: il codice, i messaggi e le eccezioni, le righe di log, l'`--help` dei
-comandi, le docstring, i commenti e i nomi di file, funzioni, classi e test. Remige non accetta
-input in italiano: impostazioni, argomenti e valori si scrivono in inglese.
+Remige is **in English**: the code, the messages and exceptions, the log lines, the commands'
+`--help`, the docstrings, the comments, and the names of files, functions, classes and tests.
+Remige accepts no Italian input: settings, arguments and values are written in English.
 
-Il sito della documentazione è in italiano e in inglese, con lo stesso codice e lo stesso
-output, in inglese, nelle due lingue: nelle pagine italiane si traducono solo i commenti.
+Everything else in the repository is in English too: the CHANGELOG, CONTRIBUTING, SECURITY, the
+README, commit messages, issues, labels, templates and pull request descriptions.
 
-Due test lo controllano: `tests/test_english.py` cerca l'italiano nel codice, e
-`tests/test_docs.py` verifica che gli esempi delle due lingue coincidano.
+The only Italian is the documentation site, which is in Italian and English (pages in
+`docs/it/` and `docs/en/`), with the same code and the same output, in English, in both
+languages: the Italian pages translate only the comments.
 
-Anche issue, etichette, template e descrizioni delle pull request sono in inglese.
+Two tests check this: `tests/test_english.py` looks for Italian in the code, and
+`tests/test_docs.py` checks that the examples in the two languages match.
 
-## Linee guida
+## Guidelines
 
-- Ogni nuova funzionalità arriva con i suoi test.
-- Le modifiche al comportamento degli scope **devono** essere coperte da un test di
-  concorrenza (vedi `tests/container/test_scope.py`): è il cuore del framework.
-- Aggiorna il `CHANGELOG.md` nella sezione *Unreleased*, con il link alla issue.
-- Un cambio di API si propone prima nella issue, con esempi d'uso.
+- Every new feature comes with its tests.
+- Changes to the behavior of scopes **must** be covered by a concurrency test (see
+  `tests/container/test_scope.py`): it is the heart of the framework.
+- Update `CHANGELOG.md` in the *Unreleased* section, with the link to the issue.
+- An API change is proposed in the issue first, with usage examples.
 
-## Rilasciare una nuova versione
+## Releasing a new version
 
-1. Aggiorna `__version__` in `src/remige/__init__.py`: è l'unica fonte della versione.
-2. Nel `CHANGELOG.md` sposta le voci in una nuova sezione `## [versione] - data`: diventa il
-   testo della release su GitHub.
-3. Committa, poi crea e invia il tag (deve coincidere con `__version__`, preceduto da `v`):
+1. Update `__version__` in `src/remige/__init__.py`: it is the only source of the version.
+2. In `CHANGELOG.md` move the entries into a new `## [version] - date` section: it becomes the
+   text of the GitHub release.
+3. Commit, then create and push the tag (it must match `__version__`, preceded by `v`):
 
    ```bash
    git tag v0.1.0
    git push origin v0.1.0
    ```
 
-Il workflow `.github/workflows/release.yml` rilancia i test, controlla che il tag coincida con
-`__version__` e che il CHANGELOG abbia la sezione della versione, costruisce il pacchetto, lo
-pubblica su PyPI e crea la release su GitHub, con il testo di quella sezione e i pacchetti
-allegati. Se il tag o il CHANGELOG non tornano, si ferma prima di pubblicare.
+The `.github/workflows/release.yml` workflow runs the tests again, checks that the tag matches
+`__version__` and that the CHANGELOG has the version's section, builds the package, publishes
+it to PyPI and creates the GitHub release, with the text of that section and the packages
+attached. If the tag or the CHANGELOG don't match, it stops before publishing.
 
-Wheel e sdist ricevono un'attestazione di provenienza firmata con Sigstore: su PyPI dal
-Trusted Publishing, su GitHub da `actions/attest-build-provenance`, che la salva nel
-repository e la allega alla release come `remige-<versione>.sigstore.json`. Come verificarla è
-in [SECURITY.md](https://github.com/Alessio-Siciliano/remige/blob/main/SECURITY.md).
+Wheel and sdist get a provenance attestation signed with Sigstore: on PyPI from Trusted
+Publishing, on GitHub from `actions/attest-build-provenance`, which stores it in the
+repository and attaches it to the release as `remige-<version>.sigstore.json`. How to verify it
+is in [SECURITY.md](https://github.com/Alessio-Siciliano/remige/blob/main/SECURITY.md).
 
-Le note si possono vedere prima di creare il tag:
+You can preview the notes before creating the tag:
 
 ```bash
 python .github/scripts/release_notes.py v0.1.0
