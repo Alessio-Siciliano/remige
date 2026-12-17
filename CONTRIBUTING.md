@@ -160,6 +160,26 @@ pytest tests/test_docs.py    # the documentation's code examples
 - The menu and the translated titles are in `mkdocs.yml`; the homepage uses
   `docs/overrides/home.html`.
 
+### When the site is published
+
+The site describes what `pip install remige` gives, that is the last version on PyPI, never
+code that can't be installed yet:
+
+| What happens | The site |
+|---|---|
+| a push to `main` that changes only docs, tests or CI | published at once: the code is still the one of the last tag |
+| a push to `main` after a change to `src/` or `pyproject.toml` | not published: the *Docs* job says so in a notice, and the site waits for the release |
+| a version tag (`v0.1.0`) | published by `release.yml`, after PyPI, from the tag |
+
+The check is in the *Docs* job of `ci.yml`: it compares `src/` and `pyproject.toml` with the
+last version tag. To see what it would decide now:
+
+```bash
+git diff --name-only "$(git describe --tags --abbrev=0 --match 'v*')" HEAD -- src pyproject.toml
+```
+
+No output: a push to `main` publishes the site.
+
 ## Code style
 
 - `ruff check .` for linting and `ruff format .` for formatting.
@@ -207,7 +227,9 @@ Two tests check this: `tests/test_english.py` looks for Italian in the code, and
 The `.github/workflows/release.yml` workflow runs the tests again, checks that the tag matches
 `__version__` and that the CHANGELOG has the version's section, builds the package, publishes
 it to PyPI and creates the GitHub release, with the text of that section and the packages
-attached. If the tag or the CHANGELOG don't match, it stops before publishing.
+attached. Then it publishes the documentation site of the tag
+([When the site is published](#when-the-site-is-published)). If the tag or the CHANGELOG
+don't match, it stops before publishing.
 
 Wheel and sdist get a provenance attestation signed with Sigstore: on PyPI from Trusted
 Publishing, on GitHub from `actions/attest-build-provenance`, which stores it in the
