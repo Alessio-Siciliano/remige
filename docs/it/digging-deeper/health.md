@@ -721,34 +721,34 @@ def test_payments_warns_if_the_gateway_doesnt_answer() -> None:
 
 ## Riferimento
 
-### `Health`
+### Funzioni
 
-| Cosa | Cosa fa |
-|---|---|
-| `health.check(name, target, *, critical=False, timeout=None)` | aggiunge un controllo ([dettagli](#healthcheck-parametro-per-parametro)) |
-| `health.run(only=None, *, critical_only=False)` | esegue i controlli, tutti insieme, e restituisce un `Report`. `only`: solo questi nomi; `critical_only`: solo i critici |
-| `health.checks` | i controlli registrati: `{nome: Check}` |
-| `health.timeout` | il tempo massimo di default, in secondi (`HEALTH_TIMEOUT`) |
-| `health.drain()` / `health.draining` | segna che il processo si sta fermando: da lì `/readyz` risponde 503 |
+| Funzione | Async | Cosa fa |
+|---|---|---|
+| `health_app(application)` | — | da `remige.asgi`: un'app ASGI con `/livez`, `/readyz` e `/healthz`, da montare nella tua app web ([dettagli](#4-nella-tua-app-web-health_app)) |
+| `Health(app, timeout=5.0)` | — | l'elenco dei controlli e chi li esegue. La crea `HealthProvider` (con `HEALTH_TIMEOUT`): la chiedi al container |
+| `health_of(app)` | — | la `Health` dell'applicazione; `ConfigError` se manca `HealthProvider` |
+| `health.check(name, target, *, critical=False, timeout=None)` | — | aggiunge un controllo e restituisce `health`; un nome che c'è già: `ValueError` ([dettagli](#healthcheck-parametro-per-parametro)). Non c'è una versione async: un `target` `async` si aggiunge allo stesso modo, e gira nel suo thread |
+| `health.run(only=None, *, critical_only=False)` | — | esegue i controlli, tutti insieme, e restituisce un `Report`. `only`: solo questi nomi (uno che non c'è: `ValueError`); `critical_only`: solo i critici |
+| `health.drain()` | — | segna che il processo si sta fermando: da lì `/readyz` risponde 503 |
+| `Result.ok(detail="")` | — | funziona |
+| `Result.warn(detail)` | — | funziona, ma guardaci: non toglie mai l'app dal traffico |
+| `Result.fail(detail)` | — | non funziona |
+| `Report.named(status)` | — | i nomi dei controlli con quell'esito, per esempio `report.named("warn")` |
+| `Report.to_dict(details=True)` | — | il report come dizionario, per il JSON; con `details=False` solo `{"status": ...}` |
 
-### `Report` e `CheckResult`
+### Campi e proprietà
 
 | Cosa | Cos'è |
 |---|---|
+| `health.checks` | i controlli registrati: `{nome: Check}` |
+| `health.timeout` | il tempo massimo di default, in secondi (`HEALTH_TIMEOUT`) |
+| `health.draining` | `True` dopo `drain()` |
 | `report.checks` | la lista dei `CheckResult`, nell'ordine in cui i controlli sono stati aggiunti |
 | `report.status` | `fail` se un controllo è fallito, `warn` se uno avvisa, altrimenti `ok` |
 | `report.ready` | `True` se nessun controllo **critico** è fallito |
-| `report.named("warn")` | i nomi dei controlli con quell'esito |
-| `report.to_dict(details=True)` | il report come dizionario, per il JSON; con `details=False` solo `{"status": ...}` |
 | `CheckResult` | `name`, `status`, `detail`, `duration_ms`, `critical` |
-
-### `Result`
-
-| Cosa | Vuol dire |
-|---|---|
-| `Result.ok(detail="")` | funziona |
-| `Result.warn(detail)` | funziona, ma guardaci: non toglie mai l'app dal traffico |
-| `Result.fail(detail)` | non funziona |
+| `Result` | `status` (`ok`, `warn` o `fail`) e `detail` |
 
 ### Le risposte HTTP
 

@@ -275,21 +275,25 @@ The migration is customised like the others: copy the stub to `stubs/cache.table
 
 ## Reading and writing
 
-| Method | What it does |
-|---|---|
-| `get(key, default=None)` | the value, or `default` if it is missing or expired |
-| `many(keys, default=None)` | the values of several keys at once: `{key: value}` |
-| `has(key)` | `True` if there is a value that hasn't expired |
-| `set(key, value, ttl=None)` | saves the value (replacing the old one, if any) |
-| `set_many({key: value}, ttl=None)` | saves several values at once, with the same duration |
-| `delete(key)` | deletes the value; `True` if it was there |
-| `clear()` | empties the whole cache |
-| `remember(key, function, ttl=None, lock=False)` | the value; if missing, computes it with `function()` and saves it |
-| `add(key, value, ttl=None)` | saves only if the key isn't there; `True` if it saved |
-| `increment(key, by=1, ttl=None)` | adds `by` to the number and returns the result |
-| `decrement(key, by=1, ttl=None)` | like `increment`, backwards |
-| `lock(name, seconds=10, wait=10)` | a shared lock: one process at a time |
-| `prune()` | deletes the expired keys and says how many (`remige cache:prune`) |
+| Function | Async | What it does |
+|---|---|---|
+| `MemoryCache(default_ttl=None, clock=time.monotonic)` | — | the cache in this process's memory (`CACHE_DRIVER=memory`); `clock` replaces the time in tests |
+| `DatabaseCache(database, table="cache", default_ttl=None, clock=time.time)` | — | the cache in a database table, shared by every process and pod (`CACHE_DRIVER=database`) |
+| `get(key, default=None)` | `get_async` | the value, or `default` if it is missing or expired |
+| `many(keys, default=None)` | `many_async` | the values of several keys at once: `{key: value}` |
+| `has(key)` | `has_async` | `True` if there is a value that hasn't expired |
+| `set(key, value, ttl=None)` | `set_async` | saves the value (replacing the old one, if any) |
+| `set_many({key: value}, ttl=None)` | `set_many_async` | saves several values at once, with the same duration |
+| `delete(key)` | `delete_async` | deletes the value; `True` if it was there |
+| `clear()` | — | empties the whole cache |
+| `remember(key, factory, ttl=None, *, lock=False)` | `remember_async` | the value; if missing, computes it with `factory()` and saves it. `remember_async` wants an `async` `factory` |
+| `add(key, value, ttl=None)` | `add_async` | saves only if the key isn't there; `True` if it saved |
+| `increment(key, by=1, ttl=None)` | `increment_async` | adds `by` to the number and returns the result |
+| `decrement(key, by=1, ttl=None)` | `decrement_async` | like `increment`, backwards |
+| `lock(name, seconds=10, wait=10)` | `lock_async` | a shared lock: one process at a time. `with cache.lock(...)`, or `async with cache.lock_async(...)` |
+| `Lock.acquire(wait=None)` | `Lock.acquire_async` | takes the lock without `with`, waiting at most `wait` seconds; `True` if it took it. The async one doesn't block the event loop while it waits |
+| `Lock.release()` | `Lock.release_async` | releases the lock; `False` if it had already expired |
+| `prune()` | — | deletes the expired keys and says how many (`remige cache:prune`) |
 
 ```python
 cache.set("users:active", 42, ttl=60)

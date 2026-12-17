@@ -233,6 +233,17 @@ class AppProvider(ServiceProvider):
         self.app.singleton(Hasher, lambda: Hasher(n=32768, r=8, p=2))
 ```
 
+### I metodi
+
+| Funzione | Async | Cosa fa |
+|---|---|---|
+| `Hasher(n=16384, r=8, p=1)` | — | l'hasher delle password, con i parametri di costo di scrypt; un `n` sbagliato solleva `ConfigError` |
+| `hash(password)` | — | la stringa da salvare nel database: diversa ogni volta, per il sale casuale |
+| `verify(password, hashed)` | — | `True` se `password` corrisponde a `hashed`; con `hashed=None` calcola comunque un hash e restituisce `False`. Solleva `ValueError` se `hashed` non è un hash di `hash` |
+| `needs_rehash(hashed)` | — | `True` se `hashed` usa parametri diversi da quelli attuali: ricalcolalo al login |
+
+Uno per uno, nel dettaglio:
+
 ### `hash(password) → str`
 
 | Parametro | Cosa è |
@@ -242,31 +253,31 @@ class AppProvider(ServiceProvider):
 Restituisce la stringa da salvare. Genera un sale nuovo a ogni chiamata, quindi il risultato
 cambia sempre. Non solleva eccezioni.
 
-### `verify(password, stored) → bool`
+### `verify(password, hashed) → bool`
 
 | Parametro | Cosa è |
 |---|---|
 | `password` | la password scritta ora, al login |
-| `stored` | la stringa restituita da `hash` quando l'utente si è registrato, oppure `None` se l'utente non esiste |
+| `hashed` | la stringa restituita da `hash` quando l'utente si è registrato, oppure `None` se l'utente non esiste |
 
 Restituisce `True` se corrispondono. Rifà il calcolo con il sale e i parametri scritti in
-`stored`, poi confronta in tempo costante.
+`hashed`, poi confronta in tempo costante.
 
-**Con `stored=None`** calcola comunque un hash, e restituisce `False`. Sembra uno spreco, ma
+**Con `hashed=None`** calcola comunque un hash, e restituisce `False`. Sembra uno spreco, ma
 senza, il login di un'email che non esiste risponderebbe in 1 ms e quello di un'email vera in
 50 ms: misurando i tempi, chiunque potrebbe scoprire quali email sono registrate. Così rispondono
 entrambi in 50 ms.
 
-**Solleva `ValueError`** se `stored` non è una stringa prodotta da `hash` (per esempio un hash
+**Solleva `ValueError`** se `hashed` non è una stringa prodotta da `hash` (per esempio un hash
 bcrypt importato da un altro sistema, o una password salvata in chiaro per errore), o se ha
 parametri assurdi (un costo enorme che bloccherebbe il server). Non è una password sbagliata: è un
 dato sbagliato nel database, e va corretto.
 
-### `needs_rehash(stored) → bool`
+### `needs_rehash(hashed) → bool`
 
 | Parametro | Cosa è |
 |---|---|
-| `stored` | un hash salvato |
+| `hashed` | un hash salvato |
 
 `True` se è stato calcolato con parametri diversi da quelli attuali di questo `Hasher`. Succede
 quando alzi `HASH_SCRYPT_N`: le password salvate prima restano col costo vecchio. Il momento
@@ -513,12 +524,13 @@ Di solito lo chiedi nel costruttore e lo crea `SecurityProvider` (serve `APP_KEY
 
 ### I quattro metodi
 
-| Metodo | Firma o rilegge | Cosa |
+| Funzione | Async | Cosa fa |
 |---|---|---|
-| `sign(text, *, purpose, expires_in=None) → str` | firma | un testo (`str`) |
-| `unsign(token, *, purpose) → str` | rilegge | il testo firmato con `sign` |
-| `dumps(data, *, purpose, expires_in=None) → str` | firma | dati JSON: dizionari, liste, numeri, testi, `True`/`False`/`None` |
-| `loads(token, *, purpose) → Any` | rilegge | i dati firmati con `dumps` |
+| `Signer(keys, clock=time.time)` | — | firma con la chiave attuale e accetta anche le precedenti; `clock` sostituisce l'ora nei test |
+| `sign(value, *, purpose, expires_in=None)` | — | il token firmato di un testo (`str`), valido per `expires_in` (secondi o `timedelta`; `None`: per sempre) |
+| `unsign(token, *, purpose)` | — | il testo firmato con `sign`; solleva `SignatureExpired` o `BadSignature` |
+| `dumps(data, *, purpose, expires_in=None)` | — | come `sign`, per dati JSON: dizionari, liste, numeri, testi, `True`/`False`/`None` |
+| `loads(token, *, purpose)` | — | come `unsign`, per i token di `dumps` |
 
 `dumps` e `loads` sono `sign` e `unsign` con in più la conversione in JSON: usa `dumps` quando
 hai più di un valore (`{"id": 7, "role": "admin"}`), `sign` per un testo solo (un'email, un id
@@ -528,7 +540,7 @@ I parametri:
 
 | Parametro | Cosa è |
 |---|---|
-| `text` / `data` | cosa firmare |
+| `value` / `data` | cosa firmare |
 | `token` | la stringa restituita da `sign` o `dumps` |
 | `purpose` | **obbligatorio**, solo per nome: lo scopo del token. Un testo qualsiasi non vuoto, uguale quando firmi e quando rileggi. Un `purpose` vuoto solleva `ValueError` |
 | `expires_in` | tra quanto scade: secondi (`3600`) o un `timedelta` (`timedelta(hours=1)`). `None` (il default): non scade mai. Un valore negativo crea un token già scaduto |
@@ -723,12 +735,13 @@ Se `cryptography` non è installato, la costruzione solleva `ConfigError`.
 
 ### I quattro metodi
 
-| Metodo | Cosa fa |
-|---|---|
-| `encrypt(text) → str` | cifra un testo (`str`); il risultato cambia a ogni chiamata |
-| `decrypt(encrypted) → str` | il testo originale |
-| `encrypt_json(data) → str` | come `encrypt`, per dati JSON (dizionari, liste, numeri, testi) |
-| `decrypt_json(encrypted) → Any` | come `decrypt`, per i dati di `encrypt_json` |
+| Funzione | Async | Cosa fa |
+|---|---|---|
+| `Encrypter(keys)` | — | cifra con la chiave attuale e decifra provando tutte; senza `cryptography` solleva `ConfigError` |
+| `encrypt(value)` | — | cifra un testo (`str`); il risultato cambia a ogni chiamata, per il nonce casuale |
+| `decrypt(token)` | — | il testo originale; solleva `DecryptionError` |
+| `encrypt_json(data)` | — | come `encrypt`, per dati JSON (dizionari, liste, numeri, testi) |
+| `decrypt_json(token)` | — | come `decrypt`, per i dati di `encrypt_json` |
 
 `decrypt` e `decrypt_json` sollevano **`DecryptionError`** (che deriva anche da `ValueError`)
 se il dato:

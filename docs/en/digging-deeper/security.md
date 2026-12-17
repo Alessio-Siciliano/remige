@@ -231,6 +231,17 @@ class AppProvider(ServiceProvider):
         self.app.singleton(Hasher, lambda: Hasher(n=32768, r=8, p=2))
 ```
 
+### The methods
+
+| Function | Async | What it does |
+|---|---|---|
+| `Hasher(n=16384, r=8, p=1)` | — | the password hasher, with scrypt's cost parameters; a wrong `n` raises `ConfigError` |
+| `hash(password)` | — | the string to store in the database: different every time, because of the random salt |
+| `verify(password, hashed)` | — | `True` if `password` matches `hashed`; with `hashed=None` it computes a hash anyway and returns `False`. Raises `ValueError` if `hashed` isn't a hash of `hash` |
+| `needs_rehash(hashed)` | — | `True` if `hashed` uses parameters other than the current ones: recompute it at login |
+
+Each one in detail:
+
 ### `hash(password) → str`
 
 | Parameter | What it is |
@@ -240,31 +251,31 @@ class AppProvider(ServiceProvider):
 Returns the string to store. It generates a new salt on every call, so the result always
 changes. It raises no exceptions.
 
-### `verify(password, stored) → bool`
+### `verify(password, hashed) → bool`
 
 | Parameter | What it is |
 |---|---|
 | `password` | the password typed now, at login |
-| `stored` | the string `hash` returned when the user signed up, or `None` if the user doesn't exist |
+| `hashed` | the string `hash` returned when the user signed up, or `None` if the user doesn't exist |
 
 Returns `True` if they match. It redoes the computation with the salt and parameters written in
-`stored`, then compares in constant time.
+`hashed`, then compares in constant time.
 
-**With `stored=None`** it still computes a hash, and returns `False`. It looks wasteful, but
+**With `hashed=None`** it still computes a hash, and returns `False`. It looks wasteful, but
 without it, login for an email that doesn't exist would answer in 1 ms and for a real email in
 50 ms: by measuring the times, anyone could find out which emails are registered. This way both
 answer in 50 ms.
 
-**It raises `ValueError`** if `stored` isn't a string produced by `hash` (for example a bcrypt
+**It raises `ValueError`** if `hashed` isn't a string produced by `hash` (for example a bcrypt
 hash imported from another system, or a password stored in plain text by mistake), or if it has
 absurd parameters (a huge cost that would block the server). That's not a wrong password: it's
 wrong data in the database, and it must be fixed.
 
-### `needs_rehash(stored) → bool`
+### `needs_rehash(hashed) → bool`
 
 | Parameter | What it is |
 |---|---|
-| `stored` | a stored hash |
+| `hashed` | a stored hash |
 
 `True` if it was computed with parameters different from this `Hasher`'s current ones. It
 happens when you raise `HASH_SCRYPT_N`: passwords stored earlier keep the old cost. The right
@@ -515,12 +526,13 @@ You usually ask for it in the constructor and `SecurityProvider` creates it (it 
 
 ### The four methods
 
-| Method | Signs or reads | What |
+| Function | Async | What it does |
 |---|---|---|
-| `sign(text, *, purpose, expires_in=None) → str` | signs | a string (`str`) |
-| `unsign(token, *, purpose) → str` | reads | the string signed with `sign` |
-| `dumps(data, *, purpose, expires_in=None) → str` | signs | JSON data: dictionaries, lists, numbers, strings, `True`/`False`/`None` |
-| `loads(token, *, purpose) → Any` | reads | the data signed with `dumps` |
+| `Signer(keys, clock=time.time)` | — | signs with the current key and accepts the previous ones; `clock` replaces the time in tests |
+| `sign(value, *, purpose, expires_in=None)` | — | the signed token of a string (`str`), valid for `expires_in` (seconds or `timedelta`; `None`: forever) |
+| `unsign(token, *, purpose)` | — | the string signed with `sign`; raises `SignatureExpired` or `BadSignature` |
+| `dumps(data, *, purpose, expires_in=None)` | — | like `sign`, for JSON data: dictionaries, lists, numbers, strings, `True`/`False`/`None` |
+| `loads(token, *, purpose)` | — | like `unsign`, for the tokens of `dumps` |
 
 `dumps` and `loads` are `sign` and `unsign` plus the conversion to JSON: use `dumps` when you
 have more than one value (`{"id": 7, "role": "admin"}`), `sign` for a single string (an email, a
@@ -531,7 +543,7 @@ The parameters:
 
 | Parameter | What it is |
 |---|---|
-| `text` / `data` | what to sign |
+| `value` / `data` | what to sign |
 | `token` | the string returned by `sign` or `dumps` |
 | `purpose` | **required**, keyword-only: the token's purpose. Any non-empty string, the same when you sign and when you read back. An empty `purpose` raises `ValueError` |
 | `expires_in` | how long until it expires: seconds (`3600`) or a `timedelta` (`timedelta(hours=1)`). `None` (the default): it never expires. A negative value creates an already expired token |
@@ -727,12 +739,13 @@ If `cryptography` isn't installed, construction raises `ConfigError`.
 
 ### The four methods
 
-| Method | What it does |
-|---|---|
-| `encrypt(text) → str` | encrypts a string (`str`); the result changes on every call |
-| `decrypt(encrypted) → str` | the original string |
-| `encrypt_json(data) → str` | like `encrypt`, for JSON data (dictionaries, lists, numbers, strings) |
-| `decrypt_json(encrypted) → Any` | like `decrypt`, for data from `encrypt_json` |
+| Function | Async | What it does |
+|---|---|---|
+| `Encrypter(keys)` | — | encrypts with the current key and decrypts by trying them all; without `cryptography` it raises `ConfigError` |
+| `encrypt(value)` | — | encrypts a string (`str`); the result changes on every call, because of the random nonce |
+| `decrypt(token)` | — | the original string; raises `DecryptionError` |
+| `encrypt_json(data)` | — | like `encrypt`, for JSON data (dictionaries, lists, numbers, strings) |
+| `decrypt_json(token)` | — | like `decrypt`, for data from `encrypt_json` |
 
 `decrypt` and `decrypt_json` raise **`DecryptionError`** (which also derives from `ValueError`)
 if the data:
