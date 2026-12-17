@@ -32,6 +32,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   that queued jobs and `after_commit` listeners wait for the commit and are dropped on rollback.
 
 ### Changed
+- The documentation site follows PyPI (#13): a version tag publishes it after PyPI, and a push
+  to `main` publishes it only if `src/` and `pyproject.toml` are still those of the last tag.
+  A docs fix goes online at once; a page about code not released yet waits for the release.
 - `parse_addresses` is in `remige.modules.mail.__all__`: the guide already used it to build a
   `Mailer` by hand.
 

@@ -7,6 +7,8 @@
 # ## [version] section: otherwise the release stops, before publishing. That section becomes
 # the text of the GitHub release.
 #
+# After PyPI it publishes the documentation site of the tag (job "docs").
+#
 # Uses PyPI "Trusted Publishing": no password or token stored on GitHub.
 # Wheel and sdist carry a provenance attestation signed with Sigstore, both on PyPI and
 # on the GitHub release: verify it with `gh attestation verify <file> --repo Alessio-Siciliano/remige`.
@@ -28,8 +30,8 @@ jobs:
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
-      # required by the "deploy" job in ci.yml, which does not run on a tag: the site
-      # is published only from main
+      # required by the "deploy" job in ci.yml, which does not run on a tag: here the
+      # site is published by the "docs" job below, after PyPI
       pages: write
       id-token: write
 
@@ -110,6 +112,26 @@ jobs:
           path: dist/
 
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  docs:
+    # The site of this version, built by the "Docs" job of ci.yml from the tag: published
+    # only after PyPI, so it never describes a version that can't be installed.
+    name: Publish the docs
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write # deploys to GitHub Pages
+      id-token: write # deploy-pages proves to Pages that the deployment comes from this run
+    concurrency:
+      # the same group as the deploy from main: one deployment at a time
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   github-release:
     name: GitHub release

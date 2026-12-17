@@ -116,10 +116,33 @@ jobs:
     name: Docs
     needs: [test, integration]
     runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.released.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # no job pushes: the token is not left in .git/config
+          fetch-depth: 0 # the whole history, with the tags: the check below needs the last one
+
+      - name: Is the code on main the released one?
+        # The site describes what `pip install remige` gives, that is the last version tag.
+        # From main it is published only if src/ and pyproject.toml are still those of that
+        # tag: a docs fix goes online at once, a docs page about code not on PyPI yet waits
+        # for the release (release.yml publishes the site of every tag).
+        id: released
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          tag=$(git describe --tags --abbrev=0 --match 'v*')
+          changed=$(git diff --name-only "$tag" HEAD -- src pyproject.toml)
+          if [ -z "$changed" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "Same code as $tag: the site is published."
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Site not published::The code changed since $tag: the site will be published with the next release."
+            echo "Changed since $tag:"
+            echo "$changed"
+          fi
 
       - name: Python and MkDocs
         uses: ./.github/actions/setup
@@ -155,16 +178,20 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Prepare the site for GitHub Pages
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # from main if the check above says so; from a version tag always (release.yml
+        # publishes it after PyPI)
+        if: steps.released.outputs.publish == 'true' || startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
 
   deploy:
-    # Publishes the site only from main, after the build (which in turn waits for test and integration).
+    # Publishes the site from main, after the build (which in turn waits for test and
+    # integration), only if the code is the released one. From a tag it's release.yml that
+    # publishes it, after PyPI.
     name: Publish the docs
     needs: docs
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.docs.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
