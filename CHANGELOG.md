@@ -6,10 +6,27 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0a13] - 2026-12-17
+
+A release mostly about the guide. Every module page has a table of its functions, with the
+async variant beside the sync one and the signatures checked against the code: only what your
+code calls, while the names only Remige uses are listed in #17. The logging guide has an
+example for every channel, the storage guide warns against a log file on a shared folder, and
+the transactions page explains what waits for the commit. The documentation site now follows
+PyPI: it never describes code that can't be installed yet. One small break:
+`SqlFiles.sql_files` is gone.
+
 ### ⚠️ Breaking changes
 - **`SqlFiles.sql_files(folder)` is gone** (#17): it only listed the `.sql` files of a folder,
   for `db:import` and the seeders, which still do the same. `write_folder` already returns the
   paths it wrote; for another folder, `sorted(folder.glob("*.sql"))`.
+
+### Changed
+- The documentation site follows PyPI (#13): a version tag publishes it after PyPI, and a push
+  to `main` publishes it only if `src/` and `pyproject.toml` are still those of the last tag.
+  A docs fix goes online at once; a page about code not released yet waits for the release.
+- `parse_addresses` is in `remige.modules.mail.__all__`: the guide already used it to build a
+  `Mailer` by hand.
 
 ### Documentation
 - The pages for cache, events, health and security each have a table of their functions, with
@@ -30,13 +47,6 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - The transactions page uses the real `Connection` and `AsyncConnection` instead of a generic
   `DbConnection`, says that `DatabaseProvider` already registers them as `scoped`, and explains
   that queued jobs and `after_commit` listeners wait for the commit and are dropped on rollback.
-
-### Changed
-- The documentation site follows PyPI (#13): a version tag publishes it after PyPI, and a push
-  to `main` publishes it only if `src/` and `pyproject.toml` are still those of the last tag.
-  A docs fix goes online at once; a page about code not released yet waits for the release.
-- `parse_addresses` is in `remige.modules.mail.__all__`: the guide already used it to build a
-  `Mailer` by hand.
 
 ## [0.1.0a12] - 2026-12-17
 
