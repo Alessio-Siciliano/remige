@@ -36,6 +36,78 @@ class CreateOrdersTable(Migration):
 - To see the SQL without running it: `remige migrate --pretend`.
 - Minimum versions: **SQLite 3.35** and **PostgreSQL 17**.
 
+## The functions
+
+| Function | Async | What it does |
+|---|---|---|
+| `Schema(db, scheme, reader=None)` | — | the schema builder on a connection; `scheme` is the URL scheme (`"sqlite"`, `"postgresql"`), `reader` the connection the structure is read from (default `db`). In migrations it's `self.schema`, elsewhere you ask for it in the constructor ([11](#11-outside-migrations-seeders-and-code)) |
+| `Schema.register_dialect(scheme, dialect)` | — | registers the `Dialect` of another database ([16](#16-another-database)) |
+| `schema.create(table)` | — | the `with` block that creates a table; the SQL runs when the block closes |
+| `schema.table(table)` | — | the `with` block that changes, renames or drops an existing table |
+| `schema.has_table(table)` | — | `True` if the table exists |
+| `schema.has_column(table, column)` | — | `True` if the column exists |
+| `schema.columns(table)` | — | the column names, in order; an empty list if the table doesn't exist |
+| `schema.tables()` | — | the table names, in alphabetical order (on PostgreSQL, those of the current schema) |
+| `schema.inspect(table)` | — | the full structure: a `TableInfo` with columns (type, `NULL`, default, ...), primary key, indexes, foreign keys, `CHECK`s |
+| `TableInfo.column(name)` | — | a column of the `TableInfo`: `name`, `sql_type`, `nullable`, `default`, ... |
+| `schema.sync_auto_increment(*tables, column="id")` | — | after rows inserted with their own id, restarts the counter after the highest one (PostgreSQL; on SQLite it does nothing). It doesn't read the database, so it works with `--pretend` too |
+| `schema.drop_all_tables()` | — | drops all tables (on SQLite the views too, on PostgreSQL with `CASCADE`) and returns their names; `migrate:fresh` uses it |
+| `table.if_not_exists()`, `table.temporary()`, `table.strict()`, `table.without_rowid()`, `table.unlogged()` | — | table options, only in `schema.create` ([1](#1-creating-a-table)) |
+| `table.comment(text)` | — | a comment on the table (PostgreSQL; SQLite ignores it) |
+| `table.id(name="id")`, `table.increments(name)`, `table.big_increments(name)` | — | an auto-incrementing primary key: `BIGINT` for `id` and `big_increments`, `INTEGER` for `increments` |
+| `table.integer(name)`, `table.big_integer(name)`, `table.small_integer(name)`, `table.tiny_integer(name)` | — | an integer column, of the four sizes ([2](#2-column-types)) |
+| `table.foreign_id(name)` | — | a `BIGINT` column for a foreign key to an `id`: add `.references("table")` |
+| `table.boolean(name)` | — | true/false |
+| `table.string(name, length=255)`, `table.char(name, length=255)` | — | text of at most (`VARCHAR`) or exactly (`CHAR`) `length` characters |
+| `table.text(name)`, `table.medium_text(name)`, `table.long_text(name)` | — | text of any length |
+| `table.enum(name, values)` | — | one of `values`: a string with a `CHECK` constraint named `<table>_<column>_check` |
+| `table.decimal(name, precision=8, scale=2)` | — | an exact decimal number: `precision` digits in all, `scale` after the point |
+| `table.float(name)` | — | a double-precision floating-point number |
+| `table.date(name)`, `table.time(name, precision=None)`, `table.datetime(name, precision=None)`, `table.datetime_tz(name, precision=None)`, `table.year(name)` | — | dates and times; `datetime_tz` has the time zone; `precision` is the fractional-second digits, 0 to 6 |
+| `table.json(name)`, `table.uuid(name)`, `table.binary(name)`, `table.ip_address(name)`, `table.mac_address(name)` | — | a JSON document, a UUID, binary data, an IP address, a MAC address |
+| `table.custom(name, sql_type)` | — | a column of any database type, written as is |
+| `table.timestamps()`, `table.timestamps_tz()` | — | `created_at` and `updated_at`, `nullable`; `timestamps_tz` with time zone |
+| `table.soft_deletes(name="deleted_at")` | — | the "soft" deletion date: a `nullable` `datetime` |
+| `Column.nullable(value=True)` | — | the column accepts `NULL` (columns are `NOT NULL` by default) |
+| `Column.default(value)` | — | the default: a Python value (`0`, `"draft"`, `True`, `None`, a date, a dict for JSON, `bytes`, an `Enum`) or a database expression with `Expression("...")` |
+| `Column.use_current()` | — | defaults to the current instant (`CURRENT_TIMESTAMP`) |
+| `Column.unique(name=None)` | — | a `UNIQUE` index on the column (name: `<table>_<column>_unique`) |
+| `Column.index(name=None)` | — | an index on the column (name: `<table>_<column>_index`) |
+| `Column.primary()` | — | the column is the primary key |
+| `Column.collation(name)` | — | the collation, e.g. `"NOCASE"` (SQLite) or `"C"` (PostgreSQL) |
+| `Column.comment(text)` | — | a comment on the column (PostgreSQL; SQLite ignores it) |
+| `Column.stored_as(expression)` | — | a generated column, saved on disk, e.g. `stored_as("price * quantity")` |
+| `Column.virtual_as(expression)` | — | a generated column computed on every read (SQLite; PostgreSQL from 18) |
+| `Column.starting_value(value)` | — | for `id()`/`increments()`: the counter's first value; on other columns `MigrationError` |
+| `Column.change()` | — | changes an existing column instead of adding it, only in `schema.table` ([8](#8-changing-a-column-change)) |
+| `Column.using(expression)` | — | with `change()`: how to convert the existing values |
+| `Column.references(table, column="id", name=None)` | — | a foreign key to `table.column`, named `name`; returns the `ForeignKey`, so it goes **last** ([5](#5-primary-and-foreign-keys)) |
+| `table.index(columns, name=None, where=None, algorithm=None)` | — | an index on columns or `Expression`s; `where` for a partial index, `algorithm` the method (PostgreSQL) ([4](#4-indexes)) |
+| `table.unique(columns, name=None, where=None, algorithm=None)` | — | like `index`, a `UNIQUE` index |
+| `table.fulltext(columns, name=None, language="simple")` | — | a full-text search index (PostgreSQL; on SQLite it raises an error) |
+| `table.spatial_index(columns, name=None)` | — | a spatial index (PostgreSQL `USING gist`) |
+| `table.drop_index(index)`, `table.drop_unique(index)` | — | drops an index: by name, or by columns (a list) if it has the automatic name |
+| `table.rename_index(old, new)` | — | renames an index |
+| `table.primary(columns, name=None)` | — | the primary key, also on several columns (default name `<table>_pkey`) |
+| `table.drop_primary(name=None)` | — | drops the primary key |
+| `table.foreign(columns, name=None)` | — | a foreign key, also on several columns (default name `<table>_<columns>_foreign`); returns the `ForeignKey` |
+| `table.drop_foreign(key)` | — | drops a foreign key: by name (a string) or by columns (a list) |
+| `ForeignKey.references(table, columns="id")` | — | the referenced table and columns |
+| `ForeignKey.on_delete(action)`, `ForeignKey.on_update(action)` | — | what happens when the referenced row is deleted or its key changes: `"cascade"`, `"set null"`, `"set default"`, `"restrict"`, `"no action"` |
+| `ForeignKey.cascade_on_delete()`, `ForeignKey.null_on_delete()`, `ForeignKey.restrict_on_delete()` | — | shortcuts for `on_delete("cascade")`, `"set null"` and `"restrict"` |
+| `table.check(expression, name=None)` | — | a `CHECK` constraint (default name `<table>_check_<n>`) ([6](#6-check-constraints)) |
+| `table.drop_check(name)` | — | drops a `CHECK` constraint by name |
+| `table.rename_column(old, new)` | — | renames a column |
+| `table.drop_column(*names)` | — | drops columns, along with the indexes and constraints that use them |
+| `table.drop_timestamps()` | — | drops `created_at` and `updated_at` |
+| `table.rename(new)` | — | renames the table; the changes after it apply to the new name ([9](#9-renaming-and-dropping-tables)) |
+| `table.drop()`, `table.drop_if_exists()` | — | drops the table (`drop_if_exists`: only if it exists); the last thing in the block |
+| `Expression(sql)` | — | SQL written as is, for defaults and index columns. **Never** build it from user-supplied data |
+| `foreign_keys_suspended(db)` | — | from `remige.modules.database.schema.dialects.sqlite`: on SQLite, suspends foreign keys in a `with`; call the function it gives you before the commit, to fail on broken references ([11](#11-outside-migrations-seeders-and-code)) |
+
+`table` is what you get in the `with`; `Column` is what a type method returns, `ForeignKey` what
+`references` and `foreign` return.
+
 ## 1. Creating a table
 
 ```python
@@ -114,25 +186,7 @@ table.custom("location", "GEOGRAPHY(POINT, 4326)")      # with the PostGIS exten
 ## 3. Column options
 
 They are chained: `table.string("email").nullable().unique()`. Columns are `NOT NULL` unless you
-say `nullable()`.
-
-| Option | What it does |
-|---|---|
-| `nullable()` | accepts `NULL` |
-| `default(value)` | the default: a Python value (`0`, `"draft"`, `True`, `None`, a date, a dict for JSON, `bytes`, an `Enum`) |
-| `default(Expression("..."))` | a database expression, written as is |
-| `use_current()` | defaults to the current instant (`CURRENT_TIMESTAMP`) |
-| `unique(name=None)` | a `UNIQUE` index on the column |
-| `index(name=None)` | an index on the column |
-| `primary()` | the column is the primary key |
-| `references(table, column="id")` | foreign key (must come **last**, see below) |
-| `collation(name)` | the collation, e.g. `"NOCASE"` (SQLite) or `"C"` (PostgreSQL) |
-| `comment(text)` | a comment (PostgreSQL; SQLite has no comments and ignores it) |
-| `stored_as(expr)` | generated, stored column, e.g. `stored_as("price * quantity")` |
-| `virtual_as(expr)` | column computed on every read (SQLite; PostgreSQL from 18) |
-| `starting_value(n)` | for `id()`/`increments()`: the counter's first value |
-| `change()` | modifies an existing column instead of adding it (see [8](#8-changing-a-column-change)) |
-| `using(expr)` | with `change()`: how to convert existing values |
+say `nullable()`. All the options are in [the table above](#the-functions).
 
 `Expression`, `stored_as`, `virtual_as`, `custom`, `check` and index conditions go into the SQL
 as they are: **never build them from user-supplied data**.
@@ -205,13 +259,6 @@ The allowed actions are `"cascade"`, `"set null"`, `"set default"`, `"restrict"`
 `"no action"`, with the shortcuts `cascade_on_delete()`, `null_on_delete()` and
 `restrict_on_delete()`.
 
-| Method | What it does |
-|---|---|
-| `primary(columns, name=None)` | adds the primary key (default name `<table>_pkey`) |
-| `drop_primary(name=None)` | drops the primary key |
-| `foreign(columns, name=None)` | adds a foreign key (default name `<table>_<columns>_foreign`) |
-| `drop_foreign(name or columns)` | drops a foreign key |
-
 ## 6. `CHECK` constraints
 
 ```python
@@ -253,17 +300,6 @@ class UpdateUsersTable(Migration):
             table.rename_column("full_name", "name")
             table.drop_column("phone")
 ```
-
-| Method | What it does |
-|---|---|
-| `table.<type>(...)` | adds a column |
-| `table.<type>(...).change()` | changes an existing column |
-| `rename_column(old, new)` | renames a column |
-| `drop_column(*names)` | drops columns, along with the indexes and constraints that use them |
-| `drop_timestamps()` | drops `created_at` and `updated_at` |
-| indexes, keys, `check` | as in `create`, plus the `drop_...` methods |
-| `rename(new)` | renames the table (see [9](#9-renaming-and-dropping-tables)) |
-| `drop()`, `drop_if_exists()` | drops the table (see [9](#9-renaming-and-dropping-tables)) |
 
 A column used by a generated column or by a view cannot be dropped while the generated column or
 view exists: the database prevents it, and the migration fails.
@@ -317,15 +353,8 @@ Changes written before `rename()` apply to the old name, those after it to the n
 
 ## 10. Reading the structure
 
-| Method | What it returns |
-|---|---|
-| `self.schema.has_table(table)` | `True` if the table exists |
-| `self.schema.has_column(table, column)` | `True` if the column exists |
-| `self.schema.columns(table)` | the column names, in order |
-| `self.schema.tables()` | the table names (on PostgreSQL, those of the current schema) |
-| `self.schema.inspect(table)` | the full structure: a `TableInfo` with columns (type, `NULL`, default, ...), primary key, indexes, foreign keys, `CHECK`s |
-| `self.schema.drop_all_tables()` | drops all tables and returns their names (used by `migrate:fresh`) |
-| `self.schema.sync_auto_increment(*tables, column="id")` | after rows inserted with their own id, restarts the counter after the highest one (PostgreSQL; not needed on SQLite) |
+`has_table`, `has_column`, `columns`, `tables` and `inspect` read the structure without changing
+it (see [the table](#the-functions)):
 
 ```python
 def up(self, db: Connection) -> None:

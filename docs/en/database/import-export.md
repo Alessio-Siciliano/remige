@@ -659,16 +659,28 @@ hand-written SQL.
 Everything the commands do can also be done from code: the commands are a thin layer on top of
 these classes.
 
-| Command | From code |
-|---|---|
-| `db:export` | `DataExporter(db, scheme).export(dialect=..., tables=..., schema=..., data=...)` (the lines) |
-| `db:export --per-table` | `DataExporter(db, scheme).export_files(...)`: `(file name, lines)` for each file |
-| `db:import` | `DataImporter(db, scheme).run(sql, dialect=...)` (the statements run) |
-| `db:import` of a folder | `DataImporter(db, scheme).run_scripts([(name, sql), ...])`, in a single transaction |
-| `migrate --pretend --output` | `Migrator.migrate_script(dialect=...)`, `Migrator.rollback_script(steps)` |
-| `migrate --pretend` | `Migrator.pretend_migrate()`, `Migrator.pretend_rollback()` |
-| `schema:import` | `Migrator.generate(name, tables=..., file=..., dialect=...)` |
-| the `database/imports` and `export` folders | `SqlFiles(config)`: `import_path_of(...)`, `export_path_of(...)`, `to_import(name)`, `export_file()`, `write(file, lines)`, `write_folder(folder, files)` |
+| Function | Async | What it does |
+|---|---|---|
+| `DataExporter(db, scheme, migrations_table="migrations")` | — | writes the schema and data of the `db` connection as SQL; `scheme` is its database (`Database.scheme`); with data only, `migrations_table` is skipped |
+| `DataExporter.export(dialect=None, tables=None, schema=True, data=True)` | — | the lines of the SQL file, one at a time (big tables too), like `db:export`: `dialect` is the database to write for, `tables` limits the tables, `schema=False` gives only the data, `data=False` only the schema |
+| `DataExporter.export_files(dialect=None, tables=None, schema=True, data=True)` | — | one file per table, like `db:export --per-table`: `(file name, lines)` pairs numbered in the order of the foreign keys, plus a last `<n>_foreign_keys.sql` where needed |
+| `DataImporter(db, scheme)` | — | runs SQL files on the `db` connection, whose database is `scheme` |
+| `DataImporter.run(sql, dialect=None, source="SQL")` | — | runs `sql` in one transaction, like `db:import`, and returns how many statements ran; if the file is for another database or a statement fails it raises `DataTransferError` and the database stays as it was; `source` is the name in the error messages |
+| `DataImporter.run_scripts(scripts, dialect=None, name="SQL")` | — | runs several `(name, sql)` files, in order, in a single transaction, like `db:import` of a folder; it checks the database of every file before running anything |
+| `SqlFiles(config)` | — | the folders of the SQL files, `IMPORTS_PATH` and `EXPORTS_PATH` (import it from `remige.modules.database.data`) |
+| `SqlFiles.import_path_of(name)` | — | `name` inside `database/imports`, unless it is absolute or starts with `./` or `../` |
+| `SqlFiles.export_path_of(name)` | — | `name` inside `database/exports`, with the same rule |
+| `SqlFiles.to_import(name)` | — | the files that `db:import [name]` runs, in order: with `None` the `.sql` files of the imports folder, with a folder its `.sql` files, with a file that file (it must end in `.sql`); `DataTransferError` if there is nothing to import |
+| `SqlFiles.sql_files(folder)` | — | the `.sql` files of a folder (not of its subfolders), in name order |
+| `SqlFiles.export_file(now=None, folder=False)` | — | the path of an export without a name, `database/exports/export_<date>_<time>.sql`, or with `folder=True` the folder |
+| `SqlFiles.write(file, lines)` | — | writes the lines to `file` through a `.tmp` file, creating the folder: if something fails, no half-written file |
+| `SqlFiles.write_folder(folder, files)` | — | writes the `(name, lines)` pairs to a new folder and returns the paths; `DataTransferError` if the folder already exists, and if something fails the folder isn't there |
+| `split_statements(sql)` | — | the statements of an SQL file, without the final `;` and without empty ones; strings, comments, `$$` blocks and triggers are handled (import it from `remige.modules.database.data`) |
+| `Migrator.pretend_migrate(dialect=None)` | — | the SQL that `migrate` would run, without running it: `[(migration, [sql])]`, like `migrate --pretend`; with `dialect` all the migrations, for another database |
+| `Migrator.pretend_rollback(steps=None)` | — | the SQL that `migrate:rollback` would run, without running it |
+| `Migrator.migrate_script(dialect=None)` | — | an SQL file that does what `migrate` would do, with the rows of the migrations table, like `migrate --pretend --output`; with `dialect` it creates everything from scratch for another database |
+| `Migrator.rollback_script(steps=None)` | — | an SQL file that does what `migrate:rollback` would do |
+| `Migrator.generate(name="import_schema", tables=None, file=None, dialect=None, now=None)` | — | writes a migration that creates tables that already exist, like `schema:import`, and returns `(migration file, tables, recorded as ran)`; with `file` the tables are read from an SQL file instead of the database |
 
 A backup service, with its dependencies in the constructor:
 
