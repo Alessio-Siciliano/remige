@@ -46,20 +46,48 @@ class Report:
 |---|---|
 | `Storage(root)` | creates the storage on the `root` folder (the provider does it for you, with `STORAGE_ROOT`) |
 | `put(path, content)` | creates or overwrites a file with that content (`str` or `bytes`), creating the folders |
-| `get_bytes(path)` | reads the file, as `bytes` |
-| `get_text(path, encoding="utf-8")` | reads the file, as text |
-| `exists(path)` | says whether the file is there |
-| `delete(path)` | deletes the file; `True` if it was there |
 | `files(directory="")` | lists the files of a folder and its subfolders, sorted |
-| `path(path)` | the real path on disk, after checking that it doesn't leave the folder: all the others go through it |
+| `path(path)` | the real path on disk, a `pathlib.Path`, after checking that it doesn't leave the folder: for everything else |
 
 ```python
 storage.put("reports/january.csv", "name;total\nAda;3")
-storage.get_text("reports/january.csv")       # "name;total\nAda;3"
-storage.files("reports")                      # ["reports/january.csv"]
-storage.exists("reports/february.csv")        # False
-storage.delete("reports/january.csv")         # True
+storage.files("reports")                      # ['reports/january.csv']
+storage.path("reports/january.csv")           # PosixPath('/srv/shop/storage/reports/january.csv')
 ```
+
+### Everything else: `path()` and Python
+
+To read, open, move, copy or delete a file, ask the storage for its path and use Python's
+`pathlib` and `shutil`, with their documentation. The storage adds only the right folder and
+the check on the path.
+
+| To | Write |
+|---|---|
+| read it as text | `storage.path("imports/old.csv").read_text()` |
+| read it as bytes | `storage.path("photos/ada.jpg").read_bytes()` |
+| open it, a big one too, one line at a time | `with storage.path("imports/old.csv").open() as f:` |
+| check that it's there | `storage.path("imports/old.csv").is_file()` |
+| delete it | `storage.path("imports/old.csv").unlink(missing_ok=True)` |
+| move or rename it | `storage.path("imports/old.csv").replace(storage.path("imports/done.csv"))` |
+| copy it | `shutil.copy(storage.path("reports/january.csv"), storage.path("reports/copy.csv"))` |
+
+```python
+import csv
+
+file = storage.path("imports/old.csv")
+
+with file.open(newline="") as f:   # newline="" is what the csv module wants
+    for row in csv.DictReader(f):
+        print(row["email"])
+
+file.replace(storage.path("imports/done.csv"))   # done: rename it
+```
+
+!!! note "Only `put` creates the folders"
+
+    Writing, moving or copying with `pathlib` and `shutil` into a folder that doesn't exist
+    raises `FileNotFoundError`. Use `put`, or create the folder first:
+    `target.parent.mkdir(parents=True, exist_ok=True)`.
 
 ### The folder
 
@@ -82,7 +110,7 @@ Paths are **relative** to the storage folder and use `/`. A path that tries to e
 touching the disk: a file name chosen by a user cannot read or write outside the storage.
 
 ```python
-storage.get_bytes("../../etc/passwd")   # UnsafePathError
+storage.path("../../etc/passwd")   # UnsafePathError
 ```
 
 ## More than one instance
@@ -137,5 +165,5 @@ from remige.modules.storage import Storage
 def test_report(app: Application) -> None:
     with app.scope():
         app.resolve(Report).save("january", ["name;total", "Ada;3"])
-    assert app.resolve(Storage).get_text("reports/january.csv") == "name;total\nAda;3"
+    assert app.resolve(Storage).path("reports/january.csv").read_text() == "name;total\nAda;3"
 ```

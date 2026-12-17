@@ -54,7 +54,7 @@ class SubscriberImport:
     def run(self, path: str) -> ImportResult:
         """Imports the file at `path`, in the storage, and says how it went."""
         result = ImportResult()
-        rows = csv.DictReader(io.StringIO(self.storage.get_text(path)))
+        rows = csv.DictReader(io.StringIO(self.storage.path(path).read_text()))
         if "email" not in (rows.fieldnames or []):
             raise ValueError("the file needs an 'email' column")
         subscribers: dict[str, str | None] = {}  # email → nome, una volta per indirizzo

@@ -268,7 +268,8 @@ class Mailer:
                     self.app, "storage", "Attachment.from_storage() reads the attachment from the Storage"
                 )
             )
-        return self.app.resolve(Storage).get_bytes
+        storage = self.app.resolve(Storage)
+        return lambda path: storage.path(path).read_bytes()
 
     def _events(self) -> Any:
         """The events service, if ``EventsProvider`` is on (otherwise ``None``)."""

@@ -46,20 +46,48 @@ class Report:
 |---|---|
 | `Storage(root)` | crea lo storage sulla cartella `root` (lo fa il provider per te, con `STORAGE_ROOT`) |
 | `put(path, content)` | crea o sovrascrive un file con quel contenuto (`str` o `bytes`), creando le cartelle |
-| `get_bytes(path)` | legge il file, in `bytes` |
-| `get_text(path, encoding="utf-8")` | legge il file come testo |
-| `exists(path)` | dice se il file c'è |
-| `delete(path)` | cancella il file; `True` se c'era |
 | `files(directory="")` | elenca i file di una cartella e delle sottocartelle, in ordine |
-| `path(path)` | il percorso vero sul disco, dopo aver controllato che non esca dalla cartella: tutte le altre ci passano |
+| `path(path)` | il percorso vero sul disco, un `pathlib.Path`, dopo aver controllato che non esca dalla cartella: per tutto il resto |
 
 ```python
 storage.put("reports/january.csv", "name;total\nAda;3")
-storage.get_text("reports/january.csv")       # "name;total\nAda;3"
-storage.files("reports")                      # ["reports/january.csv"]
-storage.exists("reports/february.csv")        # False
-storage.delete("reports/january.csv")         # True
+storage.files("reports")                      # ['reports/january.csv']
+storage.path("reports/january.csv")           # PosixPath('/srv/shop/storage/reports/january.csv')
 ```
+
+### Tutto il resto: `path()` e Python
+
+Per leggere, aprire, spostare, copiare o cancellare un file, chiedi allo storage il suo percorso
+e usa `pathlib` e `shutil` di Python, con la loro documentazione. Lo storage aggiunge solo la
+cartella giusta e il controllo sul percorso.
+
+| Per | Scrivi |
+|---|---|
+| leggerlo come testo | `storage.path("imports/old.csv").read_text()` |
+| leggerlo in byte | `storage.path("photos/ada.jpg").read_bytes()` |
+| aprirlo, anche grosso, una riga alla volta | `with storage.path("imports/old.csv").open() as f:` |
+| controllare che ci sia | `storage.path("imports/old.csv").is_file()` |
+| cancellarlo | `storage.path("imports/old.csv").unlink(missing_ok=True)` |
+| spostarlo o rinominarlo | `storage.path("imports/old.csv").replace(storage.path("imports/done.csv"))` |
+| copiarlo | `shutil.copy(storage.path("reports/january.csv"), storage.path("reports/copy.csv"))` |
+
+```python
+import csv
+
+file = storage.path("imports/old.csv")
+
+with file.open(newline="") as f:   # newline="" è quello che vuole il modulo csv
+    for row in csv.DictReader(f):
+        print(row["email"])
+
+file.replace(storage.path("imports/done.csv"))   # fatto: lo rinomina
+```
+
+!!! note "Solo `put` crea le cartelle"
+
+    Scrivere, spostare o copiare con `pathlib` e `shutil` in una cartella che non esiste
+    solleva `FileNotFoundError`. Usa `put`, oppure crea prima la cartella:
+    `target.parent.mkdir(parents=True, exist_ok=True)`.
 
 ### La cartella
 
@@ -83,7 +111,7 @@ uscirne (`../secrets`, `/etc/passwd`, un link simbolico verso l'esterno) solleva
 leggere o scrivere fuori dallo storage.
 
 ```python
-storage.get_bytes("../../etc/passwd")   # UnsafePathError
+storage.path("../../etc/passwd")   # UnsafePathError
 ```
 
 ## Più istanze
@@ -137,5 +165,5 @@ from remige.modules.storage import Storage
 def test_report(app: Application) -> None:
     with app.scope():
         app.resolve(Report).save("january", ["name;total", "Ada;3"])
-    assert app.resolve(Storage).get_text("reports/january.csv") == "name;total\nAda;3"
+    assert app.resolve(Storage).path("reports/january.csv").read_text() == "name;total\nAda;3"
 ```
