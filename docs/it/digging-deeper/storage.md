@@ -47,6 +47,8 @@ class Report:
 | `Storage(root)` | crea lo storage sulla cartella `root` (lo fa il provider per te, con `STORAGE_ROOT`) |
 | `put(path, content)` | crea o sovrascrive un file con quel contenuto (`str` o `bytes`), creando le cartelle |
 | `files(directory="")` | elenca i file di una cartella e delle sottocartelle, in ordine |
+| `read_csv(path, delimiter=",", encoding="utf-8-sig")` | legge un file CSV: una lista di righe, ognuna un dizionario con i nomi dell'intestazione come chiavi |
+| `write_csv(path, rows, fieldnames=None, delimiter=",", encoding="utf-8")` | scrive le righe (dizionari) in un file CSV, prima l'intestazione, creando le cartelle |
 | `path(path)` | il percorso vero sul disco, un `pathlib.Path`, dopo aver controllato che non esca dalla cartella: per tutto il resto |
 
 ```python
@@ -72,22 +74,76 @@ cartella giusta e il controllo sul percorso.
 | copiarlo | `shutil.copy(storage.path("reports/january.csv"), storage.path("reports/copy.csv"))` |
 
 ```python
-import csv
+file = storage.path("imports/old.txt")
 
-file = storage.path("imports/old.csv")
-
-with file.open(newline="") as f:   # newline="" è quello che vuole il modulo csv
-    for row in csv.DictReader(f):
-        print(row["email"])
-
-file.replace(storage.path("imports/done.csv"))   # fatto: lo rinomina
+if file.is_file():
+    text = file.read_text()
+    file.replace(storage.path("imports/done.txt"))   # fatto: lo rinomina
 ```
 
-!!! note "Solo `put` crea le cartelle"
+!!! note "Solo `put` e `write_csv` creano le cartelle"
 
     Scrivere, spostare o copiare con `pathlib` e `shutil` in una cartella che non esiste
     solleva `FileNotFoundError`. Usa `put`, oppure crea prima la cartella:
     `target.parent.mkdir(parents=True, exist_ok=True)`.
+
+### CSV
+
+`write_csv` scrive una lista di dizionari, `read_csv` la restituisce:
+
+<!-- test: run and compare -->
+```python
+from remige.modules.storage import Storage
+
+storage = Storage("storage")   # in un'applicazione: chiedi Storage nel costruttore
+storage.write_csv(
+    "export/users.csv",
+    [{"name": "Ada", "email": "ada@example.com"}, {"name": "Bob", "email": "bob@example.com"}],
+)
+print(storage.path("export/users.csv").read_text(), end="")
+print(storage.read_csv("export/users.csv"))
+```
+
+```text
+name,email
+Ada,ada@example.com
+Bob,bob@example.com
+[{'name': 'Ada', 'email': 'ada@example.com'}, {'name': 'Bob', 'email': 'bob@example.com'}]
+```
+
+- **L'intestazione** sono le chiavi della prima riga. Passa `fieldnames=["email", "name"]` per
+  un altro ordine, o per scrivere l'intestazione senza righe.
+- **I valori sono testo** quando li leggi, come in ogni CSV: `int(row["total"])` se ti serve
+  un numero. Quando scrivi, ogni valore diventa testo, e `None` una cella vuota.
+- **Il separatore** è `,`. I file salvati da Excel in italiano spesso usano `;`:
+  `read_csv(path, delimiter=";")`.
+- **I file di Excel.** `read_csv` legge l'UTF-8 con o senza il BOM, il carattere invisibile che
+  Excel a volte mette all'inizio. I file più vecchi sono spesso `cp1252`: passa
+  `encoding="cp1252"`. Perché Excel mostri gli accenti di un file che scrivi, usa
+  `write_csv(..., encoding="utf-8-sig")`.
+- **Righe che non tornano con l'intestazione.** In lettura, una riga con meno valori riceve `""`
+  per quelli mancanti, e una con più valori è un errore. In scrittura, una colonna che non è
+  nell'intestazione è un errore, e non viene scritto niente. Gli errori sono `ValueError`, con
+  il file e la riga:
+
+```text
+'imports/old.csv' is not utf-8 text. If it comes from Excel, try encoding="cp1252".
+'imports/old.csv', line 7: more values than the columns of the header.
+'export/users.csv': row 2 has columns that aren't in the header: age.
+```
+
+!!! tip "File molto grossi"
+
+    `read_csv` carica tutto il file in memoria: va bene fino a qualche decina di MB. Per uno più
+    grosso, leggilo una riga alla volta con il modulo `csv`, sul percorso:
+
+    ```python
+    import csv
+
+    with storage.path("imports/huge.csv").open(newline="", encoding="utf-8-sig") as f:
+        for row in csv.DictReader(f):
+            ...
+    ```
 
 ### La cartella
 

@@ -106,6 +106,16 @@ e il progetto adotta il [Semantic Versioning](https://semver.org/lang/it/).
   invece di `storage.get_text("imports/old.csv")`, `storage.path(...).unlink(missing_ok=True)`
   invece di `storage.delete(...)`. La guida ha una tabella con il codice per ogni operazione.
 
+### Aggiunto
+- `Storage.read_csv` e `Storage.write_csv`
+  ([#103](https://github.com/Alessio-Siciliano/remige/issues/103), passo 3): leggere e
+  scrivere un CSV in una riga, con le righe come dizionari. `read_csv` legge l'UTF-8 con o senza
+  il BOM di Excel, accetta `delimiter` ed `encoding`, e per un file non UTF-8 dice di provare
+  `encoding="cp1252"`. `write_csv` prende l'intestazione dalla prima riga (o da `fieldnames`),
+  crea le cartelle e non scrive niente se una riga ha una colonna in più. Il tutorial (capitoli
+  import e health) usa `read_csv`
+  ([#105](https://github.com/Alessio-Siciliano/remige/issues/105)).
+
 ### Cambiato
 - `remige new` e i comandi `make:*` scrivono file in inglese: commenti, docstring, nomi dei test
   e link alla guida inglese ([#86](https://github.com/Alessio-Siciliano/remige/issues/86)).

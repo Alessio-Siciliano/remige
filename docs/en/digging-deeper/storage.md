@@ -47,6 +47,8 @@ class Report:
 | `Storage(root)` | creates the storage on the `root` folder (the provider does it for you, with `STORAGE_ROOT`) |
 | `put(path, content)` | creates or overwrites a file with that content (`str` or `bytes`), creating the folders |
 | `files(directory="")` | lists the files of a folder and its subfolders, sorted |
+| `read_csv(path, delimiter=",", encoding="utf-8-sig")` | reads a CSV file: a list of rows, each a dictionary with the header's names as keys |
+| `write_csv(path, rows, fieldnames=None, delimiter=",", encoding="utf-8")` | writes the rows (dictionaries) to a CSV file, header first, creating the folders |
 | `path(path)` | the real path on disk, a `pathlib.Path`, after checking that it doesn't leave the folder: for everything else |
 
 ```python
@@ -72,22 +74,76 @@ the check on the path.
 | copy it | `shutil.copy(storage.path("reports/january.csv"), storage.path("reports/copy.csv"))` |
 
 ```python
-import csv
+file = storage.path("imports/old.txt")
 
-file = storage.path("imports/old.csv")
-
-with file.open(newline="") as f:   # newline="" is what the csv module wants
-    for row in csv.DictReader(f):
-        print(row["email"])
-
-file.replace(storage.path("imports/done.csv"))   # done: rename it
+if file.is_file():
+    text = file.read_text()
+    file.replace(storage.path("imports/done.txt"))   # done: rename it
 ```
 
-!!! note "Only `put` creates the folders"
+!!! note "Only `put` and `write_csv` create the folders"
 
     Writing, moving or copying with `pathlib` and `shutil` into a folder that doesn't exist
     raises `FileNotFoundError`. Use `put`, or create the folder first:
     `target.parent.mkdir(parents=True, exist_ok=True)`.
+
+### CSV
+
+`write_csv` writes a list of dictionaries, `read_csv` gives it back:
+
+<!-- test: run and compare -->
+```python
+from remige.modules.storage import Storage
+
+storage = Storage("storage")   # in an application: ask for Storage in the constructor
+storage.write_csv(
+    "export/users.csv",
+    [{"name": "Ada", "email": "ada@example.com"}, {"name": "Bob", "email": "bob@example.com"}],
+)
+print(storage.path("export/users.csv").read_text(), end="")
+print(storage.read_csv("export/users.csv"))
+```
+
+```text
+name,email
+Ada,ada@example.com
+Bob,bob@example.com
+[{'name': 'Ada', 'email': 'ada@example.com'}, {'name': 'Bob', 'email': 'bob@example.com'}]
+```
+
+- **The header** is the keys of the first row. Pass `fieldnames=["email", "name"]` for another
+  order, or to write the header with no rows.
+- **The values are text** when you read them, as in every CSV: `int(row["total"])` if you need
+  a number. When you write, every value becomes text, and `None` an empty cell.
+- **The separator** is `,`. Files saved by Excel in Italian often use `;`:
+  `read_csv(path, delimiter=";")`.
+- **Files from Excel.** `read_csv` reads UTF-8 with or without the BOM, the invisible
+  character Excel sometimes puts at the start. Older files are often `cp1252`: pass
+  `encoding="cp1252"`. To make Excel show the accents of a file you write, use
+  `write_csv(..., encoding="utf-8-sig")`.
+- **Rows that don't match the header.** When reading, a row with fewer values gets `""` for the
+  missing ones, and one with more values is an error. When writing, a column that isn't in the
+  header is an error, and nothing is written. The errors are `ValueError`s, with the file and
+  the line:
+
+```text
+'imports/old.csv' is not utf-8 text. If it comes from Excel, try encoding="cp1252".
+'imports/old.csv', line 7: more values than the columns of the header.
+'export/users.csv': row 2 has columns that aren't in the header: age.
+```
+
+!!! tip "Very big files"
+
+    `read_csv` loads the whole file in memory: fine up to some tens of MB. For a bigger one,
+    read it one row at a time with the `csv` module, on the path:
+
+    ```python
+    import csv
+
+    with storage.path("imports/huge.csv").open(newline="", encoding="utf-8-sig") as f:
+        for row in csv.DictReader(f):
+            ...
+    ```
 
 ### The folder
 

@@ -20,11 +20,9 @@ L'import del capitolo 10 dice il risultato solo a chi l'ha lanciato, nel termina
 log lascia una traccia per chi viene dopo:
 
 <!-- test: file app/services/subscriber_import.py -->
-```python title="app/services/subscriber_import.py" hl_lines="5 25 29 48-52"
+```python title="app/services/subscriber_import.py" hl_lines="3 23 27 46-50"
 """Subscribers from a CSV file: the list of a newsletter that already existed."""
 
-import csv
-import io
 import logging
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -54,9 +52,9 @@ class SubscriberImport:
     def run(self, path: str) -> ImportResult:
         """Imports the file at `path`, in the storage, and says how it went."""
         result = ImportResult()
-        rows = csv.DictReader(io.StringIO(self.storage.path(path).read_text()))
-        if "email" not in (rows.fieldnames or []):
-            raise ValueError("the file needs an 'email' column")
+        rows = self.storage.read_csv(path)
+        if rows and "email" not in rows[0]:
+            raise ValueError("the file needs an 'email' column.")
         subscribers: dict[str, str | None] = {}  # email → nome, una volta per indirizzo
         for line, row in enumerate(rows, start=2):  # la riga 1 è l'intestazione
             email = normalize(row["email"] or "")
