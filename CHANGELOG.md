@@ -11,6 +11,17 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   the async variant in its own column (#111). The parameter names in the tables match the code:
   `FakeEvents` takes `event_class` and `times`, and `Hasher.verify` and `needs_rehash` take
   `hashed`.
+- The pages for mail, queues, scheduling and logging have the same table (#111). It lists only
+  what your code calls, and the signatures match the code: in `Mailer.queue`, `delay` and `queue`
+  are keyword-only, as is `queue` in `FakeQueue.assert_pushed` and `Schedule.job`.
+- The storage guide warns against pointing `LOG_FILE` to the folder shared by several instances
+  (#111).
+- The logging guide has an example for every channel: `console`, `file` (with a `logrotate`
+  configuration, which needs `copytruncate`) and `null`, besides `daily`.
+
+### Changed
+- `parse_addresses` is in `remige.modules.mail.__all__`: the guide already used it to build a
+  `Mailer` by hand.
 
 ## [0.1.0a12] - 2026-12-17
 

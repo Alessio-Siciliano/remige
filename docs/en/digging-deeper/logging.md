@@ -28,6 +28,12 @@ written).
 2026-12-11 09:15:02,114 INFO     shop: Order 42 confirmed
 ```
 
+Besides the logger, Remige gives you one function, in `remige`:
+
+| Function | Async | What it does |
+|---|---|---|
+| `current_trace_id()` | — | the `trace_id` of the request, job, task or command in progress, the same as in the log lines; `None` outside a unit of work ([details](#the-trace-id-in-your-code-current_trace_id)) |
+
 ## Always on
 
 When it's created, the `Application` connects two loggers to the terminal (the standard output):
@@ -178,6 +184,41 @@ A channel's level can also be **lower** than `LOG_LEVEL`: with `LOG_LEVEL=WARNIN
 `LOG_CHANNELS=console,daily:DEBUG` the terminal shows only the problems and the file keeps every
 detail, for when you need to dig.
 
+### The terminal: `console`
+
+```ini title=".env"
+LOG_CHANNELS=console
+```
+
+Every line goes to the standard output, the terminal of whoever started the process. It's the
+default, so you only write it to spell it out, or together with other channels
+(`LOG_CHANNELS=console,daily`). Docker, Kubernetes and systemd collect the terminal of every
+process: there, it's the only channel you need ([which one to choose](#which-one-to-choose)).
+
+### Always the same file: `file`
+
+```ini title=".env"
+LOG_CHANNELS=file
+LOG_FILE=/var/log/shop/app.log
+```
+
+Every line is added at the end of `/var/log/shop/app.log`, and Remige never renames or deletes
+it: the file grows until someone else takes care of it. That's what `logrotate` is for. Remige
+keeps the file open, so tell `logrotate` to empty it with `copytruncate` instead of moving it:
+after a move, Remige would go on writing in the moved file.
+
+```text title="/etc/logrotate.d/shop"
+/var/log/shop/app.log {
+    daily
+    rotate 14
+    compress
+    missingok
+    copytruncate
+}
+```
+
+If you don't need `logrotate`, use `daily`: it does the same on its own.
+
 ### One file per day: `daily`
 
 ```ini title=".env"
@@ -260,6 +301,17 @@ storage/logs/
     - **`tail -f` follows the file it opened.** After midnight `daily` writes to the next day's
       file: run the command again, and `$(date +%F)` picks up the new date.
     - **`app-*.log` is already in time order**, because the date in the name is year-month-day.
+
+### No log: `null`
+
+```ini title=".env"
+LOG_CHANNELS=null
+```
+
+No line is written anywhere: for a command-line tool that must stay quiet, or for a script
+whose output is read by another program. `null` can't go with other channels. If a `remige`
+command fails, the error still reaches the standard error
+([a command that fails](#a-remige-command-that-fails)).
 
 ### Which one to choose
 

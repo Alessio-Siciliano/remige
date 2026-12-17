@@ -44,6 +44,45 @@ message saying to add `ScheduleProvider` (otherwise the tasks would never run, s
 scheduler to remember its runs (the `schedule:table` table); `schedule.job(...)` also needs
 `QueueProvider`.
 
+## Functions
+
+| Function | Async | What it does |
+|---|---|---|
+| `Schedule(environment="local", timezone=None)` | — | the list of tasks. Remige creates it and passes it to the providers' `schedule()`; in tests ask for it with `app.resolve(Schedule)` |
+| `command(line)` | — | adds a `remige` command with its arguments, as you'd type it: `command("db:export backup.sql")` |
+| `call(target)` | — | adds a class with `handle()` (created by the container) or a function; it can be `async` |
+| `job(job, *, queue=None)` | — | adds a [job](queues.md): at the scheduled time it goes on the queue (`queue`: which one) and a worker runs it |
+| `due(now)` | — | the tasks that start in the minute of `now`, in the order they're written |
+| `Task.cron(expression)` | — | when, as a cron expression: `cron("*/10 8-18 * * 1-5")` |
+| `Task.every_minute()` | — | every minute (also without any frequency) |
+| `Task.every_two_minutes()`, `every_five_minutes()`, `every_ten_minutes()`, `every_fifteen_minutes()`, `every_thirty_minutes()` | — | every 2, 5, 10, 15, 30 minutes |
+| `Task.hourly()` | — | at the start of every hour |
+| `Task.hourly_at(minute)` | — | every hour, at that minute |
+| `Task.every_two_hours()`, `every_six_hours()` | — | every 2 or 6 hours, on the hour |
+| `Task.daily()` | — | every day at midnight |
+| `Task.daily_at(at)` | — | every day at that time: `daily_at("02:30")` |
+| `Task.at(at)` | — | the time, for the days chosen with the other methods: `mondays().at("08:00")` |
+| `Task.twice_daily(first=1, second=13)` | — | twice a day, at the start of those hours |
+| `Task.weekly()` | — | every Sunday at midnight |
+| `Task.weekly_on(day, at="00:00")` | — | every week, on that day and at that time |
+| `Task.monthly()` | — | the 1st of the month at midnight |
+| `Task.monthly_on(day=1, at="00:00")` | — | every month, on that day and at that time |
+| `Task.yearly()` | — | January 1 at midnight |
+| `Task.days(*days)` | — | only those days of the week, by name (`"monday"`, `"mon"`) or number (0 and 7: Sunday) |
+| `Task.weekdays()`, `weekends()` | — | Monday to Friday; Saturday and Sunday |
+| `Task.mondays()`, `tuesdays()`, ... `sundays()` | — | only that day of the week |
+| `Task.between(start, end)` | — | only between these times, both included; with `start` after `end` the window crosses midnight |
+| `Task.when(condition)` | — | only if `condition()` returns `True` (called only when it's time) |
+| `Task.environments(*names)` | — | only in these environments (`APP_ENV`) |
+| `Task.timezone(zone)` | — | the time zone of this task's times: `timezone("Europe/Rome")` |
+| `Task.name(title)` | — | the name shown in the log and in `schedule:list` |
+| `Task.without_overlapping(expires_after=1440)` | — | never two runs at the same time, not even on different servers; the lock expires anyway after `expires_after` minutes. Needs the database |
+| `Task.title` | — | the name shown: the one given with `name()`, or the task's description |
+| `Task.run(app)` | — | runs the task now (a `call` in a scope of its own); an error is an exception |
+
+The frequency and condition methods return the task, so they're written one after the other:
+`schedule.call(SyncOrders).weekdays().at("09:00").environments("production")`.
+
 ## The words, in plain terms
 
 | Word | What it is |
