@@ -1,61 +1,61 @@
-# Sicurezza
+# Security
 
-## Versioni supportate
+## Supported versions
 
-Remige è in fase alpha: le correzioni di sicurezza arrivano solo sull'ultima versione pubblicata.
+Remige is in alpha: security fixes are released only for the latest published version.
 
-| Versione | Supportata |
+| Version | Supported |
 |---|---|
-| ultima pubblicata su PyPI | ✅ |
-| precedenti | ❌ |
+| latest published on PyPI | ✅ |
+| older | ❌ |
 
-## Segnalare una vulnerabilità
+## Reporting a vulnerability
 
-**Non aprire una issue pubblica**: chiunque potrebbe sfruttare il problema prima che sia corretto.
+**Don't open a public issue**: anyone could exploit the problem before it is fixed.
 
-Usa invece la segnalazione privata di GitHub:
+Use GitHub's private reporting instead:
 [**Security → Report a vulnerability**](https://github.com/Alessio-Siciliano/remige/security/advisories/new).
-La segnalazione resta visibile solo a te e ai manutentori.
+The report is visible only to you and the maintainers.
 
-Indica, se puoi:
+If you can, include:
 
-- la versione di Remige e di Python;
-- il modulo coinvolto (es. `remige.modules.storage`);
-- i passi o un piccolo script per riprodurre il problema;
-- l'impatto che ti aspetti (lettura di file, esecuzione di codice, ...).
+- the Remige and Python versions;
+- the module involved (e.g. `remige.modules.storage`);
+- the steps or a small script to reproduce the problem;
+- the impact you expect (reading files, running code, ...).
 
-Riceverai una prima risposta entro 7 giorni. Una volta pubblicata la correzione, la
-vulnerabilità viene resa pubblica in un advisory su GitHub, con il tuo nome se lo desideri.
+You will get a first reply within 7 days. Once the fix is published, the vulnerability is
+made public in a GitHub advisory, with your name if you wish.
 
-## Verificare un pacchetto
+## Verifying a package
 
-Dalla versione 0.1.0a7 wheel e sdist hanno un'**attestazione di provenienza** firmata con
-Sigstore: dimostra che il file è stato costruito dal workflow di rilascio di questo repository,
-partendo da un commit preciso, e non modificato dopo. Sono gli stessi file su PyPI e sulla
-release di GitHub, quindi la verifica vale per entrambi:
+Since version 0.1.0a7, wheel and sdist have a **provenance attestation** signed with
+Sigstore: it proves that the file was built by this repository's release workflow, from a
+specific commit, and not modified afterwards. The files are the same on PyPI and on the
+GitHub release, so the check applies to both:
 
 ```bash
-pip download remige==0.1.0a7 --no-deps -d pacchetti/
-gh attestation verify pacchetti/remige-0.1.0a7-py3-none-any.whl --repo Alessio-Siciliano/remige
+pip download remige==0.1.0a7 --no-deps -d packages/
+gh attestation verify packages/remige-0.1.0a7-py3-none-any.whl --repo Alessio-Siciliano/remige
 ```
 
-Oppure con il file `remige-<versione>.sigstore.json` allegato alla release, invece
-dell'attestazione salvata su GitHub:
+Or with the `remige-<version>.sigstore.json` file attached to the release, instead of the
+attestation stored on GitHub:
 
 ```bash
 gh attestation verify remige-0.1.0a7-py3-none-any.whl --repo Alessio-Siciliano/remige \
     --bundle remige-0.1.0a7.sigstore.json
 ```
 
-Su PyPI le attestazioni sono anche nella pagina di ogni file ("Provenance").
+On PyPI the attestations are also on each file's page ("Provenance").
 
-## Cosa rientra
+## Scope
 
-Sono particolarmente importanti le protezioni dei moduli inclusi:
+The protections of the bundled modules are especially important:
 
-- `remige.modules.storage`: percorsi che escono dalla cartella dello storage
-  (`../`, percorsi assoluti, link simbolici);
-- `remige.modules.archive`: *zip slip* e *zip bomb* in `ZipArchiver.extract()`;
-- `remige.modules.mail`: la cifratura della connessione SMTP (STARTTLS, attivo di default),
-  che protegge le credenziali;
-- l'isolamento degli scope: dati di una richiesta visibili da un'altra richiesta.
+- `remige.modules.storage`: paths that escape the storage folder
+  (`../`, absolute paths, symbolic links);
+- `remige.modules.archive`: *zip slip* and *zip bomb* in `ZipArchiver.extract()`;
+- `remige.modules.mail`: encryption of the SMTP connection (STARTTLS, on by default),
+  which protects the credentials;
+- scope isolation: data from one request visible to another request.
