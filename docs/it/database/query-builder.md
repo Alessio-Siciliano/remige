@@ -117,21 +117,66 @@ class BookRepository:
         return self.db.table("books").where("copies", ">", 0).order_by("title").get()
 ```
 
+## Funzioni
+
+Ogni query parte da `db.table("name")`. I metodi che la costruiscono (condizioni, colonne,
+join, ordine) cambiano la query e la restituiscono, così si possono concatenare, e sono gli
+stessi con `Connection` e con `AsyncConnection`; i metodi che la eseguono, con
+`AsyncConnection`, vogliono un `await` (la colonna Async).
+
+| Funzione | Async | Cosa fa |
+|---|---|---|
+| `Connection.table(name)` | `AsyncConnection.table(name)` | comincia una query sulla tabella `name` (anche `"users as u"` o `"public.users"`); qui niente `await`, solo sul metodo che la esegue |
+| `where(column, operator, value)` | — | aggiunge una condizione unita con `AND`: `where("c", v)` per l'uguaglianza, `where("c", ">=", v)`, o una funzione al posto della colonna per un gruppo tra parentesi; `None` vuol dire `IS NULL` |
+| `or_where(column, operator, value)` | — | come `where`, unita con `OR` |
+| `where_in(column, values)` | — | `IN (...)`; una lista vuota non trova niente (anche `or_where_in`) |
+| `where_not_in(column, values)` | — | `NOT IN (...)`; una lista vuota non esclude niente |
+| `where_null(column)` | — | `IS NULL` (anche `or_where_null`) |
+| `where_not_null(column)` | — | `IS NOT NULL` (anche `or_where_not_null`) |
+| `where_between(column, low, high)` | — | `BETWEEN low AND high`, estremi compresi |
+| `where_not_between(column, low, high)` | — | `NOT BETWEEN low AND high` |
+| `where_column(first, operator, second=None)` | — | confronta due colonne; con due argomenti l'operatore è `=` (anche `or_where_column`) |
+| `where_raw(sql, params=())` | — | una condizione scritta a mano, con `?` come segnaposto (anche `or_where_raw`) |
+| `select(*columns)` | — | le colonne da leggere, al posto di `*`; anche alias e aggregazioni (`"sum(total) as spent"`) |
+| `add_select(*columns)` | — | aggiunge colonne a quelle di `select` |
+| `select_raw(sql, params=())` | — | una colonna scritta a mano, con `?` come segnaposto |
+| `distinct()` | — | `SELECT DISTINCT` |
+| `join(table, first, operator, second=None)` | — | `INNER JOIN ... ON`; con tre argomenti l'operatore è `=` |
+| `left_join(table, first, operator, second=None)` | — | `LEFT JOIN`: come `join`, tenendo anche le righe senza corrispondenza |
+| `group_by(*columns)` | — | `GROUP BY` |
+| `having(column, operator, value)` | — | una condizione sui gruppi; con due argomenti l'operatore è `=` |
+| `having_raw(sql, params=())` | — | una condizione sui gruppi scritta a mano, con `?` come segnaposto |
+| `order_by(column, direction="asc")` | — | ordina per una colonna, `"asc"` o `"desc"`; si richiama per più colonne |
+| `latest(column="created_at")` | — | i più recenti prima: `order_by(column, "desc")` |
+| `oldest(column="created_at")` | — | i più vecchi prima: `order_by(column, "asc")` |
+| `limit(count)` | — | al massimo `count` righe |
+| `offset(count)` | — | salta le prime `count` righe; va con `limit` |
+| `clone()` | — | una copia indipendente della query: cambiarla non tocca l'originale |
+| `into(cls)` | — | le righe diventano oggetti, `cls(**row)`, invece di dizionari |
+| `to_sql()` | — | l'SQL della `SELECT` e i suoi parametri, senza eseguirla |
+| `get()` | `await get()` | tutte le righe, come lista di dizionari (o di oggetti, con `into`) |
+| `first()` | `await first()` | la prima riga, o `None` |
+| `find(id, key="id")` | `await find(id, key="id")` | la riga con quel valore nella colonna `key`, o `None` |
+| `value(column)` | `await value(column)` | un valore della prima riga, o `None` |
+| `pluck(column)` | `await pluck(column)` | i valori di una colonna, come lista |
+| `exists()` | `await exists()` | `True` se c'è almeno una riga |
+| `count(column="*")` | `await count(column="*")` | quante righe (con una colonna: quante con quella colonna non nulla); `0` su una tabella vuota |
+| `sum(column)`, `avg(column)`, `min(column)`, `max(column)` | `await sum(column)`, ... | il risultato dell'aggregazione; `None` su una tabella vuota |
+| `paginate(page=1, per_page=15)` | `await paginate(page=1, per_page=15)` | una [`Page`](#paginazione): le righe della pagina e il totale |
+| `chunk(size)` | `async for rows in chunk(size)` | le righe in liste di `size`, senza caricarle tutte in memoria; vuole un `order_by` (vedi [blocchi](#tabelle-grandi-a-blocchi)) |
+| `insert(rows)` | `await insert(rows)` | inserisce una riga (un dizionario) o una lista di righe con le stesse colonne, in una sola `INSERT`; restituisce quante |
+| `insert_get_id(row, key="id")` | `await insert_get_id(row, key="id")` | inserisce una riga e restituisce la sua `key` (`INSERT ... RETURNING`) |
+| `update(values)` | `await update(values)` | aggiorna le righe del `where` e restituisce quante; senza `where` è un errore |
+| `increment(column, amount=1, extra=None)` | `await increment(column, amount=1, extra=None)` | aggiunge `amount` alla colonna, aggiornando insieme le colonne di `extra`; restituisce le righe toccate |
+| `decrement(column, amount=1, extra=None)` | `await decrement(column, amount=1, extra=None)` | come `increment`, all'indietro |
+| `delete()` | `await delete()` | cancella le righe del `where` e restituisce quante; senza `where` è un errore |
+| `truncate()` | `await truncate()` | svuota la tabella (`DELETE FROM`, funziona dentro le transazioni) |
+| `Page.to_dict()` | — | la pagina in un dizionario, pronta per una risposta JSON |
+| `Expression(sql)` | — | testo SQL che entra nella query così com'è, al posto del nome di una colonna o di un valore (`where`, `update`, `insert`) |
+
 ## Leggere
 
-Ogni query parte da `db.table("name")` e finisce con un metodo che la esegue:
-
-| Metodo | Restituisce |
-|---|---|
-| `get()` | tutte le righe, come lista di dizionari |
-| `first()` | la prima riga, o `None` |
-| `find(id)` | la riga con quell'`id`, o `None`; `find("ada", key="username")` per un'altra colonna |
-| `value("column")` | un valore della prima riga, o `None` |
-| `pluck("column")` | i valori di una colonna, come lista |
-| `exists()` | `True` se c'è almeno una riga |
-| `count()`, `sum(c)`, `avg(c)`, `min(c)`, `max(c)` | il risultato dell'aggregazione |
-| `paginate(page, per_page)` | una [pagina di risultati](#paginazione) |
-| `chunk(size)` | le righe [a blocchi](#tabelle-grandi-a-blocchi) |
+I metodi che eseguono la query e restituiscono le righe:
 
 ```python
 users = db.table("users").get()

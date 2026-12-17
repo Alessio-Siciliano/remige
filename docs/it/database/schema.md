@@ -36,6 +36,78 @@ class CreateOrdersTable(Migration):
 - Per vedere l'SQL senza eseguirlo: `remige migrate --pretend`.
 - Versioni minime: **SQLite 3.35** e **PostgreSQL 17**.
 
+## Le funzioni
+
+| Funzione | Async | Cosa fa |
+|---|---|---|
+| `Schema(db, scheme, reader=None)` | — | lo schema builder su una connessione; `scheme` è lo schema dell'URL (`"sqlite"`, `"postgresql"`), `reader` la connessione da cui legge la struttura (di default `db`). Nelle migrazioni è `self.schema`, altrove lo chiedi nel costruttore ([11](#11-fuori-dalle-migrazioni-seeder-e-codice)) |
+| `Schema.register_dialect(scheme, dialect)` | — | registra il `Dialect` di un altro database ([16](#16-un-altro-database)) |
+| `schema.create(table)` | — | il blocco `with` che crea una tabella; l'SQL parte alla chiusura del blocco |
+| `schema.table(table)` | — | il blocco `with` che modifica, rinomina o elimina una tabella esistente |
+| `schema.has_table(table)` | — | `True` se la tabella esiste |
+| `schema.has_column(table, column)` | — | `True` se la colonna esiste |
+| `schema.columns(table)` | — | i nomi delle colonne, in ordine; una lista vuota se la tabella non esiste |
+| `schema.tables()` | — | i nomi delle tabelle, in ordine alfabetico (su PostgreSQL quelle dello schema corrente) |
+| `schema.inspect(table)` | — | la struttura completa: un `TableInfo` con colonne (tipo, `NULL`, default, ...), chiave primaria, indici, chiavi esterne, `CHECK` |
+| `TableInfo.column(name)` | — | una colonna del `TableInfo`: `name`, `sql_type`, `nullable`, `default`, ... |
+| `schema.sync_auto_increment(*tables, column="id")` | — | dopo righe inserite con il loro id, fa ripartire il contatore dopo il più alto (PostgreSQL; su SQLite non fa nulla). Non legge il database, quindi funziona anche con `--pretend` |
+| `schema.drop_all_tables()` | — | elimina tutte le tabelle (su SQLite anche le viste, su PostgreSQL con `CASCADE`) e ne restituisce i nomi; lo usa `migrate:fresh` |
+| `table.if_not_exists()`, `table.temporary()`, `table.strict()`, `table.without_rowid()`, `table.unlogged()` | — | le opzioni della tabella, solo in `schema.create` ([1](#1-creare-una-tabella)) |
+| `table.comment(text)` | — | un commento sulla tabella (PostgreSQL; SQLite lo ignora) |
+| `table.id(name="id")`, `table.increments(name)`, `table.big_increments(name)` | — | una chiave primaria autoincrementale: `BIGINT` per `id` e `big_increments`, `INTEGER` per `increments` |
+| `table.integer(name)`, `table.big_integer(name)`, `table.small_integer(name)`, `table.tiny_integer(name)` | — | una colonna intera, delle quattro dimensioni ([2](#2-i-tipi-di-colonna)) |
+| `table.foreign_id(name)` | — | una colonna `BIGINT` per una chiave esterna verso un `id`: aggiungi `.references("tabella")` |
+| `table.boolean(name)` | — | vero/falso |
+| `table.string(name, length=255)`, `table.char(name, length=255)` | — | testo di al massimo (`VARCHAR`) o esattamente (`CHAR`) `length` caratteri |
+| `table.text(name)`, `table.medium_text(name)`, `table.long_text(name)` | — | testo di qualsiasi lunghezza |
+| `table.enum(name, values)` | — | uno dei `values`: una stringa con un vincolo `CHECK` chiamato `<table>_<column>_check` |
+| `table.decimal(name, precision=8, scale=2)` | — | un numero decimale esatto: `precision` cifre in tutto, `scale` dopo la virgola |
+| `table.float(name)` | — | un numero in virgola mobile a doppia precisione |
+| `table.date(name)`, `table.time(name, precision=None)`, `table.datetime(name, precision=None)`, `table.datetime_tz(name, precision=None)`, `table.year(name)` | — | date e orari; `datetime_tz` ha il fuso orario; `precision` sono le cifre delle frazioni di secondo, da 0 a 6 |
+| `table.json(name)`, `table.uuid(name)`, `table.binary(name)`, `table.ip_address(name)`, `table.mac_address(name)` | — | un documento JSON, un UUID, dati binari, un indirizzo IP, un indirizzo MAC |
+| `table.custom(name, sql_type)` | — | una colonna di qualsiasi tipo del database, scritto così com'è |
+| `table.timestamps()`, `table.timestamps_tz()` | — | `created_at` e `updated_at`, `nullable`; `timestamps_tz` con il fuso orario |
+| `table.soft_deletes(name="deleted_at")` | — | la data di eliminazione "morbida": un `datetime` `nullable` |
+| `Column.nullable(value=True)` | — | la colonna accetta `NULL` (di default le colonne sono `NOT NULL`) |
+| `Column.default(value)` | — | il default: un valore Python (`0`, `"draft"`, `True`, `None`, una data, un dict per JSON, dei `bytes`, un `Enum`) o un'espressione del database con `Expression("...")` |
+| `Column.use_current()` | — | default all'istante corrente (`CURRENT_TIMESTAMP`) |
+| `Column.unique(name=None)` | — | un indice `UNIQUE` sulla colonna (nome: `<table>_<column>_unique`) |
+| `Column.index(name=None)` | — | un indice sulla colonna (nome: `<table>_<column>_index`) |
+| `Column.primary()` | — | la colonna è la chiave primaria |
+| `Column.collation(name)` | — | la collation, es. `"NOCASE"` (SQLite) o `"C"` (PostgreSQL) |
+| `Column.comment(text)` | — | un commento sulla colonna (PostgreSQL; SQLite lo ignora) |
+| `Column.stored_as(expression)` | — | una colonna calcolata e salvata su disco, es. `stored_as("price * quantity")` |
+| `Column.virtual_as(expression)` | — | una colonna calcolata a ogni lettura (SQLite; PostgreSQL dalla 18) |
+| `Column.starting_value(value)` | — | per `id()`/`increments()`: il primo valore del contatore; sulle altre colonne `MigrationError` |
+| `Column.change()` | — | modifica una colonna esistente invece di aggiungerla, solo in `schema.table` ([8](#8-cambiare-una-colonna-change)) |
+| `Column.using(expression)` | — | con `change()`: come convertire i valori esistenti |
+| `Column.references(table, column="id", name=None)` | — | una chiave esterna verso `table.column`, chiamata `name`; restituisce la `ForeignKey`, perciò va scritta **per ultima** ([5](#5-chiavi-primarie-ed-esterne)) |
+| `table.index(columns, name=None, where=None, algorithm=None)` | — | un indice su colonne o `Expression`; `where` per un indice parziale, `algorithm` il metodo (PostgreSQL) ([4](#4-indici)) |
+| `table.unique(columns, name=None, where=None, algorithm=None)` | — | come `index`, un indice `UNIQUE` |
+| `table.fulltext(columns, name=None, language="simple")` | — | un indice per la ricerca full-text (PostgreSQL; su SQLite dà errore) |
+| `table.spatial_index(columns, name=None)` | — | un indice spaziale (PostgreSQL `USING gist`) |
+| `table.drop_index(index)`, `table.drop_unique(index)` | — | elimina un indice: per nome, o per colonne (una lista) se ha il nome automatico |
+| `table.rename_index(old, new)` | — | rinomina un indice |
+| `table.primary(columns, name=None)` | — | la chiave primaria, anche su più colonne (nome di default `<table>_pkey`) |
+| `table.drop_primary(name=None)` | — | elimina la chiave primaria |
+| `table.foreign(columns, name=None)` | — | una chiave esterna, anche su più colonne (nome di default `<table>_<columns>_foreign`); restituisce la `ForeignKey` |
+| `table.drop_foreign(key)` | — | elimina una chiave esterna: per nome (una stringa) o per colonne (una lista) |
+| `ForeignKey.references(table, columns="id")` | — | la tabella e le colonne a cui punta |
+| `ForeignKey.on_delete(action)`, `ForeignKey.on_update(action)` | — | cosa succede quando la riga a cui punta viene eliminata o la sua chiave cambia: `"cascade"`, `"set null"`, `"set default"`, `"restrict"`, `"no action"` |
+| `ForeignKey.cascade_on_delete()`, `ForeignKey.null_on_delete()`, `ForeignKey.restrict_on_delete()` | — | scorciatoie per `on_delete("cascade")`, `"set null"` e `"restrict"` |
+| `table.check(expression, name=None)` | — | un vincolo `CHECK` (nome di default `<table>_check_<n>`) ([6](#6-vincoli-check)) |
+| `table.drop_check(name)` | — | elimina un vincolo `CHECK` per nome |
+| `table.rename_column(old, new)` | — | rinomina una colonna |
+| `table.drop_column(*names)` | — | elimina colonne, con gli indici e i vincoli che le usano |
+| `table.drop_timestamps()` | — | elimina `created_at` e `updated_at` |
+| `table.rename(new)` | — | rinomina la tabella; le modifiche scritte dopo valgono per il nuovo nome ([9](#9-rinominare-ed-eliminare-tabelle)) |
+| `table.drop()`, `table.drop_if_exists()` | — | elimina la tabella (`drop_if_exists`: solo se esiste); va scritto per ultimo nel blocco |
+| `Expression(sql)` | — | SQL scritto così com'è, per default e colonne degli indici. **Mai** costruirlo con dati che arrivano dagli utenti |
+| `foreign_keys_suspended(db)` | — | da `remige.modules.database.schema.dialects.sqlite`: su SQLite sospende le chiavi esterne in un `with`; chiama la funzione che ti dà prima del commit, per fallire se ci sono riferimenti rotti ([11](#11-fuori-dalle-migrazioni-seeder-e-codice)) |
+
+`table` è quello che ricevi nel `with`; `Column` è quello che restituisce un metodo di tipo,
+`ForeignKey` quello che restituiscono `references` e `foreign`.
+
 ## 1. Creare una tabella
 
 ```python
@@ -114,25 +186,7 @@ table.custom("location", "GEOGRAPHY(POINT, 4326)")      # con l'estensione PostG
 ## 3. Le opzioni di una colonna
 
 Si scrivono a catena: `table.string("email").nullable().unique()`. Le colonne sono `NOT NULL`
-se non dici `nullable()`.
-
-| Opzione | Cosa fa |
-|---|---|
-| `nullable()` | accetta `NULL` |
-| `default(value)` | il default: un valore Python (`0`, `"draft"`, `True`, `None`, una data, un dict per JSON, dei `bytes`, un `Enum`) |
-| `default(Expression("..."))` | un'espressione del database, scritta così com'è |
-| `use_current()` | default all'istante corrente (`CURRENT_TIMESTAMP`) |
-| `unique(name=None)` | un indice `UNIQUE` sulla colonna |
-| `index(name=None)` | un indice sulla colonna |
-| `primary()` | la colonna è la chiave primaria |
-| `references(table, column="id")` | chiave esterna (va scritta **per ultima**, vedi sotto) |
-| `collation(name)` | la collation, es. `"NOCASE"` (SQLite) o `"C"` (PostgreSQL) |
-| `comment(text)` | un commento (PostgreSQL; SQLite non ha commenti e lo ignora) |
-| `stored_as(expr)` | colonna calcolata e salvata, es. `stored_as("price * quantity")` |
-| `virtual_as(expr)` | colonna calcolata a ogni lettura (SQLite; PostgreSQL dalla 18) |
-| `starting_value(n)` | per `id()`/`increments()`: il primo valore del contatore |
-| `change()` | modifica una colonna esistente invece di aggiungerla (vedi [8](#8-cambiare-una-colonna-change)) |
-| `using(expr)` | con `change()`: come convertire i valori esistenti |
+se non dici `nullable()`. Tutte le opzioni sono nella [tabella sopra](#le-funzioni).
 
 `Expression`, `stored_as`, `virtual_as`, `custom`, `check` e le condizioni degli indici finiscono
 nell'SQL così come sono: **non costruirli mai con dati che arrivano dagli utenti**.
@@ -204,13 +258,6 @@ table.foreign(["country", "code"]).references("cities", ["country", "code"]).on_
 Le azioni ammesse sono `"cascade"`, `"set null"`, `"set default"`, `"restrict"` e `"no action"`,
 con le scorciatoie `cascade_on_delete()`, `null_on_delete()` e `restrict_on_delete()`.
 
-| Metodo | Cosa fa |
-|---|---|
-| `primary(columns, name=None)` | aggiunge la chiave primaria (nome di default `<table>_pkey`) |
-| `drop_primary(name=None)` | elimina la chiave primaria |
-| `foreign(columns, name=None)` | aggiunge una chiave esterna (nome di default `<table>_<columns>_foreign`) |
-| `drop_foreign(name o columns)` | elimina una chiave esterna |
-
 ## 6. Vincoli `CHECK`
 
 ```python
@@ -252,17 +299,6 @@ class UpdateUsersTable(Migration):
             table.rename_column("full_name", "name")
             table.drop_column("phone")
 ```
-
-| Metodo | Cosa fa |
-|---|---|
-| `table.<type>(...)` | aggiunge una colonna |
-| `table.<type>(...).change()` | cambia una colonna esistente |
-| `rename_column(old, new)` | rinomina una colonna |
-| `drop_column(*names)` | elimina colonne, con gli indici e i vincoli che le usano |
-| `drop_timestamps()` | elimina `created_at` e `updated_at` |
-| indici, chiavi, `check` | come in `create`, più i `drop_...` |
-| `rename(new)` | rinomina la tabella (vedi [9](#9-rinominare-ed-eliminare-tabelle)) |
-| `drop()`, `drop_if_exists()` | elimina la tabella (vedi [9](#9-rinominare-ed-eliminare-tabelle)) |
 
 Una colonna usata da una colonna calcolata o da una vista non si può eliminare finché la
 colonna calcolata o la vista ci sono: il database lo impedisce, e la migrazione fallisce.
@@ -316,15 +352,8 @@ Le modifiche scritte prima di `rename()` valgono per il vecchio nome, quelle dop
 
 ## 10. Leggere la struttura
 
-| Metodo | Cosa restituisce |
-|---|---|
-| `self.schema.has_table(table)` | `True` se la tabella esiste |
-| `self.schema.has_column(table, column)` | `True` se la colonna esiste |
-| `self.schema.columns(table)` | i nomi delle colonne, in ordine |
-| `self.schema.tables()` | i nomi delle tabelle (su PostgreSQL dello schema corrente) |
-| `self.schema.inspect(table)` | la struttura completa: un `TableInfo` con colonne (tipo, `NULL`, default, ...), chiave primaria, indici, chiavi esterne, `CHECK` |
-| `self.schema.drop_all_tables()` | elimina tutte le tabelle e restituisce i nomi (lo usa `migrate:fresh`) |
-| `self.schema.sync_auto_increment(*tables, column="id")` | dopo righe inserite con il loro id, fa ripartire il contatore dopo il più alto (PostgreSQL; su SQLite non serve) |
+`has_table`, `has_column`, `columns`, `tables` e `inspect` leggono la struttura senza
+cambiarla (vedi [la tabella](#le-funzioni)):
 
 ```python
 def up(self, db: Connection) -> None:

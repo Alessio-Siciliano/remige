@@ -134,6 +134,32 @@ class UserRepository:
 All the services in the same request get the **same** connection: a transaction opened by one
 is visible to the others.
 
+The whole API of the connection, in one table. Methods without a class are `Connection`'s;
+the Async column has the method of `AsyncConnection` with the same job, to call with `await`
+([below](#async-connections)).
+
+| Function | Async | What it does |
+|---|---|---|
+| `Database(url, pool=None)` | — | knows how to open connections to `url`, and checks at once that the driver and its package are there (`ConfigError` otherwise). `DatabaseProvider` builds it from `DATABASE_URL`: create it yourself only in a script or a test. With `pool` the connections come from a pool |
+| `PoolSettings(min_size=1, max_size=10, timeout=30.0)` | — | the size of the pool, for `Database(url, pool=...)`; the provider reads it from `DB_POOL_*` ([Connection pooling](#connection-pooling)) |
+| `Database.connect()` | `Database.connect_async()` | a new `Connection`, or one borrowed from the pool. `connect_async` returns an `AsyncConnection` without `await`: it connects at the first `await`, and raises `ConfigError` if the database has no async driver |
+| `Database.register_driver(scheme, driver, *, async_driver=None, requires=None, pool=None, async_pool=None, pool_requires=None, placeholder="?")` | — | adds a driver for the `scheme://...` URLs ([Other databases](#other-databases)) |
+| `fetch_all(sql, params=(), *, into=None)` | `fetch_all` | every row, as a list of `{column: value}` dictionaries; with `into` every row becomes `into(**row)` |
+| `fetch_one(sql, params=(), *, into=None)` | `fetch_one` | the first row (or `into(**row)`), or `None` |
+| `fetch_value(sql, params=())` | `fetch_value` | the first value of the first row, or `None` |
+| `table(name)` | `table` | a [query builder](query-builder.md) on the table; on `AsyncConnection` you `await` the end of the query, not `table` |
+| `execute(sql, params=())` | `execute` | runs any statement and returns the driver's cursor |
+| `insert(table, rows)` | `insert` | inserts one row (`{column: value}`) or a list of rows and returns how many |
+| `update(table, values, where)` | `update` | updates the rows that match `where` and returns how many; an empty `where` is an error |
+| `delete(table, where)` | `delete` | deletes the rows that match `where` and returns how many; an empty `where` is an error |
+| `commit()` | `commit` | makes the changes permanent; a constraint checked at the end (`DEFERRABLE`) fails here |
+| `rollback()` | `rollback` | discards the changes not yet committed |
+| `raw` | `raw()` | the driver's own connection, for its own features; on `AsyncConnection` it's a method to `await`, which opens the connection if needed |
+| `transactional(connection)` | — | decorator: `commit()` at the end of the method, `rollback()` and the exception re-raised on error. On an `async def` it awaits both ([Transactions](transactions.md)) |
+
+A constraint violated by a row raises the same errors with every database (`execute`,
+`insert`, `update`, `delete`, `commit`): see [When the database says no](#when-the-database-says-no).
+
 ## Reading
 
 !!! tip "Without writing SQL"
@@ -141,12 +167,6 @@ is visible to the others.
     For everyday queries there is the [query builder](query-builder.md):
     `db.table("users").where("active", True).order_by("name").get()`. It works alongside
     everything below, even in the same service.
-
-| Method | Returns |
-|---|---|
-| `fetch_all(sql, params)` | every row, as a list of `{column: value}` dictionaries |
-| `fetch_one(sql, params)` | the first row, or `None` |
-| `fetch_value(sql, params)` | the first value of the first row, or `None` |
 
 ```python
 users = db.fetch_all("SELECT id, name FROM users WHERE active = ?", (True,))

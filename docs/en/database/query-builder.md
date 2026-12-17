@@ -117,21 +117,66 @@ class BookRepository:
         return self.db.table("books").where("copies", ">", 0).order_by("title").get()
 ```
 
+## Functions
+
+Every query starts from `db.table("name")`. The methods that build it (conditions, columns,
+joins, order) change the query and return it, so they can be chained, and are the same with
+`Connection` and with `AsyncConnection`; the methods that run it, with `AsyncConnection`, want
+an `await` (the Async column).
+
+| Function | Async | What it does |
+|---|---|---|
+| `Connection.table(name)` | `AsyncConnection.table(name)` | starts a query on the `name` table (also `"users as u"` or `"public.users"`); no `await` here, only on the method that runs it |
+| `where(column, operator, value)` | — | adds a condition joined with `AND`: `where("c", v)` for equality, `where("c", ">=", v)`, or a function in place of the column for a group in parentheses; `None` means `IS NULL` |
+| `or_where(column, operator, value)` | — | like `where`, joined with `OR` |
+| `where_in(column, values)` | — | `IN (...)`; an empty list finds nothing (also `or_where_in`) |
+| `where_not_in(column, values)` | — | `NOT IN (...)`; an empty list excludes nothing |
+| `where_null(column)` | — | `IS NULL` (also `or_where_null`) |
+| `where_not_null(column)` | — | `IS NOT NULL` (also `or_where_not_null`) |
+| `where_between(column, low, high)` | — | `BETWEEN low AND high`, both ends included |
+| `where_not_between(column, low, high)` | — | `NOT BETWEEN low AND high` |
+| `where_column(first, operator, second=None)` | — | compares two columns; with two arguments the operator is `=` (also `or_where_column`) |
+| `where_raw(sql, params=())` | — | a hand-written condition, with `?` as the placeholder (also `or_where_raw`) |
+| `select(*columns)` | — | the columns to read, instead of `*`; also aliases and aggregates (`"sum(total) as spent"`) |
+| `add_select(*columns)` | — | adds columns to those of `select` |
+| `select_raw(sql, params=())` | — | a hand-written column, with `?` as the placeholder |
+| `distinct()` | — | `SELECT DISTINCT` |
+| `join(table, first, operator, second=None)` | — | `INNER JOIN ... ON`; with three arguments the operator is `=` |
+| `left_join(table, first, operator, second=None)` | — | `LEFT JOIN`: like `join`, also keeping the rows without a match |
+| `group_by(*columns)` | — | `GROUP BY` |
+| `having(column, operator, value)` | — | a condition on the groups; with two arguments the operator is `=` |
+| `having_raw(sql, params=())` | — | a hand-written condition on the groups, with `?` as the placeholder |
+| `order_by(column, direction="asc")` | — | orders by a column, `"asc"` or `"desc"`; call it again for more columns |
+| `latest(column="created_at")` | — | newest first: `order_by(column, "desc")` |
+| `oldest(column="created_at")` | — | oldest first: `order_by(column, "asc")` |
+| `limit(count)` | — | at most `count` rows |
+| `offset(count)` | — | skips the first `count` rows; it goes with `limit` |
+| `clone()` | — | an independent copy of the query: changing it doesn't touch the original |
+| `into(cls)` | — | the rows become objects, `cls(**row)`, instead of dictionaries |
+| `to_sql()` | — | the `SELECT`'s SQL and its parameters, without running it |
+| `get()` | `await get()` | every row, as a list of dictionaries (or objects, with `into`) |
+| `first()` | `await first()` | the first row, or `None` |
+| `find(id, key="id")` | `await find(id, key="id")` | the row with that value in the `key` column, or `None` |
+| `value(column)` | `await value(column)` | one value from the first row, or `None` |
+| `pluck(column)` | `await pluck(column)` | the values of one column, as a list |
+| `exists()` | `await exists()` | `True` if there is at least one row |
+| `count(column="*")` | `await count(column="*")` | how many rows (with a column: how many with that column not null); `0` on an empty table |
+| `sum(column)`, `avg(column)`, `min(column)`, `max(column)` | `await sum(column)`, ... | the result of the aggregate; `None` on an empty table |
+| `paginate(page=1, per_page=15)` | `await paginate(page=1, per_page=15)` | a [`Page`](#pagination): the rows of the page and the total |
+| `chunk(size)` | `async for rows in chunk(size)` | the rows in lists of `size`, without loading them all into memory; needs an `order_by` (see [chunks](#large-tables-in-chunks)) |
+| `insert(rows)` | `await insert(rows)` | inserts a row (a dictionary) or a list of rows with the same columns, in a single `INSERT`; returns how many |
+| `insert_get_id(row, key="id")` | `await insert_get_id(row, key="id")` | inserts a row and returns its `key` (`INSERT ... RETURNING`) |
+| `update(values)` | `await update(values)` | updates the rows of the `where` and returns how many; without a `where` it's an error |
+| `increment(column, amount=1, extra=None)` | `await increment(column, amount=1, extra=None)` | adds `amount` to the column, updating the columns of `extra` along with it; returns the rows affected |
+| `decrement(column, amount=1, extra=None)` | `await decrement(column, amount=1, extra=None)` | like `increment`, backwards |
+| `delete()` | `await delete()` | deletes the rows of the `where` and returns how many; without a `where` it's an error |
+| `truncate()` | `await truncate()` | empties the table (`DELETE FROM`, it works inside transactions) |
+| `Page.to_dict()` | — | the page in a dictionary, ready for a JSON response |
+| `Expression(sql)` | — | SQL text that goes into the query as it is, in place of a column name or of a value (`where`, `update`, `insert`) |
+
 ## Reading
 
-Every query starts from `db.table("name")` and ends with a method that runs it:
-
-| Method | Returns |
-|---|---|
-| `get()` | every row, as a list of dictionaries |
-| `first()` | the first row, or `None` |
-| `find(id)` | the row with that `id`, or `None`; `find("ada", key="username")` for another column |
-| `value("column")` | one value from the first row, or `None` |
-| `pluck("column")` | the values of one column, as a list |
-| `exists()` | `True` if there is at least one row |
-| `count()`, `sum(c)`, `avg(c)`, `min(c)`, `max(c)` | the result of the aggregate |
-| `paginate(page, per_page)` | a [page of results](#pagination) |
-| `chunk(size)` | the rows [in chunks](#large-tables-in-chunks) |
+The methods that run the query and return the rows:
 
 ```python
 users = db.table("users").get()

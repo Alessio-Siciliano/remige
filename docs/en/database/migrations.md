@@ -614,6 +614,29 @@ with app.scope():
     migrator.rollback(steps=1)
 ```
 
+### The functions
+
+| Function | Async | What it does |
+|---|---|---|
+| `Migration.up(db)` | — | you write it: applies the change, on the `db` connection ([details](#up-and-down-forward-and-back)) |
+| `Migration.down(db)` | — | you write it: undoes what `up()` did; without it the rollback stops with an error |
+| `Migration.schema` | — | the [schema builder](schema.md#the-functions) on the same connection as `db`; only while the `Migrator` runs the migration, otherwise `MigrationError` |
+| `Migrator(db, config, database)` | — | runs, rolls back and lists the migrations; you ask the container for it, as above |
+| `Migrator.migrate(step=False)` | — | runs the pending migrations in a new batch and returns their names, like `remige migrate`; `step=True`: one batch per migration. On an empty database it loads the `schema:dump` file first |
+| `Migrator.rollback(steps=None)` | — | undoes the last batch, or the last `steps` migrations, newest first, and returns their names |
+| `Migrator.reset()` | — | undoes all the migrations that ran |
+| `Migrator.refresh(steps=None)` | — | undoes them (all, or the last `steps`) and runs them again; returns `(rolled back, ran)` |
+| `Migrator.fresh()` | — | drops **all the tables** and runs the migrations again, without `down()`; returns `(dropped tables, migrations that ran)` |
+| `Migrator.status()` | — | all the migrations, as `MigrationStatus` (`name`, `batch`, `ran`), like `migrate:status` |
+| `Migrator.pending()` | — | the names of the migrations that haven't run yet, in order |
+| `Migrator.ran()` | — | the migrations that ran: `{name: batch}`; writes nothing to the database |
+| `Migrator.files()` | — | the migration files in the folder, in the order they run: `{name: path}` |
+| `Migrator.dump(prune=False)` | — | saves the schema to `Migrator.schema_file`, like `schema:dump`; `prune=True` deletes the migrations that ran. Returns `(file, deleted migrations)` |
+| `Migrator.make(name, now=None)` | — | creates the file of a new migration, like `make:migration`, and returns its path |
+
+The functions of `--pretend`, `--output` and `schema:import` (`pretend_migrate`, `migrate_script`,
+`generate`, ...) are in [SQL import and export](import-export.md).
+
 ## 6. The schema builder
 
 Every migration has `self.schema`: with it you describe tables, columns, indexes and constraints

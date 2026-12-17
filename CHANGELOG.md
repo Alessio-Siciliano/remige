@@ -18,6 +18,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   (#111).
 - The logging guide has an example for every channel: `console`, `file` (with a `logrotate`
   configuration, which needs `copytruncate`) and `null`, besides `daily`.
+- The database pages have the same table: the connection, the query builder, the schema
+  builder, migrations, seeders and import/export from code (#111). Fixed signatures:
+  `references(table, column="id", name=None)`, `drop_index`/`drop_unique(index)`,
+  `drop_foreign(key)`, `Migrator.generate(name="import_schema", ...)`.
+- The transactions page uses the real `Connection` and `AsyncConnection` instead of a generic
+  `DbConnection`, says that `DatabaseProvider` already registers them as `scoped`, and explains
+  that queued jobs and `after_commit` listeners wait for the commit and are dropped on rollback.
 
 ### Changed
 - `parse_addresses` is in `remige.modules.mail.__all__`: the guide already used it to build a

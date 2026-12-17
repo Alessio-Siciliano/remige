@@ -123,6 +123,15 @@ Seeded: UsersSeeder
 Seeded: OrdersSeeder
 ```
 
+### Cosa scrive e cosa chiama un seeder
+
+| Funzione | Async | Cosa fa |
+|---|---|---|
+| `Seeder.run()` | — | la scrivi tu: inserisce i dati; Remige la chiama quando il seeder viene eseguito |
+| `Seeder.call(*seeders)` | — | esegue altri seeder, in ordine, ognuno costruito con le sue dipendenze; fuori da `db:seed` (es. in un test) li esegue semplicemente uno dopo l'altro |
+| `Seeder.run_sql_file(path, dialect=None)` | — | esegue un file SQL, o tutti i file `.sql` di una cartella in ordine di nome, nella transazione dei seeder, e restituisce quante istruzioni ha eseguito; un percorso relativo si cerca in `SEEDERS_PATH`, poi in `IMPORTS_PATH`; si ferma prima di eseguire qualsiasi cosa se un file è per un altro database ([dettagli](#5-esempi)) |
+| `SeederRunner.seed(name="DatabaseSeeder")` | — | dal codice (es. nei test): esegue il seeder e quelli che chiama in un'unica transazione e restituisce i loro nomi, in ordine; se il seeder non esiste o fallisce solleva `SeederError` e non resta nulla |
+
 ## 4. Una transazione per tutto
 
 Tutti i seeder di un `db:seed` girano in **un'unica transazione**: alla fine c'è un solo commit,

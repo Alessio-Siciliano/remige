@@ -135,6 +135,32 @@ class UserRepository:
 Tutti i servizi della stessa richiesta ricevono la **stessa** connessione: una transazione
 aperta da uno è vista dagli altri.
 
+Tutta l'API della connessione, in una tabella. I metodi senza classe sono di `Connection`;
+la colonna Async ha il metodo di `AsyncConnection` che fa lo stesso lavoro, da chiamare con
+`await` ([sotto](#connessioni-asincrone)).
+
+| Funzione | Async | Cosa fa |
+|---|---|---|
+| `Database(url, pool=None)` | — | sa come aprire connessioni a `url`, e controlla subito che il driver e il suo pacchetto ci siano (altrimenti `ConfigError`). `DatabaseProvider` lo crea da `DATABASE_URL`: crealo tu solo in uno script o in un test. Con `pool` le connessioni vengono da un pool |
+| `PoolSettings(min_size=1, max_size=10, timeout=30.0)` | — | le dimensioni del pool, per `Database(url, pool=...)`; il provider le legge da `DB_POOL_*` ([Pool di connessioni](#pool-di-connessioni)) |
+| `Database.connect()` | `Database.connect_async()` | una nuova `Connection`, o una presa in prestito dal pool. `connect_async` restituisce una `AsyncConnection` senza `await`: si connette al primo `await`, e solleva `ConfigError` se il database non ha un driver asincrono |
+| `Database.register_driver(scheme, driver, *, async_driver=None, requires=None, pool=None, async_pool=None, pool_requires=None, placeholder="?")` | — | aggiunge un driver per gli URL `scheme://...` ([Altri database](#altri-database)) |
+| `fetch_all(sql, params=(), *, into=None)` | `fetch_all` | tutte le righe, come lista di dizionari `{column: value}`; con `into` ogni riga diventa `into(**row)` |
+| `fetch_one(sql, params=(), *, into=None)` | `fetch_one` | la prima riga (o `into(**row)`), o `None` |
+| `fetch_value(sql, params=())` | `fetch_value` | il primo valore della prima riga, o `None` |
+| `table(name)` | `table` | un [query builder](query-builder.md) sulla tabella; con `AsyncConnection` l'`await` va alla fine della query, non su `table` |
+| `execute(sql, params=())` | `execute` | esegue qualsiasi istruzione e restituisce il cursore del driver |
+| `insert(table, rows)` | `insert` | inserisce una riga (`{column: value}`) o una lista di righe e dice quante |
+| `update(table, values, where)` | `update` | aggiorna le righe che corrispondono a `where` e dice quante; un `where` vuoto è un errore |
+| `delete(table, where)` | `delete` | cancella le righe che corrispondono a `where` e dice quante; un `where` vuoto è un errore |
+| `commit()` | `commit` | rende definitive le modifiche; un vincolo controllato alla fine (`DEFERRABLE`) fallisce qui |
+| `rollback()` | `rollback` | annulla le modifiche non ancora confermate |
+| `raw` | `raw()` | la connessione originale del driver, per le sue funzioni; in `AsyncConnection` è un metodo da chiamare con `await`, che apre la connessione se serve |
+| `transactional(connection)` | — | decoratore: `commit()` alla fine del metodo, `rollback()` e l'eccezione rilanciata in caso di errore. Su un `async def` li attende entrambi ([Transazioni](transactions.md)) |
+
+Una riga che viola un vincolo solleva gli stessi errori con ogni database (`execute`,
+`insert`, `update`, `delete`, `commit`): vedi [Quando il database dice di no](#quando-il-database-dice-di-no).
+
 ## Leggere
 
 !!! tip "Senza scrivere SQL"
@@ -142,12 +168,6 @@ aperta da uno è vista dagli altri.
     Per le query di tutti i giorni c'è il [query builder](query-builder.md):
     `db.table("users").where("active", True).order_by("name").get()`. Si usa insieme a
     quello che segue, anche nello stesso servizio.
-
-| Metodo | Restituisce |
-|---|---|
-| `fetch_all(sql, params)` | tutte le righe, come lista di dizionari `{column: value}` |
-| `fetch_one(sql, params)` | la prima riga, o `None` |
-| `fetch_value(sql, params)` | il primo valore della prima riga, o `None` |
 
 ```python
 users = db.fetch_all("SELECT id, name FROM users WHERE active = ?", (True,))

@@ -616,6 +616,29 @@ with app.scope():
     migrator.rollback(steps=1)
 ```
 
+### Le funzioni
+
+| Funzione | Async | Cosa fa |
+|---|---|---|
+| `Migration.up(db)` | — | la scrivi tu: applica la modifica, sulla connessione `db` ([dettagli](#up-e-down-avanti-e-indietro)) |
+| `Migration.down(db)` | — | la scrivi tu: annulla quello che ha fatto `up()`; senza, il rollback si ferma con un errore |
+| `Migration.schema` | — | lo [schema builder](schema.md#le-funzioni) sulla stessa connessione di `db`; solo mentre il `Migrator` esegue la migrazione, altrimenti `MigrationError` |
+| `Migrator(db, config, database)` | — | esegue, annulla ed elenca le migrazioni; lo chiedi al container, come sopra |
+| `Migrator.migrate(step=False)` | — | esegue le migrazioni in sospeso in un nuovo batch e ne restituisce i nomi, come `remige migrate`; `step=True`: un batch per migrazione. Su un database vuoto carica prima il file di `schema:dump` |
+| `Migrator.rollback(steps=None)` | — | annulla l'ultimo batch, o le ultime `steps` migrazioni, dalla più recente, e ne restituisce i nomi |
+| `Migrator.reset()` | — | annulla tutte le migrazioni eseguite |
+| `Migrator.refresh(steps=None)` | — | le annulla (tutte, o le ultime `steps`) e le riesegue; restituisce `(annullate, eseguite)` |
+| `Migrator.fresh()` | — | elimina **tutte le tabelle** e riesegue le migrazioni, senza `down()`; restituisce `(tabelle eliminate, migrazioni eseguite)` |
+| `Migrator.status()` | — | tutte le migrazioni, come `MigrationStatus` (`name`, `batch`, `ran`), come `migrate:status` |
+| `Migrator.pending()` | — | i nomi delle migrazioni non ancora eseguite, in ordine |
+| `Migrator.ran()` | — | le migrazioni eseguite: `{nome: batch}`; non scrive nulla sul database |
+| `Migrator.files()` | — | i file delle migrazioni nella cartella, nell'ordine in cui girano: `{nome: percorso}` |
+| `Migrator.dump(prune=False)` | — | salva lo schema in `Migrator.schema_file`, come `schema:dump`; `prune=True` cancella le migrazioni eseguite. Restituisce `(file, migrazioni cancellate)` |
+| `Migrator.make(name, now=None)` | — | crea il file di una nuova migrazione, come `make:migration`, e ne restituisce il percorso |
+
+Le funzioni di `--pretend`, `--output` e `schema:import` (`pretend_migrate`, `migrate_script`,
+`generate`, ...) sono in [Import ed export in SQL](import-export.md).
+
 ## 6. Lo schema builder
 
 Ogni migrazione ha `self.schema`: con lui descrivi tabelle, colonne, indici e vincoli in Python,

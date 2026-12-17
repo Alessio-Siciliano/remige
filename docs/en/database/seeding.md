@@ -123,6 +123,15 @@ Seeded: UsersSeeder
 Seeded: OrdersSeeder
 ```
 
+### What a seeder writes and calls
+
+| Function | Async | What it does |
+|---|---|---|
+| `Seeder.run()` | — | you write it: it inserts the data; Remige calls it when the seeder runs |
+| `Seeder.call(*seeders)` | — | runs other seeders, in order, each built with its dependencies; outside `db:seed` (e.g. in a test) it just runs them one after the other |
+| `Seeder.run_sql_file(path, dialect=None)` | — | runs an SQL file, or all the `.sql` files of a folder in name order, in the seeders' transaction, and returns how many statements ran; a relative path is looked up in `SEEDERS_PATH`, then in `IMPORTS_PATH`; it stops before running anything if a file is for another database ([details](#5-examples)) |
+| `SeederRunner.seed(name="DatabaseSeeder")` | — | from code (e.g. in tests): runs the seeder and the ones it calls in a single transaction and returns their names, in order; if the seeder doesn't exist or fails it raises `SeederError` and nothing is left behind |
+
 ## 4. One transaction for everything
 
 All the seeders of a `db:seed` run in **a single transaction**: there is only one commit at the
