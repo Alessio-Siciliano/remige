@@ -35,6 +35,22 @@ non-empty `listen` dict stops `Application(...)` at startup with a message sayin
 `EventsProvider` (otherwise the listeners would listen to nothing, silently). Listeners with
 `queued = True` also need `QueueProvider`.
 
+## Functions
+
+| Function | Async | What it does |
+|---|---|---|
+| `Events(app)` | — | the service: ask for it in the constructor, the container creates it once (singleton) |
+| `listen(event, listener)` | — | links `listener` (a class with `handle(event)`, or a function) to the `event` class and its subclasses; the same link twice counts once |
+| `listeners()` | — | every link, event by event: `{Event: [listener, ...]}` (`remige event:list` shows them) |
+| `listeners_for(event)` | — | the listeners of the `event` class: its own first, then those of its parents, each once |
+| `dispatch(event)` | `dispatch_async` | delivers `event` to its listeners, one after another (`after_commit` ones wait for the commit, `queued` ones go on the queue); an exception reaches the caller. `dispatch` raises `AsyncResourceError` with an `async def handle` listener, `dispatch_async` awaits it |
+| `FakeEvents()` | — | for tests: records the events in the `dispatched` list instead of running the listeners (both `dispatch` and `dispatch_async`) |
+| `FakeEvents.events(event_class)` | — | the recorded events of that class (or its subclasses), to inspect them |
+| `FakeEvents.assert_dispatched(event_class, where=None)` | — | checks that at least one was dispatched (with `where`, one for which it returns `True`) |
+| `FakeEvents.assert_dispatched_times(event_class, times)` | — | checks that exactly `times` were dispatched |
+| `FakeEvents.assert_not_dispatched(event_class)` | — | checks that none was dispatched |
+| `FakeEvents.assert_nothing_dispatched()` | — | checks that no event at all was dispatched |
+
 ## The words, in plain terms
 
 If you have never used events, these are the five words you will meet on this page:
@@ -466,13 +482,7 @@ def test_sign_up_launches_the_event(app: Application) -> None:
     assert events.events(UserRegistered)[0].user_id > 0
 ```
 
-| Method | Checks that |
-|---|---|
-| `assert_dispatched(Event, where=None)` | at least one `Event` was launched (and, with `where`, one for which it returns `True`) |
-| `assert_dispatched_times(Event, n)` | exactly `n` were launched |
-| `assert_not_dispatched(Event)` | none was launched |
-| `assert_nothing_dispatched()` | no event at all was launched |
-| `events(Event)` | (not an assertion) the list of `Event`s launched, to inspect them |
+The assertions are in [the table of functions](#functions).
 
 A listener, on the other hand, is tested like any class: create it with fake dependencies and
 call `handle` with an event.

@@ -6,6 +6,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Documentation
+- The pages for cache, events, health and security each have a table of their functions, with
+  the async variant in its own column (#111). The parameter names in the tables match the code:
+  `FakeEvents` takes `event_class` and `times`, and `Hasher.verify` and `needs_rehash` take
+  `hashed`.
+
 ## [0.1.0a12] - 2026-12-17
 
 Remige speaks English: messages, logs, commands, `--help`, docstrings, comments and names,

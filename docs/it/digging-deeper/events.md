@@ -35,6 +35,22 @@ dizionario `listen` non vuoto ferma `Application(...)` all'avvio con un messaggi
 aggiungere `EventsProvider` (altrimenti i listener non ascolterebbero niente, in silenzio). I
 listener con `queued = True` vogliono anche `QueueProvider`.
 
+## Funzioni
+
+| Funzione | Async | Cosa fa |
+|---|---|---|
+| `Events(app)` | — | il servizio: si chiede nel costruttore, il container lo crea una volta sola (singleton) |
+| `listen(event, listener)` | — | collega `listener` (una classe con `handle(event)`, o una funzione) alla classe `event` e alle sue sottoclassi; lo stesso collegamento due volte conta una |
+| `listeners()` | — | tutti i collegamenti, evento per evento: `{Event: [listener, ...]}` (`remige event:list` li mostra) |
+| `listeners_for(event)` | — | i listener della classe `event`: prima i suoi, poi quelli dei genitori, ognuno una volta |
+| `dispatch(event)` | `dispatch_async` | consegna `event` ai suoi listener, uno dopo l'altro (quelli `after_commit` aspettano il commit, quelli `queued` vanno in coda); un'eccezione arriva al chiamante. `dispatch` solleva `AsyncResourceError` con un listener `async def handle`, `dispatch_async` lo aspetta con `await` |
+| `FakeEvents()` | — | per i test: registra gli eventi nella lista `dispatched` invece di eseguire i listener (sia `dispatch` sia `dispatch_async`) |
+| `FakeEvents.events(event_class)` | — | gli eventi registrati di quella classe (o delle sottoclassi), per guardarli |
+| `FakeEvents.assert_dispatched(event_class, where=None)` | — | controlla che ne sia stato lanciato almeno uno (con `where`, uno per cui restituisce `True`) |
+| `FakeEvents.assert_dispatched_times(event_class, times)` | — | controlla che ne siano stati lanciati esattamente `times` |
+| `FakeEvents.assert_not_dispatched(event_class)` | — | controlla che non ne sia stato lanciato nessuno |
+| `FakeEvents.assert_nothing_dispatched()` | — | controlla che non sia stato lanciato nessun evento |
+
 ## Le parole, spiegate semplici
 
 Se non hai mai usato gli eventi, queste sono le cinque parole che incontrerai in questa
@@ -469,13 +485,7 @@ def test_sign_up_launches_the_event(app: Application) -> None:
     assert events.events(UserRegistered)[0].user_id > 0
 ```
 
-| Metodo | Controlla che |
-|---|---|
-| `assert_dispatched(Event, where=None)` | sia stato lanciato almeno un `Event` (e, con `where`, uno per cui restituisce `True`) |
-| `assert_dispatched_times(Event, n)` | ne siano stati lanciati esattamente `n` |
-| `assert_not_dispatched(Event)` | non ne sia stato lanciato nessuno |
-| `assert_nothing_dispatched()` | non sia stato lanciato nessun evento |
-| `events(Event)` | (non è un controllo) la lista degli `Event` lanciati, per guardarli |
+I controlli sono nella [tabella delle funzioni](#funzioni).
 
 Un listener invece si testa come ogni classe: lo crei con dipendenze finte e chiami `handle`
 con un evento.

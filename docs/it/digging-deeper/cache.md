@@ -274,21 +274,25 @@ cartella di `STUBS_PATH`) e modificalo, es. per aggiungere un indice.
 
 ## Leggere e scrivere
 
-| Metodo | Cosa fa |
-|---|---|
-| `get(key, default=None)` | il valore, o `default` se manca o è scaduto |
-| `many(keys, default=None)` | i valori di più chiavi insieme: `{key: value}` |
-| `has(key)` | `True` se c'è un valore non scaduto |
-| `set(key, value, ttl=None)` | salva il valore (se c'era già, lo sostituisce) |
-| `set_many({key: value}, ttl=None)` | salva più valori insieme, con la stessa durata |
-| `delete(key)` | cancella il valore; `True` se c'era |
-| `clear()` | svuota tutta la cache |
-| `remember(key, function, ttl=None, lock=False)` | il valore; se manca lo calcola con `function()` e lo salva |
-| `add(key, value, ttl=None)` | salva solo se la chiave non c'è; `True` se ha salvato |
-| `increment(key, by=1, ttl=None)` | somma `by` al numero e restituisce il risultato |
-| `decrement(key, by=1, ttl=None)` | come `increment`, all'indietro |
-| `lock(name, seconds=10, wait=10)` | un lucchetto condiviso: un processo alla volta |
-| `prune()` | cancella le chiavi scadute e dice quante (`remige cache:prune`) |
+| Funzione | Async | Cosa fa |
+|---|---|---|
+| `MemoryCache(default_ttl=None, clock=time.monotonic)` | — | la cache nella memoria di questo processo (`CACHE_DRIVER=memory`); `clock` sostituisce l'ora nei test |
+| `DatabaseCache(database, table="cache", default_ttl=None, clock=time.time)` | — | la cache in una tabella del database, condivisa da tutti i processi e i pod (`CACHE_DRIVER=database`) |
+| `get(key, default=None)` | `get_async` | il valore, o `default` se manca o è scaduto |
+| `many(keys, default=None)` | `many_async` | i valori di più chiavi insieme: `{key: value}` |
+| `has(key)` | `has_async` | `True` se c'è un valore non scaduto |
+| `set(key, value, ttl=None)` | `set_async` | salva il valore (se c'era già, lo sostituisce) |
+| `set_many({key: value}, ttl=None)` | `set_many_async` | salva più valori insieme, con la stessa durata |
+| `delete(key)` | `delete_async` | cancella il valore; `True` se c'era |
+| `clear()` | — | svuota tutta la cache |
+| `remember(key, factory, ttl=None, *, lock=False)` | `remember_async` | il valore; se manca lo calcola con `factory()` e lo salva. `remember_async` vuole una `factory` `async` |
+| `add(key, value, ttl=None)` | `add_async` | salva solo se la chiave non c'è; `True` se ha salvato |
+| `increment(key, by=1, ttl=None)` | `increment_async` | somma `by` al numero e restituisce il risultato |
+| `decrement(key, by=1, ttl=None)` | `decrement_async` | come `increment`, all'indietro |
+| `lock(name, seconds=10, wait=10)` | `lock_async` | un lucchetto condiviso: un processo alla volta. `with cache.lock(...)`, oppure `async with cache.lock_async(...)` |
+| `Lock.acquire(wait=None)` | `Lock.acquire_async` | prende il lucchetto senza `with`, aspettando al massimo `wait` secondi; `True` se l'ha preso. Quella async non blocca l'event loop mentre aspetta |
+| `Lock.release()` | `Lock.release_async` | libera il lucchetto; `False` se era già scaduto |
+| `prune()` | — | cancella le chiavi scadute e dice quante (`remige cache:prune`) |
 
 ```python
 cache.set("users:active", 42, ttl=60)
