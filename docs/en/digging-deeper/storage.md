@@ -145,6 +145,40 @@ Bob,bob@example.com
             ...
     ```
 
+### JSON
+
+There are no JSON functions: with `put` and `path` it's already one line, with Python's
+`json` module.
+
+<!-- test: run and compare -->
+```python
+import json
+
+from remige.modules.storage import Storage
+
+storage = Storage("storage")   # in an application: ask for Storage in the constructor
+
+summary = {"imported": 3, "note": "café"}
+storage.put("export/summary.json", json.dumps(summary, indent=2, ensure_ascii=False))
+
+print(storage.path("export/summary.json").read_text())
+print(json.loads(storage.path("export/summary.json").read_text()))
+```
+
+```text
+{
+  "imported": 3,
+  "note": "café"
+}
+{'imported': 3, 'note': 'café'}
+```
+
+- **`indent=2`** writes one key per line: a file you can read and compare in git.
+- **`ensure_ascii=False`** writes `"café"` as it is, instead of `"caf\u00e9"`. `put` saves the
+  text as UTF-8.
+- **Dates and decimals** aren't JSON: `json.dumps` raises `TypeError`. Turn them into text
+  first (`when.isoformat()`, `str(price)`), or pass `default=str`.
+
 ### The folder
 
 `STORAGE_ROOT` is the folder on disk where the storage keeps the files.
