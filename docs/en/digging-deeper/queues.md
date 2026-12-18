@@ -70,7 +70,7 @@ back to the tables.
 With `QUEUE_DRIVER=sync` (the default) there is no worker to start: the job runs at once,
 **but exactly as the worker would run it**, in a scope of its own and after passing through
 the queue's format. It is the setting for development, and it lets you write the code now and
-switch to a real queue later, without changing a line.
+switch to a database queue later without rewriting the jobs or listeners.
 
 The example puts a job in the queue and launches an [event](events.md) whose listener has
 `queued = True`: they both end up in the queue. Copy it into `app.py` and run it with
@@ -157,6 +157,20 @@ dispatch the event:
 done
 ```
 
+- After `push the job:`, `queue.push(...)` sends `SendInvoice` through the queue format and
+  runs it immediately in its own scope. The invoice line appears before `queue.push` returns.
+- After `dispatch the event:`, `Events.dispatch(...)` sees `queued = True` on `SendWelcome`
+  and wraps the listener in a job. The sync queue runs that job before `dispatch` returns.
+- By the time the script prints `done`, both jobs have finished. There is no work left for a
+  separate process.
+
+With the [database queue](#in-production-the-queue-in-the-database) set up, the producer
+prints only the three progress lines. The mail lines are printed by `remige queue:work`
+in a separate process when it runs the jobs. This standalone example hardcodes `sync`
+and does not register `DatabaseProvider`; editing `.env` alone will not switch it. A separate
+worker also needs to import the job, event and listener classes, so define them in a shared
+module rather than in the script run as `__main__`.
+
 ## In production: the queue in the database
 
 With `QUEUE_DRIVER=database` the jobs are saved in a table and a worker runs them. You need
@@ -190,7 +204,7 @@ fails and will be retried, an `ERROR` if it fails at the last attempt, with the 
 production the level is `INFO` ([Logging](logging.md#settings)): you see the start, the jobs
 done, the problems and the stop, without the "running" lines.
 
-Your code doesn't change between `sync` and `database`: only the setting does.
+Once the database queue is set up, the job, listener and calls to the queue stay the same.
 
 ## 1. Writing a job
 

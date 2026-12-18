@@ -69,7 +69,7 @@ tavoli.
 Con `QUEUE_DRIVER=sync` (il default) non c'è nessun worker da avviare: il job parte subito,
 **ma esattamente come lo eseguirebbe il worker**, in uno scope suo e dopo essere passato per il
 formato della coda. È l'impostazione per lo sviluppo, e permette di scrivere il codice adesso e
-passare a una coda vera più avanti, senza cambiare una riga.
+passare a una coda nel database senza riscrivere i job o i listener.
 
 L'esempio mette in coda un job e lancia un [evento](events.md) il cui listener ha
 `queued = True`: finiscono in coda tutti e due. Copialo in `app.py` e lancialo con
@@ -156,6 +156,22 @@ dispatch the event:
 done
 ```
 
+- Dopo `push the job:`, `queue.push(...)` fa passare `SendInvoice` nel formato della coda
+  e lo esegue subito in uno scope dedicato. La riga con la fattura appare prima che
+  `queue.push` ritorni.
+- Dopo `dispatch the event:`, `Events.dispatch(...)` vede `queued = True` su `SendWelcome`
+  e avvolge il listener in un job. La coda sincrona esegue quel job prima che `dispatch` ritorni.
+- Quando lo script stampa `done`, entrambi i job sono già terminati. Non resta lavoro per
+  un altro processo.
+
+Con la [coda nel database](#in-produzione-la-coda-nel-database) configurata, il processo
+che accoda i job stampa solo le tre righe di avanzamento. Le righe delle email vengono
+stampate da `remige queue:work` in un altro processo, quando esegue i job. L'esempio qui
+sopra imposta `sync` direttamente nel codice e non registra `DatabaseProvider`: modificare
+solo `.env` non basta per cambiare driver. Il worker deve anche poter importare le classi
+del job, dell’evento e del listener: definiscile in un modulo condiviso, non nello script
+eseguito come `__main__`.
+
 ## In produzione: la coda nel database
 
 Con `QUEUE_DRIVER=database` i job vengono salvati in una tabella e li esegue un worker. Serve
@@ -189,7 +205,7 @@ e verrà riprovato, un `ERROR` se fallisce all'ultimo tentativo, con il tracebac
 il livello è `INFO` ([Log](logging.md#impostazioni)): vedi l'avvio, i job fatti, i problemi e
 l'arresto, senza le righe "in corso".
 
-Il tuo codice non cambia tra `sync` e `database`: cambia solo l'impostazione.
+Una volta configurata la coda nel database, il job, il listener e le chiamate alla coda non cambiano.
 
 ## 1. Scrivere un job
 
