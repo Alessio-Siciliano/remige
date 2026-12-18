@@ -7,9 +7,9 @@ This guide explains **how `remige.modules.database` is organized**:
 - how SQL import and export work;
 - what *stubs* are for.
 
-To **use** the module: [Built-in modules](getting-started.md) (connections),
-[Migrations](migrations.md), [Schema builder](schema.md) (the schema builder), [Seeders](seeding.md),
-[Import and export](import-export.md) (SQL import and export).
+To **use** the module: [Connections and queries](getting-started.md),
+[Migrations](migrations.md), [Schema builder](schema.md), [Seeders](seeding.md),
+[SQL import and export](import-export.md).
 
 ## 1. The naming convention
 

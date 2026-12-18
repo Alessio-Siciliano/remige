@@ -405,7 +405,7 @@ pytest
 | `bootstrap/app.py` | lo storage |
 
 Ora ci sono tutti e quattro i tipi di processo della newsletter: l'API, il worker, lo scheduler e
-i comandi. Tutto sui comandi è in [CLI a classi](../basics/console.md), e sui file in
+i comandi. Tutto sui comandi è in [Comandi](../basics/console.md), e sui file in
 [Storage](../digging-deeper/storage.md).
 
 Prossimo passo: [log e controlli di salute](health.md), per sapere come sta l'applicazione

@@ -57,7 +57,7 @@ aims to be just that for your application: no boilerplate, only what you need to
     Database with migrations and seeders, mail, storage, cache and logging, configured
     from `.env` and swappable.
 
-    [:octicons-arrow-right-24: Built-in modules](digging-deeper/modules.md)
+    [:octicons-arrow-right-24: Included modules](digging-deeper/modules.md)
 
 -   :material-lightning-bolt-outline:{ .lg .middle } **Async-ready**
 

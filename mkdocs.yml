@@ -156,7 +156,7 @@ plugins:
             Your first project: Il primo progetto
             How Remige is used: Come si usa Remige
             Configuration: Configurazione
-            Directory structure: Struttura del progetto
+            Project structure: Struttura del progetto
             Deployment: Deploy
             Architecture: Architettura
             Lifecycle: Ciclo di vita
@@ -166,21 +166,22 @@ plugins:
             The basics: Le basi
             Web integration: Integrazione web
             Digging deeper: Approfondimenti
-            Built-in modules: Moduli inclusi
+            Included modules: Moduli inclusi
             Events: Eventi
             Queues and jobs: Code e job
             Task scheduling: Attività pianificate
-            Storage and zip archives: Storage e archivi zip
             Logging: Log
             Passwords, signing and encryption: Password, firme e cifratura
             Application health: Salute dell'applicazione
             Connections and queries: Connessioni e query
             Transactions: Transazioni
             Migrations: Migrazioni
-            Seeding: Seeder
-            Import and export: Import ed export
+            Seeders: Seeder
+            SQL import and export: Import ed export in SQL
+            Commands: Comandi
+            Adding a SQL database: Aggiungere un database SQL
+            Inside the database module: Com'è fatto il modulo database
             Adding a database: Aggiungere un database
-            Internals: Com'è fatto
             Testing: Test
             Testing an application: Testare un'applicazione
 
@@ -191,7 +192,7 @@ nav:
       - Your first project: getting-started/first-project.md
       - How Remige is used: getting-started/how-it-works.md
       - Configuration: getting-started/configuration.md
-      - Directory structure: getting-started/structure.md
+      - Project structure: getting-started/structure.md
       - Deployment: getting-started/deployment.md
   - Tutorial:
       - What we build: tutorial/index.md
@@ -213,24 +214,24 @@ nav:
       - Scopes and isolation: architecture/scopes.md
   - The basics:
       - Web integration: basics/web.md
-      - Console: basics/console.md
+      - Commands: basics/console.md
   - Database:
       - Connections and queries: database/getting-started.md
       - Query builder: database/query-builder.md
       - Transactions: database/transactions.md
       - Schema builder: database/schema.md
       - Migrations: database/migrations.md
-      - Seeding: database/seeding.md
-      - Import and export: database/import-export.md
-      - Adding a database: database/new-database.md
-      - Internals: database/internals.md
+      - Seeders: database/seeding.md
+      - SQL import and export: database/import-export.md
+      - Adding a SQL database: database/new-database.md
+      - Inside the database module: database/internals.md
   - Digging deeper:
-      - Built-in modules: digging-deeper/modules.md
+      - Included modules: digging-deeper/modules.md
       - Events: digging-deeper/events.md
       - Queues and jobs: digging-deeper/queues.md
       - Task scheduling: digging-deeper/scheduling.md
       - Mail: digging-deeper/mail.md
-      - Storage and zip archives: digging-deeper/storage.md
+      - Storage: digging-deeper/storage.md
       - Cache: digging-deeper/cache.md
       - Logging: digging-deeper/logging.md
       - Passwords, signing and encryption: digging-deeper/security.md
