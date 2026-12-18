@@ -154,6 +154,7 @@ plugins:
             Going to production: In produzione
             Installation: Installazione
             Your first project: Il primo progetto
+            How Remige is used: Come si usa Remige
             Configuration: Configurazione
             Directory structure: Struttura del progetto
             Deployment: Deploy
@@ -188,6 +189,7 @@ nav:
   - Getting started:
       - Installation: getting-started/installation.md
       - Your first project: getting-started/first-project.md
+      - How Remige is used: getting-started/how-it-works.md
       - Configuration: getting-started/configuration.md
       - Directory structure: getting-started/structure.md
       - Deployment: getting-started/deployment.md

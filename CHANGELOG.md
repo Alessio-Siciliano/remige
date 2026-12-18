@@ -6,6 +6,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Documentation
+- New page *Getting started → How Remige is used* (#127): Remige runs your code (scope, trace,
+  errors, closing); what you want, where you write it and how it starts; why most projects need
+  no `main.py`; what `uvicorn main:api` runs; who runs the commands in development and in
+  production; a script by hand, and what it must do itself.
+
 ## [0.1.0a13] - 2026-12-17
 
 A release mostly about the guide. Every module page has a table of its functions, with the
