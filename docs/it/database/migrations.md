@@ -514,7 +514,7 @@ Opzioni comuni:
 - `--path folder`: usa un'altra cartella al posto di `MIGRATIONS_PATH`;
 - `--force`: in produzione non chiede conferma (vedi sotto).
 
-Ogni opzione, con tutte le combinazioni ammesse e quelle rifiutate: [Console](../basics/console.md#comandi-inclusi).
+Ogni opzione, con tutte le combinazioni ammesse e quelle rifiutate: [Comandi](../basics/console.md#comandi-inclusi).
 
 ### Cos'è un batch
 
@@ -666,7 +666,7 @@ chiusura del blocco, nella transazione della migrazione.
 
 La guida completa (tutti i tipi e le opzioni, indici parziali e full-text, vincoli `CHECK`,
 `change()`, come funziona su SQLite e PostgreSQL, cosa scrivere a mano) è in
-**[Lo schema builder](schema.md)**.
+**[Schema builder](schema.md)**.
 
 ## 7. Lo schema in un file: `schema:dump`
 

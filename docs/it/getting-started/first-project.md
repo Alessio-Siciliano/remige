@@ -311,7 +311,7 @@ $ remige --help
 ```
 
 `remige` trova da solo `bootstrap/app.py`, apre uno scope per il comando (quindi una
-connessione) e lo chiude alla fine. Tutto sulla console in [Console](../basics/console.md).
+connessione) e lo chiude alla fine. Tutto sulla console in [Comandi](../basics/console.md).
 
 ## E adesso?
 

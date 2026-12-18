@@ -513,7 +513,7 @@ Common options:
 - `--path folder`: use another folder instead of `MIGRATIONS_PATH`;
 - `--force`: do not ask for confirmation in production (see below).
 
-Every option, with all the allowed and rejected combinations: [Console](../basics/console.md#built-in-commands).
+Every option, with all the allowed and rejected combinations: [Commands](../basics/console.md#built-in-commands).
 
 ### What a batch is
 
@@ -664,7 +664,7 @@ the block closes, in the migration's transaction.
 
 The full guide (all the types and options, partial and full-text indexes, `CHECK` constraints,
 `change()`, how it works on SQLite and PostgreSQL, what to write by hand) is in
-**[The schema builder](schema.md)**.
+**[Schema builder](schema.md)**.
 
 ## 7. The schema in a file: `schema:dump`
 

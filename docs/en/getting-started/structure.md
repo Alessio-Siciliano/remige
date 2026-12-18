@@ -54,7 +54,7 @@ layout keeps **roles** apart:
 ### `bootstrap/app.py`
 
 Where the application is born. `remige` finds it on its own (see
-[Console](../basics/console.md#running-it-with-remige)):
+[Commands](../basics/console.md#running-it-with-remige)):
 
 ```python title="bootstrap/app.py"
 from providers.app_provider import AppProvider

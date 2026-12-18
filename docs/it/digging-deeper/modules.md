@@ -161,7 +161,7 @@ l'altro.
 Il comando `remige` cerca l'applicazione in `bootstrap/app.py`, `app.py` o `main.py` (o dove
 dice `--app`). Se non la trova non ne inventa una: in una cartella che non è un progetto
 funzionano solo `remige new`, `remige --help` e `remige --version`. Vedi
-[Console](../basics/console.md#eseguirlo-con-remige).
+[Comandi](../basics/console.md#eseguirlo-con-remige).
 
 Le impostazioni si controllano all'avvio: un `DATABASE_URL` senza driver, `MAIL_HOST` mancante o
 un `LOG_LEVEL` sbagliato fermano `Application(...)` con un `ConfigError`. Tutte le impostazioni

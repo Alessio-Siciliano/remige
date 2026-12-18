@@ -188,7 +188,7 @@ Guide: https://alessio-siciliano.github.io/remige/database/getting-started/
 With `remige new shop --sqlite` (or `--postgres`) the database is already on, with SQLite (or
 PostgreSQL). How to turn on
 the other modules (mail, cache, queue...) is in
-[Built-in modules](../digging-deeper/modules.md#enabling-modules); every setting is listed in
+[Included modules](../digging-deeper/modules.md#enabling-modules); every setting is listed in
 [Configuration](configuration.md).
 
 ### 3. The table, with a migration
@@ -314,7 +314,7 @@ $ remige --help
 
 `remige` finds `bootstrap/app.py` on its own, opens a scope for the command (and therefore a
 connection) and closes it at the end. Everything about the console is in
-[Console](../basics/console.md).
+[Commands](../basics/console.md).
 
 ## What's next?
 

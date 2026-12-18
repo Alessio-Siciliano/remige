@@ -109,7 +109,7 @@ Altre cartelle? `IMPORTS_PATH` ed `EXPORTS_PATH` nel `.env`.
 configurazione (ruoli, stati, comuni) si versionano come il resto del codice; una copia dei dati
 dei clienti no.
 
-Ogni opzione, con tutte le combinazioni ammesse e quelle rifiutate: [Console](../basics/console.md#comandi-inclusi).
+Ogni opzione, con tutte le combinazioni ammesse e quelle rifiutate: [Comandi](../basics/console.md#comandi-inclusi).
 
 ## 1. L'intestazione dei file
 
