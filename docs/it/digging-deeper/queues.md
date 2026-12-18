@@ -164,13 +164,23 @@ done
 - Quando lo script stampa `done`, entrambi i job sono già terminati. Non resta lavoro per
   un altro processo.
 
-Con la [coda nel database](#in-produzione-la-coda-nel-database) configurata, il processo
-che accoda i job stampa solo le tre righe di avanzamento. Le righe delle email vengono
-stampate da `remige queue:work` in un altro processo, quando esegue i job. L'esempio qui
-sopra imposta `sync` direttamente nel codice e non registra `DatabaseProvider`: modificare
-solo `.env` non basta per cambiare driver. Il worker deve anche poter importare le classi
-del job, dell’evento e del listener: definiscile in un modulo condiviso, non nello script
-eseguito come `__main__`.
+Con la [coda nel database](#in-produzione-la-coda-nel-database) il tuo script stampa solo
+`push the job:`, `dispatch the event:` e `done`: le due email le manda più tardi
+`remige queue:work`, in un altro processo, e le loro righe compaiono nel suo terminale.
+
+Questo esempio, così com'è, non può mostrarlo, per due motivi:
+
+- imposta `sync` nel codice (`Config(...)`) e non registra `DatabaseProvider`, quindi
+  cambiare solo il `.env` non cambia niente;
+- il worker deve importare il job, l'evento e il listener, e non può importarli dallo script
+  lanciato con `python app.py` (`__main__`). Remige ti ferma già al `push`:
+
+```text
+PayloadError: job: SendInvoice is defined in the running script (__main__): another process (the
+worker, another pod) couldn't import it. Move it to a module, e.g. app/.
+```
+
+In un progetto stanno in un modulo, per esempio `app/jobs.py`: la prossima sezione mostra come.
 
 ## In produzione: la coda nel database
 

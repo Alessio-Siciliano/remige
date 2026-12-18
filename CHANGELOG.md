@@ -7,8 +7,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Documentation
-- Explain the output of the complete queue example and what changes with a database worker
-  ([#129](https://github.com/Alessio-Siciliano/remige/issues/129)).
+- *Queues and jobs → A complete example* explains its output, what changes with the database
+  queue and a worker, and why the worker can't import classes from `__main__` (#129).
 - New page *Getting started → How Remige is used* (#127): Remige runs your code (scope, trace,
   errors, closing); what you want, where you write it and how it starts; why most projects need
   no `main.py`; what `uvicorn main:api` runs; who runs the commands in development and in

@@ -164,12 +164,23 @@ done
 - By the time the script prints `done`, both jobs have finished. There is no work left for a
   separate process.
 
-With the [database queue](#in-production-the-queue-in-the-database) set up, the producer
-prints only the three progress lines. The mail lines are printed by `remige queue:work`
-in a separate process when it runs the jobs. This standalone example hardcodes `sync`
-and does not register `DatabaseProvider`; editing `.env` alone will not switch it. A separate
-worker also needs to import the job, event and listener classes, so define them in a shared
-module rather than in the script run as `__main__`.
+With the [database queue](#in-production-the-queue-in-the-database) your script prints only
+`push the job:`, `dispatch the event:` and `done`: the two emails are sent later by
+`remige queue:work`, in another process, and their lines appear in its terminal.
+
+This example can't show it as it is, for two reasons:
+
+- it sets `sync` in the code (`Config(...)`) and doesn't register `DatabaseProvider`, so
+  editing `.env` alone changes nothing;
+- the worker has to import the job, the event and the listener, and it can't import them from
+  the script started with `python app.py` (`__main__`). Remige stops you at `push`:
+
+```text
+PayloadError: job: SendInvoice is defined in the running script (__main__): another process (the
+worker, another pod) couldn't import it. Move it to a module, e.g. app/.
+```
+
+In a project they live in a module, such as `app/jobs.py`: the next section shows the setup.
 
 ## In production: the queue in the database
 
