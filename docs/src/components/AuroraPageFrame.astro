@@ -7,8 +7,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 const rawId = entry.id.replace(/\.mdx?$/, '');
 const withoutLang = lang === 'it' ? rawId.replace(/^it\/?/, '') : rawId;
-const currentSlug = withoutLang === 'index' ? '' : withoutLang.replace(/\/index$/, '');
-const isHome = currentSlug === '';
+const is404 = withoutLang === '404';
+const currentSlug = withoutLang === 'index' || is404 ? '' : withoutLang.replace(/\/index$/, '');
+const isHome = withoutLang === 'index';
 
 function hrefFor(slug: string, targetLang: 'en' | 'it' = lang): string {
   const prefix = targetLang === 'it' ? `${base}/it` : base;
@@ -344,7 +345,7 @@ const termDataJson = JSON.stringify([
           </li>
         ))}
       </ol>
-      <h1 id="_top">{entry.data.title}</h1>
+      {!is404 && <h1 id="_top">{entry.data.title}</h1>}
       <slot />
 
       {(prevPage || nextPage) && (
