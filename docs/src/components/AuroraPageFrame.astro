@@ -68,7 +68,8 @@ const paletteItems = [
   })),
 ];
 
-const editFileUrl = `https://github.com/Alessio-Siciliano/remige/edit/main/docs/src/content/docs/${entry.id}.md`;
+const editRelPath = entry.filePath || `src/content/docs/${entry.id}.md`;
+const editFileUrl = `https://github.com/Alessio-Siciliano/remige/edit/main/${editRelPath.startsWith('docs/') ? editRelPath : `docs/${editRelPath}`}`;
 const issueUrl = 'https://github.com/Alessio-Siciliano/remige/issues/new';
 
 const heroTitleHtml =

@@ -58,19 +58,17 @@ function remarkRemigeCodeAndEnv() {
           };
           continue;
         }
-        if (
-          child.type === 'paragraph' &&
-          child.children?.length === 1 &&
-          child.children[0].type === 'text' &&
-          /^--8<--\s+"(CHANGELOG\.md|CONTRIBUTING\.md)"$/.test(child.children[0].value.trim())
-        ) {
-          const m = child.children[0].value.trim().match(/^--8<--\s+"(CHANGELOG\.md|CONTRIBUTING\.md)"$/);
-          const targetFile = path.join(repoRoot, m[1]);
-          const raw = fs.readFileSync(targetFile, 'utf-8').replace(/^# [^\n]+\n+/, '');
-          const parsed = fromMarkdown(raw);
-          node.children.splice(i, 1, ...parsed.children);
-          i--;
-          continue;
+        if (child.type === 'paragraph' && Array.isArray(child.children)) {
+          const paraText = child.children.map((c) => c.value ?? '').join('').trim();
+          const m = paraText.match(/^(?:--8<--|—8<—)\s+["“](CHANGELOG\.md|CONTRIBUTING\.md)["”]$/);
+          if (m) {
+            const targetFile = path.join(repoRoot, m[1]);
+            const raw = fs.readFileSync(targetFile, 'utf-8').replace(/^# [^\n]+\n+/, '');
+            const parsed = fromMarkdown(raw);
+            node.children.splice(i, 1, ...parsed.children);
+            i--;
+            continue;
+          }
         }
         if (child.type === 'link' && child.url) {
           child.url = resolveMdLink(child.url);
