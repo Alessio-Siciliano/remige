@@ -29,7 +29,7 @@ from pathlib import Path
 
 import pytest
 
-DOCS = Path(__file__).resolve().parent.parent / "docs"
+DOCS = Path(__file__).resolve().parent.parent / "docs" / "src" / "content" / "docs"
 LANGUAGES = ("en", "it")
 FENCE = re.compile(r"^(?P<indent> *)```(?P<lang>[\w-]*)[^\n]*$")
 MARKER = re.compile(r"<!-- test: (run(?: and compare)?|translated) -->")
@@ -99,8 +99,15 @@ def blocks(page: Path) -> list[Block]:
     return found
 
 
+def language_root(language: str) -> Path:
+    return DOCS if language == "en" else DOCS / language
+
+
 def pages(language: str) -> list[Path]:
-    return sorted((DOCS / language).rglob("*.md"))
+    root = language_root(language)
+    if language == "en":
+        return [p for p in sorted(root.rglob("*.md")) if not p.is_relative_to(DOCS / "it")]
+    return sorted(root.rglob("*.md"))
 
 
 ALL_BLOCKS = [block for language in LANGUAGES for page in pages(language) for block in blocks(page)]
@@ -141,7 +148,7 @@ def test_complete_examples_work(block: Block, tmp_path: Path) -> None:
 
 
 def test_the_languages_have_the_same_pages() -> None:
-    names = {lang: {page.relative_to(DOCS / lang) for page in pages(lang)} for lang in LANGUAGES}
+    names = {lang: {page.relative_to(language_root(lang)) for page in pages(lang)} for lang in LANGUAGES}
     for language in LANGUAGES[1:]:
         assert names[language] == names[LANGUAGES[0]], (
             f"different pages between {LANGUAGES[0]} and {language}"
@@ -155,7 +162,7 @@ def test_translations_have_the_same_examples(page: Path) -> None:
 
     reference = shape(page)
     for language in LANGUAGES[1:]:
-        translated = DOCS / language / page.relative_to(DOCS / LANGUAGES[0])
+        translated = language_root(language) / page.relative_to(language_root(LANGUAGES[0]))
         if translated.exists():  # if it is missing, test_the_languages_have_the_same_pages says so
             assert shape(translated) == reference, f"{translated}: blocks differ from {page}"
 
@@ -202,7 +209,7 @@ def _first_difference(lines: list[str], other: list[str]) -> str:
 @pytest.mark.parametrize("page", pages(LANGUAGES[0]), ids=lambda page: str(page.relative_to(DOCS)))
 def test_translations_have_the_same_code(page: Path) -> None:
     for language in LANGUAGES[1:]:
-        translated = DOCS / language / page.relative_to(DOCS / LANGUAGES[0])
+        translated = language_root(language) / page.relative_to(language_root(LANGUAGES[0]))
         if not translated.exists():
             continue  # test_the_languages_have_the_same_pages says so
         different = []
@@ -215,40 +222,45 @@ def test_translations_have_the_same_code(page: Path) -> None:
         )
 
 
-# The menu, read from mkdocs.yml without a YAML parser (the test jobs don't install the docs
-# group): its lines are always "- Label: page.md", and the translations "English: Italian".
-MKDOCS = DOCS.parent / "mkdocs.yml"
-NAV_PAGE = re.compile(r"^\s*- (?P<label>[^:]+): (?P<page>\S+\.md)$")
-# Pages whose title says more than the menu: the tutorial's first page introduces the whole tutorial.
+# The menu, read from docs/src/navigation.ts.
+NAVIGATION = DOCS.parent.parent / "navigation.ts"
+NAV_ENTRY = re.compile(
+    r"\{\s*kind:\s*'page',\s*slug:\s*'(?P<slug>[^']+)',\s*en:\s*(?:'(?P<en1>[^']*)'|\"(?P<en2>[^\"]*)\"),\s*it:\s*(?:'(?P<it1>[^']*)'|\"(?P<it2>[^\"]*)\")"
+)
 TITLE_NOT_LABEL = frozenset({"tutorial/index.md"})
 
 
-def menu() -> list[tuple[str, str]]:
-    """The (label, page) pairs of the ``nav`` of mkdocs.yml, in order."""
-    text = MKDOCS.read_text(encoding="utf-8")
-    nav = text[text.index("\nnav:\n") :]
-    return [(found["label"], found["page"]) for found in map(NAV_PAGE.match, nav.splitlines()) if found]
+def _slug_to_md(slug: str) -> str:
+    if slug in ("tutorial", "testing"):
+        return f"{slug}/index.md"
+    return f"{slug}.md"
 
 
-def menu_translations() -> dict[str, str]:
-    """The ``nav_translations`` of the Italian site: English label → Italian label."""
-    lines = MKDOCS.read_text(encoding="utf-8").splitlines()
-    start = next(index for index, line in enumerate(lines) if line.strip() == "nav_translations:")
-    indent = len(lines[start + 1]) - len(lines[start + 1].lstrip())
-    translations = {}
-    for line in lines[start + 1 :]:
-        if len(line) - len(line.lstrip()) != indent:
-            break
-        english, _, italian = line.strip().partition(": ")
-        translations[english] = italian
-    return translations
+def menu() -> list[tuple[str, str, str]]:
+    """The (en_label, it_label, page_md) triples of docs/src/navigation.ts, in order."""
+    text = NAVIGATION.read_text(encoding="utf-8")
+    return [
+        (m.group("en1") or m.group("en2"), m.group("it1") or m.group("it2"), _slug_to_md(m.group("slug")))
+        for m in NAV_ENTRY.finditer(text)
+    ]
 
 
 def title(page: Path) -> str | None:
-    """The ``# Title`` of a page, outside the code blocks; None for pages without one (e.g. those
-    that include another file, like the release notes)."""
+    """The ``title`` in the frontmatter of a page, or its ``# Title``."""
+    text = page.read_text(encoding="utf-8")
+    if text.startswith("---\n"):
+        end = text.find("\n---\n", 4)
+        if end != -1:
+            for line in text[4:end].splitlines():
+                if line.startswith("title:"):
+                    raw = line.partition(":")[2].strip()
+                    if (raw.startswith('"') and raw.endswith('"')) or (
+                        raw.startswith("'") and raw.endswith("'")
+                    ):
+                        raw = raw[1:-1].replace('\\"', '"')
+                    return raw
     in_code = False
-    for line in page.read_text(encoding="utf-8").splitlines():
+    for line in text.splitlines():
         if FENCE.match(line):
             in_code = not in_code
         elif not in_code and line.startswith("# "):
@@ -258,18 +270,17 @@ def title(page: Path) -> str | None:
 
 def test_the_menu_is_read() -> None:
     assert len(menu()) > 40
-    assert menu_translations()["Getting started"] == "Per iniziare"
 
 
-@pytest.mark.parametrize("label, page", menu(), ids=[page for _, page in menu()])
-def test_menu_labels_are_the_page_titles(label: str, page: str) -> None:
+@pytest.mark.parametrize("en_label, it_label, page", menu(), ids=[page for _, _, page in menu()])
+def test_menu_labels_are_the_page_titles(en_label: str, it_label: str, page: str) -> None:
     """Who clicks "Commands" in the menu lands on a page called "Commands", in every language."""
     if page in TITLE_NOT_LABEL:
         return
-    labels = {"en": label, "it": menu_translations().get(label, label)}
+    labels = {"en": en_label, "it": it_label}
     different = [
         f"{language}: menu '{labels[language]}', title '{found}'"
         for language in LANGUAGES
-        if (found := title(DOCS / language / page)) is not None and found != labels[language]
+        if (found := title(language_root(language) / page)) is not None and found != labels[language]
     ]
     assert not different, f"{page}: the menu label differs from the page title\n" + "\n".join(different)

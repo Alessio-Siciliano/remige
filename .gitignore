@@ -62,5 +62,8 @@ Thumbs.db
 !.env.example
 storage/
 
-# il sito della documentazione costruito da mkdocs build
+# il sito della documentazione (Starlight)
 /site/
+docs/node_modules/
+docs/dist/
+docs/.astro/

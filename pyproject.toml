@@ -78,8 +78,6 @@ dev = [
     "httpx>=0.27",
     "httpx2",
 ]
-# the documentation site (mkdocs serve / mkdocs build --strict)
-docs = ["mkdocs-material>=9.6,<10", "mkdocs-static-i18n>=1.3,<2"]
 # the release tools (release.yml): the build backend and the package check, pinned with hashes
 # in uv.lock like everything the CI installs
 release = ["hatchling", "twine"]

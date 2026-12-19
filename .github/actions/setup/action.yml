@@ -5,7 +5,7 @@
 #       python-version: "3.12"
 #       sync: --group dev
 #
-# After this step the installed commands (pytest, ruff, mkdocs, ...) are on the PATH.
+# After this step the installed commands (pytest, ruff, mypy, ...) are on the PATH.
 name: Python environment
 description: Python, uv and the dependencies pinned in uv.lock
 inputs:
@@ -13,7 +13,7 @@ inputs:
     description: The Python version
     required: true
   sync:
-    description: The options of `uv sync`, e.g. `--group dev --extra postgres` or `--only-group docs`
+    description: The options of `uv sync`, e.g. `--group dev --extra postgres` or `--only-group release`
     required: true
 runs:
   using: composite

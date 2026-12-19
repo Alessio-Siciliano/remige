@@ -27,7 +27,7 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-DOCS = ROOT / "docs"
+DOCS = ROOT / "docs" / "src" / "content" / "docs"
 LANGUAGES = ("en", "it")
 FENCE = re.compile(r"^(?P<indent> *)```(?P<lang>[\w-]*)[^\n]*$")
 CREATE = "<!-- test: create the project -->"
@@ -44,12 +44,22 @@ class Tutorial:
     where: dict[str, str] = field(default_factory=dict)  # path → page:line, for the errors
 
 
-#: the pages in the order of the site menu, in mkdocs.yml: the order in which readers follow the tutorial
-MENU = re.findall(r"\btutorial/[\w-]+\.md\b", (ROOT / "mkdocs.yml").read_text(encoding="utf-8"))
+#: the pages in the order of the site menu (docs/src/navigation.ts)
+MENU = [
+    "tutorial/index.md" if slug == "tutorial" else f"{slug}.md"
+    for slug in re.findall(
+        r"slug:\s*'(tutorial(?:/[\w-]+)?)'",
+        (ROOT / "docs" / "src" / "navigation.ts").read_text(encoding="utf-8"),
+    )
+]
+
+
+def language_root(language: str) -> Path:
+    return DOCS if language == "en" else DOCS / language
 
 
 def tutorial_pages(language: str) -> list[Path]:
-    return [DOCS / language / name for name in MENU]
+    return [language_root(language) / name for name in MENU]
 
 
 def read(language: str) -> Tutorial:
@@ -93,10 +103,9 @@ TUTORIALS = {language: read(language) for language in LANGUAGES}
 
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_every_page_is_in_the_menu(language: str) -> None:
-    assert MENU, "the tutorial is not in the menu of mkdocs.yml"
-    on_disk = sorted(
-        page.relative_to(DOCS / language).as_posix() for page in (DOCS / language / "tutorial").glob("*.md")
-    )
+    assert MENU, "the tutorial is not in the menu of docs/src/navigation.ts"
+    root = language_root(language)
+    on_disk = sorted(page.relative_to(root).as_posix() for page in (root / "tutorial").glob("*.md"))
     assert on_disk == sorted(MENU)
 
 

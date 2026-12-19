@@ -70,7 +70,7 @@ hashes, of everything needed for development: locally you have the same packages
 ```bash
 git clone https://github.com/Alessio-Siciliano/remige.git
 cd remige
-uv sync --all-extras --all-groups   # creates .venv: Remige, the extras, the dev tools and MkDocs
+uv sync --all-extras --all-groups   # creates .venv: Remige, the extras and the dev tools
 source .venv/bin/activate    # or, without activating it: uv run pytest, uv run ruff check ...
 ```
 
@@ -82,8 +82,8 @@ the CI and for development, and it is what the CI installs, checking the hashes.
 
 - **Extra or group?** Extras (`postgres`, `crypto`) are for people who use Remige: they end up
   on PyPI and are installed with `pip install "remige[postgres]"`. What only Remige's developers
-  need goes in **groups** (`dev`, `docs`, `release`), which don't reach PyPI: `uv sync`
-  installs `dev` on its own, `--group docs` adds MkDocs, `--all-groups` everything.
+  need goes in **groups** (`dev`, `release`), which don't reach PyPI: `uv sync`
+  installs `dev` on its own, `--all-groups` everything.
 - Did you change the dependencies in `pyproject.toml`? Run `uv lock` and commit `uv.lock` too:
   the CI uses `uv sync --locked`, and stops if the lock doesn't match.
 - Dependabot proposes updates every week, with a PR. By hand:
@@ -142,14 +142,16 @@ REMIGE_TEST_MAILPIT_SMTP=localhost:1025 REMIGE_TEST_MAILPIT_API=http://localhost
 
 ## Documentation
 
-The documentation is a site ([MkDocs](https://www.mkdocs.org/) with the Material theme), in
-Italian and English: the pages are in `docs/it/` and `docs/en/`, with the same file names.
+The documentation is a [Starlight](https://starlight.astro.build/) (Astro) site, in
+English and Italian: the pages are in `docs/src/content/docs/` (English) and
+`docs/src/content/docs/it/` (Italian), with the same file names.
 The text is in the page's language; the code and the terminal output are the same, in
 English, in both: only the comments change (see [Language](#language)).
 
 ```bash
-mkdocs serve                 # preview on http://127.0.0.1:8000, updates on every change
-mkdocs build --strict        # like the CI: stops on broken links and anchors
+npm --prefix docs ci         # installs Astro and Starlight from docs/package-lock.json
+npm --prefix docs run dev    # preview on http://localhost:4321/remige/, updates on every change
+npm --prefix docs run build  # like the CI: builds the static site into docs/dist/
 pytest tests/test_docs.py    # the documentation's code examples
 ```
 
@@ -157,8 +159,8 @@ pytest tests/test_docs.py    # the documentation's code examples
 - The examples are in the pages, not in separate files. Every `python` block must be valid
   code; a block preceded by `<!-- test: run -->` is a complete program, and the test really
   runs it.
-- The menu and the translated titles are in `mkdocs.yml`; the homepage uses
-  `docs/overrides/home.html`.
+- The menu and the translated titles are in `docs/src/navigation.ts`; the layout and theme
+  live in `docs/src/components/AuroraPageFrame.astro` and `docs/src/styles/aurora.css`.
 
 ### When the site is published
 
@@ -198,7 +200,7 @@ Everything else in the repository is in English too: the CHANGELOG, CONTRIBUTING
 README, commit messages, issues, labels, templates and pull request descriptions.
 
 The only Italian is the documentation site, which is in Italian and English (pages in
-`docs/it/` and `docs/en/`), with the same code and the same output, in English, in both
+`docs/src/content/docs/it/` and `docs/src/content/docs/`), with the same code and the same output, in English, in both
 languages: the Italian pages translate only the comments.
 
 Two tests check this: `tests/test_english.py` looks for Italian in the code, and

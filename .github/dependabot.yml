@@ -4,9 +4,10 @@
 # like @v7 can be moved by whoever controls that repository, a commit cannot. Dependabot updates
 # both the commit and the version comment.
 #
-# uv.lock pins with hashes everything the CI installs (dev tools, MkDocs, the extras,
-# hatchling and twine for the release). Nothing changes for people who install remige: its
-# dependencies in pyproject.toml stay ranges, and Dependabot leaves them alone (lockfile-only).
+# uv.lock and docs/package-lock.json pin with hashes everything the CI installs (dev tools,
+# Starlight, the extras, hatchling and twine for the release). Nothing changes for people who
+# install remige: its dependencies in pyproject.toml stay ranges, and Dependabot leaves them
+# alone (lockfile-only).
 #
 # Alerts and fixes for vulnerable dependencies need no configuration here: they are
 # "Dependabot alerts" and "Dependabot security updates" in the repository settings.
@@ -33,5 +34,14 @@ updates:
     versioning-strategy: lockfile-only
     groups:
       # same rules as the Actions: minor and patch together, majors one per package
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: npm
+    directory: /docs
+    schedule:
+      interval: weekly
+    versioning-strategy: lockfile-only
+    groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
