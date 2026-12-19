@@ -313,45 +313,8 @@ See [Application health](../digging-deeper/health.md).
 
 ## A complete `.env.example`
 
-```ini title=".env.example"
-APP_NAME="My app"
-APP_ENV=local
-# The key for signing and encrypting: remige key:generate creates it in .env (never in git)
-APP_KEY=
+This is the `.env.example` that `remige new` writes in every project: **every setting**, grouped
+by module, with its default. The lines starting with `#` are off: copy into `.env` only the ones
+you need, without the `#`.
 
-# Database (PostgreSQL: pip install "remige[postgres]")
-DATABASE_URL=sqlite:///database.sqlite3
-# DATABASE_URL=postgresql://user:password@localhost:5432/name
-# DB_POOL=true
-# DB_POOL_MAX=10
-
-# Mail: "log" or "file" in development, "smtp" in production
-MAIL_DRIVER=log
-MAIL_FROM="Shop <noreply@example.com>"
-# MAIL_HOST=smtp.example.com
-# MAIL_PORT=587
-# MAIL_USERNAME=
-# MAIL_PASSWORD=
-# MAIL_TO_OVERRIDE=qa@example.com   # in staging
-
-STORAGE_ROOT=storage
-
-CACHE_DRIVER=memory
-# CACHE_TTL=300
-
-# LOG_LEVEL=INFO   # default: DEBUG, INFO with APP_ENV=production
-# LOG_CHANNELS=console,daily:WARNING   # default: console (the terminal)
-# LOG_FILE=storage/logs/app.log        # for file and daily
-# LOG_RETENTION_DAYS=14                # daily: how many days to keep
-# LOG_FORMAT=json                     # default: text
-
-# Queue: "sync" in development, "database" + remige queue:work in production
-QUEUE_DRIVER=sync
-# QUEUE_RETRY_AFTER=90
-
-# Scheduler: the server's time zone unless set
-# SCHEDULE_TIMEZONE=Europe/Rome
-
-# Health: in production, the token to see the details of /healthz
-# HEALTH_TOKEN=
-```
+<!-- .env.example -->

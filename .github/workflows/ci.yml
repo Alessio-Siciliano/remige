@@ -144,11 +144,11 @@ jobs:
             echo "$changed"
           fi
 
-      - name: Python and MkDocs
+      - name: Python, Remige and MkDocs
         uses: ./.github/actions/setup
         with:
           python-version: "3.12"
-          sync: --only-group docs
+          sync: --no-default-groups --group docs # Remige too: the build imports it (docs/hooks)
 
       - name: Build (--strict)
         env:

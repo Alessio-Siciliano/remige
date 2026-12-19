@@ -7,6 +7,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Documentation
+- The `.env.example` of `remige new` lists **every setting**, grouped by module with its default
+  (the ones not needed at the start are commented out), and *Configuration → A complete
+  `.env.example`* shows that same file, generated from Remige's template at build time instead of
+  being copied by hand (#125). A test checks that the settings read by the code, the ones in the
+  guide's tables and the ones in the template are the same.
 - Every menu label is now the title of its page, in English and Italian (#135): *Console* and
   *Class-based CLI* become *Commands*, *Built-in modules* becomes *Included modules*, and so on;
   *Storage and zip archives* loses the zip archives, removed in 0.1.0a12. A test keeps menu and
