@@ -8,8 +8,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const rawId = entry.id.replace(/\.mdx?$/, '');
 const withoutLang = lang === 'it' ? rawId.replace(/^it\/?/, '') : rawId;
 const is404 = withoutLang === '404';
-const currentSlug = withoutLang === 'index' || is404 ? '' : withoutLang.replace(/\/index$/, '');
-const isHome = withoutLang === 'index';
+const isHome = !is404 && (withoutLang === '' || withoutLang === 'index');
+const currentSlug = isHome || is404 ? '' : withoutLang.replace(/\/index$/, '');
 
 function hrefFor(slug: string, targetLang: 'en' | 'it' = lang): string {
   const prefix = targetLang === 'it' ? `${base}/it` : base;
@@ -242,7 +242,7 @@ const termDataJson = JSON.stringify([
       ))}
     </aside>
 
-    <main id="content" class="home-main">
+    <main id="content" class="home-main" data-pagefind-body>
       <section class="hero thero">
         <div class="wrap hero-grid">
           <div>
@@ -417,7 +417,7 @@ const termDataJson = JSON.stringify([
       <input
         id="pq"
         type="text"
-        placeholder={lang === 'it' ? 'Vai a una pagina…' : 'Jump to a page…'}
+        placeholder={lang === 'it' ? 'Cerca nella documentazione…' : 'Search the documentation…'}
         autocomplete="off"
         spellcheck="false"
       />
@@ -605,38 +605,160 @@ const termDataJson = JSON.stringify([
     spy();
   }
 
-  /* ---- command palette ---- */
+  /* ---- command palette (with Pagefind full-text search) ---- */
   var paletteDataEl = document.getElementById('paletteData');
   var pages = paletteDataEl ? JSON.parse(paletteDataEl.textContent) : [];
+  var pageByHref = {};
+  pages.forEach(function (p) { pageByHref[p.href] = p; });
+  var basePrefix = (pages[0] && pages[0].href ? pages[0].href.replace(/\/(it\/)?$/, '') : '/remige');
   var dlg = document.getElementById('palette'), input = document.getElementById('pq'), list = document.getElementById('plist');
-  var shown = [], sel = 0;
-  function renderPalette() {
-    var q = input.value.trim().toLowerCase();
-    shown = pages.filter(function (p) { return !q || (p.title + ' ' + p.path).toLowerCase().indexOf(q) !== -1; });
-    sel = Math.min(sel, Math.max(shown.length - 1, 0));
+  var shown = [], sel = 0, searchSeq = 0, pfPromise = null;
+
+  function ensureBase(url) {
+    if (!url) return basePrefix + '/';
+    if (basePrefix && url.indexOf(basePrefix + '/') !== 0 && url.charAt(0) === '/') {
+      return basePrefix + url;
+    }
+    return url;
+  }
+
+  function loadPagefind() {
+    if (!pfPromise) {
+      pfPromise = import(basePrefix + '/pagefind/pagefind.js')
+        .then(function (pf) {
+          return pf.options({ baseUrl: basePrefix + '/' }).then(function () { return pf; });
+        })
+        .catch(function () { return null; });
+    }
+    return pfPromise;
+  }
+
+  function paintList() {
     list.innerHTML = '';
+    if (!shown.length) {
+      var empty = document.createElement('li');
+      empty.className = 'empty';
+      empty.textContent = isIt ? 'Nessun risultato trovato.' : 'No results found.';
+      list.appendChild(empty);
+      return;
+    }
+    sel = Math.min(sel, Math.max(shown.length - 1, 0));
     shown.forEach(function (p, i) {
       var li = document.createElement('li');
-      li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(i === sel));
-      li.innerHTML = '<span class="t">' + esc(p.title) + '</span><span class="p">' + esc(p.path) + '</span>';
-      li.addEventListener('mousemove', function () { if (sel !== i) { sel = i; renderPalette(); } });
-      li.addEventListener('click', function () { window.location.href = p.href; });
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', String(i === sel));
+      var titleHtml = '<span class="t">' + esc(p.title) + (p.sub ? ' <span class="sub">› ' + esc(p.sub) + '</span>' : '') + '</span>';
+      var pathHtml = '<span class="p">' + esc(p.path || '') + '</span>';
+      var html = '<div class="row">' + titleHtml + pathHtml + '</div>';
+      if (p.excerpt) {
+        html += '<div class="s">' + p.excerpt + '</div>';
+      }
+      li.innerHTML = html;
+      li.addEventListener('mousemove', function () {
+        if (sel !== i) {
+          sel = i;
+          Array.prototype.forEach.call(list.children, function (el, idx) {
+            el.setAttribute('aria-selected', String(idx === sel));
+          });
+        }
+      });
+      li.addEventListener('click', function () {
+        dlg.close();
+        window.location.href = p.href;
+      });
       list.appendChild(li);
     });
+    var activeEl = list.children[sel];
+    if (activeEl && activeEl.scrollIntoView) {
+      activeEl.scrollIntoView({ block: 'nearest' });
+    }
   }
+
+  function runSearch() {
+    var rawQ = input.value.trim();
+    var q = rawQ.toLowerCase();
+    var seq = ++searchSeq;
+    if (!q) {
+      shown = pages.slice();
+      sel = 0;
+      paintList();
+      return;
+    }
+    var quick = pages.filter(function (p) {
+      return (p.title + ' ' + p.path).toLowerCase().indexOf(q) !== -1;
+    });
+    shown = quick;
+    sel = 0;
+    paintList();
+
+    loadPagefind().then(function (pf) {
+      if (!pf || seq !== searchSeq) return;
+      return pf.search(rawQ).then(function (res) {
+        if (!res || seq !== searchSeq) return;
+        return Promise.all(res.results.slice(0, 12).map(function (r) { return r.data(); }));
+      }).then(function (items) {
+        if (!items || seq !== searchSeq) return;
+        var merged = [];
+        var seen = {};
+        items.forEach(function (d) {
+          var pageUrl = ensureBase(d.url);
+          var pageInfo = pageByHref[pageUrl];
+          var pageTitle = (pageInfo && pageInfo.title) || (d.meta && d.meta.title) || pageUrl;
+          var pagePath = (pageInfo && pageInfo.path) || 'Remige';
+          var subs = Array.isArray(d.sub_results) && d.sub_results.length ? d.sub_results.slice(0, 3) : null;
+          if (subs) {
+            subs.forEach(function (s) {
+              var href = ensureBase(s.url || d.url);
+              if (seen[href]) return;
+              seen[href] = true;
+              var subTitle = s.title && s.title !== pageTitle ? s.title : '';
+              merged.push({
+                title: pageTitle,
+                sub: subTitle,
+                path: pagePath,
+                excerpt: s.excerpt || d.excerpt || '',
+                href: href
+              });
+            });
+          } else {
+            if (seen[pageUrl]) return;
+            seen[pageUrl] = true;
+            merged.push({
+              title: pageTitle,
+              sub: '',
+              path: pagePath,
+              excerpt: d.excerpt || '',
+              href: pageUrl
+            });
+          }
+        });
+        quick.forEach(function (p) {
+          if (!seen[p.href]) {
+            seen[p.href] = true;
+            merged.push(p);
+          }
+        });
+        shown = merged;
+        sel = 0;
+        paintList();
+      });
+    });
+  }
+
   function openPalette() {
     if (!dlg || dlg.open) return;
-    input.value = ''; sel = 0; renderPalette();
+    input.value = ''; sel = 0; runSearch();
     dlg.showModal(); input.focus();
+    loadPagefind();
   }
   var searchBtn = document.getElementById('searchBtn');
   if (searchBtn) searchBtn.addEventListener('click', openPalette);
   if (input) {
-    input.addEventListener('input', function () { sel = 0; renderPalette(); });
+    input.addEventListener('input', function () { sel = 0; runSearch(); });
     input.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowDown' && shown.length) { e.preventDefault(); sel = (sel + 1) % shown.length; renderPalette(); }
-      else if (e.key === 'ArrowUp' && shown.length) { e.preventDefault(); sel = (sel - 1 + shown.length) % shown.length; renderPalette(); }
-      else if (e.key === 'Enter' && shown[sel]) { e.preventDefault(); window.location.href = shown[sel].href; }
+      if (e.key === 'ArrowDown' && shown.length) { e.preventDefault(); sel = (sel + 1) % shown.length; paintList(); }
+      else if (e.key === 'ArrowUp' && shown.length) { e.preventDefault(); sel = (sel - 1 + shown.length) % shown.length; paintList(); }
+      else if (e.key === 'Enter' && shown[sel]) { e.preventDefault(); dlg.close(); window.location.href = shown[sel].href; }
     });
   }
   if (dlg) dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
