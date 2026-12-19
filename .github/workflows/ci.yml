@@ -108,8 +108,8 @@ jobs:
         run: pytest -m integration tests/integration
 
   docs:
-    # The documentation site (MkDocs Material, English and Italian): build with --strict
-    # (broken internal links and anchors stop it) and a check of external links.
+    # The documentation site (Starlight, English and Italian): build into docs/dist
+    # and check internal and external links with lychee.
     # The code examples in the pages are run by tests/test_docs.py, in the "test" job.
     # Runs only if test and integration passed: if the code is broken, the site is left alone.
     # This name is a required status check in the `main` ruleset: change both together.
@@ -144,16 +144,17 @@ jobs:
             echo "$changed"
           fi
 
-      - name: Python, Remige and MkDocs
-        uses: ./.github/actions/setup
+      - name: Node.js and dependencies
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
-          python-version: "3.12"
-          sync: --no-default-groups --group docs # Remige too: the build imports it (docs/hooks)
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
 
-      - name: Build (--strict)
-        env:
-          NO_MKDOCS_2_WARNING: "1"
-        run: mkdocs build --strict
+      - name: Build Starlight site
+        run: |
+          npm --prefix docs ci
+          npm --prefix docs run build
 
       - name: External links
         # not during a release: an unreachable external site must not block PyPI
@@ -165,14 +166,14 @@ jobs:
             --no-progress
             --max-retries 3
             --accept 200,206,429
-            --root-dir ${{ github.workspace }}/site
-            --remap 'file://${{ github.workspace }}/site/remige file://${{ github.workspace }}/site'
+            --root-dir ${{ github.workspace }}/docs/dist
+            --remap 'file://${{ github.workspace }}/docs/dist/remige file://${{ github.workspace }}/docs/dist'
             --exclude '^https?://(127\.0\.0\.1|localhost)'
             --exclude 'example\.(com|org)'
             --exclude '^https://alessio-siciliano\.github\.io/remige'
             --exclude '^https://github\.com/Alessio-Siciliano/remige/edit/'
             --exclude '^https://fonts\.(googleapis|gstatic)\.com'
-            'site/**/*.html'
+            'docs/dist/**/*.html'
           fail: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -183,7 +184,7 @@ jobs:
         if: steps.released.outputs.publish == 'true' || startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: site
+          path: docs/dist
 
   deploy:
     # Publishes the site from main, after the build (which in turn waits for test and

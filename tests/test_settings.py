@@ -18,8 +18,10 @@ from remige.scaffold import create_project
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "src" / "remige"
+DOCS = ROOT / "docs" / "src" / "content" / "docs"
 CONFIGURATION = {
-    language: ROOT / "docs" / language / "getting-started" / "configuration.md" for language in ("en", "it")
+    "en": DOCS / "getting-started" / "configuration.md",
+    "it": DOCS / "it" / "getting-started" / "configuration.md",
 }
 
 # Read by the remige command before the project is loaded: environment variables, not .env lines.

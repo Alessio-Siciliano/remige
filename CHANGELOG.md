@@ -7,6 +7,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Documentation
+- The documentation site now uses **Starlight (Astro)** with the **Aurora** design (#139, #140) and
+  the new 4-section menu (*Getting started*, *Tutorial*, *Modules*, *Under the hood*, #136): a
+  single-row header with version menu, `Ctrl K` / `⌘K` command palette, `EN`/`IT` switcher and
+  light/dark theme toggle, a section switcher with page icons in the sidebar, code blocks with file
+  name and `Copy` header bar, and an animated dark terminal in the homepage hero.
 - The `.env.example` of `remige new` lists **every setting**, grouped by module with its default
   (the ones not needed at the start are commented out), and *Configuration → A complete
   `.env.example`* shows that same file, generated from Remige's template at build time instead of

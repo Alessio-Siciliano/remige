@@ -1,0 +1,278 @@
+---
+template: splash
+title: Remige
+head_title: Leggero come una piuma, solido come un'ala
+hide:
+  - navigation
+  - toc
+eyebrow: Framework Python · 3.12+
+hero_title: Leggero come una piuma, solido come un'ala.
+hero_tagline: Remige è un framework Python modulare. I servizi dichiarano le dipendenze nel costruttore, il container le costruisce leggendo i tipi, e ogni richiesta vive nel suo scope isolato. Database, migrazioni, mail, cache e CLI sono già inclusi.
+primary_label: Inizia
+primary_link: getting-started/installation/
+secondary_label: Il primo progetto
+secondary_link: getting-started/first-project/
+install_hint: Senza dipendenze. Con PostgreSQL pip install "remige[postgres]"
+---
+
+## Perché Remige
+
+Le *remiganti* sono le penne dell'ala che danno la spinta al volo. Remige vuole essere questo
+per la tua applicazione: niente codice di contorno, solo quello che serve.
+
+<div class="cards">
+<article class="card">
+
+<h3>Leggero, zero dipendenze</h3>
+
+Solo la libreria standard di Python. I driver (PostgreSQL, ...) sono extra facoltativi.
+
+</article>
+<article class="card">
+
+<h3>Tipi veri</h3>
+
+`app.resolve(UserService)` restituisce uno `UserService`: niente chiavi di testo, e mypy
+controlla tutto.
+
+</article>
+<article class="card">
+
+<h3>Isolamento per richiesta</h3>
+
+Lo stato `scoped` vive in un `contextvar`: task asincroni e thread non si pestano mai i piedi.
+
+[→ Scope e isolamento](architecture/scopes.md)
+
+</article>
+<article class="card">
+
+<h3>Errori, non bug</h3>
+
+Dipendenze circolari, singleton che catturano una connessione, impostazioni mancanti:
+Remige si ferma all'avvio, con un messaggio chiaro.
+
+</article>
+<article class="card">
+
+<h3>Tutto incluso</h3>
+
+Database con migrazioni e seeder, mail, storage, cache e log, configurati da `.env` e
+sostituibili.
+
+[→ Moduli inclusi](digging-deeper/modules.md)
+
+</article>
+<article class="card">
+
+<h3>Pronto per l'async</h3>
+
+Connessioni asincrone, comandi `async def`, un middleware per FastAPI, Starlette e ogni
+framework ASGI.
+
+[→ Integrazione web](basics/web.md)
+
+</article>
+</div>
+
+## Come funziona
+
+Tre idee, e hai già capito Remige.
+
+<div class="rm-steps">
+
+### Le dipendenze stanno nel costruttore
+
+Un servizio dice di cosa ha bisogno con i tipi dei parametri. Niente decoratori, niente
+registrazioni per le classi concrete.
+
+```python
+class Registration:
+    def __init__(self, users: UserRepository, mailer: Mailer) -> None:
+        self.users = users
+        self.mailer = mailer
+```
+
+### Il container costruisce tutto il grafo
+
+`resolve()` legge i tipi, crea le dipendenze (e le loro dipendenze) e te le collega.
+
+```python
+app = Application(providers=[DatabaseProvider, MailProvider])
+
+with app.scope():                                   # una "richiesta"
+    app.resolve(Registration).register("ada@example.com")
+```
+
+### Ogni richiesta ha il suo scope
+
+Dentro uno scope tutti ricevono la stessa connessione. Alla fine dello scope Remige la chiude,
+anche se qualcosa è andato storto.
+
+```python
+app.scoped(Connection, open_connection)     # una per richiesta, chiusa alla fine
+app.singleton(Payments, CardPayments)       # una per applicazione
+app.transient(Validator)                    # nuova a ogni richiesta del servizio
+```
+
+</div>
+
+## Tutto quello che serve a un'applicazione
+
+<div class="cards">
+<article class="card">
+
+<h3>Database</h3>
+
+`Connection` per SQLite e PostgreSQL, query con i dizionari, `insert`/`update`/`delete`
+senza SQL, connessioni asincrone e pool.
+
+[→ Connessioni e query](database/getting-started.md)
+
+</article>
+<article class="card">
+
+<h3>Schema builder e migrazioni</h3>
+
+Tabelle, colonne e indici in Python, con l'SQL giusto per ogni database. Migrazioni
+versionate, rollback, `--pretend`.
+
+[→ Migrazioni](database/migrations.md)
+
+</article>
+<article class="card">
+
+<h3>Seeder e dati</h3>
+
+Dati iniziali e di prova, import ed export in SQL, anche da un database all'altro.
+
+[→ Import ed export](database/import-export.md)
+
+</article>
+<article class="card">
+
+<h3>Console</h3>
+
+`remige migrate`, `remige db:seed`, ... e i tuoi comandi, come classi con le dipendenze
+nel costruttore.
+
+[→ Console](basics/console.md)
+
+</article>
+<article class="card">
+
+<h3>Mail, storage, cache, log</h3>
+
+Interfacce con implementazioni pronte e finte per i test, scelte dalle impostazioni.
+
+[→ Approfondimenti](digging-deeper/modules.md)
+
+</article>
+<article class="card">
+
+<h3>Test</h3>
+
+`app.override()` sostituisce un servizio con uno finto per un blocco, poi rimette quello
+vero.
+
+[→ Testare un'applicazione](testing/index.md)
+
+</article>
+</div>
+
+## Un assaggio
+
+<div class="tabset">
+<div class="tablist" role="tablist">
+<button role="tab" id="tg1-t0" aria-selected="true" aria-controls="tg1-p0">Servizio</button>
+<button role="tab" id="tg1-t1" aria-selected="false" aria-controls="tg1-p1" tabindex="-1">Migrazione</button>
+<button role="tab" id="tg1-t2" aria-selected="false" aria-controls="tg1-p2" tabindex="-1">Endpoint FastAPI</button>
+<button role="tab" id="tg1-t3" aria-selected="false" aria-controls="tg1-p3" tabindex="-1">Terminale</button>
+</div>
+<div role="tabpanel" id="tg1-p0" aria-labelledby="tg1-t0">
+
+
+```python
+from remige import transactional
+from remige.modules.database import Connection
+
+
+class AccountService:
+    def __init__(self, db: Connection) -> None:
+        self.db = db
+
+    @transactional(Connection)        # commit alla fine, rollback se fallisce
+    def transfer(self, source: int, target: int, amount: int) -> None:
+        self.db.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (amount, source))
+        self.db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (amount, target))
+```
+
+</div>
+<div role="tabpanel" id="tg1-p1" aria-labelledby="tg1-t1" hidden>
+
+
+```python
+from remige.modules.database import Connection, Migration
+
+
+class CreateAccountsTable(Migration):
+    def up(self, db: Connection) -> None:
+        with self.schema.create("accounts") as table:
+            table.id()
+            table.string("owner")
+            table.integer("balance").default(0)
+            table.timestamps()
+
+    def down(self, db: Connection) -> None:
+        with self.schema.table("accounts") as table:
+            table.drop()
+```
+
+</div>
+<div role="tabpanel" id="tg1-p2" aria-labelledby="tg1-t2" hidden>
+
+
+```python
+from typing import Annotated
+
+from fastapi import Depends, FastAPI
+from remige import resolve
+from remige.asgi import RemigeMiddleware
+
+api = FastAPI()
+api.add_middleware(RemigeMiddleware, application=app)   # uno scope per richiesta
+
+Accounts = Annotated[AccountService, Depends(lambda: resolve(AccountService))]
+
+
+@api.post("/transfers")
+def transfer(accounts: Accounts) -> dict[str, str]:
+    accounts.transfer(1, 2, 100)
+    return {"status": "done"}
+```
+
+</div>
+<div role="tabpanel" id="tg1-p3" aria-labelledby="tg1-t3" hidden>
+
+
+```text
+$ remige make:migration create_accounts_table
+Created: database/migrations/2026_12_11_090000_create_accounts_table.py
+$ remige migrate --seed
+Migrated: 2026_12_11_090000_create_accounts_table
+Seeded: DatabaseSeeder
+```
+
+</div>
+</div>
+
+<div class="rm-cta">
+
+## Pronto a decollare?
+
+In cinque minuti hai un'applicazione con database, migrazioni e un comando tuo.
+
+[Installa Remige](getting-started/installation.md)
+[Leggi l'architettura](architecture/lifecycle.md)
+
+</div>
