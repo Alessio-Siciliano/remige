@@ -41,8 +41,7 @@ function renderTreeHtml(nodes: NavNode[], nested = false): string {
       if (node.kind === 'page') {
         const label = lang === 'it' ? node.it : node.en;
         const cur = node.slug === currentSlug ? ' aria-current="page"' : '';
-        const icon = `<svg class="i" aria-hidden="true"><use href="#i-${node.icon}"/></svg>`;
-        return `<li><a href="${hrefFor(node.slug)}"${cur}>${icon}${label}</a></li>`;
+        return `<li><a href="${hrefFor(node.slug)}"${cur}>${label}</a></li>`;
       } else {
         const label = lang === 'it' ? node.it : node.en;
         const isOpen = nodeContains(node.items, currentSlug) || node.defaultOpen !== false;
@@ -230,9 +229,9 @@ const termDataJson = JSON.stringify([
                 aria-expanded={isOpen ? 'true' : 'false'}
                 aria-controls={`sec-${sec.id}`}
               >
-                <svg class="i sec-ic" aria-hidden="true"><use href={`#i-${sec.icon}`}/></svg>
+                <span class="sec-badge"><svg class="i sec-ic" aria-hidden="true"><use href={`#i-${sec.icon}`}/></svg></span>
                 <span>{lang === 'it' ? sec.it : sec.en}</span>
-                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
               </button>
               <nav
                 class="sec-panel"
@@ -327,9 +326,9 @@ const termDataJson = JSON.stringify([
                 aria-expanded={isOpen ? 'true' : 'false'}
                 aria-controls={`sec-${sec.id}`}
               >
-                <svg class="i sec-ic" aria-hidden="true"><use href={`#i-${sec.icon}`}/></svg>
+                <span class="sec-badge"><svg class="i sec-ic" aria-hidden="true"><use href={`#i-${sec.icon}`}/></svg></span>
                 <span>{lang === 'it' ? sec.it : sec.en}</span>
-                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
               </button>
               <nav
                 class="sec-panel"
