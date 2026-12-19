@@ -1,5 +1,5 @@
 ---
-import { SECTIONS, flattenNavigation, type NavNode } from '../navigation';
+import { SECTIONS, TOP_NAV, flattenNavigation, type NavNode } from '../navigation';
 
 const { entry, headings, locale } = Astro.locals.starlightRoute;
 const lang: 'en' | 'it' = locale === 'it' ? 'it' : 'en';
@@ -185,12 +185,12 @@ const termDataJson = JSON.stringify([
     </div>
   </div>
   <nav class="tabs" aria-label="Sections">
-    {SECTIONS.map((sec) => (
+    {TOP_NAV.map((item) => (
       <a
-        href={hrefFor(sec.firstSlug, lang)}
-        aria-current={sec.id === activeSectionId ? 'page' : undefined}
+        href={hrefFor(item.hrefSlug, lang)}
+        aria-current={!isHome && item.matchSections.includes(activeSectionId) ? 'page' : undefined}
       >
-        {lang === 'it' ? sec.it : sec.en}
+        {lang === 'it' ? item.it : item.en}
       </a>
     ))}
   </nav>
@@ -219,27 +219,32 @@ const termDataJson = JSON.stringify([
 {isHome ? (
   <>
     <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
-      <div class="switcher" role="group" aria-label="Sections">
-        {SECTIONS.map((sec) => (
-          <button
-            data-sec={sec.id}
-            aria-pressed={sec.id === sidebarSectionId ? 'true' : 'false'}
-            aria-controls={`sec-${sec.id}`}
-          >
-            <span class="sw-ic"><svg class="i" aria-hidden="true"><use href={`#i-${sec.icon}`}/></svg></span>
-            {lang === 'it' ? sec.it : sec.en}
-          </button>
-        ))}
+      <div class="sidebar-groups">
+        {SECTIONS.map((sec) => {
+          const isOpen = sec.id === activeSectionId || sec.defaultOpen !== false;
+          return (
+            <section class="nav-sec" data-active={sec.id === activeSectionId ? 'true' : undefined}>
+              <button
+                class="sec-head"
+                type="button"
+                aria-expanded={isOpen ? 'true' : 'false'}
+                aria-controls={`sec-${sec.id}`}
+              >
+                <svg class="i sec-ic" aria-hidden="true"><use href={`#i-${sec.icon}`}/></svg>
+                <span>{lang === 'it' ? sec.it : sec.en}</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <nav
+                class="sec-panel"
+                id={`sec-${sec.id}`}
+                aria-label={lang === 'it' ? sec.it : sec.en}
+                hidden={!isOpen}
+                set:html={renderTreeHtml(sec.items)}
+              />
+            </section>
+          );
+        })}
       </div>
-      {SECTIONS.map((sec) => (
-        <nav
-          class="sec-panel"
-          id={`sec-${sec.id}`}
-          aria-label={lang === 'it' ? sec.it : sec.en}
-          hidden={sec.id !== sidebarSectionId}
-          set:html={renderTreeHtml(sec.items)}
-        />
-      ))}
     </aside>
 
     <main id="content" class="home-main" data-pagefind-body>
@@ -311,27 +316,32 @@ const termDataJson = JSON.stringify([
 ) : (
   <div class="layout">
     <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
-      <div class="switcher" role="group" aria-label="Sections">
-        {SECTIONS.map((sec) => (
-          <button
-            data-sec={sec.id}
-            aria-pressed={sec.id === sidebarSectionId ? 'true' : 'false'}
-            aria-controls={`sec-${sec.id}`}
-          >
-            <span class="sw-ic"><svg class="i" aria-hidden="true"><use href={`#i-${sec.icon}`}/></svg></span>
-            {lang === 'it' ? sec.it : sec.en}
-          </button>
-        ))}
+      <div class="sidebar-groups">
+        {SECTIONS.map((sec) => {
+          const isOpen = sec.id === activeSectionId || sec.defaultOpen !== false;
+          return (
+            <section class="nav-sec" data-active={sec.id === activeSectionId ? 'true' : undefined}>
+              <button
+                class="sec-head"
+                type="button"
+                aria-expanded={isOpen ? 'true' : 'false'}
+                aria-controls={`sec-${sec.id}`}
+              >
+                <svg class="i sec-ic" aria-hidden="true"><use href={`#i-${sec.icon}`}/></svg>
+                <span>{lang === 'it' ? sec.it : sec.en}</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <nav
+                class="sec-panel"
+                id={`sec-${sec.id}`}
+                aria-label={lang === 'it' ? sec.it : sec.en}
+                hidden={!isOpen}
+                set:html={renderTreeHtml(sec.items)}
+              />
+            </section>
+          );
+        })}
       </div>
-      {SECTIONS.map((sec) => (
-        <nav
-          class="sec-panel"
-          id={`sec-${sec.id}`}
-          aria-label={lang === 'it' ? sec.it : sec.en}
-          hidden={sec.id !== sidebarSectionId}
-          set:html={renderTreeHtml(sec.items)}
-        />
-      ))}
     </aside>
 
     <main id="content">
@@ -466,17 +476,20 @@ const termDataJson = JSON.stringify([
     document.addEventListener('click', function (e) { if (!verMenu.hidden && !e.target.closest('.ver')) setVer(false); });
   }
 
-  /* ---- section switcher ---- */
-  var secBtns = document.querySelectorAll('.switcher button');
-  secBtns.forEach(function (b) {
+  /* ---- sidebar collapsible sections ---- */
+  document.querySelectorAll('.sec-head').forEach(function (b) {
     b.addEventListener('click', function () {
-      secBtns.forEach(function (o) {
-        o.setAttribute('aria-pressed', String(o === b));
-        var panel = document.getElementById(o.getAttribute('aria-controls'));
-        if (panel) panel.hidden = o !== b;
-      });
+      var open = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', String(open));
+      var panel = document.getElementById(b.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !open;
     });
   });
+
+  var curNavLink = document.querySelector('.sidebar a[aria-current="page"]');
+  if (curNavLink && curNavLink.scrollIntoView) {
+    curNavLink.scrollIntoView({ block: 'nearest' });
+  }
 
   /* ---- sidebar groups ---- */
   document.querySelectorAll('.group-btn').forEach(function (b) {
