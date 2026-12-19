@@ -405,7 +405,7 @@ pytest
 | `bootstrap/app.py` | the storage |
 
 All four kinds of process of the newsletter are there now: the API, the worker, the scheduler
-and the commands. Everything about commands is in [Class-based CLI](../basics/console.md), and
+and the commands. Everything about commands is in [Commands](../basics/console.md), and
 about files in [Storage](../digging-deeper/storage.md).
 
 Next: [logs and health checks](health.md), to know how the application is doing once it runs on a server.

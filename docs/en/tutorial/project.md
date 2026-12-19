@@ -24,7 +24,7 @@ cd newsletter
   connected to Remige.
 
 What each file is for is explained in [Creating a project](../getting-started/installation.md#creating-a-project-remige-new)
-and in [Directory structure](../getting-started/structure.md). For now, three of them matter:
+and in [Project structure](../getting-started/structure.md). For now, three of them matter:
 
 | File | What it is |
 |---|---|

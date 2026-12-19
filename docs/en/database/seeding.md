@@ -18,7 +18,7 @@ $ remige make:seeder StatusesSeeder --from-table statuses   # a seeder with a ta
 $ remige make:seeder DemoSeeder --path tests/seeders   # in another folder (db:seed --path too)
 ```
 
-Every option, with all the allowed and rejected combinations: [Console](../basics/console.md#built-in-commands).
+Every option, with all the allowed and rejected combinations: [Commands](../basics/console.md#built-in-commands).
 
 Data the application must **always** have, loaded only once (configuration, roles, statuses), is
 better placed in a [data migration](migrations.md#3-data-in-migrations-first-run-configuration):

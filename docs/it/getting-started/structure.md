@@ -54,7 +54,7 @@ proposta tiene separati i **ruoli**:
 ### `bootstrap/app.py`
 
 Il punto in cui nasce l'applicazione. `remige` lo cerca da solo (vedi
-[Console](../basics/console.md#eseguirlo-con-remige)):
+[Comandi](../basics/console.md#eseguirlo-con-remige)):
 
 ```python title="bootstrap/app.py"
 from providers.app_provider import AppProvider

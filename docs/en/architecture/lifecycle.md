@@ -54,7 +54,7 @@ Who opens the scope:
 | Where | Who opens the scope |
 |---|---|
 | HTTP request | `RemigeMiddleware`, one per request ([Web integration](../basics/web.md)) |
-| `remige` command | the console, one per command ([Console](../basics/console.md)) |
+| `remige` command | the console, one per command ([Commands](../basics/console.md)) |
 | script, worker, test | you, with `with app.scope():` or `async with app.scope_async():` |
 
 For a single function there are shortcuts:

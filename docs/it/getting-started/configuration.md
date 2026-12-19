@@ -307,7 +307,7 @@ Vedi [Salute dell'applicazione](../digging-deeper/health.md).
 
 | Variabile d'ambiente | Cosa fa |
 |---|---|
-| `REMIGE_APP` | dove `remige` trova l'applicazione, es. `my_project.app:app` (vedi [Console](../basics/console.md)) |
+| `REMIGE_APP` | dove `remige` trova l'applicazione, es. `my_project.app:app` (vedi [Comandi](../basics/console.md)) |
 
 ## Un `.env.example` completo
 

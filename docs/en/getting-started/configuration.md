@@ -309,7 +309,7 @@ See [Application health](../digging-deeper/health.md).
 
 | Environment variable | What it does |
 |---|---|
-| `REMIGE_APP` | where `remige` finds the application, e.g. `my_project.app:app` (see [Console](../basics/console.md)) |
+| `REMIGE_APP` | where `remige` finds the application, e.g. `my_project.app:app` (see [Commands](../basics/console.md)) |
 
 ## A complete `.env.example`
 

@@ -1,4 +1,4 @@
-# Lo schema builder
+# Schema builder
 
 Lo schema builder descrive tabelle, colonne, indici e vincoli in Python e scrive l'SQL del
 database configurato. La **stessa migrazione** funziona su SQLite (in sviluppo e nei test) e su

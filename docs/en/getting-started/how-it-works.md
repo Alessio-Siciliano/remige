@@ -25,7 +25,7 @@ the doors that call them.
 
 | You want to... | You write... | It starts with... |
 |---|---|---|
-| an action from the terminal (import, list, fix) | a **command** ([Console](../basics/console.md)) | `remige catalog:add Pencil --price 120` |
+| an action from the terminal (import, list, fix) | a **command** ([Commands](../basics/console.md)) | `remige catalog:add Pencil --price 120` |
 | answer web requests | an **endpoint**, with FastAPI and `RemigeMiddleware` ([Web integration](../basics/web.md)) | `uvicorn main:api` |
 | do something slow later (an email, a report) | a **job** ([Queues](../digging-deeper/queues.md#1-writing-a-job)) | `remige queue:work` |
 | do something every hour, every Monday | a **scheduled task** ([Task scheduling](../digging-deeper/scheduling.md#1-writing-the-tasks)) | `remige schedule:work` |

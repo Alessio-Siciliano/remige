@@ -1,4 +1,4 @@
-# Class-based CLI
+# Commands
 
 Remige includes a small CLI (`app.console`) for terminal commands. Each command is a
 subclass of `Command` and runs **inside an isolated scope**: it asks for its dependencies in

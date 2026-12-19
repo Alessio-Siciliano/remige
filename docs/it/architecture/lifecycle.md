@@ -55,7 +55,7 @@ Chi apre lo scope:
 | Dove | Chi apre lo scope |
 |---|---|
 | richiesta HTTP | `RemigeMiddleware`, uno per richiesta ([Integrazione web](../basics/web.md)) |
-| comando `remige` | la console, uno per comando ([Console](../basics/console.md)) |
+| comando `remige` | la console, uno per comando ([Comandi](../basics/console.md)) |
 | script, worker, test | tu, con `with app.scope():` o `async with app.scope_async():` |
 
 Per una funzione sola ci sono le scorciatoie:

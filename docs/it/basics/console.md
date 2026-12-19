@@ -1,4 +1,4 @@
-# CLI a classi
+# Comandi
 
 Remige include una piccola CLI (`app.console`) per i comandi da terminale. Ogni comando è una
 sottoclasse di `Command` e viene eseguito **dentro uno scope isolato**: le sue dipendenze si

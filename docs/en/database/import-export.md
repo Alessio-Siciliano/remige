@@ -111,7 +111,7 @@ Other folders? `IMPORTS_PATH` and `EXPORTS_PATH` in `.env`.
 configuration data (roles, statuses, municipalities) is versioned like the rest of the code; a
 copy of customer data is not.
 
-Every option, with all the allowed and rejected combinations: [Console](../basics/console.md#built-in-commands).
+Every option, with all the allowed and rejected combinations: [Commands](../basics/console.md#built-in-commands).
 
 ## 1. The file header
 

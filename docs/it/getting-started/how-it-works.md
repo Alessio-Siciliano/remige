@@ -25,7 +25,7 @@ che li chiamano.
 
 | Vuoi... | Scrivi... | Parte con... |
 |---|---|---|
-| un'azione da terminale (importare, elencare, sistemare) | un **comando** ([Console](../basics/console.md)) | `remige catalog:add Pencil --price 120` |
+| un'azione da terminale (importare, elencare, sistemare) | un **comando** ([Comandi](../basics/console.md)) | `remige catalog:add Pencil --price 120` |
 | rispondere a richieste web | un **endpoint**, con FastAPI e `RemigeMiddleware` ([Integrazione web](../basics/web.md)) | `uvicorn main:api` |
 | fare dopo una cosa lenta (un'email, un report) | un **job** ([Code](../digging-deeper/queues.md#1-scrivere-un-job)) | `remige queue:work` |
 | fare una cosa ogni ora, ogni lunedì | un'**attività pianificata** ([Pianificazione](../digging-deeper/scheduling.md#1-scrivere-le-attivita)) | `remige schedule:work` |

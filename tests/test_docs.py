@@ -213,3 +213,63 @@ def test_translations_have_the_same_code(page: Path) -> None:
         assert not different, "the code differs between languages (translate only the comments):\n" + (
             "\n".join(different)
         )
+
+
+# The menu, read from mkdocs.yml without a YAML parser (the test jobs don't install the docs
+# group): its lines are always "- Label: page.md", and the translations "English: Italian".
+MKDOCS = DOCS.parent / "mkdocs.yml"
+NAV_PAGE = re.compile(r"^\s*- (?P<label>[^:]+): (?P<page>\S+\.md)$")
+# Pages whose title says more than the menu: the tutorial's first page introduces the whole tutorial.
+TITLE_NOT_LABEL = frozenset({"tutorial/index.md"})
+
+
+def menu() -> list[tuple[str, str]]:
+    """The (label, page) pairs of the ``nav`` of mkdocs.yml, in order."""
+    text = MKDOCS.read_text(encoding="utf-8")
+    nav = text[text.index("\nnav:\n") :]
+    return [(found["label"], found["page"]) for found in map(NAV_PAGE.match, nav.splitlines()) if found]
+
+
+def menu_translations() -> dict[str, str]:
+    """The ``nav_translations`` of the Italian site: English label → Italian label."""
+    lines = MKDOCS.read_text(encoding="utf-8").splitlines()
+    start = next(index for index, line in enumerate(lines) if line.strip() == "nav_translations:")
+    indent = len(lines[start + 1]) - len(lines[start + 1].lstrip())
+    translations = {}
+    for line in lines[start + 1 :]:
+        if len(line) - len(line.lstrip()) != indent:
+            break
+        english, _, italian = line.strip().partition(": ")
+        translations[english] = italian
+    return translations
+
+
+def title(page: Path) -> str | None:
+    """The ``# Title`` of a page, outside the code blocks; None for pages without one (e.g. those
+    that include another file, like the release notes)."""
+    in_code = False
+    for line in page.read_text(encoding="utf-8").splitlines():
+        if FENCE.match(line):
+            in_code = not in_code
+        elif not in_code and line.startswith("# "):
+            return line[2:].strip()
+    return None
+
+
+def test_the_menu_is_read() -> None:
+    assert len(menu()) > 40
+    assert menu_translations()["Getting started"] == "Per iniziare"
+
+
+@pytest.mark.parametrize("label, page", menu(), ids=[page for _, page in menu()])
+def test_menu_labels_are_the_page_titles(label: str, page: str) -> None:
+    """Who clicks "Commands" in the menu lands on a page called "Commands", in every language."""
+    if page in TITLE_NOT_LABEL:
+        return
+    labels = {"en": label, "it": menu_translations().get(label, label)}
+    different = [
+        f"{language}: menu '{labels[language]}', title '{found}'"
+        for language in LANGUAGES
+        if (found := title(DOCS / language / page)) is not None and found != labels[language]
+    ]
+    assert not different, f"{page}: the menu label differs from the page title\n" + "\n".join(different)
