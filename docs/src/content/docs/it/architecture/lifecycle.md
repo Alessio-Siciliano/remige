@@ -5,7 +5,7 @@ title: "Ciclo di vita"
 Usare uno strumento è più facile quando si sa come funziona. Questa pagina mostra i tre pezzi di
 Remige e cosa succede dall'avvio dell'applicazione alla fine di una richiesta.
 
-![L'architettura di Remige](../../assets/images/architecture.it.svg)
+![L'architettura di Remige](../../../assets/images/architecture.it.svg)
 
 ## I tre pezzi
 
@@ -43,7 +43,7 @@ Un'impostazione sbagliata si ferma qui, con un `ConfigError`. Vedi
 
 Ogni unità di lavoro gira in uno scope:
 
-![Il ciclo di vita di uno scope](../../assets/images/scope-lifecycle.it.svg)
+![Il ciclo di vita di uno scope](../../../assets/images/scope-lifecycle.it.svg)
 
 ```python
 with app.scope():                          # 1. apre lo scope e lo rende attivo
