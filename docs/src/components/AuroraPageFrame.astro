@@ -1,5 +1,5 @@
 ---
-import { SECTIONS, TOP_NAV, flattenNavigation, type NavNode } from '../navigation';
+import { SECTIONS, flattenNavigation, type NavNode } from '../navigation';
 
 const { entry, headings, locale } = Astro.locals.starlightRoute;
 const lang: 'en' | 'it' = locale === 'it' ? 'it' : 'en';
@@ -22,9 +22,13 @@ const currentIndex = flat.findIndex((item) => item.slug === currentSlug);
 const currentFlat = currentIndex >= 0 ? flat[currentIndex] : undefined;
 const activeSectionId = isHome ? '' : (currentFlat?.sectionId ?? 'getting-started');
 const sidebarSectionId = activeSectionId || 'getting-started';
+const currentSection = SECTIONS.find((s) => s.id === sidebarSectionId) ?? SECTIONS[0];
+const topNavSections = SECTIONS.filter((s) => s.inTopNav !== false);
 
-const prevPage = currentIndex > 0 ? flat[currentIndex - 1] : undefined;
-const nextPage = currentIndex >= 0 && currentIndex < flat.length - 1 ? flat[currentIndex + 1] : undefined;
+const sectionFlat = flat.filter((item) => item.sectionId === sidebarSectionId);
+const sectionIndex = sectionFlat.findIndex((item) => item.slug === currentSlug);
+const prevPage = sectionIndex > 0 ? sectionFlat[sectionIndex - 1] : undefined;
+const nextPage = sectionIndex >= 0 && sectionIndex < sectionFlat.length - 1 ? sectionFlat[sectionIndex + 1] : undefined;
 
 const crumbs = currentFlat
   ? (lang === 'it' ? currentFlat.crumbsIt : currentFlat.crumbsEn)
@@ -184,12 +188,12 @@ const termDataJson = JSON.stringify([
     </div>
   </div>
   <nav class="tabs" aria-label="Sections">
-    {TOP_NAV.map((item) => (
+    {topNavSections.map((sec) => (
       <a
-        href={hrefFor(item.hrefSlug, lang)}
-        aria-current={!isHome && item.matchSections.includes(activeSectionId) ? 'page' : undefined}
+        href={hrefFor(sec.firstSlug, lang)}
+        aria-current={!isHome && sec.id === activeSectionId ? 'page' : undefined}
       >
-        {lang === 'it' ? item.it : item.en}
+        {lang === 'it' ? sec.it : sec.en}
       </a>
     ))}
   </nav>
@@ -218,27 +222,31 @@ const termDataJson = JSON.stringify([
 {isHome ? (
   <>
     <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
+      <div class="sidebar-active-head">
+        <span class="sec-badge"><svg class="i sec-ic" aria-hidden="true"><use href={`#i-${currentSection.icon}`}/></svg></span>
+        <span>{lang === 'it' ? currentSection.it : currentSection.en}</span>
+      </div>
       <div class="sidebar-groups">
-        {SECTIONS.map((sec) => {
-          const isOpen = sec.id === activeSectionId || sec.defaultOpen !== false;
+        {currentSection.items.map((grp, idx) => {
+          const isOpen = nodeContains(grp.items, currentSlug) || grp.defaultOpen !== false;
+          const panelId = `grp-${currentSection.id}-${idx}`;
           return (
-            <section class="nav-sec" data-active={sec.id === activeSectionId ? 'true' : undefined}>
+            <section class="nav-sec">
               <button
                 class="sec-head"
                 type="button"
                 aria-expanded={isOpen ? 'true' : 'false'}
-                aria-controls={`sec-${sec.id}`}
+                aria-controls={panelId}
               >
-                <span class="sec-badge"><svg class="i sec-ic" aria-hidden="true"><use href={`#i-${sec.icon}`}/></svg></span>
-                <span>{lang === 'it' ? sec.it : sec.en}</span>
+                <span>{lang === 'it' ? grp.it : grp.en}</span>
                 <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
               </button>
               <nav
                 class="sec-panel"
-                id={`sec-${sec.id}`}
-                aria-label={lang === 'it' ? sec.it : sec.en}
+                id={panelId}
+                aria-label={lang === 'it' ? grp.it : grp.en}
                 hidden={!isOpen}
-                set:html={renderTreeHtml(sec.items)}
+                set:html={renderTreeHtml(grp.items)}
               />
             </section>
           );
@@ -315,27 +323,31 @@ const termDataJson = JSON.stringify([
 ) : (
   <div class="layout">
     <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
+      <div class="sidebar-active-head">
+        <span class="sec-badge"><svg class="i sec-ic" aria-hidden="true"><use href={`#i-${currentSection.icon}`}/></svg></span>
+        <span>{lang === 'it' ? currentSection.it : currentSection.en}</span>
+      </div>
       <div class="sidebar-groups">
-        {SECTIONS.map((sec) => {
-          const isOpen = sec.id === activeSectionId || sec.defaultOpen !== false;
+        {currentSection.items.map((grp, idx) => {
+          const isOpen = nodeContains(grp.items, currentSlug) || grp.defaultOpen !== false;
+          const panelId = `grp-${currentSection.id}-${idx}`;
           return (
-            <section class="nav-sec" data-active={sec.id === activeSectionId ? 'true' : undefined}>
+            <section class="nav-sec">
               <button
                 class="sec-head"
                 type="button"
                 aria-expanded={isOpen ? 'true' : 'false'}
-                aria-controls={`sec-${sec.id}`}
+                aria-controls={panelId}
               >
-                <span class="sec-badge"><svg class="i sec-ic" aria-hidden="true"><use href={`#i-${sec.icon}`}/></svg></span>
-                <span>{lang === 'it' ? sec.it : sec.en}</span>
+                <span>{lang === 'it' ? grp.it : grp.en}</span>
                 <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
               </button>
               <nav
                 class="sec-panel"
-                id={`sec-${sec.id}`}
-                aria-label={lang === 'it' ? sec.it : sec.en}
+                id={panelId}
+                aria-label={lang === 'it' ? grp.it : grp.en}
                 hidden={!isOpen}
-                set:html={renderTreeHtml(sec.items)}
+                set:html={renderTreeHtml(grp.items)}
               />
             </section>
           );
