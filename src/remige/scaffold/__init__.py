@@ -89,6 +89,8 @@ def create_project(
         path = folder / target
         path.parent.mkdir(parents=True, exist_ok=True)
         content = _render((STUBS / stub).read_text(encoding="utf-8"), values) if stub else ""
+        if target == ".env.example":
+            content = _with_database(content, sqlite=sqlite, postgres=postgres)
         path.write_text(content, encoding="utf-8")
     return sorted(files)
 
@@ -117,10 +119,9 @@ def _values(name: str, *, sqlite: bool, postgres: bool, fastapi: bool) -> dict[s
         if postgres:
             dsn = "# PostgreSQL: create the database first (e.g. createdb {db})\nDATABASE_URL=postgresql://{auth}@localhost:5432/{db}"
             database_lines = "\n" + dsn.format(auth="postgres:postgres", db=database) + "\n"
-            example_lines = "\n" + dsn.format(auth="user:password", db=database) + "\n"
             kind = "PostgreSQL"
         else:
-            database_lines = example_lines = (
+            database_lines = (
                 "\n# SQLite: a file in the project folder, kept out of git (see .gitignore)\n"
                 "DATABASE_URL=sqlite:///database.sqlite3\n"
             )
@@ -142,12 +143,6 @@ def _values(name: str, *, sqlite: bool, postgres: bool, fastapi: bool) -> dict[s
         )
     else:
         database_lines = ""
-        example_lines = (
-            "\n# With the database turned on (DatabaseProvider in bootstrap/app.py): an SQLite file,\n"
-            "# DATABASE_URL=sqlite:///database.sqlite3\n"
-            f'# or PostgreSQL (pip install "remige[postgres]")\n'
-            f"# DATABASE_URL=postgresql://user:password@localhost:5432/{database}\n"
-        )
 
     dependencies = [f"remige[postgres]>={__version__}" if postgres else f"remige>={__version__}"]
     dev_dependencies = ["pytest>=8"]
@@ -183,7 +178,7 @@ def _values(name: str, *, sqlite: bool, postgres: bool, fastapi: bool) -> dict[s
         "app_key": generate_key(),
         "title": title_of(name),
         "database": database_lines,
-        "database_example": example_lines,
+        "database_name": database,
         "dependencies": _toml_list(dependencies),
         "dev_dependencies": _toml_list(dev_dependencies),
         "readme_extra": readme_extra,
@@ -197,6 +192,15 @@ def _values(name: str, *, sqlite: bool, postgres: bool, fastapi: bool) -> dict[s
         "conftest_remige_imports": conftest_remige_imports,
         "client_fixture": client_fixture,
     }
+
+
+def _with_database(env_example: str, *, sqlite: bool, postgres: bool) -> str:
+    """The ``.env.example`` template lists both ``DATABASE_URL`` lines turned off, so that it reads
+    complete as it is: ``--sqlite`` or ``--postgres`` turns the right one on."""
+    kind = "sqlite" if sqlite else "postgresql" if postgres else None
+    if kind is None:
+        return env_example
+    return env_example.replace(f"\n# DATABASE_URL={kind}:", f"\nDATABASE_URL={kind}:", 1)
 
 
 def _toml_list(items: list[str]) -> str:

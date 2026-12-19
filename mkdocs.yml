@@ -1,6 +1,7 @@
 # Remige's documentation site: https://alessio-siciliano.github.io/remige/
 #
-#   uv sync --group docs     (or, with pip 25.1 or later: pip install --group docs)
+#   uv sync --group docs     (or, with pip 25.1 or later: pip install -e . --group docs; the
+#                            build imports Remige, see docs/hooks)
 #   mkdocs serve            # preview on http://127.0.0.1:8000, reloads on every change
 #   mkdocs build --strict   # like the CI: stops on broken links and pages missing from the nav
 #
@@ -103,6 +104,11 @@ validation:
 
 exclude_docs: |
   /overrides/
+  /hooks/
+
+# The complete .env.example in the Configuration page, rendered from Remige's own template
+hooks:
+  - docs/hooks/env_example.py
 
 plugins:
   - search
