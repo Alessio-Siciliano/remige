@@ -7,6 +7,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Documentation
+- *Modules → Mail* now has an *Organizing your emails* section showing how to group emails by
+  topic (`AccountEmails` in `app/mail.py`, or one file per topic in `app/mail/`), with notes on
+  importing `Mailer` and `Message` from `remige.modules.mail` and provider ordering (#124).
 - *Modules → Web integration* now explains the parts of `uvicorn main:api --reload` (`uvicorn`,
   `main:api`, `--reload`, `127.0.0.1:8000`) and compares it with the production command
   (`--host 0.0.0.0 --port 8000 --workers 4`), linked from *Installation* and *Deployment* (#130).
