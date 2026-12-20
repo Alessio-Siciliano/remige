@@ -47,27 +47,57 @@ With `CacheProvider` you can ask for `Cache` in constructors and you get the `ca
 message saying to add `CacheProvider` (and in which file), the `CACHE_*` settings aren't read and
 the `cache` check of [Health](health.md) isn't there.
 
+### `Cache`, `MemoryCache` and `DatabaseCache`
+
+| Name | What it is | Who uses it |
+|---|---|---|
+| `Cache` | what your code asks for: the methods (`get`, `set`, `remember`, ...) | your services, in the constructor (or `app.resolve(Cache)`) |
+| `MemoryCache` | values in the process's RAM | `CACHE_DRIVER=memory` (default), unit tests |
+| `DatabaseCache` | values in the `CACHE_TABLE` table | `CACHE_DRIVER=database` |
+
+Your code asks for `Cache`; `.env` decides where the values live (`CACHE_DRIVER`). Switching
+from memory to the database (or back) changes one line of `.env`, not the code — the same idea
+as `Mailer` and `MAIL_DRIVER` (see [Service container](../under-the-hood/container.md)).
+
 This page explains, in order: where the cache lives, how to configure it, every method (including
 the ones that read many keys at once), what can be stored, the atomic operations and the locks
 for when there are many processes, the async version, the database table and the commands.
 
 ## A complete example
 
-<!-- test: run and compare -->
-```python title="example.py"
+In a project created with `remige new`, put the dataclass you want to cache in an importable
+module under `app/` (see [why below](#values-always-json)) and resolve `Cache` from your
+application:
+
+```python title="app/models.py"
 from dataclasses import dataclass
 from decimal import Decimal
-
-from remige.modules.cache import MemoryCache
 
 
 @dataclass
 class Product:
     name: str
     price: Decimal
+```
+
+<!-- test: run and compare -->
+```python title="script.py"
+from dataclasses import dataclass
+from decimal import Decimal
+
+from remige import Application, CacheProvider
+from remige.modules.cache import Cache
 
 
-cache = MemoryCache()  # in an application: ask for Cache in the constructor
+# in a project: from app.models import Product (and from bootstrap.app import app)
+@dataclass
+class Product:
+    name: str
+    price: Decimal
+
+
+app = Application(providers=[CacheProvider])
+cache = app.resolve(Cache)  # the cache configured in .env (in a service: ask for Cache in __init__)
 
 # save and read
 cache.set("product:1", Product("pen", Decimal("1.20")), ttl=600)
@@ -116,7 +146,26 @@ building the report: nobody else is doing it
 ```
 
 Note the second call to `remember`: the "heavy query" does not run again, the value comes from
-the cache.
+the cache. With `CACHE_DRIVER=database`, the rows are in the `cache` table (see
+[The database table](#the-database-table)):
+
+```bash
+psql "$DATABASE_URL" -c 'SELECT key, expires_at FROM cache;'
+```
+
+<div class="callout info" role="note">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
+<div>
+<span class="title">`MemoryCache()` by hand</span>
+
+
+Only construct `MemoryCache()` directly in a unit test (see [In tests](#in-tests)) or in a
+standalone script without an `Application`. In a project, `MemoryCache()` creates a separate
+in-RAM cache that ignores `.env` and disappears when the script ends: always ask the container
+for `Cache`.
+
+</div>
+</div>
 
 ## Where the cache lives
 
@@ -516,6 +565,28 @@ With `CACHE_DRIVER=database` a dataclass or an enum must live in an importable m
 (`app/...`), not in `__main__` nor inside a function: another process must be able to rebuild
 it. The in-memory cache, which stays in the process, accepts them.
 
+<div class="callout warning" role="note">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18.5A2 2 0 0 0 3.5 21.5h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17v.01"/></svg>
+<div>
+<span class="title">`CacheValueError`: defined in the running script (`__main__`)</span>
+
+
+If a dataclass (such as `Product`) is defined directly inside the script you run (`python
+script.py`) and `CACHE_DRIVER=database` is active, `cache.set` stops with:
+
+```text
+CacheValueError: The cache can't store the value of 'product:1': cache['product:1']: Product is
+defined in the running script (__main__): another process (the worker, another pod) couldn't
+import it. Move it to a module, e.g. app/.
+```
+
+Move the class into a module of the project (for example `app/models.py`) and import it with
+`from app.models import Product`. `MemoryCache` accepts classes from `__main__` because they
+never leave the process, so this error only appears when you switch to `CACHE_DRIVER=database`.
+
+</div>
+</div>
+
 ### You always read copies
 
 Every `get` rebuilds the value from JSON: you get **a copy**. Changing it doesn't change the
@@ -764,6 +835,11 @@ After a few `set` calls:
  visits              | 12                                      | NULL
  remige:lock:report  | "9f1c2e7a4b..."                         | 1797066060000
 ```
+
+`expires_at` is in **milliseconds** since 1970 (not seconds: `to_timestamp(expires_at)` would
+give the year 58933). To read it as a date and time in SQL, divide by `1000`:
+`to_timestamp(expires_at / 1000.0)` on PostgreSQL, or
+`datetime(expires_at / 1000, 'unixepoch')` on SQLite.
 
 ### What each method runs
 
