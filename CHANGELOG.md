@@ -7,6 +7,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Documentation
+- *Modules → Web integration* now explains the parts of `uvicorn main:api --reload` (`uvicorn`,
+  `main:api`, `--reload`, `127.0.0.1:8000`) and compares it with the production command
+  (`--host 0.0.0.0 --port 8000 --workers 4`), linked from *Installation* and *Deployment* (#130).
 - *Storage → Using it* now prints the return values of `files()` and `path()` with their output block
   (tested) and explains how to use them, and *Safe paths* shows the full `UnsafePathError` message
   (#128).

@@ -226,8 +226,9 @@ Created the project in shop/: 15 files.
 
 `main.py` collega FastAPI a Remige con `RemigeMiddleware` (uno scope per ogni richiesta) e ha
 un endpoint d'esempio: apri `http://127.0.0.1:8000/` e risponde
-`{"app": "Shop", "status": "ok"}`. Come aggiungere i tuoi servizi agli endpoint è spiegato in
-[Integrazione web](../modules/web.md).
+`{"app": "Shop", "status": "ok"}`. Cosa vogliono dire `main:api` e `--reload`, e come
+aggiungere i tuoi servizi agli endpoint, è spiegato in
+[Integrazione web](../modules/web.md#il-comando-uvicorn).
 
 L'API la costruisce una funzione, `create_api(application)`, così i test possono costruirla con
 la loro applicazione: `tests/test_web.py` chiama l'endpoint con la fixture `client`, come spiega

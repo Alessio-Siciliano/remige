@@ -100,7 +100,8 @@ Vedi [Import ed export](../database/import-export.md#4-migrate---pretend---outpu
 ## Il server web
 
 Remige non è un server: si usa con un server ASGI (uvicorn, hypercorn, granian) e il framework
-che preferisci, tramite `RemigeMiddleware` ([Integrazione web](../modules/web.md)).
+che preferisci, tramite `RemigeMiddleware`
+([Integrazione web](../modules/web.md#il-comando-uvicorn)).
 
 ```bash
 uvicorn main:api --host 0.0.0.0 --port 8000 --workers 4

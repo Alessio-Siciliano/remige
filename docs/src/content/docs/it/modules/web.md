@@ -71,6 +71,29 @@ uvicorn main:api --reload
 
 Apri `http://127.0.0.1:8000/`: risponde `{"tables": 0}`.
 
+### Il comando `uvicorn`
+
+| Parte | Cosa vuol dire |
+|---|---|
+| `uvicorn` | il server ASGI: Remige non è un server, uvicorn riceve le richieste HTTP e le passa a FastAPI (con `RemigeMiddleware` che apre uno scope per ogni richiesta) |
+| `main:api` | "nel modulo `main` (`main.py`) prendi la variabile `api`": l'oggetto `FastAPI` costruito da `create_api(app)`, con la `app` di `bootstrap/app.py` (vedi [Come si usa Remige](../getting-started/how-it-works.md#unapi-web-mainpy-e-uvicorn)) |
+| `--reload` | riavvia il server quando salvi un file: **solo per lo sviluppo** |
+| (default) `127.0.0.1:8000` | raggiungibile solo dal tuo computer: apri <http://127.0.0.1:8000/> e `/docs` |
+
+In sviluppo e in produzione:
+
+```bash
+# sviluppo
+uvicorn main:api --reload
+
+# produzione (Deploy, Docker)
+uvicorn main:api --host 0.0.0.0 --port 8000 --workers 4
+```
+
+- **Niente `--reload` in produzione**: controlla i file sul disco e gira in un processo solo.
+- **`--host 0.0.0.0`**: ascolta su tutte le interfacce di rete, così il server è raggiungibile da fuori il container o la macchina.
+- **`--workers 4`**: avvia 4 processi, **ognuno con la sua `Application`**, quindi i singleton, `CACHE_DRIVER=memory` e il pool di connessioni sono per processo (vedi [Cache](cache.md) e [Deploy](../getting-started/deployment.md#il-server-web)).
+
 ### Un alias per ogni servizio
 
 Il `Depends(lambda: resolve(...))` si scrive una volta, in un modulo di alias:
