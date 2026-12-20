@@ -282,8 +282,18 @@ class AddProductCommand(Command):
 
 ### 6. The provider and the application
 
-In the provider created by `remige new`, add the command in `boot()` (`register()` stays as it
-is):
+A **provider** (`ServiceProvider`) is the class where you tell Remige what your application has:
+which services to register and which commands to add to the CLI. Every Remige module has its own
+provider (`DatabaseProvider`, `CacheProvider`...); `AppProvider`, created by `remige new` in
+`providers/app_provider.py`, is yours.
+
+When the application starts, it calls two methods on every provider, in order:
+
+1. **`register()`** on all providers — where services are registered in the container;
+2. **`boot()`** on all providers — when every service is already registered and ready to use.
+
+Commands go in `boot()` (`register()` stays as it is). Everything about providers and their two
+phases is in [Service providers](../under-the-hood/providers.md).
 
 ```python title="providers/app_provider.py"
 from app.commands import AddProductCommand
@@ -295,9 +305,20 @@ class AppProvider(ServiceProvider):
         self.app.console.add(AddProductCommand)
 ```
 
-`bootstrap/app.py` doesn't need touching again: `AppProvider` is already in the list, after
-`DatabaseProvider` (step 2). `Catalog` doesn't need registering: it's a concrete class, and the
-container builds it on its own, passing it the database module's `Connection`.
+`bootstrap/app.py` doesn't need touching again: `AppProvider` is already in `ENABLED_PROVIDERS`,
+after `DatabaseProvider` (step 2). And `Catalog` doesn't need registering in `AppProvider`
+either: when a class is a plain Python class whose constructor arguments have type annotations,
+the container reads those types and builds the chain on its own (**autowiring** — see
+[Service container](../under-the-hood/container.md)):
+
+<!-- test: translated -->
+```text
+remige catalog:add
+ └─ loads bootstrap/app.py → app
+     └─ builds AddProductCommand → its constructor asks for catalog: Catalog
+         └─ Catalog is a plain class → the container builds it
+             └─ its constructor asks for db: Connection → registered by DatabaseProvider
+```
 
 ### 7. Try it
 
@@ -315,8 +336,8 @@ $ remige --help
 ```
 
 `remige` finds `bootstrap/app.py` on its own, opens a scope for the command (and therefore a
-connection) and closes it at the end. Everything about the console is in
-[Commands](../modules/console.md).
+connection — see [Scopes and isolation](../under-the-hood/scopes.md)) and closes it at the end.
+Everything about the console is in [Commands](../modules/console.md).
 
 ## What's next?
 

@@ -281,7 +281,19 @@ class AddProductCommand(Command):
 
 ### 6. Il provider e l'applicazione
 
-Nel provider creato da `remige new` aggiungi il comando, in `boot()` (`register()` resta com'è):
+Un **provider** (`ServiceProvider`) è la classe in cui dici a Remige cosa c'è nella tua
+applicazione: quali servizi registrare e quali comandi aggiungere alla CLI. Ogni modulo di
+Remige ha il suo provider (`DatabaseProvider`, `CacheProvider`...); `AppProvider`, creato da
+`remige new` in `providers/app_provider.py`, è il tuo.
+
+Quando l'applicazione parte, chiama due metodi su ogni provider, in ordine:
+
+1. **`register()`** su tutti i provider — dove si registrano i servizi nel container;
+2. **`boot()`** su tutti i provider — quando tutti i servizi sono già registrati e pronti da
+   usare.
+
+I comandi vanno in `boot()` (`register()` resta com'è). Tutto sui provider e sulle loro due
+fasi è in [Service provider](../under-the-hood/providers.md).
 
 ```python title="providers/app_provider.py"
 from app.commands import AddProductCommand
@@ -293,9 +305,20 @@ class AppProvider(ServiceProvider):
         self.app.console.add(AddProductCommand)
 ```
 
-`bootstrap/app.py` non va toccato di nuovo: `AppProvider` è già nella lista, dopo
-`DatabaseProvider` (passo 2). `Catalog` non va registrato: è una classe concreta, e il
-container la costruisce da solo passandole la `Connection` del modulo database.
+`bootstrap/app.py` non va toccato di nuovo: `AppProvider` è già in `ENABLED_PROVIDERS`, dopo
+`DatabaseProvider` (passo 2). E nemmeno `Catalog` va registrato in `AppProvider`: quando una
+classe è una normale classe Python con i tipi annotati nel costruttore, il container legge quei
+tipi e costruisce la catena da solo (**autowiring** — vedi
+[Service container](../under-the-hood/container.md)):
+
+<!-- test: translated -->
+```text
+remige catalog:add
+ └─ carica bootstrap/app.py → app
+     └─ costruisce AddProductCommand → il costruttore chiede catalog: Catalog
+         └─ Catalog è una normale classe → il container la costruisce
+             └─ il costruttore chiede db: Connection → registrata da DatabaseProvider
+```
 
 ### 7. Provalo
 
@@ -313,7 +336,8 @@ $ remige --help
 ```
 
 `remige` trova da solo `bootstrap/app.py`, apre uno scope per il comando (quindi una
-connessione) e lo chiude alla fine. Tutto sulla console in [Comandi](../modules/console.md).
+connessione — vedi [Scope e isolamento](../under-the-hood/scopes.md)) e lo chiude alla fine.
+Tutto sulla console in [Comandi](../modules/console.md).
 
 ## E adesso?
 
