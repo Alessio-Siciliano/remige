@@ -7,6 +7,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Documentation
+- *Configuration → Reading settings* now shows a complete, runnable story (`.env`, `app/welcome.py`,
+  `script.py`, output, missing/invalid key examples, and how to use the resolved attributes), and
+  every Python code block with a top-level class across the guide carries its project file path in
+  `title="..."`, enforced by `tests/test_docs.py` (#123).
 - The current Remige version in the documentation (`remige --version`, `remige` help header, the
   tutorial's `pyproject.toml`, and the site header/hero terminal) now comes from
   `remige.__version__` via `{{ remige_version }}` at build time, with a test preventing hardcoded

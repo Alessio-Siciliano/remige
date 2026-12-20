@@ -5,7 +5,7 @@ title: "Log"
 Il log è **sempre acceso**: Remige configura il `logging` della libreria standard di Python dalle
 impostazioni, e puoi chiederlo nel costruttore come qualsiasi servizio, senza attivare niente.
 
-```python
+```python title="app/services/orders.py"
 import logging
 
 
@@ -677,7 +677,7 @@ stesso processo.
 
 Con `extra`, il parametro di `logging`, aggiungi alla riga i dati che servono a ritrovarla:
 
-```python
+```python title="app/services/orders.py"
 class Orders:
     def __init__(self, log: logging.Logger) -> None:
         self.log = log

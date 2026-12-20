@@ -36,7 +36,7 @@ resolved here: another provider may not have registered what you need yet.
 and can be used. It is the place to add commands, check settings or prepare something at
 startup.
 
-```python
+```python title="providers/report_provider.py"
 class ReportProvider(ServiceProvider):
     def register(self) -> None:
         self.app.singleton(Exporter)
@@ -82,7 +82,7 @@ and `boot()` right away.
 If two providers register the same key, the **last** one wins. This way one of your providers can
 replace an included implementation:
 
-```python
+```python title="providers/redis_cache_provider.py"
 class RedisCacheProvider(ServiceProvider):
     def register(self) -> None:
         self.app.singleton(Cache, RedisCache)   # instead of the included MemoryCache

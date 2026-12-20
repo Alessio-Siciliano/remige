@@ -229,7 +229,7 @@ l'applicazione non parte con un costo sbagliato. Nella pratica si cambia solo `n
 Ricorda che ogni login in corso usa quella memoria: con `65536` (64 MB) e 20 login insieme
 servono 1,3 GB. Per cambiare anche `r` o `p` registra un tuo `Hasher` in un provider:
 
-```python
+```python title="providers/app_provider.py"
 class AppProvider(ServiceProvider):
     def register(self) -> None:
         self.app.singleton(Hasher, lambda: Hasher(n=32768, r=8, p=2))
@@ -288,7 +288,7 @@ giusto per aggiornarle è il login riuscito, l'unico in cui hai la password in c
 
 ### Registrazione e login, completi
 
-```python
+```python title="app/services/accounts.py"
 from remige.modules.database import Connection
 from remige.modules.security import Hasher
 
@@ -571,7 +571,7 @@ I parametri:
 `SignatureExpired` è un caso particolare di `BadSignature`: un solo `except BadSignature` le
 prende tutte e due. Ne servono due solo se vuoi rispondere in modo diverso:
 
-```python
+```python title="app/services/password_reset.py"
 from datetime import timedelta
 
 from remige.modules.mail import Mailer, Message
@@ -769,7 +769,7 @@ se il dato:
 
 ### Un esempio completo
 
-```python
+```python title="app/services/third_party_tokens.py"
 from remige.modules.database import Connection
 from remige.modules.security import Encrypter
 

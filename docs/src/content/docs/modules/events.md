@@ -316,7 +316,7 @@ def boot(self) -> None:
 
 Ask for `Events` in the constructor and call `dispatch` with an **instance** of the event:
 
-```python
+```python title="app/services/sign_up.py"
 from remige.modules.events import Events
 
 
@@ -346,7 +346,7 @@ Some reactions must happen **only if the data has really been saved**: an email,
 another service, a message on a chat. If the transaction ends in a rollback, the email would
 announce something that doesn't exist.
 
-```python
+```python title="app/listeners/send_welcome_email.py"
 class SendWelcomeEmail:
     after_commit = True
 
@@ -382,7 +382,7 @@ A listener that is slow (an email through a slow server, a PDF, a call to an ext
 shouldn't keep the user waiting. With `queued = True` the listener doesn't run during the
 `dispatch`: it becomes a **job in the queue**, and a separate process, the worker, runs it.
 
-```python
+```python title="app/listeners/send_welcome_email.py"
 class SendWelcomeEmail:
     queued = True
     tries = 3          # up to 3 attempts
@@ -415,7 +415,7 @@ class SendWelcomeEmail:
 A listener linked to a class also receives the events of its **subclasses**. This is useful
 for a reaction common to a whole family:
 
-```python
+```python title="providers/app_provider.py"
 @dataclass(frozen=True)
 class UserEvent:
     user_id: int
@@ -446,7 +446,7 @@ never called twice for the same event.
 In `async` code use `await events.dispatch_async(...)`: listeners with `async def handle` are
 awaited, the others are called normally.
 
-```python
+```python title="app/listeners/notify_slack.py"
 class NotifySlack:
     def __init__(self, client: SlackClient) -> None:
         self.client = client

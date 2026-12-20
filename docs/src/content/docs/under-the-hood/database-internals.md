@@ -268,7 +268,7 @@ For changes, each dialect's `run_operations` calls one method per operation kind
 `_<kind>`: `_add`, `_change`, `_drop_column`, `_unique`, `_check`, ... That way you can see at a
 glance how a database runs each change:
 
-```python
+```python title="remige/modules/database/schema/dialects/postgres/dialect.py"
 class PostgresDialect(Dialect):
     def run_operations(self, table, operations):
         for operation in operations:
@@ -437,7 +437,7 @@ class {{ class }}(Migration):
 
 The created file, `database/migrations/2026_12_10_153000_create_flights_table.py`:
 
-```python
+```python title="database/migrations/2026_12_11_090000_create_flights_table.py"
 """Migration: create_flights_table."""
 
 from remige.modules.database import Connection, Migration

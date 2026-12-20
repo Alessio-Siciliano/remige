@@ -35,9 +35,17 @@ instead, and add `.env` to `.gitignore`.
 ## Reading settings
 
 Every `Application` has a `Config`, which you ask for in the constructor like any other
-service:
+service. In a project created with `remige new`, add your settings to `.env`:
 
-```python
+```ini title=".env"
+APP_NAME=Shop
+TRIAL_DAYS=14
+DEBUG=true
+```
+
+Then read them once in the constructor of your class:
+
+```python title="app/welcome.py"
 from remige import Config
 
 
@@ -46,6 +54,31 @@ class Welcome:
         self.app_name = config.get_str("APP_NAME", "My app")
         self.trial_days = config.get_int("TRIAL_DAYS", 30)
         self.debug = config.get_bool("DEBUG", False)
+```
+
+```python title="script.py"
+from app.welcome import Welcome
+from bootstrap.app import app
+
+welcome = app.resolve(Welcome)   # the container passes it the Config, read from .env
+print(welcome.app_name, welcome.trial_days, welcome.debug)
+```
+
+```text
+$ python script.py
+Shop 14 True
+```
+
+One place reads the settings and stores them as typed attributes (`welcome.app_name`,
+`welcome.trial_days`, `welcome.debug`); the rest of your code uses those attributes, not
+`get_str` on `welcome`. `Welcome` needs no registration: the container builds it on its own
+(see [Service container](../under-the-hood/container.md)).
+
+- Without the `TRIAL_DAYS` line in `.env`, `welcome.trial_days` uses the default `30`.
+- With a value of the wrong type, such as `TRIAL_DAYS=abc`, `get_int` raises a `ConfigError`:
+
+```text
+ConfigError: 'TRIAL_DAYS' must be an integer, not 'abc'.
 ```
 
 | Method | Returns |
@@ -65,11 +98,27 @@ Your own settings don't need to be declared anywhere: add them to `.env` and rea
 `Application()` reads `.env` and the environment on its own. To pass it specific settings (in
 a test, in a script) you write the `Config` by hand: then `.env` is not read.
 
-```python
-from remige import Application, Config, DatabaseProvider, MailProvider
+<!-- test: run and compare -->
+```python title="script.py"
+from remige import Application, Config
 
-config = Config({"DATABASE_URL": "sqlite:///:memory:", "MAIL_DRIVER": "log"})
-app = Application(providers=[DatabaseProvider, MailProvider], config=config)
+
+class Welcome:
+    def __init__(self, config: Config) -> None:
+        self.app_name = config.get_str("APP_NAME", "My app")
+        self.trial_days = config.get_int("TRIAL_DAYS", 30)
+        self.debug = config.get_bool("DEBUG", False)
+
+
+config = Config({"APP_NAME": "Shop", "TRIAL_DAYS": "14", "DEBUG": "true"})
+app = Application(config=config)
+
+welcome = app.resolve(Welcome)
+print(welcome.app_name, welcome.trial_days, welcome.debug)
+```
+
+```text
+Shop 14 True
 ```
 
 `Config.load(env_file=".env.test")` reads a different file (or none, with `env_file=None`),

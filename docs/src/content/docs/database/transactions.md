@@ -6,7 +6,7 @@ Remige dependencies are declared in the constructor. `@transactional` is the onl
 because it does something different: it adds **behavior** around the method, namely commit and
 rollback.
 
-```python
+```python title="app/services/account.py"
 from remige import transactional
 from remige.modules.database import Connection
 

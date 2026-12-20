@@ -114,7 +114,7 @@ page 2 of 3: ['The Baron in the Trees', 'The Name of the Rose']
 
 In un'applicazione la connessione non si apre a mano: la chiedi nel costruttore, come sempre.
 
-```python
+```python title="app/repositories/book_repository.py"
 from remige.modules.database import Connection
 
 
@@ -209,7 +209,7 @@ Un esempio con i tre casi più comuni: campi **obbligatori**, campi **facoltativ
 colonna che nella classe ha un **altro nome**.
 
 <!-- test: run and compare -->
-```python
+```python title="example.py"
 from dataclasses import FrozenInstanceError, dataclass, replace
 
 from remige.modules.database import Database
@@ -589,7 +589,7 @@ tutte le righe. Per svuotare davvero una tabella c'è `truncate()`, che si scriv
 Le modifiche diventano definitive con `commit()` o con [`@transactional`](transactions.md),
 come per l'SQL scritto a mano:
 
-```python
+```python title="app/services/warehouse.py"
 from remige import transactional
 from remige.modules.database import Connection
 
@@ -611,7 +611,7 @@ class Warehouse:
 
 Con `AsyncConnection` la sintassi è la stessa: cambia solo l'`await` sul metodo finale.
 
-```python
+```python title="app/repositories/post_repository.py"
 from remige.modules.database import AsyncConnection
 
 

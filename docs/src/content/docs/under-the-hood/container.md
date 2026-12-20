@@ -10,7 +10,7 @@ the container finds them on its own.
 
 A service declares what it needs with the **types** of its constructor parameters:
 
-```python
+```python title="app/services/sign_up.py"
 class SignUp:
     def __init__(self, users: UserRepository, mailer: Mailer) -> None:
         self.users = users
@@ -22,7 +22,7 @@ dependencies, recursively) and builds the service. The return type is exactly `S
 and your editor know it, with no string keys and no casts.
 
 <!-- test: run -->
-```python
+```python title="example.py"
 from remige import Application
 
 
@@ -99,7 +99,7 @@ How long each service lives (`transient`, `scoped`, `app_singleton`) is explaine
 
 The code asks for the **interface**, the registration picks the **implementation**:
 
-```python
+```python title="app/services.py"
 from abc import ABC, abstractmethod
 
 

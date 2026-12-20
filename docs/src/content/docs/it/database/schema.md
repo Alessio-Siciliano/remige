@@ -6,7 +6,7 @@ Lo schema builder descrive tabelle, colonne, indici e vincoli in Python e scrive
 database configurato. La **stessa migrazione** funziona su SQLite (in sviluppo e nei test) e su
 PostgreSQL (in produzione).
 
-```python
+```python title="database/migrations/2026_12_11_090000_create_orders_table.py"
 from remige.modules.database import Connection, Migration
 
 
@@ -280,7 +280,7 @@ Senza nome, il vincolo si chiama `<table>_check_<n>`, con `n` la sua posizione f
 
 `self.schema.table(...)` modifica una tabella esistente, nell'ordine in cui scrivi le modifiche:
 
-```python
+```python title="database/migrations/2026_12_11_090000_update_users_table.py"
 class UpdateUsersTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.table("users") as table:
@@ -379,7 +379,7 @@ Lo schema builder non dipende dalle migrazioni: è in `remige.modules.database.s
 `DatabaseProvider` lo registra nel container, sulla connessione della richiesta. Un seeder (o
 qualsiasi servizio) lo chiede nel costruttore:
 
-```python
+```python title="database/seeders/demo_seeder.py"
 from remige.modules.database import Connection, Schema, Seeder
 
 

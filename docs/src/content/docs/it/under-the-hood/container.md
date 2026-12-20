@@ -10,7 +10,7 @@ container le trova da solo.
 
 Un servizio dichiara quello che gli serve con i **tipi** dei parametri del costruttore:
 
-```python
+```python title="app/services/sign_up.py"
 class SignUp:
     def __init__(self, users: UserRepository, mailer: Mailer) -> None:
         self.users = users
@@ -22,7 +22,7 @@ dipendenze, ricorsivamente) e costruisce il servizio. Il tipo restituito è prop
 `SignUp`: mypy e l'editor lo sanno, senza chiavi di testo né cast.
 
 <!-- test: run -->
-```python
+```python title="example.py"
 from remige import Application
 
 
@@ -99,7 +99,7 @@ Quanto vive ogni servizio (`transient`, `scoped`, `app_singleton`) è spiegato i
 
 Il codice chiede l'**interfaccia**, la registrazione sceglie l'**implementazione**:
 
-```python
+```python title="app/services.py"
 from abc import ABC, abstractmethod
 
 

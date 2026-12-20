@@ -6,7 +6,7 @@ The schema builder describes tables, columns, indexes and constraints in Python 
 SQL for the configured database. The **same migration** works on SQLite (in development and in
 tests) and on PostgreSQL (in production).
 
-```python
+```python title="database/migrations/2026_12_11_090000_create_orders_table.py"
 from remige.modules.database import Connection, Migration
 
 
@@ -281,7 +281,7 @@ block's `check()` calls. To be able to drop it later, give it a name.
 
 `self.schema.table(...)` modifies an existing table, in the order you write the changes:
 
-```python
+```python title="database/migrations/2026_12_11_090000_update_users_table.py"
 class UpdateUsersTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.table("users") as table:
@@ -380,7 +380,7 @@ The schema builder doesn't depend on migrations: it lives in `remige.modules.dat
 the `DatabaseProvider` registers it in the container, on the request's connection. A seeder (or
 any service) asks for it in its constructor:
 
-```python
+```python title="database/seeders/demo_seeder.py"
 from remige.modules.database import Connection, Schema, Seeder
 
 

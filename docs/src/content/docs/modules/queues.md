@@ -284,7 +284,7 @@ already been sent?"), use `INSERT ... ON CONFLICT`, and so on.
 
 Ask for `Queue` in the constructor:
 
-```python
+```python title="app/services/checkout.py"
 from datetime import timedelta
 
 from remige.modules.queue import Queue
@@ -364,7 +364,7 @@ script you are running, like the example at the top of the page.)
 | `backoff` | `0` | seconds to wait before trying again; a list for each attempt: `[10, 60, 300]` (the last value holds for the following ones) |
 | `queue` | `QUEUE_NAME` | the queue the job goes in |
 
-```python
+```python title="app/jobs/call_partner_api.py"
 @dataclass
 class CallPartnerApi(Job):
     order_id: int
@@ -389,7 +389,7 @@ minute; wrong data will still be wrong in an hour. `should_retry(error)` decides
 `False` the job isn't retried, even with attempts left, and goes straight to `failed()` and the
 failed jobs. By default it always returns `True`.
 
-```python
+```python title="app/jobs/call_partner_api.py"
 @dataclass
 class CallPartnerApi(Job):
     order_id: int

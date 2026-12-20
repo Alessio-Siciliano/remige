@@ -146,7 +146,7 @@ example above).
 | `async def` | `AsyncConnection` (`await db.fetch_all(...)`) | the query does not block the event loop |
 | `def` | `Connection` | it already runs in a thread: a blocking query is fine |
 
-```python
+```python title="app/services/catalog.py"
 from remige.modules.database import AsyncConnection
 
 

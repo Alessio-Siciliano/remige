@@ -114,7 +114,7 @@ page 2 of 3: ['The Baron in the Trees', 'The Name of the Rose']
 In an application you don't open the connection by hand: you ask for it in the constructor,
 as usual.
 
-```python
+```python title="app/repositories/book_repository.py"
 from remige.modules.database import Connection
 
 
@@ -209,7 +209,7 @@ An example with the three most common cases: **required** fields, **optional** f
 column that has a **different name** in the class.
 
 <!-- test: run and compare -->
-```python
+```python title="example.py"
 from dataclasses import FrozenInstanceError, dataclass, replace
 
 from remige.modules.database import Database
@@ -588,7 +588,7 @@ write on purpose (it is a `DELETE FROM`: it works inside transactions, on every 
 Changes become permanent with `commit()` or with [`@transactional`](transactions.md), just as
 with hand-written SQL:
 
-```python
+```python title="app/services/warehouse.py"
 from remige import transactional
 from remige.modules.database import Connection
 
@@ -610,7 +610,7 @@ class Warehouse:
 
 With `AsyncConnection` the syntax is the same: only the final method gets an `await`.
 
-```python
+```python title="app/repositories/post_repository.py"
 from remige.modules.database import AsyncConnection
 
 

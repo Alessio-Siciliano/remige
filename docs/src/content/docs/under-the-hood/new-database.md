@@ -109,7 +109,7 @@ different.
 
 ### The minimum
 
-```python
+```python title="app/database/my_db_dialect.py"
 from typing import ClassVar
 
 from remige.modules.database import Column, Dialect, Operation
@@ -302,7 +302,7 @@ Schema.register_dialect("mydb", MyDbDialect)
 
 From here:
 
-```python
+```python title="database/migrations/2026_12_11_090000_create_orders_table.py"
 class CreateOrdersTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.create("orders") as table:
@@ -448,7 +448,7 @@ compare the two `inspect()` results. They must be identical.
 `migrate` loads it back into an empty database. Two methods in the dialect are enough, modeled on
 `PostgresDialect` (which uses `pg_dump` and `psql`):
 
-```python
+```python title="app/database/my_db_dialect.py"
 class MyDbDialect(Dialect):
     name = "mydb"   # the name in files: mydb-schema.sql, -- remige: dialect=mydb
 
@@ -499,7 +499,7 @@ As for the built-in dialects:
 
 In your project, the driver and the dialect are registered together, in a provider:
 
-```python
+```python title="providers/my_db_provider.py"
 # app/providers/mydb.py
 from remige import ServiceProvider
 from remige.modules.database import Database, Schema

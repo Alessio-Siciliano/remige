@@ -49,7 +49,7 @@ lui. Il caso classico è un `app_singleton` che riceve una connessione `scoped`:
 dopo la prima richiesta e la condividerebbe con tutte le altre. È un bug famoso dei container
 di dependency injection, e Remige lo blocca:
 
-```python
+```python title="app/services/user_cache.py"
 class UserCache:                         # registrato come app_singleton
     def __init__(self, db: Connection) -> None:   # Connection è scoped
         self.db = db
@@ -97,7 +97,7 @@ Due "richieste" girano **in parallelo** sullo stesso event loop e condividono la
 frattempo l'altra richiesta è andata avanti:
 
 <!-- test: run and compare -->
-```python
+```python title="example.py"
 import asyncio
 import itertools
 

@@ -34,9 +34,18 @@ finti, e aggiungi `.env` al `.gitignore`.
 
 ## Leggere le impostazioni
 
-Ogni `Application` ha una `Config`, che si chiede nel costruttore come qualsiasi servizio:
+Ogni `Application` ha una `Config`, che si chiede nel costruttore come qualsiasi servizio. In
+un progetto creato con `remige new`, aggiungi le tue impostazioni a `.env`:
 
-```python
+```ini title=".env"
+APP_NAME=Shop
+TRIAL_DAYS=14
+DEBUG=true
+```
+
+Poi leggile una volta sola nel costruttore della tua classe:
+
+```python title="app/welcome.py"
 from remige import Config
 
 
@@ -45,6 +54,32 @@ class Welcome:
         self.app_name = config.get_str("APP_NAME", "My app")
         self.trial_days = config.get_int("TRIAL_DAYS", 30)
         self.debug = config.get_bool("DEBUG", False)
+```
+
+```python title="script.py"
+from app.welcome import Welcome
+from bootstrap.app import app
+
+welcome = app.resolve(Welcome)   # il container le passa la Config, letta da .env
+print(welcome.app_name, welcome.trial_days, welcome.debug)
+```
+
+```text
+$ python script.py
+Shop 14 True
+```
+
+Un posto solo legge le impostazioni e le salva come attributi tipizzati (`welcome.app_name`,
+`welcome.trial_days`, `welcome.debug`); il resto del codice usa quegli attributi, non `get_str`
+su `welcome`. `Welcome` non va registrata: il container la costruisce da solo (vedi
+[Container dei servizi](../under-the-hood/container.md)).
+
+- Senza la riga `TRIAL_DAYS` in `.env`, `welcome.trial_days` prende il default `30`.
+- Con un valore del tipo sbagliato, ad esempio `TRIAL_DAYS=abc`, `get_int` solleva un
+  `ConfigError`:
+
+```text
+ConfigError: 'TRIAL_DAYS' must be an integer, not 'abc'.
 ```
 
 | Metodo | Restituisce |
@@ -64,11 +99,27 @@ Le tue impostazioni non vanno dichiarate da nessuna parte: aggiungile a `.env` e
 `Application()` legge `.env` e l'ambiente da sola. Per passarle impostazioni precise (in un
 test, in uno script) si scrive la `Config` a mano: allora `.env` non viene letto.
 
-```python
-from remige import Application, Config, DatabaseProvider, MailProvider
+<!-- test: run and compare -->
+```python title="script.py"
+from remige import Application, Config
 
-config = Config({"DATABASE_URL": "sqlite:///:memory:", "MAIL_DRIVER": "log"})
-app = Application(providers=[DatabaseProvider, MailProvider], config=config)
+
+class Welcome:
+    def __init__(self, config: Config) -> None:
+        self.app_name = config.get_str("APP_NAME", "My app")
+        self.trial_days = config.get_int("TRIAL_DAYS", 30)
+        self.debug = config.get_bool("DEBUG", False)
+
+
+config = Config({"APP_NAME": "Shop", "TRIAL_DAYS": "14", "DEBUG": "true"})
+app = Application(config=config)
+
+welcome = app.resolve(Welcome)
+print(welcome.app_name, welcome.trial_days, welcome.debug)
+```
+
+```text
+Shop 14 True
 ```
 
 `Config.load(env_file=".env.test")` legge un altro file (o nessuno, con `env_file=None`), e poi

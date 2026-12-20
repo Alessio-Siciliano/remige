@@ -35,8 +35,9 @@ DOCS = Path(__file__).resolve().parent.parent / "docs" / "src" / "content" / "do
 VERSION_PLACEHOLDER = re.compile(r"\{\{\s*remige_version\s*\}\}")
 HARDCODED_VERSION = re.compile(r"(?:Remige\s+|remige(?:\[[^\]]+\])?>=)0\.\d+\.\d+(?:(?:a|b|rc)\d+)?\b")
 LANGUAGES = ("en", "it")
-FENCE = re.compile(r"^(?P<indent> *)```(?P<lang>[\w-]*)[^\n]*$")
-MARKER = re.compile(r"<!-- test: (run(?: and compare)?|translated) -->")
+FENCE = re.compile(r"^(?P<indent> *)```(?P<lang>[\w-]*)(?P<meta>[^\n]*)$")
+TITLE_META = re.compile(r'\btitle="([^"]+)"')
+MARKER = re.compile(r"<!-- test: (run(?: and compare)?|translated|fragment) -->")
 # Comments, ignored when comparing languages: only at the start of a line or after a space.
 HASH_COMMENT = re.compile(r"(?:^|\s)#(?:\s.*)?$")
 SQL_COMMENT = re.compile(r"(?:^|\s)--(?:\s.*)?$")
@@ -69,7 +70,8 @@ class Block:
     line: int
     lang: str
     code: str
-    marker: str | None  # "run", "run and compare", "translated" or None
+    marker: str | None  # "run", "run and compare", "translated", "fragment" or None
+    title: str | None = None
 
     @property
     def name(self) -> str:
@@ -92,12 +94,14 @@ def blocks(page: Path) -> list[Block]:
             index += 1
             continue
         indent = opening.group("indent")
+        title_match = TITLE_META.search(opening.group("meta"))
+        block_title = title_match.group(1) if title_match else None
         start = index + 1
         index = start
         while index < len(lines) and lines[index].rstrip() != f"{indent}```":
             index += 1
         code = VERSION_PLACEHOLDER.sub(remige.__version__, textwrap.dedent("\n".join(lines[start:index])))
-        found.append(Block(page, start, opening.group("lang"), code, marker))
+        found.append(Block(page, start, opening.group("lang"), code, marker, block_title))
         marker = None
         index += 1
     return found
@@ -306,3 +310,20 @@ def test_no_current_version_written_by_hand(page: Path) -> None:
         f"{page.relative_to(DOCS)} writes a Remige version by hand (use {{{{ remige_version }}}}):\n"
         + "\n".join(found)
     )
+
+
+@pytest.mark.parametrize("block", PYTHON, ids=lambda block: block.name)
+def test_classes_have_a_file_title(block: Block) -> None:
+    """A Python block that defines a top-level class must say which file it goes in."""
+    if block.marker == "fragment":
+        return
+    try:
+        tree = ast.parse(block.code)
+    except SyntaxError:
+        return
+    classes = [node.name for node in tree.body if isinstance(node, ast.ClassDef)]
+    if classes:
+        assert block.title, (
+            f'{block.name}: defines {", ".join(classes)} without title="..." '
+            "(add the project file path, or <!-- test: fragment --> before the block)"
+        )

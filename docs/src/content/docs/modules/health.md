@@ -372,7 +372,7 @@ expire, disk space. They go in a provider's `health()` method, like tasks in the
 method:
 
 <!-- test: run and compare -->
-```python
+```python title="example.py"
 from datetime import date
 
 from remige import Application, HealthProvider, ServiceProvider

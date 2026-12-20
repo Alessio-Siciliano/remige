@@ -6,7 +6,7 @@ Le dipendenze di Remige si dichiarano nel costruttore. `@transactional` è l'uni
 perché fa una cosa diversa: aggiunge un **comportamento** attorno al metodo, cioè commit e
 rollback.
 
-```python
+```python title="app/services/account.py"
 from remige import transactional
 from remige.modules.database import Connection
 

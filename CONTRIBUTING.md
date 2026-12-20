@@ -159,6 +159,11 @@ pytest tests/test_docs.py    # the documentation's code examples
 - The examples are in the pages, not in separate files. Every `python` block must be valid
   code; a block preceded by `<!-- test: run -->` is a complete program, and the test really
   runs it.
+- A block with a **complete class or file** has `title="path/in/the/project.py"`, the path of a
+  project created with `remige new` (checked by `tests/test_docs.py`, unless marked with
+  `<!-- test: fragment -->`). A **fragment** says where it goes in the sentence before ("in
+  `Catalog`, add:", "inside `handle()` :"), and examples the reader is expected to try include
+  the command to run and its output (`text` block).
 - The menu and the translated titles are in `docs/src/navigation.ts`; the layout and theme
   live in `docs/src/components/AuroraPageFrame.astro` and `docs/src/styles/aurora.css`.
 

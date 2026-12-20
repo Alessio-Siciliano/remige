@@ -136,7 +136,7 @@ Nel costruttore si chiede `Connection`:
 | `AsyncConnection` | `scoped` | la stessa cosa, con `await` ([sotto](#connessioni-asincrone)) |
 | `Database` | `app_singleton` | sa come connettersi; non tiene connessioni aperte |
 
-```python
+```python title="app/repositories/user_repository.py"
 from typing import Any
 
 from remige import transactional
@@ -208,7 +208,7 @@ total = db.fetch_value("SELECT count(*) FROM users")
 Con `into=` le righe diventano oggetti, `Class(**row)`: una dataclass, un modello Pydantic,
 ... (vedi [Righe come oggetti](query-builder.md#righe-come-oggetti)).
 
-```python
+```python title="app/models/user.py"
 @dataclass
 class User:
     id: int
@@ -365,7 +365,7 @@ una SQL injection.
 Negli endpoint `async def` usa **`AsyncConnection`**: stessi metodi di `Connection`, con
 `await`, così la query non blocca l'event loop (e quindi le altre richieste).
 
-```python
+```python title="app/repositories/user_repository.py"
 from typing import Any
 
 from remige.modules.database import AsyncConnection
@@ -418,7 +418,7 @@ Il codice non cambia: chiedi `Connection` o `AsyncConnection` come sempre.
 Per un database senza driver incluso basta una funzione che riceve l'URL e restituisce una
 connessione DB-API, registrata nel `register()` di un provider:
 
-```python
+```python title="providers/mysql_provider.py"
 from urllib.parse import urlsplit
 
 import pymysql
