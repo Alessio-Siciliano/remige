@@ -40,11 +40,12 @@ ENABLED_PROVIDERS = [
 app = Application(providers=ENABLED_PROVIDERS)
 ```
 
-With `MailProvider` you can ask for `Mailer` and you get the `remige mail:test` command. At
-startup it checks the `MAIL_*` settings: a `MAIL_FROM` that isn't an address, or
-`MAIL_DRIVER=smtp` without `MAIL_HOST`, stop `Application(...)` right away, not at the first
-email. Without `MailProvider`, a service asking for `Mailer` stops with a message saying to add
-it, and in which file.
+With `MailProvider` you can ask for `Mailer` and you get the `remige mail:test` command. Put
+`MailProvider` **before** `AppProvider` in `ENABLED_PROVIDERS`: module providers go first, so
+your provider can replace one of their services if needed. At startup it checks the `MAIL_*`
+settings: a `MAIL_FROM` that isn't an address, or `MAIL_DRIVER=smtp` without `MAIL_HOST`, stop
+`Application(...)` right away, not at the first email. Without `MailProvider`, a service asking
+for `Mailer` stops with a message saying to add it, and in which file.
 
 Then, in `.env`, at least the sender:
 
@@ -54,9 +55,10 @@ MAIL_FROM="Shop <noreply@shop.com>"
 
 ## Sending an email
 
-Ask for `Mailer` in the constructor and pass it a `Message`:
+Ask for `Mailer` in the constructor and pass it a `Message` (both are imported from
+`remige.modules.mail`, whereas `MailProvider` comes from `remige`):
 
-```python title="app/services/welcome.py"
+```python title="app/mail.py"
 from remige.modules.mail import Mailer, Message
 
 
@@ -95,6 +97,71 @@ and the subject don't have this problem.
 
 </div>
 </div>
+
+## Organizing your emails
+
+When a project sends several emails, you don't write one class per email: group related emails
+into **one class per topic, with one method per email**.
+
+```python title="app/mail.py"
+from remige.modules.mail import Mailer, Message
+
+
+class AccountEmails:
+    """The emails about the user's account."""
+
+    def __init__(self, mailer: Mailer) -> None:
+        self.mailer = mailer
+
+    def welcome(self, email: str, name: str) -> None:
+        self.mailer.send(Message(to=email, subject="Welcome!", text=f"Hi {name}, thanks for signing up."))
+
+    def password_reset(self, email: str, link: str) -> None:
+        self.mailer.send(Message(to=email, subject="Reset your password", text=f"Open {link} within an hour."))
+
+    def account_deleted(self, email: str) -> None:
+        self.mailer.send(Message(to=email, subject="Your account was deleted", text="Goodbye!"))
+```
+
+```python title="script.py"
+from app.mail import AccountEmails
+from bootstrap.app import app
+
+emails = app.resolve(AccountEmails)
+emails.welcome("ada@example.com", "Ada")
+emails.password_reset("ada@example.com", "https://shop.com/reset/abc")
+```
+
+With `MAIL_DRIVER=log` (the default in development) you can run it right away without an SMTP
+server:
+
+```text
+$ python script.py
+2026-12-11 09:00:00,000 INFO     shop: Email (not sent, MAIL_DRIVER=log)
+  From:       Shop <noreply@shop.com>
+  To:         ada@example.com
+  Subject:    Welcome!
+  Message-ID: <...@shop.com>
+
+Hi Ada, thanks for signing up.
+```
+
+When the project grows across several areas, split `app/mail.py` into a package with **one file
+per topic**:
+
+```text
+app/
+└── mail/
+    ├── __init__.py
+    ├── account.py      # AccountEmails: welcome, password_reset, account_deleted
+    ├── orders.py       # OrderEmails: confirmed, shipped, refunded
+    └── newsletter.py   # NewsletterEmails: confirm_subscription, weekly_summary
+```
+
+- `Mailer` is a single service; every email class asks for it in its constructor.
+- None of these classes (`AccountEmails`, `OrderEmails`, ...) needs to be registered in a
+  provider: the container builds them automatically (see
+  [Service container](../under-the-hood/container.md)).
 
 ## The message
 
