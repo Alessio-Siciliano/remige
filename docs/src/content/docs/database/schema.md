@@ -486,14 +486,14 @@ table.id()
 
 The folder structure, the naming convention, the full path of a migration, the stubs and the
 step-by-step guide to **adding a database** are in
-**[How the database module works](internals.md)**.
+**[How the database module works](../under-the-hood/database-internals.md)**.
 
 ## 16. Another database
 
 The schema builder has dialects for SQLite and PostgreSQL. Another SQL database needs a driver
 (`Database.register_driver`) and a `schema/dialects/<database>/` folder with a `Dialect`
 subclass, registered with `Schema.register_dialect("mydb", MyDbDialect)`: the guide, with a
-complete example dialect, is in [Adding a database](new-database.md).
+complete example dialect, is in [Adding a database](../under-the-hood/new-database.md).
 
 Without a dialect, migrations for that database work with hand-written SQL; `self.schema`
 explains what is missing.

@@ -107,7 +107,7 @@ $ echo $?
 ```
 
 Questo controlla come sono scritte le impostazioni, non se i servizi rispondono. Per quello
-c'è [`remige health`](../digging-deeper/health.md#3-il-comando-remige-health): si collega al
+c'è [`remige health`](../modules/health.md#3-il-comando-remige-health): si collega al
 database e agli altri servizi e, con `HEALTH_MAIL=true`, anche al server di posta, con
 utente e password. `remige health --ready` esce con `1` se un servizio critico non risponde.
 
@@ -140,7 +140,7 @@ if config.get_str("APP_ENV", "local") == "production":
 `TZ` **non** è un'impostazione di Remige: è una **variabile standard di Linux, macOS e degli
 altri sistemi Unix**, che dice in che fuso orario vive un processo. Ogni programma la legge da
 solo: il sistema, Python (`datetime.now()`, `time.localtime()`), gli orari nei log, e quindi
-anche lo [scheduler](../digging-deeper/scheduling.md), i cui orari sono quelli del server.
+anche lo [scheduler](../modules/scheduling.md), i cui orari sono quelli del server.
 
 ```bash
 $ date
@@ -210,7 +210,7 @@ TZ=Europe/Rome remige schedule:work
 ## Tutte le impostazioni
 
 Ogni gruppo vale solo se il suo modulo è attivo, cioè se il suo provider è in
-`ENABLED_PROVIDERS` ([Attivare i moduli](../digging-deeper/modules.md#attivare-i-moduli)): per
+`ENABLED_PROVIDERS` ([Attivare i moduli](../modules/index.md#attivare-i-moduli)): per
 esempio, senza `MailProvider` le impostazioni `MAIL_*` non vengono lette né controllate.
 
 ### Applicazione
@@ -252,10 +252,10 @@ esempio, senza `MailProvider` le impostazioni `MAIL_*` non vengono lette né con
 | `MAIL_STARTTLS` | `true` | cifra la connessione con STARTTLS |
 | `MAIL_SSL` | `false` | connessione SSL diretta (di solito porta 465) |
 | `MAIL_TIMEOUT` | `10` | i secondi di attesa del server SMTP |
-| `MAIL_KEEPALIVE` | `0` | i secondi per cui riusare la connessione SMTP dopo un invio (es. `30` nel worker; vedi [Mail](../digging-deeper/mail.md#riusare-la-connessione-mail_keepalive)) |
+| `MAIL_KEEPALIVE` | `0` | i secondi per cui riusare la connessione SMTP dopo un invio (es. `30` nel worker; vedi [Mail](../modules/mail.md#riusare-la-connessione-mail_keepalive)) |
 | `MAIL_INSECURE_LOGIN` | `false` | permette il login senza cifratura (solo per server locali) |
 | `MAIL_PATH` | `storage/mail` | la cartella dei file `.eml` con `MAIL_DRIVER=file` |
-| `MAIL_FAILOVER` | obbligatoria con `failover` | i trasporti in ordine, es. `smtp,riserva,log` (vedi [Mail](../digging-deeper/mail.md#failover-un-server-di-riserva)) |
+| `MAIL_FAILOVER` | obbligatoria con `failover` | i trasporti in ordine, es. `smtp,riserva,log` (vedi [Mail](../modules/mail.md#failover-un-server-di-riserva)) |
 
 ### Storage
 
@@ -272,7 +272,7 @@ esempio, senza `MailProvider` le impostazioni `MAIL_*` non vengono lette né con
 | `CACHE_TABLE` | `cache` | la tabella di `CACHE_DRIVER=database`; impostala prima di `remige cache:table` |
 
 Valgono solo con `CacheProvider` tra i provider. Vedi
-[Cache](../digging-deeper/cache.md#attivarla).
+[Cache](../modules/cache.md#attivarla).
 
 ### Log
 
@@ -303,7 +303,7 @@ Valgono solo con `CacheProvider` tra i provider. Vedi
 | `QUEUE_RETRY_AFTER` | `90` | i secondi dopo i quali un job preso da un worker che non l'ha finito torna disponibile |
 | `JOBS_PATH` | `app/jobs` | la cartella di `make:job` |
 
-Vedi [Code e job](../digging-deeper/queues.md).
+Vedi [Code e job](../modules/queues.md).
 
 ### Scheduler
 
@@ -312,7 +312,7 @@ Vedi [Code e job](../digging-deeper/queues.md).
 | `SCHEDULE_TIMEZONE` | quello del server | il fuso degli orari delle attività, es. `Europe/Rome` |
 | `SCHEDULE_TABLE` | `scheduled_tasks` | la tabella delle attività: stato dell'ultimo giro e lucchetti di `without_overlapping` (vuole il database) |
 
-Vedi [Attività pianificate](../digging-deeper/scheduling.md).
+Vedi [Attività pianificate](../modules/scheduling.md).
 
 ### Sicurezza
 
@@ -322,7 +322,7 @@ Vedi [Attività pianificate](../digging-deeper/scheduling.md).
 | `APP_PREVIOUS_KEYS` | nessuna | le chiavi vecchie, separate da virgole: valide solo per rileggere |
 | `HASH_SCRYPT_N` | `16384` | il costo di scrypt per le password (`1024` nei test) |
 
-Vedi [Password, firme e cifratura](../digging-deeper/security.md).
+Vedi [Password, firme e cifratura](../modules/security.md).
 
 ### Salute
 
@@ -334,13 +334,13 @@ Vedi [Password, firme e cifratura](../digging-deeper/security.md).
 | `HEALTH_SCHEDULE_MAX_DELAY` | `180` | secondi di tolleranza per le attività dello scheduler |
 | `HEALTH_MAIL` | `false` | `true` per controllare anche il server SMTP |
 
-Vedi [Salute dell'applicazione](../digging-deeper/health.md).
+Vedi [Salute dell'applicazione](../modules/health.md).
 
 ### La CLI
 
 | Variabile d'ambiente | Cosa fa |
 |---|---|
-| `REMIGE_APP` | dove `remige` trova l'applicazione, es. `my_project.app:app` (vedi [Comandi](../basics/console.md)) |
+| `REMIGE_APP` | dove `remige` trova l'applicazione, es. `my_project.app:app` (vedi [Comandi](../modules/console.md)) |
 
 ## Un `.env.example` completo
 

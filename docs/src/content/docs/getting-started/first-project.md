@@ -90,7 +90,7 @@ app.shutdown()
 
 The count is `1` both times: each scope has **its own** connection, to a brand-new, empty
 in-memory database. That's isolation between requests, the heart of Remige
-([Scopes and isolation](../architecture/scopes.md)).
+([Scopes and isolation](../under-the-hood/scopes.md)).
 
 ## A real project
 
@@ -190,7 +190,7 @@ Guide: https://alessio-siciliano.github.io/remige/database/getting-started/
 With `remige new shop --sqlite` (or `--postgres`) the database is already on, with SQLite (or
 PostgreSQL). How to turn on
 the other modules (mail, cache, queue...) is in
-[Included modules](../digging-deeper/modules.md#enabling-modules); every setting is listed in
+[Included modules](../modules/index.md#enabling-modules); every setting is listed in
 [Configuration](configuration.md).
 
 ### 3. The table, with a migration
@@ -316,10 +316,10 @@ $ remige --help
 
 `remige` finds `bootstrap/app.py` on its own, opens a scope for the command (and therefore a
 connection) and closes it at the end. Everything about the console is in
-[Commands](../basics/console.md).
+[Commands](../modules/console.md).
 
 ## What's next?
 
-- A web API with the same `Catalog`: [Web integration](../basics/web.md).
+- A web API with the same `Catalog`: [Web integration](../modules/web.md).
 - Test data with a seeder: [Seeders](../database/seeding.md).
-- Testing `Catalog` without a real database: [Testing an application](../testing/index.md).
+- Testing `Catalog` without a real database: [Testing an application](testing.md).

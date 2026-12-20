@@ -34,7 +34,7 @@ from remige import (
 
 # I moduli attivi. Nessun modulo di Remige è acceso da solo: per usarne uno (database, mail,
 # cache, coda, scheduler...) aggiungi qui il suo provider, come spiega la guida del modulo:
-# https://alessio-siciliano.github.io/remige/it/digging-deeper/modules/
+# https://alessio-siciliano.github.io/remige/it/modules/
 # I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
 # l'ultimo, così AppProvider può sostituirne uno con il tuo.
 ENABLED_PROVIDERS = [
@@ -117,9 +117,9 @@ class SendWeeklySummary:
 
 
 Le attività dello stesso minuto girano una dopo l'altra. Se un giorno il riepilogo dovesse
-leggere migliaia di righe, pianifica invece un [job](../digging-deeper/queues.md)
+leggere migliaia di righe, pianifica invece un [job](../modules/queues.md)
 (`schedule.job(...)`): lo scheduler lo mette solo in coda, e lo esegue un worker. Vedi
-[Scrivere le attività](../digging-deeper/scheduling.md#1-scrivere-le-attività).
+[Scrivere le attività](../modules/scheduling.md#1-scrivere-le-attività).
 
 </div>
 </div>
@@ -264,7 +264,7 @@ worker. Per vedere cosa succede senza aspettare lunedì, ci sono i test.
 `08:00` sono le 8 sull'orologio del computer su cui gira lo scheduler. Sul tuo computer è
 la tua ora; i server nel cloud sono spesso in UTC, una o due ore indietro rispetto
 all'Italia. `SCHEDULE_TIMEZONE=Europe/Rome` in `.env` dà alle attività l'ora italiana,
-ovunque sia il server. Vedi [Il fuso orario](../digging-deeper/scheduling.md#4-il-fuso-orario).
+ovunque sia il server. Vedi [Il fuso orario](../modules/scheduling.md#4-il-fuso-orario).
 
 </div>
 </div>
@@ -467,7 +467,7 @@ pytest
 
 La newsletter ora gira come tre processi: l'API, il worker e lo scheduler. Come tenere acceso lo
 scheduler in produzione è nel capitolo sul deploy, e in
-[Far girare lo scheduler](../digging-deeper/scheduling.md#6-far-girare-lo-scheduler-schedulerun-o-schedulework).
-Tutto sullo scheduler è in [Attività pianificate](../digging-deeper/scheduling.md).
+[Far girare lo scheduler](../modules/scheduling.md#6-far-girare-lo-scheduler-schedulerun-o-schedulework).
+Tutto sullo scheduler è in [Attività pianificate](../modules/scheduling.md).
 
 Prossimo passo: [il numero degli iscritti](cache.md), tenuto nella cache.

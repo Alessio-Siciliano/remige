@@ -486,14 +486,14 @@ table.id()
 
 La struttura delle cartelle, la convenzione dei nomi, il percorso completo di una migrazione,
 gli stub e il passo passo per **aggiungere un database** sono in
-**[Com'è fatto il modulo database](internals.md)**.
+**[Com'è fatto il modulo database](../under-the-hood/database-internals.md)**.
 
 ## 16. Un altro database
 
 Lo schema builder ha i dialetti di SQLite e PostgreSQL. Per un altro database SQL servono un
 driver (`Database.register_driver`) e una cartella `schema/dialects/<database>/` con una
 sottoclasse di `Dialect`, registrata con `Schema.register_dialect("mydb", MyDbDialect)`: la
-guida, con un dialetto d'esempio completo, è in [Aggiungere un database](new-database.md).
+guida, con un dialetto d'esempio completo, è in [Aggiungere un database](../under-the-hood/new-database.md).
 
 Senza un dialetto, le migrazioni di quel database funzionano con l'SQL a mano; `self.schema`
 spiega cosa manca.

@@ -42,7 +42,7 @@ everything.
 
 `scoped` state lives in a `contextvar`: async tasks and threads never step on each other's toes.
 
-[→ Scopes and isolation](architecture/scopes.md)
+[→ Scopes and isolation](under-the-hood/scopes.md)
 
 </article>
 <article class="card">
@@ -60,7 +60,7 @@ at startup, with a clear message.
 Database with migrations and seeders, mail, storage, cache and logging, configured
 from `.env` and swappable.
 
-[→ Included modules](digging-deeper/modules.md)
+[→ Included modules](modules/index.md)
 
 </article>
 <article class="card">
@@ -70,7 +70,7 @@ from `.env` and swappable.
 Async connections, `async def` commands, and a middleware for FastAPI, Starlette and any
 ASGI framework.
 
-[→ Web integration](basics/web.md)
+[→ Web integration](modules/web.md)
 
 </article>
 </div>
@@ -157,7 +157,7 @@ Initial and test data, SQL import and export, even from one database to another.
 `remige migrate`, `remige db:seed`, ... and your own commands, as classes with their
 dependencies in the constructor.
 
-[→ Console](basics/console.md)
+[→ Console](modules/console.md)
 
 </article>
 <article class="card">
@@ -166,7 +166,7 @@ dependencies in the constructor.
 
 Interfaces with ready-made implementations and fakes for tests, picked from your settings.
 
-[→ Digging deeper](digging-deeper/modules.md)
+[→ Digging deeper](modules/index.md)
 
 </article>
 <article class="card">
@@ -175,7 +175,7 @@ Interfaces with ready-made implementations and fakes for tests, picked from your
 
 `app.override()` swaps a service for a fake within a block, then puts the real one back.
 
-[→ Testing an application](testing/index.md)
+[→ Testing an application](getting-started/testing.md)
 
 </article>
 </div>
@@ -273,6 +273,6 @@ Seeded: DatabaseSeeder
 In five minutes you'll have an application with a database, migrations and a command of your own.
 
 [Install Remige](getting-started/installation.md)
-[Read the architecture](architecture/lifecycle.md)
+[Read the architecture](under-the-hood/lifecycle.md)
 
 </div>

@@ -6,6 +6,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Documentation
+- Documentation folders and URLs now match the menu sections (#137): `getting-started/` (including
+  `testing`), `database/`, `modules/` (replacing `basics/` and `digging-deeper/`),
+  `under-the-hood/` (replacing `architecture/` and the database extension pages), `tutorial/`, and
+  `project/` (replacing `prologue/`). Module activation error URLs and scaffold comments point to
+  the new paths.
+
 ## [0.1.0a14] - 2026-12-20
 
 A new documentation site and a complete `.env.example`. The site moves from MkDocs Material to

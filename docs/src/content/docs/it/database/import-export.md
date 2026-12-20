@@ -16,7 +16,7 @@ esiste già in SQL. Tutto passa per lo [schema builder](schema.md), quindi l'SQL
 | caricare un file SQL (o una cartella) da un seeder | `self.run_sql_file("file.sql")`, `self.run_sql_file("folder")` |
 
 `--dialect` dice **per quale database** è l'SQL: `sqlite` o `postgresql` (anche `postgres`), e
-ogni database che [aggiungi tu](new-database.md). Senza `--dialect` vale il database della
+ogni database che [aggiungi tu](../under-the-hood/new-database.md). Senza `--dialect` vale il database della
 connessione (`DATABASE_URL`).
 
 ### Le cartelle: `database/imports` e `database/exports`
@@ -111,7 +111,7 @@ Altre cartelle? `IMPORTS_PATH` ed `EXPORTS_PATH` nel `.env`.
 configurazione (ruoli, stati, comuni) si versionano come il resto del codice; una copia dei dati
 dei clienti no.
 
-Ogni opzione, con tutte le combinazioni ammesse e quelle rifiutate: [Comandi](../basics/console.md#comandi-inclusi).
+Ogni opzione, con tutte le combinazioni ammesse e quelle rifiutate: [Comandi](../modules/console.md#comandi-inclusi).
 
 ## 1. L'intestazione dei file
 
@@ -750,4 +750,4 @@ with app.scope():
 
 Per leggere la struttura di una tabella c'è `schema.inspect("users")`, che restituisce un
 `TableInfo` (colonne, chiavi, indici, vincoli); `reflect(info, schema.dialect)` ne fa la `Table`
-dello schema builder. Com'è fatto dentro: [Com'è fatto il modulo database](internals.md).
+dello schema builder. Com'è fatto dentro: [Com'è fatto il modulo database](../under-the-hood/database-internals.md).

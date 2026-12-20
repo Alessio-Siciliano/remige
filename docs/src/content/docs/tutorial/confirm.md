@@ -34,7 +34,7 @@ from remige import (
 
 # The modules turned on. No Remige module is on by default: to use one (database, mail,
 # cache, queue, scheduler...) add its provider here, as the modules guide explains:
-# https://alessio-siciliano.github.io/remige/digging-deeper/modules/
+# https://alessio-siciliano.github.io/remige/modules/
 # Module providers go before AppProvider: if two register the same service the last one wins,
 # so AppProvider can replace one with your own.
 ENABLED_PROVIDERS = [
@@ -55,7 +55,7 @@ app = Application(providers=ENABLED_PROVIDERS)
 | `QueueProvider` | the queue: the request doesn't wait for the mail server |
 
 The log needs no module: it is always on. In development the emails don't leave: they are
-written in the log, in the terminal ([Logging](../digging-deeper/logging.md)).
+written in the log, in the terminal ([Logging](../modules/logging.md)).
 
 Then two lines in `.env`:
 
@@ -349,7 +349,7 @@ def test_subscribing_again_sends_no_other_email(client: TestClient, mailer: Fake
 
 - `app.override(Mailer, ...)` replaces the `Mailer` only for the test: whoever asks for it,
   `Confirmations` included, receives the fake one. See
-  [Replacing a service](../testing/index.md#replacing-a-service-override).
+  [Replacing a service](../getting-started/testing.md#replacing-a-service-override).
 - `assert_queued` checks that the email is in the queue, and returns it.
 
 ```bash

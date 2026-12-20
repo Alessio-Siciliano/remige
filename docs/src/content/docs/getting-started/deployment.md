@@ -34,9 +34,9 @@ Make sure that:
   and to the day's file (`app-2026-12-15.log`) only from `WARNING` up, with files older than
   14 days deleted on their own. In a container remove `LOG_CHANNELS` and `LOG_FILE`: the log
   stays on the terminal, and `docker logs` or `kubectl logs` read it from there (see
-  [Which channel to choose](../digging-deeper/logging.md#which-one-to-choose)). If a program
+  [Which channel to choose](../modules/logging.md#which-one-to-choose)). If a program
   collects the logs (Loki, Datadog, your cloud's logs), add `LOG_FORMAT=json`
-  ([The format](../digging-deeper/logging.md#the-format-text-or-json));
+  ([The format](../modules/logging.md#the-format-text-or-json));
 - PostgreSQL is installed with the extra: `pip install "remige[postgres]"`.
 
 A missing or wrong setting stops startup with a `ConfigError`: the deployment fails right
@@ -52,7 +52,7 @@ Secret values (`DATABASE_URL` with the password, `MAIL_PASSWORD`, `APP_KEY`,
 `HEALTH_TOKEN`) go in a Kubernetes **Secret**, not in the Deployment's YAML: the container
 gets them as environment variables with `secretKeyRef` or `envFrom`. The full steps, with
 the `APP_KEY` example and how to change it with a `rollout restart`, are in
-[Passwords, signing and encryption](../digging-deeper/security.md#in-kubernetes-gke-the-key-in-a-secret).
+[Passwords, signing and encryption](../modules/security.md#in-kubernetes-gke-the-key-in-a-secret).
 
 </div>
 </div>
@@ -99,7 +99,7 @@ See [Import and export](../database/import-export.md#4-migrate---pretend---outpu
 ## The web server
 
 Remige is not a server: you use it with an ASGI server (uvicorn, hypercorn, granian) and the
-framework of your choice, through `RemigeMiddleware` ([Web integration](../basics/web.md)).
+framework of your choice, through `RemigeMiddleware` ([Web integration](../modules/web.md)).
 
 ```bash
 uvicorn main:api --host 0.0.0.0 --port 8000 --workers 4
@@ -150,7 +150,7 @@ dedicated container) rather than at the startup of every replica.
 
 ## The queue worker
 
-With `QUEUE_DRIVER=database` the [queue](../digging-deeper/queues.md) needs a worker running
+With `QUEUE_DRIVER=database` the [queue](../modules/queues.md) needs a worker running
 next to the web server: the same image, another command.
 
 ```text
@@ -163,11 +163,11 @@ remige queue:work --queue emails,default --max-time 3600
 - with PostgreSQL you can run several replicas; with SQLite, one.
 
 Ready-made Docker Compose, Kubernetes and systemd configurations are in
-[Queues and jobs](../digging-deeper/queues.md#8-running-the-worker-in-production).
+[Queues and jobs](../modules/queues.md#8-running-the-worker-in-production).
 
 ## The scheduler
 
-If the application has [scheduled tasks](../digging-deeper/scheduling.md), something must run
+If the application has [scheduled tasks](../modules/scheduling.md), something must run
 `remige schedule:run` every minute: a crontab line, a Kubernetes CronJob, or a container with
 `remige schedule:work`. Only **one** of them, otherwise every task runs more than once (or use
 `without_overlapping()`).
@@ -177,7 +177,7 @@ If the application has [scheduled tasks](../digging-deeper/scheduling.md), somet
 ```
 
 The containers' clock is usually in UTC: set `TZ` or `SCHEDULE_TIMEZONE` if the times are
-meant in another time zone ([details](../digging-deeper/scheduling.md#4-time-zone)).
+meant in another time zone ([details](../modules/scheduling.md#4-time-zone)).
 
 ## Health checks
 
@@ -195,7 +195,7 @@ api.mount("/health", health_app(app))  # /health/livez, /health/readyz, /health/
 
 The worker and `schedule:work` have the same paths with `--health-port 8081`. The complete
 YAML for GKE, with `preStop` so no requests are lost during deployments, is in
-[Application health](../digging-deeper/health.md#7-in-kubernetes-gke-step-by-step).
+[Application health](../modules/health.md#7-in-kubernetes-gke-step-by-step).
 
 ## Checklist
 

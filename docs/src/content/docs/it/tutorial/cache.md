@@ -36,7 +36,7 @@ from remige import (
 
 # I moduli attivi. Nessun modulo di Remige è acceso da solo: per usarne uno (database, mail,
 # cache, coda, scheduler...) aggiungi qui il suo provider, come spiega la guida del modulo:
-# https://alessio-siciliano.github.io/remige/it/digging-deeper/modules/
+# https://alessio-siciliano.github.io/remige/it/modules/
 # I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
 # l'ultimo, così AppProvider può sostituirne uno con il tuo.
 ENABLED_PROVIDERS = [
@@ -435,7 +435,7 @@ pytest
 | `database/migrations/..._create_cache_table.py` | la tabella della cache |
 | `.env` | `CACHE_DRIVER=database` |
 
-Tutto sulla cache è in [Cache](../digging-deeper/cache.md), compresi `many`, i contatori e i
+Tutto sulla cache è in [Cache](../modules/cache.md), compresi `many`, i contatori e i
 lock.
 
 Prossimo passo: [un comando](import.md) che importa gli iscritti da un file CSV.

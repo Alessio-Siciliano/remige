@@ -86,7 +86,7 @@ transazione non accetta più niente finché non viene chiusa.
 `Subscriptions` è una classe concreta, quindi nessuno deve registrarla: quando qualcuno la
 chiede, Remige la costruisce e le passa una `Connection`. `providers/app_provider.py` serve per i
 casi in cui Remige non può indovinare da solo, come un'interfaccia con più implementazioni.
-Vedi [Container dei servizi](../architecture/container.md).
+Vedi [Container dei servizi](../under-the-hood/container.md).
 
 ## L'endpoint
 

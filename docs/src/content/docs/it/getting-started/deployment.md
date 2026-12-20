@@ -35,9 +35,9 @@ Controlla che:
   nel file del giorno (`app-2026-12-15.log`) solo da `WARNING` in su, con i file più vecchi di
   14 giorni cancellati da soli. In un container togli `LOG_CHANNELS` e `LOG_FILE`: il log
   resta sul terminale, e `docker logs` o `kubectl logs` lo leggono da lì (vedi
-  [Quale canale scegliere](../digging-deeper/logging.md#quale-scegliere)). Se un programma
+  [Quale canale scegliere](../modules/logging.md#quale-scegliere)). Se un programma
   raccoglie i log (Loki, Datadog, il log del tuo cloud), aggiungi `LOG_FORMAT=json`
-  ([Il formato](../digging-deeper/logging.md#il-formato-testo-o-json));
+  ([Il formato](../modules/logging.md#il-formato-testo-o-json));
 - PostgreSQL sia installato con l'extra: `pip install "remige[postgres]"`.
 
 Un'impostazione mancante o sbagliata ferma l'avvio con un `ConfigError`: il deploy fallisce
@@ -53,7 +53,7 @@ I valori segreti (`DATABASE_URL` con la password, `MAIL_PASSWORD`, `APP_KEY`,
 `HEALTH_TOKEN`) vanno in un **Secret** di Kubernetes, non nello YAML del Deployment: il
 container li riceve come variabili d'ambiente con `secretKeyRef` o `envFrom`. I passi
 completi, con l'esempio di `APP_KEY` e come cambiarla con un `rollout restart`, sono in
-[Password, firme e cifratura](../digging-deeper/security.md#in-kubernetes-gke-la-chiave-in-un-secret).
+[Password, firme e cifratura](../modules/security.md#in-kubernetes-gke-la-chiave-in-un-secret).
 
 </div>
 </div>
@@ -100,7 +100,7 @@ Vedi [Import ed export](../database/import-export.md#4-migrate---pretend---outpu
 ## Il server web
 
 Remige non è un server: si usa con un server ASGI (uvicorn, hypercorn, granian) e il framework
-che preferisci, tramite `RemigeMiddleware` ([Integrazione web](../basics/web.md)).
+che preferisci, tramite `RemigeMiddleware` ([Integrazione web](../modules/web.md)).
 
 ```bash
 uvicorn main:api --host 0.0.0.0 --port 8000 --workers 4
@@ -151,7 +151,7 @@ container dedicato) invece che all'avvio di ogni replica.
 
 ## Il worker della coda
 
-Con `QUEUE_DRIVER=database` la [coda](../digging-deeper/queues.md) vuole un worker acceso
+Con `QUEUE_DRIVER=database` la [coda](../modules/queues.md) vuole un worker acceso
 accanto al server web: la stessa immagine, un altro comando.
 
 ```text
@@ -164,11 +164,11 @@ remige queue:work --queue emails,default --max-time 3600
 - con PostgreSQL puoi avviarne più repliche; con SQLite, una.
 
 Configurazioni pronte per Docker Compose, Kubernetes e systemd sono in
-[Code e job](../digging-deeper/queues.md#8-il-worker-in-produzione).
+[Code e job](../modules/queues.md#8-il-worker-in-produzione).
 
 ## Lo scheduler
 
-Se l'applicazione ha delle [attività pianificate](../digging-deeper/scheduling.md), qualcuno deve
+Se l'applicazione ha delle [attività pianificate](../modules/scheduling.md), qualcuno deve
 lanciare `remige schedule:run` ogni minuto: una riga nel crontab, un CronJob di Kubernetes, o un
 container con `remige schedule:work`. Uno **solo** di questi, altrimenti ogni attività parte più
 volte (oppure usa `without_overlapping()`).
@@ -178,7 +178,7 @@ volte (oppure usa `without_overlapping()`).
 ```
 
 L'orologio dei container di solito è in UTC: imposta `TZ` o `SCHEDULE_TIMEZONE` se gli orari
-sono pensati in un altro fuso ([dettagli](../digging-deeper/scheduling.md#4-il-fuso-orario)).
+sono pensati in un altro fuso ([dettagli](../modules/scheduling.md#4-il-fuso-orario)).
 
 ## I controlli di salute
 
@@ -196,7 +196,7 @@ api.mount("/health", health_app(app))  # /health/livez, /health/readyz, /health/
 
 Il worker e `schedule:work` hanno gli stessi indirizzi con `--health-port 8081`. Gli YAML
 completi per GKE, con `preStop` per non perdere richieste durante i deploy, sono in
-[Salute dell'applicazione](../digging-deeper/health.md#7-in-kubernetes-gke-passo-passo).
+[Salute dell'applicazione](../modules/health.md#7-in-kubernetes-gke-passo-passo).
 
 ## Lista di controllo
 

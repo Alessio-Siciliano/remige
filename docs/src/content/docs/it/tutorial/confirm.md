@@ -34,7 +34,7 @@ from remige import (
 
 # I moduli attivi. Nessun modulo di Remige è acceso da solo: per usarne uno (database, mail,
 # cache, coda, scheduler...) aggiungi qui il suo provider, come spiega la guida del modulo:
-# https://alessio-siciliano.github.io/remige/it/digging-deeper/modules/
+# https://alessio-siciliano.github.io/remige/it/modules/
 # I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
 # l'ultimo, così AppProvider può sostituirne uno con il tuo.
 ENABLED_PROVIDERS = [
@@ -55,7 +55,7 @@ app = Application(providers=ENABLED_PROVIDERS)
 | `QueueProvider` | la coda: la richiesta non aspetta il server di posta |
 
 Il log non ha bisogno di un modulo: è sempre acceso. In sviluppo le email non partono: si
-scrivono nel log, nel terminale ([Log](../digging-deeper/logging.md)).
+scrivono nel log, nel terminale ([Log](../modules/logging.md)).
 
 Poi due righe in `.env`:
 
@@ -350,7 +350,7 @@ def test_subscribing_again_sends_no_other_email(client: TestClient, mailer: Fake
 
 - `app.override(Mailer, ...)` sostituisce il `Mailer` solo per il test: chiunque lo chieda,
   `Confirmations` compreso, riceve quello finto. Vedi
-  [Sostituire un servizio](../testing/index.md#sostituire-un-servizio-override).
+  [Sostituire un servizio](../getting-started/testing.md#sostituire-un-servizio-override).
 - `assert_queued` controlla che l'email sia in coda, e la restituisce.
 
 ```bash

@@ -104,7 +104,7 @@ Quanto finisce nel log lo decide `LOG_LEVEL`, in `.env`. Senza, il livello segue
 scrivono quello che c'è sopra; `WARNING` scrive solo i problemi, una scelta comune in
 produzione, dove le righe sono tante e qualcuno le deve leggere. Dove va il log (il
 terminale, un file al giorno) lo vedi nel capitolo del deploy; tutte le impostazioni sono in
-[Log](../digging-deeper/logging.md).
+[Log](../modules/logging.md).
 
 ## Accendere i controlli di salute
 
@@ -130,7 +130,7 @@ from remige import (
 
 # I moduli attivi. Nessun modulo di Remige è acceso da solo: per usarne uno (database, mail,
 # cache, coda, scheduler...) aggiungi qui il suo provider, come spiega la guida del modulo:
-# https://alessio-siciliano.github.io/remige/it/digging-deeper/modules/
+# https://alessio-siciliano.github.io/remige/it/modules/
 # I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
 # l'ultimo, così AppProvider può sostituirne uno con il tuo.
 ENABLED_PROVIDERS = [
@@ -195,7 +195,7 @@ chiedono tre cose diverse.
 `/livez` non controlla niente apposta. Se controllasse il database, due minuti di aggiornamento
 del database farebbero riavviare a Kubernetes ogni copia dell'API: riavviare non aggiusta il
 database. Perché la coda e lo scheduler non tolgono mai l'API dal traffico è spiegato in
-[Tre domande diverse](../digging-deeper/health.md#1-tre-domande-diverse).
+[Tre domande diverse](../modules/health.md#1-tre-domande-diverse).
 
 ## Le sonde nell'API
 
@@ -288,7 +288,7 @@ $ curl http://127.0.0.1:8000/health/readyz
 
 In produzione (`APP_ENV=production`) le risposte mostrano solo `{"status": "ok"}` o `fail`: il
 dettaglio nomina i tuoi servizi e i loro errori, ed è per chi ha `HEALTH_TOKEN`. Vedi
-[Cosa si vede in produzione](../digging-deeper/health.md#cosa-si-vede-in-produzione).
+[Cosa si vede in produzione](../modules/health.md#cosa-si-vede-in-produzione).
 
 ## Il worker e lo scheduler
 
@@ -416,7 +416,7 @@ pytest
 | `app/services/subscriber_import.py` | una riga nel log per ogni import |
 | `tests/test_health.py` | ogni controllo `ok`, e le sonde |
 
-Tutto sui controlli di salute è in [Salute dell'applicazione](../digging-deeper/health.md),
+Tutto sui controlli di salute è in [Salute dell'applicazione](../modules/health.md),
 compresi i controlli tuoi e le sonde di Kubernetes passo per passo.
 
 Prossimo passo: [in produzione](deploy.md).

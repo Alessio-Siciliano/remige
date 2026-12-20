@@ -18,7 +18,7 @@ The settings are in `.env` (kept out of git); `.env.example` lists their keys.
 The modules turned on are in the `ENABLED_PROVIDERS` list in `bootstrap/app.py`: no Remige
 module is on by default. To use one (database, mail, storage, cache, events, queue,
 scheduler, security, health checks), add its provider to that list, as the
-[modules guide](https://alessio-siciliano.github.io/remige/digging-deeper/modules/) explains.
+[modules guide](https://alessio-siciliano.github.io/remige/modules/) explains.
 If your code uses a module that is turned off, the error tells you which provider to add.
 
 ## Commands

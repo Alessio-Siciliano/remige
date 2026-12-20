@@ -67,8 +67,8 @@ the changes the inner method had made up to that point.
 Some actions inside a transaction wait for the commit, so that nobody sees data that might still
 be undone:
 
-- a job put on the queue with `queue.push(...)` ([Queues](../digging-deeper/queues.md#2-pushing-a-job));
-- a listener with `after_commit = True` ([Events](../digging-deeper/events.md#5-after-the-commit-after_commit)).
+- a job put on the queue with `queue.push(...)` ([Queues](../modules/queues.md#2-pushing-a-job));
+- a listener with `after_commit = True` ([Events](../modules/events.md#5-after-the-commit-after_commit)).
 
 They run after the commit of the outermost method, in the order they were asked for. With a
 rollback they are thrown away: no email for an order that doesn't exist. Outside a transaction
@@ -92,4 +92,4 @@ the commit of a `def` method, a listener with `async def handle` is waiting: the
 `async def`.
 
 > **Roadmap.** Today the transaction is bounded by the method. A request-level *Unit of Work*
-> will move commit/rollback to the scope boundary: see the [CHANGELOG](../prologue/changelog.md).
+> will move commit/rollback to the scope boundary: see the [CHANGELOG](../project/changelog.md).

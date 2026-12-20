@@ -515,7 +515,7 @@ Common options:
 - `--path folder`: use another folder instead of `MIGRATIONS_PATH`;
 - `--force`: do not ask for confirmation in production (see below).
 
-Every option, with all the allowed and rejected combinations: [Commands](../basics/console.md#built-in-commands).
+Every option, with all the allowed and rejected combinations: [Commands](../modules/console.md#built-in-commands).
 
 ### What a batch is
 
@@ -729,5 +729,5 @@ An example of the generated file, and what it recognizes, in [SQL import and exp
 | `SEEDERS_PATH` | `database/seeders` | the [seeders](seeding.md) folder, for `--seed` |
 | `EXPORTS_PATH` | `database/exports` | where `--output` writes ([details](import-export.md#the-folders-databaseimports-and-databaseexports)) |
 | `IMPORTS_PATH` | `database/imports` | where `schema:import --file` reads from |
-| `STUBS_PATH` | `stubs` | your own templates for `make:migration`/`make:seeder` ([details](internals.md#9-stubs-the-templates-of-generated-files)) |
+| `STUBS_PATH` | `stubs` | your own templates for `make:migration`/`make:seeder` ([details](../under-the-hood/database-internals.md#9-stubs-the-templates-of-generated-files)) |
 | `APP_ENV` | `local` | with `production`, the commands ask for confirmation |

@@ -103,7 +103,7 @@ How much ends up in the log is decided by `LOG_LEVEL`, in `.env`. Without it, th
 `APP_ENV=production`. Both write everything above; `WARNING` writes only the problems, a
 common choice in production, where the lines are many and someone has to read them. Where the
 log goes (the terminal, one file per day) you'll see in the deploy chapter; all the settings are
-in [Logging](../digging-deeper/logging.md).
+in [Logging](../modules/logging.md).
 
 ## Turning on the health checks
 
@@ -129,7 +129,7 @@ from remige import (
 
 # The modules turned on. No Remige module is on by default: to use one (database, mail,
 # cache, queue, scheduler...) add its provider here, as the modules guide explains:
-# https://alessio-siciliano.github.io/remige/digging-deeper/modules/
+# https://alessio-siciliano.github.io/remige/modules/
 # Module providers go before AppProvider: if two register the same service the last one wins,
 # so AppProvider can replace one with your own.
 ENABLED_PROVIDERS = [
@@ -194,7 +194,7 @@ they ask three different things.
 `/livez` checks nothing on purpose. If it checked the database, two minutes of database
 upgrade would make Kubernetes restart every copy of the API: restarting doesn't fix the
 database. Why the queue and the scheduler never take the API out of traffic is explained in
-[Three different questions](../digging-deeper/health.md#1-three-different-questions).
+[Three different questions](../modules/health.md#1-three-different-questions).
 
 ## The probes in the API
 
@@ -287,7 +287,7 @@ $ curl http://127.0.0.1:8000/health/readyz
 
 In production (`APP_ENV=production`) the answers show only `{"status": "ok"}` or `fail`: the
 detail names your services and their errors, and it's for whoever has `HEALTH_TOKEN`. See
-[What shows in production](../digging-deeper/health.md#what-shows-in-production).
+[What shows in production](../modules/health.md#what-shows-in-production).
 
 ## The worker and the scheduler
 
@@ -414,7 +414,7 @@ pytest
 | `app/services/subscriber_import.py` | a line in the log for every import |
 | `tests/test_health.py` | every check `ok`, and the probes |
 
-Everything about health checks is in [Application health](../digging-deeper/health.md),
+Everything about health checks is in [Application health](../modules/health.md),
 including your own checks and the Kubernetes probes step by step.
 
 Next: [going to production](deploy.md).

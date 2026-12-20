@@ -69,7 +69,7 @@ to a row that doesn't exist fails with
 
 A SQLite **file** is also put in **WAL** mode (`PRAGMA journal_mode = WAL`): whoever reads
 doesn't stop whoever writes. It matters as soon as two connections use the same file: the API
-and the [worker](../digging-deeper/queues.md), or a service that reads and then puts a job in
+and the [worker](../modules/queues.md), or a service that reads and then puts a job in
 the queue, which saves it with a connection of its own.
 
 <!-- test: translated -->
@@ -104,7 +104,7 @@ servers, use PostgreSQL.
 
 After a read, a connection keeps seeing the data of that moment until its `commit()` or
 `rollback()`, even if another connection writes in the meantime. A new request, or a new
-[scope](../architecture/scopes.md), starts from the latest data.
+[scope](../under-the-hood/scopes.md), starts from the latest data.
 
 If that connection then writes, while another one has written or is writing, SQLite won't
 let it write on old data. Remige ends the transaction, which has only read so nothing is
@@ -451,7 +451,7 @@ class MysqlProvider(ServiceProvider):
 `register_driver` also accepts `async_driver=`, `pool=`, `async_pool=`, `pool_requires=` and
 `placeholder=` (the placeholder for `insert`/`update`/`delete`). To also get the schema
 builder, migrations and import/export on that database you need a dialect: see
-[Adding a database](new-database.md).
+[Adding a database](../under-the-hood/new-database.md).
 
 ## What's next
 

@@ -69,7 +69,7 @@ che punta a una riga inesistente fallisce con
 
 Un **file** SQLite passa anche al modo **WAL** (`PRAGMA journal_mode = WAL`): chi legge non
 blocca chi scrive. Conta appena due connessioni usano lo stesso file: l'API e il
-[worker](../digging-deeper/queues.md), o un servizio che legge e poi mette un job in coda, che
+[worker](../modules/queues.md), o un servizio che legge e poi mette un job in coda, che
 lo salva con una connessione sua.
 
 <!-- test: translated -->
@@ -104,7 +104,7 @@ più server, usa PostgreSQL.
 
 Dopo una lettura, una connessione continua a vedere i dati di quel momento fino al suo
 `commit()` o `rollback()`, anche se intanto un'altra connessione scrive. Una richiesta
-nuova, o uno [scope](../architecture/scopes.md) nuovo, parte dai dati più recenti.
+nuova, o uno [scope](../under-the-hood/scopes.md) nuovo, parte dai dati più recenti.
 
 Se poi quella connessione scrive, mentre un'altra ha scritto o sta scrivendo, SQLite non la
 lascia scrivere su dati vecchi. Remige chiude la transazione, che ha solo letto e quindi non
@@ -449,7 +449,7 @@ class MysqlProvider(ServiceProvider):
 `register_driver` accetta anche `async_driver=`, `pool=`, `async_pool=`, `pool_requires=` e `placeholder=` (il
 segnaposto per `insert`/`update`/`delete`). Per avere anche lo schema builder, le migrazioni e
 l'import/export su quel database serve un dialetto: vedi
-[Aggiungere un database](new-database.md).
+[Aggiungere un database](../under-the-hood/new-database.md).
 
 ## E poi
 

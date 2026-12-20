@@ -516,7 +516,7 @@ Opzioni comuni:
 - `--path folder`: usa un'altra cartella al posto di `MIGRATIONS_PATH`;
 - `--force`: in produzione non chiede conferma (vedi sotto).
 
-Ogni opzione, con tutte le combinazioni ammesse e quelle rifiutate: [Comandi](../basics/console.md#comandi-inclusi).
+Ogni opzione, con tutte le combinazioni ammesse e quelle rifiutate: [Comandi](../modules/console.md#comandi-inclusi).
 
 ### Cos'è un batch
 
@@ -730,5 +730,5 @@ Esempio del file generato e di cosa riconosce in [Import ed export in SQL](impor
 | `SEEDERS_PATH` | `database/seeders` | la cartella dei [seeder](seeding.md), per `--seed` |
 | `EXPORTS_PATH` | `database/exports` | dove scrive `--output` ([dettagli](import-export.md#le-cartelle-databaseimports-e-databaseexports)) |
 | `IMPORTS_PATH` | `database/imports` | da dove legge `schema:import --file` |
-| `STUBS_PATH` | `stubs` | i modelli propri per `make:migration`/`make:seeder` ([dettagli](internals.md#9-gli-stub-i-modelli-dei-file-generati)) |
+| `STUBS_PATH` | `stubs` | i modelli propri per `make:migration`/`make:seeder` ([dettagli](../under-the-hood/database-internals.md#9-gli-stub-i-modelli-dei-file-generati)) |
 | `APP_ENV` | `local` | con `production`, i comandi chiedono conferma |
