@@ -6,6 +6,22 @@ Ogni servizio ha uno **scope**: quanto vive la sua istanza, e chi la condivide. 
 più importante quando si registra un servizio, e la garanzia su cui si regge Remige: due
 richieste contemporanee non condividono mai lo stato.
 
+## Perché esistono gli scope
+
+Immagina un server web che gestisce due richieste nello stesso istante — una di Ada e una di Bob:
+
+- Se entrambe le richieste condividessero **una sola connessione globale al database**, un
+  `ROLLBACK` quando la richiesta di Bob fallisce annullerebbe anche l'`INSERT` appena eseguito da
+  Ada.
+- Al contrario, se ogni classe dentro la richiesta di Ada aprisse **una connessione diversa**
+  (`UserRepository` ne apre una, `OrderRepository` ne apre un'altra), una transazione nella
+  richiesta di Ada non potrebbe confermarle o annullarle insieme.
+
+Quello che serve è **una connessione per richiesta**: condivisa da tutti i servizi che lavorano
+alla richiesta di Ada, invisibile alla richiesta di Bob, e chiusa automaticamente appena la
+richiesta di Ada finisce. In Remige questo confine — una richiesta HTTP, un comando CLI, un job
+della coda — si chiama **scope** (`with app.scope():`).
+
 ## I tre scope
 
 | Scope | Registrazione | Quanto vive | Usalo per |

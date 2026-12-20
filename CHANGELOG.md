@@ -7,6 +7,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Documentation
+- The four *Under the hood* architecture pages (*Lifecycle*, *Service container*, *Service
+  providers*, *Scopes and isolation*) now open with beginner-friendly explanations from zero: the
+  problem without a container or scopes, plain definitions of every term, before/after examples,
+  and diagrams of dependency resolution and provider startup order (#121).
 - *Modules → Cache* now explains `Cache` vs `MemoryCache` and `DatabaseCache`, resolves `Cache`
   from the application in *A complete example* with `Product` in `app/models.py`, shows the
   `CacheValueError` when a dataclass is defined in `__main__` with `CACHE_DRIVER=database`, and
