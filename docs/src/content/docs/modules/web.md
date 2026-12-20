@@ -72,6 +72,29 @@ uvicorn main:api --reload
 
 Open `http://127.0.0.1:8000/`: it answers `{"tables": 0}`.
 
+### The `uvicorn` command
+
+| Part | What it means |
+|---|---|
+| `uvicorn` | the ASGI server: Remige isn't a server, uvicorn receives the HTTP requests and passes them to FastAPI (with `RemigeMiddleware` opening a scope per request) |
+| `main:api` | "in the module `main` (`main.py`) take the variable `api`": the `FastAPI` object made by `create_api(app)`, with the `app` of `bootstrap/app.py` (see [How Remige is used](../getting-started/how-it-works.md#a-web-api-mainpy-and-uvicorn)) |
+| `--reload` | restarts the server when you save a file: **development only** |
+| (default) `127.0.0.1:8000` | only reachable from your machine: open <http://127.0.0.1:8000/> and `/docs` |
+
+In development and in production:
+
+```bash
+# development
+uvicorn main:api --reload
+
+# production (Deployment, Docker)
+uvicorn main:api --host 0.0.0.0 --port 8000 --workers 4
+```
+
+- **No `--reload` in production**: it watches files on disk and runs a single process.
+- **`--host 0.0.0.0`**: listens on every network interface so the server is reachable from outside the container or machine.
+- **`--workers 4`**: starts 4 processes, **each with its own `Application`**, so singletons, `CACHE_DRIVER=memory` and the database pool are per process (see [Cache](cache.md) and [Deployment](../getting-started/deployment.md#the-web-server)).
+
 ### One alias per service
 
 The `Depends(lambda: resolve(...))` is written once, in an alias module:
