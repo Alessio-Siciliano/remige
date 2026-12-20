@@ -9,6 +9,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
 const contentRoot = path.resolve(__dirname, 'src/content/docs');
 
+function readRemigeVersion() {
+  const initPath = path.join(repoRoot, 'src/remige/__init__.py');
+  const m = fs.readFileSync(initPath, 'utf-8').match(/^__version__\s*=\s*"([^"]+)"/m);
+  if (!m) throw new Error('Could not find __version__ in src/remige/__init__.py');
+  return m[1];
+}
+
 function renderEnvExample() {
   const stubPath = path.join(repoRoot, 'src/remige/scaffold/stubs/env.example.stub');
   const template = fs.readFileSync(stubPath, 'utf-8');
@@ -20,6 +27,7 @@ function renderEnvExample() {
 
 function remarkRemigeCodeAndEnv() {
   return (tree, file) => {
+    const version = readRemigeVersion();
     const base = (process.env.ASTRO_BASE ?? '/remige').replace(/\/$/, '');
     const filePath = file?.history?.[0] ? path.resolve(file.history[0]) : '';
     const relFromDocs = filePath.startsWith(contentRoot)
@@ -75,6 +83,9 @@ function remarkRemigeCodeAndEnv() {
         }
         if (child.type === 'image' && child.url && child.url.startsWith('../assets/images/')) {
           child.url = `${base}/assets/images/${child.url.replace('../assets/images/', '')}`;
+        }
+        if (typeof child.value === 'string' && child.value.includes('{{ remige_version }}')) {
+          child.value = child.value.replace(/\{\{\s*remige_version\s*\}\}/g, version);
         }
         if (child.type === 'code') {
           const lang = child.lang || 'text';

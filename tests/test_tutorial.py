@@ -26,7 +26,10 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
+import remige
+
 ROOT = Path(__file__).resolve().parent.parent
+VERSION_PLACEHOLDER = re.compile(r"\{\{\s*remige_version\s*\}\}")
 DOCS = ROOT / "docs" / "src" / "content" / "docs"
 LANGUAGES = ("en", "it")
 FENCE = re.compile(r"^(?P<indent> *)```(?P<lang>[\w-]*)[^\n]*$")
@@ -80,7 +83,10 @@ def read(language: str) -> Tutorial:
             index = start
             while index < len(lines) and lines[index].rstrip() != f"{indent}```":
                 index += 1
-            code = textwrap.dedent("\n".join(lines[start:index])) + "\n"
+            code = (
+                VERSION_PLACEHOLDER.sub(remige.__version__, textwrap.dedent("\n".join(lines[start:index])))
+                + "\n"
+            )
             where = f"{page.relative_to(DOCS)}:{start}"
             if marker == CREATE:
                 commands = [shlex.split(line) for line in code.splitlines() if line.startswith("remige new ")]

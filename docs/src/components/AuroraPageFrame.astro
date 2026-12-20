@@ -1,5 +1,10 @@
 ---
+import fs from 'node:fs';
+import path from 'node:path';
 import { SECTIONS, flattenNavigation, type NavNode } from '../navigation';
+
+const initPy = fs.readFileSync(path.resolve(process.cwd(), '../src/remige/__init__.py'), 'utf-8');
+const remigeVersion = initPy.match(/^__version__\s*=\s*"([^"]+)"/m)?.[1] ?? '0.1.0';
 
 const { entry, headings, locale } = Astro.locals.starlightRoute;
 const lang: 'en' | 'it' = locale === 'it' ? 'it' : 'en';
@@ -83,7 +88,7 @@ const heroTitleHtml =
 const termDataJson = JSON.stringify([
   ['$', 'pip install remige'],
   ['$', 'remige --version'],
-  ['', 'Remige 0.1.0a14'],
+  ['', `Remige ${remigeVersion}`],
   ['$', 'remige new shop --sqlite'],
   [
     '',
@@ -177,7 +182,7 @@ const termDataJson = JSON.stringify([
   </a>
   <div class="ver">
     <button class="pill ver-btn" id="verBtn" aria-expanded="false" aria-controls="verMenu">
-      0.1.0a14
+      {remigeVersion}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </button>
     <div class="ver-menu" id="verMenu" hidden>

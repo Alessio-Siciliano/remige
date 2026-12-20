@@ -31,7 +31,7 @@ Remige talks to PostgreSQL with `psycopg`, which comes with the `postgres` extra
 
 ```toml title="pyproject.toml" hl_lines="2"
 dependencies = [
-    "remige[postgres]>=0.1.0a14",
+    "remige[postgres]>={{ remige_version }}",
     "fastapi>=0.110",
     "uvicorn>=0.30",
 ]

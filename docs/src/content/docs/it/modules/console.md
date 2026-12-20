@@ -92,7 +92,7 @@ New users: 42
 $ remige --help
 usage: remige <command> [arguments] [options]
 
-Remige 0.1.0a6: the application's commands.
+Remige {{ remige_version }}: the application's commands.
 
 options:
   -h, --help            show this help message and exit

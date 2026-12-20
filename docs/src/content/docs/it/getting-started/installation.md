@@ -81,7 +81,7 @@ L'installazione aggiunge il comando `remige`:
 
 ```text
 $ remige --version
-Remige 0.1.0a6
+Remige {{ remige_version }}
 $ remige --help
 usage: remige <command> [arguments] [options]
 ...
