@@ -266,7 +266,7 @@ def test_the_hook_writes_critical_with_the_traceback(caplog: pytest.LogCaptureFi
     [record] = caplog.records
     assert (record.levelname, record.name) == ("CRITICAL", "remige")
     assert record.getMessage() == "Unhandled error, the program stops: RuntimeError: service down"
-    assert record.exc_info is not None and record.exc_info[1] is error
+    assert isinstance(record.exc_info, tuple) and record.exc_info[1] is error
     assert record.__dict__["event.name"] == "remige.error.unhandled"
 
 
