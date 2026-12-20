@@ -7,6 +7,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Documentation
+- *Storage → Using it* now prints the return values of `files()` and `path()` with their output block
+  (tested) and explains how to use them, and *Safe paths* shows the full `UnsafePathError` message
+  (#128).
 - *Configuration → Reading settings* now shows a complete, runnable story (`.env`, `app/welcome.py`,
   `script.py`, output, missing/invalid key examples, and how to use the resolved attributes), and
   every Python code block with a top-level class across the guide carries its project file path in

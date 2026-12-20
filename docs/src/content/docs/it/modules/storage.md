@@ -53,11 +53,24 @@ class Report:
 | `write_csv(path, rows, fieldnames=None, delimiter=",", encoding="utf-8")` | scrive le righe (dizionari) in un file CSV, prima l'intestazione, creando le cartelle |
 | `path(path)` | il percorso vero sul disco, un `pathlib.Path`, dopo aver controllato che non esca dalla cartella: per tutto il resto |
 
-```python
-storage.put("reports/january.csv", "name;total\nAda;3")
-storage.files("reports")                      # ['reports/january.csv']
-storage.path("reports/january.csv")           # PosixPath('/srv/shop/storage/reports/january.csv')
+<!-- test: run and compare -->
+```python title="script.py"
+from remige.modules.storage import Storage
+
+storage = Storage("storage")   # in un'applicazione: chiedi Storage nel costruttore
+storage.put("reports/january.csv", "name;total\nAda;3")   # scrive il file
+print(storage.files("reports"))                           # i file della cartella
+print(storage.path("reports/january.csv"))                # il percorso vero, un pathlib.Path
 ```
+
+```text
+['reports/january.csv']
+/srv/shop/storage/reports/january.csv
+```
+
+`put` scrive il file; `files` e `path` **restituiscono** un valore da usare nel codice (per
+esempio `for name in storage.files("reports"):`, oppure
+`storage.path("reports/january.csv").read_text()`).
 
 ### Tutto il resto: `path()` e Python
 
@@ -217,7 +230,11 @@ uscirne (`../secrets`, `/etc/passwd`, un link simbolico verso l'esterno) solleva
 leggere o scrivere fuori dallo storage.
 
 ```python
-storage.path("../../etc/passwd")   # UnsafePathError
+storage.path("../../etc/passwd")
+```
+
+```text
+UnsafePathError: Path not allowed: '../../etc/passwd' is outside the storage folder.
 ```
 
 ## Più istanze
