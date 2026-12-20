@@ -5,6 +5,17 @@ title: "Ciclo di vita"
 Usare uno strumento è più facile quando si sa come funziona. Questa pagina mostra i tre pezzi di
 Remige e cosa succede dall'avvio dell'applicazione alla fine di una richiesta.
 
+In breve, la vita di un processo Remige ha **tre momenti**:
+
+1. **Avvio (una volta sola)**: `Application(...)` legge `.env` ed esegue `register()` e `boot()`
+   di tutti i provider, preparando il container e controllando le impostazioni prima che inizi
+   qualsiasi lavoro.
+2. **Ogni unità di lavoro (tante volte)**: ogni richiesta HTTP, comando CLI o job della coda apre
+   il suo **scope** isolato (`with app.scope():`), risolve i servizi che gli servono e chiude le
+   risorse della richiesta (come la connessione al database) appena il lavoro finisce.
+3. **Spegnimento (una volta sola)**: quando il processo termina, `app.shutdown()` chiude i
+   singleton dell'applicazione (come i pool di connessioni).
+
 ![L'architettura di Remige](../../../assets/images/architecture.it.svg)
 
 ## I tre pezzi

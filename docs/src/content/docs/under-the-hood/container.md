@@ -6,6 +6,46 @@ The container knows **how to build** every service of the application and **how 
 live**. In Remige you barely see it: services declare their dependencies in the constructor, and
 the container finds them on its own.
 
+## The problem: building objects by hand
+
+Suppose `SignUp` saves a user in the database and sends a welcome email. It needs two collaborators
+(`UserRepository` and `Mailer`), and `UserRepository` in turn needs a database `Connection`.
+Without a container, every place that calls `SignUp` must build the whole chain by hand:
+
+```python
+db = open_connection()
+users = UserRepository(db)
+mailer = Mailer(SmtpTransport(...))
+sign_up = SignUp(users, mailer)
+sign_up.register("ada@example.com")
+```
+
+If `UserRepository` later asks for a `Cache` too, every place that builds `UserRepository` has to
+be updated. With Remige, each class simply states what it needs in `__init__`, and you ask the
+application for the top-level class:
+
+```python
+with app.scope():
+    app.resolve(SignUp).register("ada@example.com")
+```
+
+<!-- test: translated -->
+```text
+app.resolve(SignUp)
+ ├── SignUp.__init__ asks for users: UserRepository, mailer: Mailer
+ │    ├── UserRepository.__init__ asks for db: Connection  ──► from DatabaseProvider
+ │    └── Mailer                                           ──► from MailProvider
+ └── returns SignUp(users, mailer)
+```
+
+| Term | Plain meaning |
+|---|---|
+| **service** | any class that does a piece of work in your app (`SignUp`, `UserRepository`, `Mailer`, `Connection`) |
+| **container** | the part of `Application` that builds services and passes each one what its `__init__` asked for |
+| **resolve** (`app.resolve(X)`) | ask the container for an instance of `X`, already wired with all its dependencies |
+| **autowiring** | reading the type annotations of `__init__` to build dependencies automatically, with no registration |
+| **register** (`app.singleton(...)`, `app.scoped(...)`) | tell the container how to build something it cannot guess on its own (an interface, a database connection) or how long it should live |
+
 ## Autowiring
 
 A service declares what it needs with the **types** of its constructor parameters:

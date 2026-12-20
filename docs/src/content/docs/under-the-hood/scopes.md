@@ -6,6 +6,21 @@ Every service has a **scope**: how long its instance lives, and who shares it. I
 important decision when you register a service, and the guarantee Remige is built on: two
 concurrent requests never share state.
 
+## Why scopes exist
+
+Picture a web server handling two requests at the same instant — one from Ada and one from Bob:
+
+- If both requests shared **one global database connection**, a `ROLLBACK` when Bob's request
+  fails would undo the `INSERT` that Ada's request just ran.
+- Conversely, if every class inside Ada's request opened **its own separate connection**
+  (`UserRepository` opens one, `OrderRepository` opens another), a transaction in Ada's request
+  could not commit or roll back both together.
+
+What you need is **one connection per request**: shared by every service working on Ada's
+request, invisible to Bob's request, and closed automatically as soon as Ada's request finishes.
+In Remige, that boundary — one HTTP request, one CLI command, one queue job — is called a
+**scope** (`with app.scope():`).
+
 ## The three scopes
 
 | Scope | Registration | How long it lives | Use it for |

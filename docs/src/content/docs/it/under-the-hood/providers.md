@@ -6,6 +6,40 @@ I service provider sono il posto in cui l'applicazione **si configura**: ogni ar
 mail, pagamenti, il tuo dominio) ha il suo provider, che registra i servizi nel container e
 aggiunge i comandi. Anche i moduli inclusi in Remige sono provider.
 
+## Perché i provider?
+
+Le tue classi normali (`Catalog`, `SignUp`, `UserRepository`) non hanno bisogno di configurazione:
+il [container](container.md) le costruisce da solo. Alcune cose, però, vanno configurate quando
+l'applicazione parte:
+
+- dire al container quale implementazione usare per un'interfaccia (`Payments` →
+  `StripePayments`), o come aprire una connessione leggendo `.env`;
+- registrare i comandi CLI (`remige catalog:add`), i listener degli eventi, le attività
+  pianificate o i controlli di salute.
+
+Invece di riempire `bootstrap/app.py` con tutta questa configurazione, la raggruppi in un
+**service provider** (`providers/app_provider.py` in un progetto creato con `remige new`). Anche
+ogni modulo incluso (`DatabaseProvider`, `MailProvider`, `CacheProvider`, ...) è un provider:
+aggiungerlo a `ENABLED_PROVIDERS` in `bootstrap/app.py` accende quel modulo.
+
+<!-- test: translated -->
+```text
+Application(providers=[DatabaseProvider, MailProvider, AppProvider])
+ │
+ ├─ 1. register() di tutti i provider   (dice al container come costruire i servizi; non crea ancora nulla)
+ │     ├── DatabaseProvider.register()
+ │     ├── MailProvider.register()
+ │     └── AppProvider.register()
+ │
+ └─ 2. boot() di tutti i provider       (tutti i servizi sono registrati; aggiunge comandi, controlla impostazioni)
+       ├── DatabaseProvider.boot()
+       ├── MailProvider.boot()
+       └── AppProvider.boot()
+```
+
+Eseguire tutti i `register()` prima di tutti i `boot()` fa sì che il `boot()` di un provider possa
+usare tranquillamente un servizio registrato da un altro provider, anche se viene dopo nella lista.
+
 ## Scrivere un provider
 
 Un provider è una sottoclasse di `ServiceProvider`, con due metodi facoltativi:

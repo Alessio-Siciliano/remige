@@ -6,6 +6,47 @@ Il container sa **come costruire** ogni servizio dell'applicazione e **quanto de
 In Remige quasi non si vede: i servizi dichiarano le dipendenze nel costruttore, e il
 container le trova da solo.
 
+## Il problema: costruire gli oggetti a mano
+
+Immagina che `SignUp` salvi un utente nel database e invii un'email di benvenuto. Ha bisogno di
+due collaboratori (`UserRepository` e `Mailer`), e `UserRepository` a sua volta ha bisogno di una
+`Connection` al database. Senza un container, ogni punto che chiama `SignUp` deve costruire tutta
+la catena a mano:
+
+```python
+db = open_connection()
+users = UserRepository(db)
+mailer = Mailer(SmtpTransport(...))
+sign_up = SignUp(users, mailer)
+sign_up.register("ada@example.com")
+```
+
+Se un domani `UserRepository` chiede anche una `Cache`, devi aggiornare ogni punto in cui lo
+costruisci. Con Remige, ogni classe dichiara solo quello che le serve in `__init__`, e tu chiedi
+all'applicazione la classe di partenza:
+
+```python
+with app.scope():
+    app.resolve(SignUp).register("ada@example.com")
+```
+
+<!-- test: translated -->
+```text
+app.resolve(SignUp)
+ ├── SignUp.__init__ chiede users: UserRepository, mailer: Mailer
+ │    ├── UserRepository.__init__ chiede db: Connection  ──► da DatabaseProvider
+ │    └── Mailer                                         ──► da MailProvider
+ └── restituisce SignUp(users, mailer)
+```
+
+| Termine | Cosa vuol dire |
+|---|---|
+| **servizio** | qualsiasi classe che fa un pezzo di lavoro nella tua app (`SignUp`, `UserRepository`, `Mailer`, `Connection`) |
+| **container** | la parte di `Application` che costruisce i servizi e passa a ognuno quello che ha chiesto in `__init__` |
+| **risolvere** (`app.resolve(X)`) | chiedere al container un'istanza di `X`, già collegata a tutte le sue dipendenze |
+| **autowiring** | leggere i tipi di `__init__` per costruire le dipendenze da solo, senza registrazioni |
+| **registrare** (`app.singleton(...)`, `app.scoped(...)`) | dire al container come costruire qualcosa che non può indovinare da solo (un'interfaccia, una connessione) o quanto deve vivere |
+
 ## Autowiring
 
 Un servizio dichiara quello che gli serve con i **tipi** dei parametri del costruttore:

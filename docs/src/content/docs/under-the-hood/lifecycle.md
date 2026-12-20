@@ -5,6 +5,16 @@ title: "Lifecycle"
 A tool is easier to use when you know how it works. This page shows Remige's three pieces and
 what happens from the moment the application starts to the end of a request.
 
+In short, the life of a Remige process has **three moments**:
+
+1. **Startup (once)**: `Application(...)` reads `.env` and runs every provider's `register()` and
+   `boot()`, preparing the container and checking settings before any work begins.
+2. **Each unit of work (many times)**: every HTTP request, CLI command or queue job opens its own
+   isolated **scope** (`with app.scope():`), resolves the services it needs, and closes its
+   per-request resources (such as the database connection) when the work ends.
+3. **Shutdown (once)**: when the process stops, `app.shutdown()` closes the long-lived
+   application singletons (such as connection pools).
+
 ![Remige's architecture](../../assets/images/architecture.svg)
 
 ## The three pieces
