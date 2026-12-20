@@ -182,7 +182,7 @@ jobs:
         # from main if the check above says so; from a version tag always (release.yml
         # publishes it after PyPI)
         if: steps.released.outputs.publish == 'true' || startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: docs/dist
 
