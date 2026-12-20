@@ -7,6 +7,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Documentation
+- *Modules → Cache* now explains `Cache` vs `MemoryCache` and `DatabaseCache`, resolves `Cache`
+  from the application in *A complete example* with `Product` in `app/models.py`, shows the
+  `CacheValueError` when a dataclass is defined in `__main__` with `CACHE_DRIVER=database`, and
+  shows how to convert `expires_at` (milliseconds) in SQL (#126).
 - *Modules → Mail* now has an *Organizing your emails* section showing how to group emails by
   topic (`AccountEmails` in `app/mail.py`, or one file per topic in `app/mail/`), with notes on
   importing `Mailer` and `Message` from `remige.modules.mail` and provider ordering (#124).
