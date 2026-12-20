@@ -6,6 +6,16 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0a14] - 2026-12-20
+
+A new documentation site and a complete `.env.example`. The site moves from MkDocs Material to
+Starlight (Astro) with the Aurora design, full-text Pagefind search in the `Ctrl K` command
+palette, an animated dark terminal in the homepage hero, and top-level macro-sections with
+contextual sidebars. The `.env.example` created by `remige new` now includes every Remige
+setting with its default, and the configuration guide generates that same file from the
+template at build time. New *How Remige is used* guide, expanded queue worker example, and
+every menu label now matches its page title.
+
 ### Documentation
 - The documentation site now uses **Starlight (Astro)** with the **Aurora** design (#139, #140) and
   the new 4-section menu (*Getting started*, *Tutorial*, *Modules*, *Under the hood*, #136): a

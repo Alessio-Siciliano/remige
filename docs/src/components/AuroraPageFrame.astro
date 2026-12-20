@@ -83,7 +83,7 @@ const heroTitleHtml =
 const termDataJson = JSON.stringify([
   ['$', 'pip install remige'],
   ['$', 'remige --version'],
-  ['', 'Remige 0.1.0a13'],
+  ['', 'Remige 0.1.0a14'],
   ['$', 'remige new shop --sqlite'],
   [
     '',
@@ -177,7 +177,7 @@ const termDataJson = JSON.stringify([
   </a>
   <div class="ver">
     <button class="pill ver-btn" id="verBtn" aria-expanded="false" aria-controls="verMenu">
-      0.1.0a13
+      0.1.0a14
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </button>
     <div class="ver-menu" id="verMenu" hidden>
@@ -808,7 +808,7 @@ const termDataJson = JSON.stringify([
     function colorOut(out) {
       return esc(out)
         .replace(/(# on Windows:[^\n]*)/g, '<span class="t-com">$1</span>')
-        .replace(/^(Created|Migrated|Pencil|Remige 0\.1\.0a13)(:?)/gm, '<span class="t-ok">$1$2</span>')
+        .replace(/^(Created|Migrated|Pencil|Remige 0\.1\.0\S*)(:?)/gm, '<span class="t-ok">$1$2</span>')
         .replace(/^(\s+(?:cd|python|source|pip|remige|pytest)[^\n]*)/gm, '<span class="t-step">$1</span>');
     }
     function lineHTML(item) {
