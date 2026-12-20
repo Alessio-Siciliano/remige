@@ -7,6 +7,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Documentation
+- The current Remige version in the documentation (`remige --version`, `remige` help header, the
+  tutorial's `pyproject.toml`, and the site header/hero terminal) now comes from
+  `remige.__version__` via `{{ remige_version }}` at build time, with a test preventing hardcoded
+  version strings in the pages (#118).
 - Documentation folders and URLs now match the menu sections (#137): `getting-started/` (including
   `testing`), `database/`, `modules/` (replacing `basics/` and `digging-deeper/`),
   `under-the-hood/` (replacing `architecture/` and the database extension pages), `tutorial/`, and

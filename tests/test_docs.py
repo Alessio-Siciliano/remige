@@ -29,7 +29,11 @@ from pathlib import Path
 
 import pytest
 
+import remige
+
 DOCS = Path(__file__).resolve().parent.parent / "docs" / "src" / "content" / "docs"
+VERSION_PLACEHOLDER = re.compile(r"\{\{\s*remige_version\s*\}\}")
+HARDCODED_VERSION = re.compile(r"(?:Remige\s+|remige(?:\[[^\]]+\])?>=)0\.\d+\.\d+(?:(?:a|b|rc)\d+)?\b")
 LANGUAGES = ("en", "it")
 FENCE = re.compile(r"^(?P<indent> *)```(?P<lang>[\w-]*)[^\n]*$")
 MARKER = re.compile(r"<!-- test: (run(?: and compare)?|translated) -->")
@@ -92,7 +96,7 @@ def blocks(page: Path) -> list[Block]:
         index = start
         while index < len(lines) and lines[index].rstrip() != f"{indent}```":
             index += 1
-        code = textwrap.dedent("\n".join(lines[start:index]))
+        code = VERSION_PLACEHOLDER.sub(remige.__version__, textwrap.dedent("\n".join(lines[start:index])))
         found.append(Block(page, start, opening.group("lang"), code, marker))
         marker = None
         index += 1
@@ -284,3 +288,21 @@ def test_menu_labels_are_the_page_titles(en_label: str, it_label: str, page: str
         if (found := title(language_root(language) / page)) is not None and found != labels[language]
     ]
     assert not different, f"{page}: the menu label differs from the page title\n" + "\n".join(different)
+
+
+@pytest.mark.parametrize(
+    "page",
+    [page for language in LANGUAGES for page in pages(language)],
+    ids=lambda page: str(page.relative_to(DOCS)),
+)
+def test_no_current_version_written_by_hand(page: Path) -> None:
+    """The current version comes from ``remige.__version__`` via ``{{ remige_version }}``."""
+    found = [
+        f"  line {line_no}: {line.strip()}"
+        for line_no, line in enumerate(page.read_text(encoding="utf-8").splitlines(), start=1)
+        if HARDCODED_VERSION.search(line)
+    ]
+    assert not found, (
+        f"{page.relative_to(DOCS)} writes a Remige version by hand (use {{{{ remige_version }}}}):\n"
+        + "\n".join(found)
+    )
