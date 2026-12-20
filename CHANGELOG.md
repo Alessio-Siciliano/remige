@@ -7,6 +7,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Documentation
+- *Getting started → Your first project* (step 6, *The provider and the application*) now explains
+  what a `ServiceProvider` is, the two startup phases (`register()` then `boot()`), and why
+  `Catalog` needs no registration thanks to autowiring, with a diagram of the resolution chain and
+  links to the architecture pages (#120, #132).
 - The four *Under the hood* architecture pages (*Lifecycle*, *Service container*, *Service
   providers*, *Scopes and isolation*) now open with beginner-friendly explanations from zero: the
   problem without a container or scopes, plain definitions of every term, before/after examples,
