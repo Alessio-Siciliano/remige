@@ -152,7 +152,8 @@ def test_complete_examples_work(block: Block, tmp_path: Path) -> None:
             None,
         )
         assert expected is not None, f"{block.name}: the text block with the output is missing"
-        assert result.stdout.strip() == expected.code.strip()
+        output = result.stdout.replace(str(tmp_path), "/srv/shop").replace("\\", "/")
+        assert output.strip() == expected.code.strip()
 
 
 def test_the_languages_have_the_same_pages() -> None:

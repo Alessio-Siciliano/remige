@@ -53,11 +53,23 @@ class Report:
 | `write_csv(path, rows, fieldnames=None, delimiter=",", encoding="utf-8")` | writes the rows (dictionaries) to a CSV file, header first, creating the folders |
 | `path(path)` | the real path on disk, a `pathlib.Path`, after checking that it doesn't leave the folder: for everything else |
 
-```python
-storage.put("reports/january.csv", "name;total\nAda;3")
-storage.files("reports")                      # ['reports/january.csv']
-storage.path("reports/january.csv")           # PosixPath('/srv/shop/storage/reports/january.csv')
+<!-- test: run and compare -->
+```python title="script.py"
+from remige.modules.storage import Storage
+
+storage = Storage("storage")   # in an application: ask for Storage in the constructor
+storage.put("reports/january.csv", "name;total\nAda;3")   # writes the file
+print(storage.files("reports"))                           # the files of the folder
+print(storage.path("reports/january.csv"))                # the real path, a pathlib.Path
 ```
+
+```text
+['reports/january.csv']
+/srv/shop/storage/reports/january.csv
+```
+
+`put` writes the file; `files` and `path` **return** a value for your code to use (e.g.
+`for name in storage.files("reports"):`, or `storage.path("reports/january.csv").read_text()`).
 
 ### Everything else: `path()` and Python
 
@@ -216,7 +228,11 @@ Paths are **relative** to the storage folder and use `/`. A path that tries to e
 touching the disk: a file name chosen by a user cannot read or write outside the storage.
 
 ```python
-storage.path("../../etc/passwd")   # UnsafePathError
+storage.path("../../etc/passwd")
+```
+
+```text
+UnsafePathError: Path not allowed: '../../etc/passwd' is outside the storage folder.
 ```
 
 ## More than one instance
