@@ -40,7 +40,7 @@ from remige import (
 
 # The modules turned on. No Remige module is on by default: to use one (database, mail,
 # cache, queue, scheduler...) add its provider here, as the modules guide explains:
-# https://alessio-siciliano.github.io/remige/digging-deeper/modules/
+# https://alessio-siciliano.github.io/remige/modules/
 # Module providers go before AppProvider: if two register the same service the last one wins,
 # so AppProvider can replace one with your own.
 ENABLED_PROVIDERS = [
@@ -403,7 +403,7 @@ pytest
 | `bootstrap/app.py` | the storage |
 
 All four kinds of process of the newsletter are there now: the API, the worker, the scheduler
-and the commands. Everything about commands is in [Commands](../basics/console.md), and
-about files in [Storage](../digging-deeper/storage.md).
+and the commands. Everything about commands is in [Commands](../modules/console.md), and
+about files in [Storage](../modules/storage.md).
 
 Next: [logs and health checks](health.md), to know how the application is doing once it runs on a server.

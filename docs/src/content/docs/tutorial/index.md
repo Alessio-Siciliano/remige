@@ -31,7 +31,7 @@ kinds of process, each started with its own command:
 | Commands | `remige subscribers:import ...` | one-off jobs, run by hand or by a script |
 
 All four use the same services, the same database and the same settings: that is the point of
-the [service container](../architecture/container.md).
+the [service container](../under-the-hood/container.md).
 
 ## The chapters
 

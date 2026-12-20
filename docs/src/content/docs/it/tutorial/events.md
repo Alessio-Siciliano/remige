@@ -36,7 +36,7 @@ from remige import (
 
 # I moduli attivi. Nessun modulo di Remige è acceso da solo: per usarne uno (database, mail,
 # cache, coda, scheduler...) aggiungi qui il suo provider, come spiega la guida del modulo:
-# https://alessio-siciliano.github.io/remige/it/digging-deeper/modules/
+# https://alessio-siciliano.github.io/remige/it/modules/
 # I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
 # l'ultimo, così AppProvider può sostituirne uno con il tuo.
 ENABLED_PROVIDERS = [
@@ -363,6 +363,6 @@ pytest
 | `app/services/confirmations.py` | lancia l'evento, solo la prima volta |
 
 Una nuova reazione domani è un nuovo listener e una riga in `listen`: `Confirmations` non
-cambia. Tutto sugli eventi è in [Eventi](../digging-deeper/events.md).
+cambia. Tutto sugli eventi è in [Eventi](../modules/events.md).
 
 Prossimo passo: [un riepilogo ogni settimana](schedule.md), con lo scheduler.

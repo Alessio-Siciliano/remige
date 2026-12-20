@@ -20,7 +20,7 @@ $ remige make:seeder StatusesSeeder --from-table statuses   # a seeder with a ta
 $ remige make:seeder DemoSeeder --path tests/seeders   # in another folder (db:seed --path too)
 ```
 
-Every option, with all the allowed and rejected combinations: [Commands](../basics/console.md#built-in-commands).
+Every option, with all the allowed and rejected combinations: [Commands](../modules/console.md#built-in-commands).
 
 Data the application must **always** have, loaded only once (configuration, roles, statuses), is
 better placed in a [data migration](migrations.md#3-data-in-migrations-first-run-configuration):
@@ -363,5 +363,5 @@ goes in a migration; if it's there for **trying things out**, in a seeder.
 | Setting | Default | |
 |---|---|---|
 | `SEEDERS_PATH` | `database/seeders` | the seeders folder |
-| `STUBS_PATH` | `stubs` | your own templates for `make:migration`/`make:seeder` ([details](internals.md#9-stubs-the-templates-of-generated-files)) |
+| `STUBS_PATH` | `stubs` | your own templates for `make:migration`/`make:seeder` ([details](../under-the-hood/database-internals.md#9-stubs-the-templates-of-generated-files)) |
 | `APP_ENV` | `local` | with `production`, `db:seed` asks for confirmation |

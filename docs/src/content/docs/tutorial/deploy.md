@@ -155,7 +155,7 @@ LOG_RETENTION_DAYS=30
 ```
 
 The terminal as before, and in `/var/log/newsletter/app-2026-12-20.log` only the day's
-problems, kept for a month ([The channels](../digging-deeper/logging.md#where-the-log-goes-the-channels)).
+problems, kept for a month ([The channels](../modules/logging.md#where-the-log-goes-the-channels)).
 
 ## Trying it with Docker Compose
 
@@ -251,7 +251,7 @@ exited with 0: it did its job.
 
 If a migration fails, `migrate` exits with 1 and web, worker and scheduler don't start. The
 reason is in its log, in an `ERROR` line
-([Errors nobody handles](../digging-deeper/logging.md#errors-nobody-handles)):
+([Errors nobody handles](../modules/logging.md#errors-nobody-handles)):
 
 ```text
 $ docker compose logs migrate
@@ -360,7 +360,7 @@ kubectl create secret generic newsletter-env --from-env-file=.env.production
 
 Every container receives it as environment variables with `envFrom`. The Secret stays in the
 cluster, not in a YAML file in git. How to change `APP_KEY` later is explained in
-[Passwords, signing and encryption](../digging-deeper/security.md#in-kubernetes-gke-the-key-in-a-secret).
+[Passwords, signing and encryption](../modules/security.md#in-kubernetes-gke-the-key-in-a-secret).
 
 ### The migrations: a Job
 
@@ -443,7 +443,7 @@ spec:
     `sleep` gives the load balancer time to find out, before uvicorn stops accepting requests.
 
 Each probe and each number is explained in
-[In Kubernetes, step by step](../digging-deeper/health.md#7-in-kubernetes-gke-step-by-step).
+[In Kubernetes, step by step](../modules/health.md#7-in-kubernetes-gke-step-by-step).
 The `Service` gives the pods one address inside the cluster; to reach it from the internet, an
 Ingress or a `LoadBalancer`, depending on your cluster.
 
@@ -590,7 +590,7 @@ What the trial on your computer doesn't check:
 
 - [ ] **The emails**: `MAIL_DRIVER=smtp` with `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and
   a `MAIL_FROM` of a domain with SPF, DKIM and DMARC. `remige mail:test you@example.com` tries
-  a real send ([Mail](../digging-deeper/mail.md)).
+  a real send ([Mail](../modules/mail.md)).
 - [ ] **`APP_URL`** is the public address, with `https://`: the confirmation links point
   there.
 - [ ] **`TEAM_EMAIL`** is the real address of the team.
@@ -602,8 +602,8 @@ What the trial on your computer doesn't check:
   platform doesn't keep the pods' logs long enough, add a collector (e.g. Loki, or your
   cloud's), not a file, and `LOG_FORMAT=json` in the Secret: the collector reads level,
   message and traceback as fields, instead of guessing them from the text
-  ([The format](../digging-deeper/logging.md#the-format-text-or-json)). In JSON every line also
-  has the [`trace_id`](../digging-deeper/logging.md#following-a-piece-of-work-trace_id-and-span_id):
+  ([The format](../modules/logging.md#the-format-text-or-json)). In JSON every line also
+  has the [`trace_id`](../modules/logging.md#following-a-piece-of-work-trace_id-and-span_id):
   the `POST /subscribers` of a subscription and the job of its confirmation email have the same
   one, so an email that doesn't arrive can be traced starting from the request. `LOG_LEVEL=WARNING` if
   the `INFO` lines are too many to read.

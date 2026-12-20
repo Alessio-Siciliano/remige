@@ -48,7 +48,7 @@ poetry add remige
 
 
 Remige is in alpha (`0.1.0aN`): the API may still change from one release to the next.
-What's new in each release is in the [Changelog](../prologue/changelog.md).
+What's new in each release is in the [Changelog](../project/changelog.md).
 
 </div>
 </div>
@@ -96,10 +96,10 @@ If `remige` is not on your `PATH` (for example in a virtualenv that isn't activa
 |---|---|
 | `remige` | container, scopes, providers, CLI, built-in modules (SQLite database, mail, storage, cache, logging), ASGI middleware |
 | `remige[postgres]` | `psycopg[binary,pool]`: PostgreSQL, sync and async, with pooling |
-| `remige[crypto]` | `cryptography`: data encryption with [`Encrypter`](../digging-deeper/security.md#5-encrypted-data-encrypter) |
+| `remige[crypto]` | `cryptography`: data encryption with [`Encrypter`](../modules/security.md#5-encrypted-data-encrypter) |
 
 Remige doesn't install a web framework: the ASGI middleware works with the one you already
-use (FastAPI, Starlette, Litestar, ...). See [Web integration](../basics/web.md).
+use (FastAPI, Starlette, Litestar, ...). See [Web integration](../modules/web.md).
 
 ## Creating a project: `remige new`
 
@@ -175,7 +175,7 @@ module you need (database, mail, cache, queue, scheduler...) is turned on by add
 there, as its guide explains. The first one almost everybody adds is the database: step 2 of
 [Your first project](first-project.md#2-turning-the-database-on) does it, or `--sqlite` and
 `--postgres` do it straight away. All the modules and how to enable them:
-[Enabling modules](../digging-deeper/modules.md#enabling-modules).
+[Enabling modules](../modules/index.md#enabling-modules).
 
 | Command | What it creates |
 |---|---|
@@ -228,16 +228,16 @@ Created the project in shop/: 15 files.
 `main.py` connects FastAPI to Remige with `RemigeMiddleware` (one scope per request) and has
 an example endpoint: open `http://127.0.0.1:8000/` and it answers
 `{"app": "Shop", "status": "ok"}`. How to use your own services in the endpoints is explained in
-[Web integration](../basics/web.md).
+[Web integration](../modules/web.md).
 
 The API is built by a function, `create_api(application)`, so the tests can build it with their
 own application: `tests/test_web.py` calls the endpoint through the `client` fixture, as
-explained in [Testing → A web API, with FastAPI](../testing/index.md#a-web-api-with-fastapi).
+explained in [Testing → A web API, with FastAPI](testing.md#a-web-api-with-fastapi).
 
 The health checks for Kubernetes and monitoring (`/health/livez`, `/health/readyz`,
 `/health/healthz`) are **not** there: they're optional. To add them you need `HealthProvider` in
 `ENABLED_PROVIDERS` and two lines in `main.py`: see
-[Application health](../digging-deeper/health.md#4-in-your-web-app-health_app).
+[Application health](../modules/health.md#4-in-your-web-app-health_app).
 
 ### The rules
 

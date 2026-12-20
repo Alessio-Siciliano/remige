@@ -231,7 +231,7 @@ TITLE_NOT_LABEL = frozenset({"tutorial/index.md"})
 
 
 def _slug_to_md(slug: str) -> str:
-    if slug in ("tutorial", "testing"):
+    if slug in ("tutorial", "modules"):
         return f"{slug}/index.md"
     return f"{slug}.md"
 

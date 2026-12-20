@@ -37,7 +37,7 @@ from remige import (
 
 # The modules turned on. No Remige module is on by default: to use one (database, mail,
 # cache, queue, scheduler...) add its provider here, as the modules guide explains:
-# https://alessio-siciliano.github.io/remige/digging-deeper/modules/
+# https://alessio-siciliano.github.io/remige/modules/
 # Module providers go before AppProvider: if two register the same service the last one wins,
 # so AppProvider can replace one with your own.
 ENABLED_PROVIDERS = [
@@ -435,7 +435,7 @@ pytest
 | `database/migrations/..._create_cache_table.py` | the cache's table |
 | `.env` | `CACHE_DRIVER=database` |
 
-Everything about the cache is in [Cache](../digging-deeper/cache.md), including `many`,
+Everything about the cache is in [Cache](../modules/cache.md), including `many`,
 counters and locks.
 
 Next: [a command](import.md) that imports subscribers from a CSV file.

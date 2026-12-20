@@ -40,7 +40,7 @@ from remige import (
 
 # I moduli attivi. Nessun modulo di Remige è acceso da solo: per usarne uno (database, mail,
 # cache, coda, scheduler...) aggiungi qui il suo provider, come spiega la guida del modulo:
-# https://alessio-siciliano.github.io/remige/it/digging-deeper/modules/
+# https://alessio-siciliano.github.io/remige/it/modules/
 # I provider dei moduli vanno prima di AppProvider: se due registrano lo stesso servizio vince
 # l'ultimo, così AppProvider può sostituirne uno con il tuo.
 ENABLED_PROVIDERS = [
@@ -403,8 +403,8 @@ pytest
 | `bootstrap/app.py` | lo storage |
 
 Ora ci sono tutti e quattro i tipi di processo della newsletter: l'API, il worker, lo scheduler e
-i comandi. Tutto sui comandi è in [Comandi](../basics/console.md), e sui file in
-[Storage](../digging-deeper/storage.md).
+i comandi. Tutto sui comandi è in [Comandi](../modules/console.md), e sui file in
+[Storage](../modules/storage.md).
 
 Prossimo passo: [log e controlli di salute](health.md), per sapere come sta l'applicazione
 quando gira su un server.

@@ -20,7 +20,7 @@ $ remige make:seeder StatusesSeeder --from-table statuses   # un seeder con le r
 $ remige make:seeder DemoSeeder --path tests/seeders   # in un'altra cartella (anche db:seed --path)
 ```
 
-Ogni opzione, con tutte le combinazioni ammesse e quelle rifiutate: [Comandi](../basics/console.md#comandi-inclusi).
+Ogni opzione, con tutte le combinazioni ammesse e quelle rifiutate: [Comandi](../modules/console.md#comandi-inclusi).
 
 I dati che l'applicazione deve avere **sempre**, caricati una volta sola (configurazione, ruoli,
 stati), stanno meglio in una [migrazione di dati](migrations.md#3-dati-nelle-migrazioni-la-configurazione-al-primo-avvio):
@@ -362,5 +362,5 @@ stati), vanno in una migrazione; se servono per **provare**, in un seeder.
 | Impostazione | Default | |
 |---|---|---|
 | `SEEDERS_PATH` | `database/seeders` | la cartella dei seeder |
-| `STUBS_PATH` | `stubs` | i modelli propri per `make:migration`/`make:seeder` ([dettagli](internals.md#9-gli-stub-i-modelli-dei-file-generati)) |
+| `STUBS_PATH` | `stubs` | i modelli propri per `make:migration`/`make:seeder` ([dettagli](../under-the-hood/database-internals.md#9-gli-stub-i-modelli-dei-file-generati)) |
 | `APP_ENV` | `local` | con `production`, `db:seed` chiede conferma |

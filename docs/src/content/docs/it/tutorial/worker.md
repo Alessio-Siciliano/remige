@@ -124,7 +124,7 @@ riprovata fino a tre volte, dopo 1, 5 e 15 minuti. Dopo l'ultimo tentativo finis
 | `remige queue:retry all` | le rimette in coda, quando il problema è risolto |
 
 Un errore che si ripeterebbe ogni volta, come un indirizzo che non esiste, non viene
-riprovato: va subito in `failed_jobs`. Vedi [In coda](../digging-deeper/mail.md#in-coda-queue).
+riprovato: va subito in `failed_jobs`. Vedi [In coda](../modules/mail.md#in-coda-queue).
 
 <div class="callout tip" role="note">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
@@ -134,7 +134,7 @@ riprovato: va subito in `failed_jobs`. Vedi [In coda](../digging-deeper/mail.md#
 
 SQLite scrive una cosa alla volta: un worker è il numero giusto. Con PostgreSQL puoi
 avviarne quanti ne servono, e ogni email va a uno solo di loro. Vedi
-[Il worker](../digging-deeper/queues.md#5-il-worker-queuework).
+[Il worker](../modules/queues.md#5-il-worker-queuework).
 
 </div>
 </div>
@@ -154,6 +154,6 @@ produzione.
 | `.env` | `QUEUE_DRIVER=database` |
 
 L'API, il worker, e lo stesso codice di prima. Come tenere acceso il worker in produzione lo
-spiega il capitolo sul deploy, e [Il worker in produzione](../digging-deeper/queues.md#8-il-worker-in-produzione).
+spiega il capitolo sul deploy, e [Il worker in produzione](../modules/queues.md#8-il-worker-in-produzione).
 
 Prossimo passo: [un evento quando qualcuno conferma](events.md), e chi ci reagisce.

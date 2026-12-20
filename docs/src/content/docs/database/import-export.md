@@ -17,7 +17,7 @@ the other way round.
 | to load an SQL file (or a folder) from a seeder | `self.run_sql_file("file.sql")`, `self.run_sql_file("folder")` |
 
 `--dialect` says **which database** the SQL is for: `sqlite` or `postgresql` (also `postgres`),
-and any database [you add yourself](new-database.md). Without `--dialect`, the connection's
+and any database [you add yourself](../under-the-hood/new-database.md). Without `--dialect`, the connection's
 database (`DATABASE_URL`) applies.
 
 ### The folders: `database/imports` and `database/exports`
@@ -113,7 +113,7 @@ Other folders? `IMPORTS_PATH` and `EXPORTS_PATH` in `.env`.
 configuration data (roles, statuses, municipalities) is versioned like the rest of the code; a
 copy of customer data is not.
 
-Every option, with all the allowed and rejected combinations: [Commands](../basics/console.md#built-in-commands).
+Every option, with all the allowed and rejected combinations: [Commands](../modules/console.md#built-in-commands).
 
 ## 1. The file header
 
@@ -755,4 +755,4 @@ with app.scope():
 
 To read the structure of a table there is `schema.inspect("users")`, which returns a
 `TableInfo` (columns, keys, indexes, constraints); `reflect(info, schema.dialect)` turns it into
-the schema builder's `Table`. How it is built inside: [How the database module is built](internals.md).
+the schema builder's `Table`. How it is built inside: [How the database module is built](../under-the-hood/database-internals.md).

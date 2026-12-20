@@ -5,7 +5,7 @@ from remige import Application{{ provider_imports }}
 
 # The modules turned on. No Remige module is on by default: to use one (database, mail,
 # cache, queue, scheduler...) add its provider here, as the modules guide explains:
-# https://alessio-siciliano.github.io/remige/digging-deeper/modules/
+# https://alessio-siciliano.github.io/remige/modules/
 # Module providers go before AppProvider: if two register the same service the last one wins,
 # so AppProvider can replace one with your own.
 ENABLED_PROVIDERS = [

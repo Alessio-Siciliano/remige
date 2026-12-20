@@ -67,8 +67,8 @@ modifiche fatte fin lì dal metodo interno.
 Alcune azioni dentro una transazione aspettano il commit, così nessuno vede dati che potrebbero
 ancora essere annullati:
 
-- un job messo in coda con `queue.push(...)` ([Code](../digging-deeper/queues.md#2-mettere-in-coda-un-job));
-- un listener con `after_commit = True` ([Eventi](../digging-deeper/events.md#5-dopo-il-commit-after_commit)).
+- un job messo in coda con `queue.push(...)` ([Code](../modules/queues.md#2-mettere-in-coda-un-job));
+- un listener con `after_commit = True` ([Eventi](../modules/events.md#5-dopo-il-commit-after_commit)).
 
 Partono dopo il commit del metodo più esterno, nell'ordine in cui sono stati chiesti. Con un
 rollback vengono scartati: nessuna email per un ordine che non esiste. Fuori da una transazione
@@ -91,4 +91,4 @@ dopo il commit di un metodo `def`, aspetta un listener con `async def handle`: i
 essere `async def`.
 
 > **Roadmap.** Oggi la transazione è delimitata dal metodo. Una *Unit of Work* a livello di
-> richiesta sposterà commit/rollback sul confine dello scope: vedi il [CHANGELOG](../prologue/changelog.md).
+> richiesta sposterà commit/rollback sul confine dello scope: vedi il [CHANGELOG](../project/changelog.md).

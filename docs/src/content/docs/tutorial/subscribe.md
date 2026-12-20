@@ -85,7 +85,7 @@ statement the transaction accepts nothing more until it is closed.
 `Subscriptions` is a concrete class, so nobody needs to register it: when someone asks for it,
 Remige builds it and passes it a `Connection`. `providers/app_provider.py` is for the cases
 where Remige can't guess on its own, such as an interface with more than one implementation.
-See [Service container](../architecture/container.md).
+See [Service container](../under-the-hood/container.md).
 
 ## The endpoint
 

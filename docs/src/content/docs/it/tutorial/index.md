@@ -31,7 +31,7 @@ quattro tipi di processo, ognuno avviato con il suo comando:
 | Comandi | `remige subscribers:import ...` | lavori singoli, lanciati a mano o da uno script |
 
 Tutti e quattro usano gli stessi servizi, lo stesso database e le stesse impostazioni: è il
-senso del [service container](../architecture/container.md).
+senso del [service container](../under-the-hood/container.md).
 
 ## I capitoli
 

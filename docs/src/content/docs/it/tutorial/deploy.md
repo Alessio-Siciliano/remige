@@ -154,7 +154,7 @@ LOG_RETENTION_DAYS=30
 ```
 
 Terminale come prima, e in `/var/log/newsletter/app-2026-12-20.log` solo i problemi del
-giorno, tenuti un mese ([I canali](../digging-deeper/logging.md#dove-va-il-log-i-canali)).
+giorno, tenuti un mese ([I canali](../modules/logging.md#dove-va-il-log-i-canali)).
 
 ## Provarla con Docker Compose
 
@@ -249,7 +249,7 @@ con 0: ha fatto il suo lavoro.
 
 Se una migrazione fallisce, `migrate` esce con 1 e web, worker e scheduler non partono. Il
 perché è nel suo log, in una riga `ERROR`
-([Errori che nessuno gestisce](../digging-deeper/logging.md#errori-che-nessuno-gestisce)):
+([Errori che nessuno gestisce](../modules/logging.md#errori-che-nessuno-gestisce)):
 
 ```text
 $ docker compose logs migrate
@@ -357,7 +357,7 @@ kubectl create secret generic newsletter-env --from-env-file=.env.production
 
 Ogni container lo riceve come variabili d'ambiente con `envFrom`. Il Secret resta nel
 cluster, non in un file YAML in git. Come cambiare `APP_KEY` più avanti è spiegato in
-[Password, firme e cifratura](../digging-deeper/security.md#in-kubernetes-gke-la-chiave-in-un-secret).
+[Password, firme e cifratura](../modules/security.md#in-kubernetes-gke-la-chiave-in-un-secret).
 
 ### Le migrazioni: un Job
 
@@ -441,7 +441,7 @@ spec:
     richieste.
 
 Ogni sonda e ogni numero sono spiegati in
-[In Kubernetes, passo passo](../digging-deeper/health.md#7-in-kubernetes-gke-passo-passo). Il
+[In Kubernetes, passo passo](../modules/health.md#7-in-kubernetes-gke-passo-passo). Il
 `Service` dà ai pod un indirizzo unico dentro il cluster; per raggiungerlo da internet, un
 Ingress o un `LoadBalancer`, secondo il tuo cluster.
 
@@ -587,7 +587,7 @@ Quello che la prova sul tuo computer non controlla:
 
 - [ ] **Le email**: `MAIL_DRIVER=smtp` con `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, e un
   `MAIL_FROM` di un dominio con SPF, DKIM e DMARC. `remige mail:test you@example.com` prova
-  un invio vero ([Mail](../digging-deeper/mail.md)).
+  un invio vero ([Mail](../modules/mail.md)).
 - [ ] **`APP_URL`** è l'indirizzo pubblico, con `https://`: i link di conferma puntano lì.
 - [ ] **`TEAM_EMAIL`** è l'indirizzo vero del team.
 - [ ] **Il database**: backup automatici, e connessioni sufficienti. Ogni processo web, worker
@@ -598,8 +598,8 @@ Quello che la prova sul tuo computer non controlla:
   non conserva i log dei pod abbastanza a lungo, aggiungi un raccoglitore (es. Loki, o quello
   del tuo cloud), non un file, e `LOG_FORMAT=json` nel Secret: il raccoglitore legge livello,
   messaggio e traceback come campi, invece di indovinarli dal testo
-  ([Il formato](../digging-deeper/logging.md#il-formato-testo-o-json)). In JSON ogni riga ha
-  anche il [`trace_id`](../digging-deeper/logging.md#seguire-un-lavoro-trace_id-e-span_id):
+  ([Il formato](../modules/logging.md#il-formato-testo-o-json)). In JSON ogni riga ha
+  anche il [`trace_id`](../modules/logging.md#seguire-un-lavoro-trace_id-e-span_id):
   la `POST /subscribers` di un'iscrizione e il job della sua email di conferma hanno lo stesso,
   quindi un'email che non arriva si ritrova partendo dalla richiesta. `LOG_LEVEL=WARNING`
   se le righe `INFO` sono troppe da leggere.

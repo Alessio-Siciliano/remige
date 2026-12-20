@@ -47,16 +47,16 @@ proposta tiene separati i **ruoli**:
 - `services/` contiene la logica ("registra un utente", "chiudi il mese"), con
   [`@transactional`](../database/transactions.md) dove serve;
 - `repositories/` contiene solo le query;
-- `commands/` contiene i [comandi](../basics/console.md), che chiedono i servizi nel
+- `commands/` contiene i [comandi](../modules/console.md), che chiedono i servizi nel
   costruttore e non hanno logica loro;
-- `events/` e `listeners/` contengono gli [eventi](../digging-deeper/events.md) e chi reagisce,
-  `jobs/` i [job della coda](../digging-deeper/queues.md). Il worker li importa per nome, quindi
+- `events/` e `listeners/` contengono gli [eventi](../modules/events.md) e chi reagisce,
+  `jobs/` i [job della coda](../modules/queues.md). Il worker li importa per nome, quindi
   devono stare in moduli (non in `__main__`).
 
 ### `bootstrap/app.py`
 
 Il punto in cui nasce l'applicazione. `remige` lo cerca da solo (vedi
-[Comandi](../basics/console.md#eseguirlo-con-remige)):
+[Comandi](../modules/console.md#eseguirlo-con-remige)):
 
 ```python title="bootstrap/app.py"
 from providers.app_provider import AppProvider
@@ -73,13 +73,13 @@ app = Application(providers=ENABLED_PROVIDERS)
 `ENABLED_PROVIDERS` è la lista dei moduli attivi: `remige new` la crea con il solo `AppProvider`
 (più `DatabaseProvider` con `--sqlite` o `--postgres`), e ogni modulo si accende aggiungendo qui il suo
 provider. Anche `tests/conftest.py` la importa, così i test hanno gli stessi moduli
-dell'applicazione. Vedi [Attivare i moduli](../digging-deeper/modules.md#attivare-i-moduli).
+dell'applicazione. Vedi [Attivare i moduli](../modules/index.md#attivare-i-moduli).
 
 Il server web e i worker importano la stessa `app`, così tutti usano la stessa configurazione.
 
 ### `providers/`
 
-Un [service provider](../architecture/providers.md) per area dell'applicazione: cosa
+Un [service provider](../under-the-hood/providers.md) per area dell'applicazione: cosa
 registrare nel container e quali comandi aggiungere. In un progetto piccolo basta
 `app_provider.py`.
 
@@ -99,13 +99,13 @@ fuori da git (`database/exports/` nel `.gitignore`).
 
 ### `storage/`
 
-I file scritti dall'applicazione con lo [Storage](../digging-deeper/storage.md) (report,
+I file scritti dall'applicazione con lo [Storage](../modules/storage.md) (report,
 caricamenti, zip). Come per gli export, di solito resta fuori da git.
 
 ### `stubs/`
 
 Facoltativa: i tuoi modelli per i file generati da `make:migration` e `make:seeder`, con lo
-stesso nome di quelli inclusi. Vedi [Com'è fatto](../database/internals.md#9-gli-stub-i-modelli-dei-file-generati).
+stesso nome di quelli inclusi. Vedi [Com'è fatto](../under-the-hood/database-internals.md#9-gli-stub-i-modelli-dei-file-generati).
 
 ## Un progetto piccolo
 

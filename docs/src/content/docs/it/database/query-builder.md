@@ -531,7 +531,7 @@ def posts(db: Db, page: int = 1) -> dict[str, Any]:
 ```
 
 Il collegamento tra FastAPI e Remige (`RemigeMiddleware`, `resolve`) è spiegato in
-[Integrazione web](../basics/web.md).
+[Integrazione web](../modules/web.md).
 
 Ricordati un `order_by`: senza un ordine il database può restituire le righe in un ordine
 diverso a ogni pagina.
@@ -703,7 +703,7 @@ nel builder: per ora si scrivono con `fetch_all`/`execute`, oppure in parte con 
 </article>
 <article class="card">
 
-<p>**[Test](../testing/index.md)**: come provare il codice che usa il database.</p>
+<p>**[Test](../getting-started/testing.md)**: come provare il codice che usa il database.</p>
 
 
 

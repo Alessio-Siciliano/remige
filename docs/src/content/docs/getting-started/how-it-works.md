@@ -13,9 +13,9 @@ jobs, scheduled tasks, web endpoints), and Remige runs each one the right way:
 
 1. it loads the application from `bootstrap/app.py`: the `.env`, the modules, the database;
 2. it opens a **scope**, the "request": the database connection and the services of that piece
-   of work ([Scopes and isolation](../architecture/scopes.md));
+   of work ([Scopes and isolation](../under-the-hood/scopes.md));
 3. it gives the work a `trace_id`, so its log lines can be found together
-   ([Log](../digging-deeper/logging.md#following-a-piece-of-work-trace_id-and-span_id));
+   ([Log](../modules/logging.md#following-a-piece-of-work-trace_id-and-span_id));
 4. it runs your code;
 5. it shows an error as one clear line, and writes it to the log;
 6. it closes everything at the end: the scope, then the services of the application.
@@ -27,11 +27,11 @@ the doors that call them.
 
 | You want to... | You write... | It starts with... |
 |---|---|---|
-| an action from the terminal (import, list, fix) | a **command** ([Commands](../basics/console.md)) | `remige catalog:add Pencil --price 120` |
-| answer web requests | an **endpoint**, with FastAPI and `RemigeMiddleware` ([Web integration](../basics/web.md)) | `uvicorn main:api` |
-| do something slow later (an email, a report) | a **job** ([Queues](../digging-deeper/queues.md#1-writing-a-job)) | `remige queue:work` |
-| do something every hour, every Monday | a **scheduled task** ([Task scheduling](../digging-deeper/scheduling.md#1-writing-the-tasks)) | `remige schedule:work` |
-| react to something that happened ("order paid") | an **event** and its listeners ([Events](../digging-deeper/events.md#1-writing-an-event)) | on its own, when the event is dispatched |
+| an action from the terminal (import, list, fix) | a **command** ([Commands](../modules/console.md)) | `remige catalog:add Pencil --price 120` |
+| answer web requests | an **endpoint**, with FastAPI and `RemigeMiddleware` ([Web integration](../modules/web.md)) | `uvicorn main:api` |
+| do something slow later (an email, a report) | a **job** ([Queues](../modules/queues.md#1-writing-a-job)) | `remige queue:work` |
+| do something every hour, every Monday | a **scheduled task** ([Task scheduling](../modules/scheduling.md#1-writing-the-tasks)) | `remige schedule:work` |
+| react to something that happened ("order paid") | an **event** and its listeners ([Events](../modules/events.md#1-writing-an-event)) | on its own, when the event is dispatched |
 
 ## Without a `main.py`: only `remige`
 
@@ -49,7 +49,7 @@ shop/
 Every `remige ...` does the same: it looks for the application (in `bootstrap/app.py`, then
 `app.py`, then `main.py`, in an `app` variable; or where `--app` or `REMIGE_APP` says), runs
 the command inside a scope, and closes everything at the end
-([Running it with `remige`](../basics/console.md#running-it-with-remige)).
+([Running it with `remige`](../modules/console.md#running-it-with-remige)).
 
 So, with no extra files, you can have commands, the queue worker, the scheduler, events,
 migrations and seeders. An application for the terminal, a worker, a program that does
@@ -119,7 +119,7 @@ uvicorn main:api
 
 `RemigeMiddleware` does, for every request, what Remige does for a command: the scope, the
 trace, the closing. Your code is only the endpoint. More in
-[What the middleware does](../basics/web.md#what-the-middleware-does).
+[What the middleware does](../modules/web.md#what-the-middleware-does).
 
 ## Who runs the commands
 

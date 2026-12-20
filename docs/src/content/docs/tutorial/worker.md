@@ -123,7 +123,7 @@ three times, after 1, 5 and 15 minutes. After the last attempt it goes into `fai
 | `remige queue:retry all` | puts them back in the queue, once the problem is solved |
 
 An error that would repeat every time, such as an address that doesn't exist, isn't retried:
-it goes straight into `failed_jobs`. See [Through the queue](../digging-deeper/mail.md#through-the-queue-queue).
+it goes straight into `failed_jobs`. See [Through the queue](../modules/mail.md#through-the-queue-queue).
 
 <div class="callout tip" role="note">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
@@ -133,7 +133,7 @@ it goes straight into `failed_jobs`. See [Through the queue](../digging-deeper/m
 
 SQLite writes one thing at a time: one worker is the right number. With PostgreSQL you can
 start as many as you need, and each email goes to one of them only. See
-[The worker](../digging-deeper/queues.md#5-the-worker-queuework).
+[The worker](../modules/queues.md#5-the-worker-queuework).
 
 </div>
 </div>
@@ -153,6 +153,6 @@ couldn't be queued would make the tests of chapter 5 fail, not the worker in pro
 
 The API, the worker, and the same code as before. How to keep the worker running in
 production is in the deployment chapter, and in
-[Running the worker in production](../digging-deeper/queues.md#8-running-the-worker-in-production).
+[Running the worker in production](../modules/queues.md#8-running-the-worker-in-production).
 
 Next: [an event when someone confirms](events.md), and who reacts to it.

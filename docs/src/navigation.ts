@@ -1,6 +1,6 @@
 export interface NavPage {
   kind: 'page';
-  slug: string; // e.g. 'getting-started/installation' or 'testing' for testing/index.md
+  slug: string; // e.g. 'getting-started/installation' or 'tutorial' for tutorial/index.md
   en: string;
   it: string;
   icon: string;
@@ -54,7 +54,7 @@ export const SECTIONS: NavSection[] = [
         items: [
           { kind: 'page', slug: 'getting-started/configuration', en: 'Configuration', it: 'Configurazione', icon: 'sliders' },
           { kind: 'page', slug: 'getting-started/structure', en: 'Project structure', it: 'Struttura del progetto', icon: 'folder' },
-          { kind: 'page', slug: 'testing', en: 'Testing an application', it: "Testare un'applicazione", icon: 'flask' },
+          { kind: 'page', slug: 'getting-started/testing', en: 'Testing an application', it: "Testare un'applicazione", icon: 'flask' },
           { kind: 'page', slug: 'getting-started/deployment', en: 'Deployment', it: 'Deploy', icon: 'cloud' },
         ],
       },
@@ -99,7 +99,7 @@ export const SECTIONS: NavSection[] = [
     it: 'Moduli',
     icon: 'grid',
     inTopNav: true,
-    firstSlug: 'digging-deeper/modules',
+    firstSlug: 'modules',
     items: [
       {
         kind: 'group',
@@ -107,9 +107,9 @@ export const SECTIONS: NavSection[] = [
         it: 'Punti di ingresso',
         defaultOpen: true,
         items: [
-          { kind: 'page', slug: 'digging-deeper/modules', en: 'Included modules', it: 'Moduli inclusi', icon: 'grid' },
-          { kind: 'page', slug: 'basics/console', en: 'Commands', it: 'Comandi', icon: 'terminal' },
-          { kind: 'page', slug: 'basics/web', en: 'Web integration', it: 'Integrazione web', icon: 'globe' },
+          { kind: 'page', slug: 'modules', en: 'Included modules', it: 'Moduli inclusi', icon: 'grid' },
+          { kind: 'page', slug: 'modules/console', en: 'Commands', it: 'Comandi', icon: 'terminal' },
+          { kind: 'page', slug: 'modules/web', en: 'Web integration', it: 'Integrazione web', icon: 'globe' },
         ],
       },
       {
@@ -118,9 +118,9 @@ export const SECTIONS: NavSection[] = [
         it: 'Job, pianificazione ed eventi',
         defaultOpen: true,
         items: [
-          { kind: 'page', slug: 'digging-deeper/queues', en: 'Queues and jobs', it: 'Code e job', icon: 'layers' },
-          { kind: 'page', slug: 'digging-deeper/scheduling', en: 'Task scheduling', it: 'Attività pianificate', icon: 'clock' },
-          { kind: 'page', slug: 'digging-deeper/events', en: 'Events', it: 'Eventi', icon: 'bolt' },
+          { kind: 'page', slug: 'modules/queues', en: 'Queues and jobs', it: 'Code e job', icon: 'layers' },
+          { kind: 'page', slug: 'modules/scheduling', en: 'Task scheduling', it: 'Attività pianificate', icon: 'clock' },
+          { kind: 'page', slug: 'modules/events', en: 'Events', it: 'Eventi', icon: 'bolt' },
         ],
       },
       {
@@ -129,12 +129,12 @@ export const SECTIONS: NavSection[] = [
         it: 'Servizi e storage',
         defaultOpen: true,
         items: [
-          { kind: 'page', slug: 'digging-deeper/cache', en: 'Cache', it: 'Cache', icon: 'box' },
-          { kind: 'page', slug: 'digging-deeper/storage', en: 'Storage', it: 'Storage', icon: 'folder' },
-          { kind: 'page', slug: 'digging-deeper/mail', en: 'Mail', it: 'Mail', icon: 'mail' },
-          { kind: 'page', slug: 'digging-deeper/logging', en: 'Logging', it: 'Log', icon: 'list' },
-          { kind: 'page', slug: 'digging-deeper/security', en: 'Passwords, signing and encryption', it: 'Password, firme e cifratura', icon: 'key' },
-          { kind: 'page', slug: 'digging-deeper/health', en: 'Application health', it: "Salute dell'applicazione", icon: 'heart' },
+          { kind: 'page', slug: 'modules/cache', en: 'Cache', it: 'Cache', icon: 'box' },
+          { kind: 'page', slug: 'modules/storage', en: 'Storage', it: 'Storage', icon: 'folder' },
+          { kind: 'page', slug: 'modules/mail', en: 'Mail', it: 'Mail', icon: 'mail' },
+          { kind: 'page', slug: 'modules/logging', en: 'Logging', it: 'Log', icon: 'list' },
+          { kind: 'page', slug: 'modules/security', en: 'Passwords, signing and encryption', it: 'Password, firme e cifratura', icon: 'key' },
+          { kind: 'page', slug: 'modules/health', en: 'Application health', it: "Salute dell'applicazione", icon: 'heart' },
         ],
       },
     ],
@@ -145,7 +145,7 @@ export const SECTIONS: NavSection[] = [
     it: 'Dietro le quinte',
     icon: 'gear',
     inTopNav: true,
-    firstSlug: 'architecture/lifecycle',
+    firstSlug: 'under-the-hood/lifecycle',
     items: [
       {
         kind: 'group',
@@ -153,10 +153,10 @@ export const SECTIONS: NavSection[] = [
         it: 'Concetti chiave',
         defaultOpen: true,
         items: [
-          { kind: 'page', slug: 'architecture/lifecycle', en: 'Lifecycle', it: 'Ciclo di vita', icon: 'cycle' },
-          { kind: 'page', slug: 'architecture/container', en: 'Service container', it: 'Container dei servizi', icon: 'cube' },
-          { kind: 'page', slug: 'architecture/providers', en: 'Service providers', it: 'Service provider', icon: 'puzzle' },
-          { kind: 'page', slug: 'architecture/scopes', en: 'Scopes and isolation', it: 'Scope e isolamento', icon: 'shield' },
+          { kind: 'page', slug: 'under-the-hood/lifecycle', en: 'Lifecycle', it: 'Ciclo di vita', icon: 'cycle' },
+          { kind: 'page', slug: 'under-the-hood/container', en: 'Service container', it: 'Container dei servizi', icon: 'cube' },
+          { kind: 'page', slug: 'under-the-hood/providers', en: 'Service providers', it: 'Service provider', icon: 'puzzle' },
+          { kind: 'page', slug: 'under-the-hood/scopes', en: 'Scopes and isolation', it: 'Scope e isolamento', icon: 'shield' },
         ],
       },
       {
@@ -165,8 +165,8 @@ export const SECTIONS: NavSection[] = [
         it: 'Estendere Remige',
         defaultOpen: true,
         items: [
-          { kind: 'page', slug: 'database/new-database', en: 'Adding a SQL database', it: 'Aggiungere un database SQL', icon: 'db' },
-          { kind: 'page', slug: 'database/internals', en: 'Inside the database module', it: "Com'è fatto il modulo database", icon: 'eye' },
+          { kind: 'page', slug: 'under-the-hood/new-database', en: 'Adding a SQL database', it: 'Aggiungere un database SQL', icon: 'db' },
+          { kind: 'page', slug: 'under-the-hood/database-internals', en: 'Inside the database module', it: "Com'è fatto il modulo database", icon: 'eye' },
         ],
       },
     ],
@@ -218,12 +218,12 @@ export const SECTIONS: NavSection[] = [
     ],
   },
   {
-    id: 'prologue',
-    en: 'Prologue',
-    it: 'Prologo',
+    id: 'project',
+    en: 'Project',
+    it: 'Progetto',
     icon: 'doc',
     inTopNav: false,
-    firstSlug: 'prologue/changelog',
+    firstSlug: 'project/changelog',
     items: [
       {
         kind: 'group',
@@ -231,8 +231,8 @@ export const SECTIONS: NavSection[] = [
         it: 'Progetto',
         defaultOpen: true,
         items: [
-          { kind: 'page', slug: 'prologue/changelog', en: 'Release notes', it: 'Novità', icon: 'doc' },
-          { kind: 'page', slug: 'prologue/contributing', en: 'Contributing', it: 'Contribuire', icon: 'doc' },
+          { kind: 'page', slug: 'project/changelog', en: 'Release notes', it: 'Novità', icon: 'doc' },
+          { kind: 'page', slug: 'project/contributing', en: 'Contributing', it: 'Contribuire', icon: 'doc' },
         ],
       },
     ],

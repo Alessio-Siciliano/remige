@@ -34,7 +34,7 @@ from remige import (
 
 # The modules turned on. No Remige module is on by default: to use one (database, mail,
 # cache, queue, scheduler...) add its provider here, as the modules guide explains:
-# https://alessio-siciliano.github.io/remige/digging-deeper/modules/
+# https://alessio-siciliano.github.io/remige/modules/
 # Module providers go before AppProvider: if two register the same service the last one wins,
 # so AppProvider can replace one with your own.
 ENABLED_PROVIDERS = [
@@ -117,9 +117,9 @@ class SendWeeklySummary:
 
 
 The tasks of the same minute run one after another. If one day the summary had to read
-thousands of rows, schedule a [job](../digging-deeper/queues.md) instead
+thousands of rows, schedule a [job](../modules/queues.md) instead
 (`schedule.job(...)`): the scheduler only puts it in the queue, and a worker runs it. See
-[Writing the tasks](../digging-deeper/scheduling.md#1-writing-the-tasks).
+[Writing the tasks](../modules/scheduling.md#1-writing-the-tasks).
 
 </div>
 </div>
@@ -263,7 +263,7 @@ worker's terminal. To see what happens without waiting for Monday, there are the
 `08:00` is 8 on the clock of the computer that runs the scheduler. On your computer it's
 your time; servers in the cloud are often in UTC, one or two hours behind Italy.
 `SCHEDULE_TIMEZONE=Europe/Rome` in `.env` gives the tasks the Italian time, wherever the
-server is. See [Time zone](../digging-deeper/scheduling.md#4-time-zone).
+server is. See [Time zone](../modules/scheduling.md#4-time-zone).
 
 </div>
 </div>
@@ -465,7 +465,7 @@ pytest
 
 The newsletter now runs as three processes: the API, the worker and the scheduler. How to keep
 the scheduler running in production is in the deployment chapter, and in
-[Running the scheduler](../digging-deeper/scheduling.md#6-running-the-scheduler-schedulerun-or-schedulework).
-Everything about the scheduler is in [Task scheduling](../digging-deeper/scheduling.md).
+[Running the scheduler](../modules/scheduling.md#6-running-the-scheduler-schedulerun-or-schedulework).
+Everything about the scheduler is in [Task scheduling](../modules/scheduling.md).
 
 Next: [the subscriber count](cache.md), kept in the cache.
