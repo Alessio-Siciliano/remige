@@ -6,6 +6,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0a15] - 2026-12-20
+
+Documentation walkthrough overhaul and URL reorganization (#132, #137). Every page and folder now
+matches the menu sections 1:1, the Remige version in the guide is injected at build time from
+`remige.__version__` (#118), every top-level class block carries its project file path (#123), and
+beginner-friendly explanations cover *Your first project* step 6 (#120), the four *Under the hood*
+architecture pages (#121), *Configuration → Reading settings* (#123), *Mail* (#124), *Cache*
+(#126), *Storage* (#128), and *Web integration* (#130).
+
 ### Documentation
 - *Getting started → Your first project* (step 6, *The provider and the application*) now explains
   what a `ServiceProvider` is, the two startup phases (`register()` then `boot()`), and why
