@@ -19,7 +19,7 @@ chiedono nel costruttore, come per qualsiasi servizio.
 
 ## Scrivere un comando
 
-```python
+```python title="app/commands/report_users.py"
 import argparse
 from remige import Command
 
@@ -48,7 +48,7 @@ class ReportUsersCommand(Command):
 
 Nel `boot()` di un provider, quello della tua applicazione:
 
-```python
+```python title="providers/app_provider.py"
 # providers/app_provider.py
 from remige import ServiceProvider
 

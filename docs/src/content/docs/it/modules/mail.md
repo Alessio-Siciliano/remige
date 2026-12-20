@@ -55,7 +55,7 @@ MAIL_FROM="Shop <noreply@shop.com>"
 
 Chiedi `Mailer` nel costruttore e passagli un `Message`:
 
-```python
+```python title="app/services/welcome.py"
 from remige.modules.mail import Mailer, Message
 
 
@@ -511,7 +511,7 @@ la coda (es. `mail`, con un worker suo: `remige queue:work --queue mail`). Con
 produzione: un dato che non si può mettere in coda dà errore anche lì.
 
 <!-- test: run and compare -->
-```python
+```python title="example.py"
 from remige import Application, Config, MailProvider, QueueProvider
 from remige.modules.mail import Mailer, Message, Transport
 
@@ -883,7 +883,7 @@ Usi tipici: aggiungere `[STAGING]` all'oggetto fuori dalla produzione, bloccare 
 gli indirizzi che hanno chiesto di non riceverne più, registrare ogni invio nel database.
 
 <!-- test: run and compare -->
-```python
+```python title="example.py"
 from dataclasses import replace
 
 from remige import Application, Config, EventsProvider, MailProvider, ServiceProvider
@@ -967,7 +967,7 @@ Per un controllo continuo, il server SMTP può entrare nei controlli di
 partito:
 
 <!-- test: run -->
-```python
+```python title="example.py"
 from remige import Application, Config, MailProvider
 from remige.modules.mail import Attachment, FakeMailer, Mailer, Message
 
@@ -1167,7 +1167,7 @@ Per tenere SMTP come riserva, un failover:
 dell'API, e si controlla senza rete:
 
 <!-- test: run and compare -->
-```python
+```python title="example.py"
 import base64
 import json
 

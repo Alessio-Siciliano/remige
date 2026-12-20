@@ -36,7 +36,7 @@ niente: un altro provider potrebbe non aver ancora registrato quello che ti serv
 registrato, e si può usare. È il posto per aggiungere comandi, controllare le impostazioni o
 preparare qualcosa all'avvio.
 
-```python
+```python title="providers/report_provider.py"
 class ReportProvider(ServiceProvider):
     def register(self) -> None:
         self.app.singleton(Exporter)
@@ -82,7 +82,7 @@ Un provider registrato più tardi, con `app.register_provider(MyProvider)`, eseg
 Se due provider registrano la stessa chiave, vince l'**ultimo**. Così un tuo provider può
 sostituire un'implementazione inclusa:
 
-```python
+```python title="providers/redis_cache_provider.py"
 class RedisCacheProvider(ServiceProvider):
     def register(self) -> None:
         self.app.singleton(Cache, RedisCache)   # al posto della MemoryCache inclusa

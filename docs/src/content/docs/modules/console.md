@@ -19,7 +19,7 @@ the constructor, like any other service.
 
 ## Writing a command
 
-```python
+```python title="app/commands/report_users.py"
 import argparse
 from remige import Command
 
@@ -48,7 +48,7 @@ class ReportUsersCommand(Command):
 
 In the `boot()` of a provider, your application's one:
 
-```python
+```python title="providers/app_provider.py"
 # providers/app_provider.py
 from remige import ServiceProvider
 

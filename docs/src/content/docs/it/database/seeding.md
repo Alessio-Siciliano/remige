@@ -50,7 +50,7 @@ $ remige make:seeder UsersSeeder
 Created: database/seeders/users_seeder.py
 ```
 
-```python
+```python title="database/seeders/users_seeder.py"
 from remige.modules.database import Connection, Seeder
 
 
@@ -67,7 +67,7 @@ Per inserire righe senza scrivere l'SQL ci sono `insert`, `update` e `delete` de
 scrivono i segnaposto giusti per il database (`?` su SQLite, `%s` su PostgreSQL), quindi il
 seeder funziona ovunque.
 
-```python
+```python title="database/seeders/users_seeder.py"
 class UsersSeeder(Seeder):
     def __init__(self, db: Connection) -> None:
         self.db = db
@@ -87,7 +87,7 @@ Un seeder è un servizio come gli altri: **le dipendenze si chiedono nel costrut
 le costruisce. Puoi quindi usare i tuoi repository e servizi invece dell'SQL, con le stesse
 regole (es. le password cifrate dal servizio di registrazione):
 
-```python
+```python title="database/seeders/admin_seeder.py"
 class AdminSeeder(Seeder):
     def __init__(self, registration: Registration) -> None:
         self.registration = registration
@@ -101,7 +101,7 @@ class AdminSeeder(Seeder):
 `remige db:seed` esegue `DatabaseSeeder`, che chiama gli altri **nell'ordine giusto** (prima gli
 utenti, poi gli ordini che li usano) con `call()`:
 
-```python
+```python title="database/seeders/database_seeder.py"
 # database/seeders/database_seeder.py
 from remige.modules.database import Seeder
 
@@ -153,7 +153,7 @@ appoggio, dati di prova con una struttura propria), può chiedere `Schema` nel c
 stesso [schema builder](schema.md) delle migrazioni, sulla connessione del seeder, e le sue
 modifiche stanno nella stessa transazione.
 
-```python
+```python title="database/seeders/demo_seeder.py"
 from remige.modules.database import Connection, Schema, Seeder
 
 
@@ -175,7 +175,7 @@ class DemoSeeder(Seeder):
 **Dati di prova generati**, tanti e diversi, con `random` e un seme fisso (ogni esecuzione dà gli
 stessi dati, utile per riprodurre un bug):
 
-```python
+```python title="database/seeders/fake_users_seeder.py"
 import random
 from datetime import datetime, timedelta
 
@@ -206,7 +206,7 @@ class FakeUsersSeeder(Seeder):
 
 **Righe collegate** (ordini di utenti esistenti): si leggono gli id appena inseriti.
 
-```python
+```python title="database/seeders/orders_seeder.py"
 class OrdersSeeder(Seeder):
     def __init__(self, db: Connection) -> None:
         self.db = db
@@ -225,7 +225,7 @@ class OrdersSeeder(Seeder):
 
 **Dati presi da un file** (CSV, JSON) accanto ai seeder:
 
-```python
+```python title="database/seeders/products_seeder.py"
 import csv
 from pathlib import Path
 
@@ -244,7 +244,7 @@ esegue nella transazione dei seeder. Un percorso relativo si cerca nella cartell
 poi in quella degli import, `database/imports`. Con una cartella esegue tutti i suoi `.sql` in
 ordine di nome: cinque file, una riga.
 
-```python
+```python title="database/seeders/cities_seeder.py"
 class CitiesSeeder(Seeder):
     def run(self) -> None:
         self.run_sql_file("cities.sql")                             # database/imports/cities.sql
@@ -263,7 +263,7 @@ $ remige make:seeder CategoriesSeeder --from-table categories
 $ remige make:seeder CatalogSeeder --from-table categories --from-table products
 ```
 
-```python
+```python title="database/seeders/categories_seeder.py"
 class CategoriesSeeder(Seeder):
     def __init__(self, db: Connection, schema: Schema) -> None:
         self.db = db
@@ -285,7 +285,7 @@ PostgreSQL serve, su SQLite non fa nulla). Altri dettagli in [Import ed export i
 
 **Un seeder diverso per ambiente**: il `DatabaseSeeder` chiede la configurazione e sceglie.
 
-```python
+```python title="database/seeders/database_seeder.py"
 from remige import Config
 
 
@@ -330,7 +330,7 @@ serve `--force`. Attenzione: i seeder di prova **non vanno eseguiti in produzion
 dati iniziali anche lì (ruoli, categorie), mettili in un seeder a parte, scritto in modo da
 poter essere rieseguito senza duplicare nulla:
 
-```python
+```python title="database/seeders/roles_seeder.py"
 class RolesSeeder(Seeder):
     def __init__(self, db: Connection) -> None:
         self.db = db

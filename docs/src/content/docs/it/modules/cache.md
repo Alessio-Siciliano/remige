@@ -5,7 +5,7 @@ title: "Cache"
 La cache tiene da parte i risultati costosi (una query pesante, una chiamata a un'API esterna)
 per un tempo stabilito: la prima richiesta li calcola, le successive li leggono già pronti.
 
-```python
+```python title="app/services/exchange_rates.py"
 from remige.modules.cache import Cache
 
 
@@ -615,7 +615,7 @@ Con `CACHE_DRIVER=database` il controllo sta nella stessa istruzione SQL della s
 Un lucchetto garantisce che una parte di codice la esegua **un solo processo alla volta**, su tutti
 i pod:
 
-```python
+```python title="app/services/report.py"
 from remige.modules.cache import Cache, LockTimeout
 
 
@@ -705,7 +705,7 @@ database risponde il processo serve altre richieste.
 | `remember` | `remember_async` (la funzione è `async`) |
 | `with cache.lock(...)` | `async with cache.lock_async(...)` |
 
-```python
+```python title="app/services/products.py"
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI
@@ -810,7 +810,7 @@ sa cosa vuol dire `expires_at`. La cache le ignora in lettura, ma restano nella 
 Le chiavi che non si riscrivono mai (es. `user:42:profile` di un utente che non torna) si
 accumulano: pianifica la pulizia, così la tabella resta piccola.
 
-```python
+```python title="providers/app_provider.py"
 class AppProvider(ServiceProvider):
     def schedule(self, schedule: Schedule) -> None:
         schedule.command("cache:prune").hourly()

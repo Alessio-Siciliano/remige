@@ -28,7 +28,7 @@ Without it, a service asking for `Storage` stops with a message saying to add
 
 ## Using it
 
-```python
+```python title="app/services/report.py"
 from remige.modules.storage import Storage
 
 

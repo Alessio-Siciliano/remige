@@ -56,7 +56,7 @@ MAIL_FROM="Shop <noreply@shop.com>"
 
 Ask for `Mailer` in the constructor and pass it a `Message`:
 
-```python
+```python title="app/services/welcome.py"
 from remige.modules.mail import Mailer, Message
 
 
@@ -510,7 +510,7 @@ in development, the job runs right away, but still goes through JSON as in produ
 can't be queued fails there too.
 
 <!-- test: run and compare -->
-```python
+```python title="example.py"
 from remige import Application, Config, MailProvider, QueueProvider
 from remige.modules.mail import Mailer, Message, Transport
 
@@ -886,7 +886,7 @@ Typical uses: adding `[STAGING]` to the subject outside production, blocking ema
 that asked not to receive any more, recording every send in the database.
 
 <!-- test: run and compare -->
-```python
+```python title="example.py"
 from dataclasses import replace
 
 from remige import Application, Config, EventsProvider, MailProvider, ServiceProvider
@@ -971,7 +971,7 @@ For continuous checking, the SMTP server can join the [Health](health.md#mail) c
 was sent:
 
 <!-- test: run -->
-```python
+```python title="example.py"
 from remige import Application, Config, MailProvider
 from remige.modules.mail import Attachment, FakeMailer, Mailer, Message
 
@@ -1169,7 +1169,7 @@ To keep SMTP as a backup, a failover:
 API's fields, and it can be checked without a network:
 
 <!-- test: run and compare -->
-```python
+```python title="example.py"
 import base64
 import json
 

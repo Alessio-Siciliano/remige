@@ -268,7 +268,7 @@ Per le modifiche, `run_operations` di ogni dialetto chiama un metodo per tipo di
 `_<kind>`: `_add`, `_change`, `_drop_column`, `_unique`, `_check`, ... Così si vede subito come
 un database esegue ogni modifica:
 
-```python
+```python title="remige/modules/database/schema/dialects/postgres/dialect.py"
 class PostgresDialect(Dialect):
     def run_operations(self, table, operations):
         for operation in operations:
@@ -437,7 +437,7 @@ class {{ class }}(Migration):
 
 Il file creato, `database/migrations/2026_12_10_153000_create_flights_table.py`:
 
-```python
+```python title="database/migrations/2026_12_11_090000_create_flights_table.py"
 """Migration: create_flights_table."""
 
 from remige.modules.database import Connection, Migration

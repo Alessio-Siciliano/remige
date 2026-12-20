@@ -208,7 +208,7 @@ class AppProvider(ServiceProvider):
 
 A class or a function can ask for dependencies as parameters, with their type, like a job:
 
-```python
+```python title="app/tasks/clean_expired_sessions.py"
 class CleanExpiredSessions:
     def __init__(self, db: Connection) -> None:
         self.db = db

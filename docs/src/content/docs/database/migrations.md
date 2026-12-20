@@ -59,7 +59,7 @@ It works out the table from the name and pre-fills the file:
 
 The file is a class with two methods: `up()` applies the change, `down()` undoes it.
 
-```python
+```python title="database/migrations/2026_12_11_090000_create_users_table.py"
 from remige.modules.database import Connection, Migration
 
 
@@ -108,7 +108,7 @@ The rule is: **`up()` followed by `down()` must leave the database as it found i
 
 An example with several steps: `down()` undoes them starting from the last one.
 
-```python
+```python title="database/migrations/2026_12_11_090000_add_team_to_users_table.py"
 class AddTeamToUsersTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.create("teams") as table:               # 1. create teams
@@ -152,7 +152,7 @@ The most common situations, one migration each. `down()` is always the opposite 
 
 **A table with foreign keys, indexes and constraints.**
 
-```python
+```python title="database/migrations/2026_12_11_090000_create_orders_table.py"
 class CreateOrdersTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.create("orders") as table:
@@ -173,7 +173,7 @@ class CreateOrdersTable(Migration):
 
 **A "many to many" table**, with the primary key on two columns.
 
-```python
+```python title="database/migrations/2026_12_11_090000_create_role_user_table.py"
 class CreateRoleUserTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.create("role_user") as table:
@@ -190,7 +190,7 @@ class CreateRoleUserTable(Migration):
 **Adding columns to a table that already has rows.** A new `NOT NULL` column needs a default
 (existing rows must have a value), or `nullable()`.
 
-```python
+```python title="database/migrations/2026_12_11_090000_add_phone_to_users_table.py"
 class AddPhoneToUsersTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.table("users") as table:
@@ -218,7 +218,7 @@ rows don't respect, stop the migration in the same way, with their own advice.
 
 **Renaming columns and tables.**
 
-```python
+```python title="database/migrations/2026_12_11_090000_rename_customers_to_clients.py"
 class RenameCustomersToClients(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.table("customers") as table:
@@ -234,7 +234,7 @@ class RenameCustomersToClients(Migration):
 **Changing the type of a column**, with `change()`: the new definition replaces the old one.
 `using()` says how to convert the existing values.
 
-```python
+```python title="database/migrations/2026_12_11_090000_change_price_on_products_table.py"
 class ChangePriceOnProductsTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.table("products") as table:
@@ -247,7 +247,7 @@ class ChangePriceOnProductsTable(Migration):
 
 **Adding a value to an `enum`**: rewrite the column with all the values.
 
-```python
+```python title="database/migrations/2026_12_11_090000_add_archived_to_posts_status.py"
 class AddArchivedToPostsStatus(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.table("posts") as table:
@@ -261,7 +261,7 @@ class AddArchivedToPostsStatus(Migration):
 
 **Partial and expression indexes**, for the most frequent lookups.
 
-```python
+```python title="database/migrations/2026_12_11_090000_add_indexes_to_users_table.py"
 from remige.modules.database import Connection, Expression, Migration
 
 
@@ -280,7 +280,7 @@ class AddIndexesToUsersTable(Migration):
 **Moving data while the schema changes** (one column becomes two): schema and data in the same
 transaction, so either everything succeeds or nothing changes.
 
-```python
+```python title="database/migrations/2026_12_11_090000_split_name_on_users_table.py"
 class SplitNameOnUsersTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.table("users") as table:
@@ -299,7 +299,7 @@ class SplitNameOnUsersTable(Migration):
 Here the SQL is for a specific database: if the application runs on several databases, choose
 with `self.schema.scheme`.
 
-```python
+```python title="database/migrations/2026_12_11_090000_create_open_orders.py"
 class CreateOpenOrders(Migration):
     def up(self, db: Connection) -> None:
         db.execute(
@@ -350,7 +350,7 @@ empty `where` is an error, so you cannot empty a table by mistake.
 
 The table and its initial values in the same migration:
 
-```python
+```python title="database/migrations/2026_12_11_090000_create_settings_table.py"
 """database/migrations/2026_12_10_090000_create_settings_table.py"""
 
 from remige.modules.database import Connection, Migration
@@ -389,7 +389,7 @@ Nothing to migrate.                      # the second time it loads nothing
 Months later the VAT rate changes, and a new setting is needed. You do not edit the earlier
 migration (it has already run everywhere): you write **another one**.
 
-```python
+```python title="database/migrations/2026_12_11_090000_update_vat_setting.py"
 class UpdateVatSetting(Migration):
     def up(self, db: Connection) -> None:
         db.update("settings", {"value": "24"}, {"name": "orders.vat"})
@@ -407,7 +407,7 @@ counter with `self.schema.sync_auto_increment(...)`. On PostgreSQL the counter d
 about ids written by hand, and the next `INSERT` without an id would start again from 1; on
 SQLite it is not needed and does nothing.
 
-```python
+```python title="database/migrations/2026_12_11_090000_create_roles_table.py"
 class CreateRolesTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.create("roles") as table:
@@ -434,7 +434,7 @@ class CreateRolesTable(Migration):
 Values that differ for each installation (the administrator's email) are read from the settings
 when the migration runs. `resolve` gives you the application's services, as anywhere else:
 
-```python
+```python title="database/migrations/2026_12_11_090000_create_admin.py"
 from remige import Config, resolve
 
 
@@ -459,7 +459,7 @@ class CreateAdmin(Migration):
 For data you already have in SQL (a list of municipalities, a price list), the file sits next to
 the migrations and the migration runs it, statement by statement:
 
-```python
+```python title="database/migrations/2026_12_11_090000_load_municipalities.py"
 from pathlib import Path
 
 from remige.modules.database.data import split_statements
@@ -645,7 +645,7 @@ Every migration has `self.schema`: with it you describe tables, columns, indexes
 in Python, and the schema builder writes the SQL for the configured database. The **same
 migration** works on SQLite (in development, in tests) and on PostgreSQL (in production).
 
-```python
+```python title="database/migrations/2026_12_11_090000_create_orders_table.py"
 class CreateOrdersTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.create("orders") as table:

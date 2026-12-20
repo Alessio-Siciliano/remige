@@ -283,7 +283,7 @@ agire ("questa fattura è già partita?"), usa `INSERT ... ON CONFLICT`, e così
 
 Chiedi `Queue` nel costruttore:
 
-```python
+```python title="app/services/checkout.py"
 from datetime import timedelta
 
 from remige.modules.queue import Queue
@@ -364,7 +364,7 @@ alla pagina.)
 | `backoff` | `0` | i secondi di attesa prima di riprovare; una lista per tentativo: `[10, 60, 300]` (l'ultimo valore vale per i successivi) |
 | `queue` | `QUEUE_NAME` | la coda in cui va il job |
 
-```python
+```python title="app/jobs/call_partner_api.py"
 @dataclass
 class CallPartnerApi(Job):
     order_id: int
@@ -389,7 +389,7 @@ un minuto; un dato sbagliato sarà sbagliato anche tra un'ora. `should_retry(err
 se restituisce `False` il job non viene riprovato, anche se ha ancora tentativi, e va subito a
 `failed()` e tra i job falliti. Di default restituisce sempre `True`.
 
-```python
+```python title="app/jobs/call_partner_api.py"
 @dataclass
 class CallPartnerApi(Job):
     order_id: int

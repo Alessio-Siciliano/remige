@@ -143,7 +143,7 @@ chiusa da un thread diverso da quello che l'ha aperta: il driver SQLite di Remig
 | `async def` | `AsyncConnection` (`await db.fetch_all(...)`) | la query non blocca l'event loop |
 | `def` | `Connection` | gira già in un thread: una query bloccante va bene |
 
-```python
+```python title="app/services/catalog.py"
 from remige.modules.database import AsyncConnection
 
 

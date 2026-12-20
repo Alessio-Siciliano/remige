@@ -367,7 +367,7 @@ lo spazio su disco. Si aggiungono nel metodo `health()` di un provider, come le 
 metodo `schedule()`:
 
 <!-- test: run and compare -->
-```python
+```python title="example.py"
 from datetime import date
 
 from remige import Application, HealthProvider, ServiceProvider

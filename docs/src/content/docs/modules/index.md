@@ -103,7 +103,7 @@ the `Application`: Remige remembers it (`app.defined_in`). It happens in three c
 **1. A service asks for something from a module that is off**, in its constructor or with
 `app.resolve()`:
 
-```python
+```python title="app/services/rates.py"
 class Rates:
     def __init__(self, cache: Cache) -> None:  # but CacheProvider isn't among the providers
         self.cache = cache
@@ -176,7 +176,7 @@ for everything in its constructor, and does not know how it is configured: the d
 a file or in memory, the email could really be sent or end up in the log. The settings decide.
 
 <!-- test: run -->
-```python
+```python title="example.py"
 import logging
 
 from remige import (
@@ -283,7 +283,7 @@ Every module is an interface: to use a different service (Redis for the cache, a
 database) write a class that implements it and register it in place of the included one, in a
 provider of your own:
 
-```python
+```python title="providers/redis_cache_provider.py"
 import redis
 
 from remige import Config, ServiceProvider

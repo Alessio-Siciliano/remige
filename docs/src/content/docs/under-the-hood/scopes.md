@@ -49,7 +49,7 @@ it does. The classic case is an `app_singleton` that receives a `scoped` connect
 keep it alive after the first request and share it with all the others. It is a well-known bug
 of dependency injection containers, and Remige blocks it:
 
-```python
+```python title="app/services/user_cache.py"
 class UserCache:                         # registered as app_singleton
     def __init__(self, db: Connection) -> None:   # Connection is scoped
         self.db = db
@@ -96,7 +96,7 @@ Each gets its own connection, and finds it again after the `await`, even though 
 request has moved on in the meantime:
 
 <!-- test: run and compare -->
-```python
+```python title="example.py"
 import asyncio
 import itertools
 

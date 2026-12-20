@@ -6,7 +6,7 @@ The log is **always on**: Remige configures the Python standard library's `loggi
 settings, and you can ask for it in the constructor like any other service, without enabling
 anything.
 
-```python
+```python title="app/services/orders.py"
 import logging
 
 
@@ -677,7 +677,7 @@ Two requests running together never mix: each has its own trace, even in the sam
 
 With `extra`, the `logging` parameter, you add to the line the data you need to find it again:
 
-```python
+```python title="app/services/orders.py"
 class Orders:
     def __init__(self, log: logging.Logger) -> None:
         self.log = log

@@ -109,7 +109,7 @@ cambia.
 
 ### Il minimo
 
-```python
+```python title="app/database/my_db_dialect.py"
 from typing import ClassVar
 
 from remige.modules.database import Column, Dialect, Operation
@@ -302,7 +302,7 @@ Schema.register_dialect("mydb", MyDbDialect)
 
 Da qui:
 
-```python
+```python title="database/migrations/2026_12_11_090000_create_orders_table.py"
 class CreateOrdersTable(Migration):
     def up(self, db: Connection) -> None:
         with self.schema.create("orders") as table:
@@ -448,7 +448,7 @@ builder, leggile, ricreale con `reflect` in un altro database (o schema) e confr
 `migrate` lo ricarica su un database vuoto. Bastano due metodi nel dialetto, sul modello di
 `PostgresDialect` (che usa `pg_dump` e `psql`):
 
-```python
+```python title="app/database/my_db_dialect.py"
 class MyDbDialect(Dialect):
     name = "mydb"   # il nome nei file: mydb-schema.sql, -- remige: dialect=mydb
 
@@ -499,7 +499,7 @@ Come per i dialetti inclusi:
 
 Nel tuo progetto, driver e dialetto si registrano insieme, in un provider:
 
-```python
+```python title="providers/my_db_provider.py"
 # app/providers/mydb.py
 from remige import ServiceProvider
 from remige.modules.database import Database, Schema

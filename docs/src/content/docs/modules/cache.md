@@ -5,7 +5,7 @@ title: "Cache"
 The cache keeps expensive results (a heavy query, a call to an external API) aside for a set
 amount of time: the first request computes them, the following ones read them ready-made.
 
-```python
+```python title="app/services/exchange_rates.py"
 from remige.modules.cache import Cache
 
 
@@ -617,7 +617,7 @@ stays atomic.
 
 A lock makes sure that a piece of code runs in **only one process at a time**, across every pod:
 
-```python
+```python title="app/services/report.py"
 from remige.modules.cache import Cache, LockTimeout
 
 
@@ -707,7 +707,7 @@ answers the process serves other requests.
 | `remember` | `remember_async` (the function is `async`) |
 | `with cache.lock(...)` | `async with cache.lock_async(...)` |
 
-```python
+```python title="app/services/products.py"
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI
@@ -813,7 +813,7 @@ table until:
 Keys that are never written again (e.g. `user:42:profile` for a user who doesn't come back) pile
 up: schedule the cleanup, so the table stays small.
 
-```python
+```python title="providers/app_provider.py"
 class AppProvider(ServiceProvider):
     def schedule(self, schedule: Schedule) -> None:
         schedule.command("cache:prune").hourly()

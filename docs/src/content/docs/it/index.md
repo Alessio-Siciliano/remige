@@ -86,7 +86,7 @@ Tre idee, e hai già capito Remige.
 Un servizio dice di cosa ha bisogno con i tipi dei parametri. Niente decoratori, niente
 registrazioni per le classi concrete.
 
-```python
+```python title="app/services/registration.py"
 class Registration:
     def __init__(self, users: UserRepository, mailer: Mailer) -> None:
         self.users = users
@@ -192,7 +192,7 @@ vero.
 <div role="tabpanel" id="tg1-p0" aria-labelledby="tg1-t0">
 
 
-```python
+```python title="app/services/account.py"
 from remige import transactional
 from remige.modules.database import Connection
 
@@ -211,7 +211,7 @@ class AccountService:
 <div role="tabpanel" id="tg1-p1" aria-labelledby="tg1-t1" hidden>
 
 
-```python
+```python title="database/migrations/2026_12_11_090000_create_accounts_table.py"
 from remige.modules.database import Connection, Migration
 
 

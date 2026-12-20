@@ -103,7 +103,7 @@ creato l'`Application`: Remige se lo ricorda (`app.defined_in`). Succede in tre 
 
 **1. Un servizio chiede qualcosa di un modulo spento**, nel costruttore o con `app.resolve()`:
 
-```python
+```python title="app/services/rates.py"
 class Rates:
     def __init__(self, cache: Cache) -> None:  # ma CacheProvider non è tra i provider
         self.cache = cache
@@ -176,7 +176,7 @@ nel costruttore, e non sa come è configurato: il database potrebbe essere un fi
 l'email potrebbe partire davvero o finire nel log. Lo decidono le impostazioni.
 
 <!-- test: run -->
-```python
+```python title="example.py"
 import logging
 
 from remige import (
@@ -283,7 +283,7 @@ Ogni modulo è un'interfaccia: per usare un servizio diverso (Redis per la cache
 database) scrivi una classe che la implementa e registrala al posto di quella inclusa, in un tuo
 provider:
 
-```python
+```python title="providers/redis_cache_provider.py"
 import redis
 
 from remige import Config, ServiceProvider
