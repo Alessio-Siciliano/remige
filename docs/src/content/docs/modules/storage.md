@@ -235,6 +235,12 @@ storage.path("../../etc/passwd")
 UnsafePathError: Path not allowed: '../../etc/passwd' is outside the storage folder.
 ```
 
+### Several files in one archive
+
+To put files of the storage into one `.zip` or `.tar.gz` (an export to send, a backup), or to
+extract safely one that a user uploaded, use `storage.path(...)` with the functions of
+[Archives](archives.md#with-storage-and-mail).
+
 ## More than one instance
 
 The files are on the disk of the machine, or of the container, running the

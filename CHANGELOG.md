@@ -13,6 +13,14 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   hood → Service container* says so: register a class for its scope, never for speed (#161).
 
 ### Added
+- `remige.modules.archive`: `create_archive(archive, files)` creates a `.zip`, `.tar`, `.tar.gz`,
+  `.tar.bz2` or `.tar.xz` (the extension picks the format) from `{name inside: file}` or a folder,
+  written atomically. `extract_archive(archive, destination)` extracts archives that come from
+  outside safely: only inside `destination`, only files and folders (no links or devices), within
+  `max_size` (bytes actually written, against zip bombs) and `max_files`, never overwriting, and
+  leaving nothing behind when it fails. Zip passwords use AES-256 with the optional extra
+  `pip install "remige[zip-password]"` (`pyzipper`); old ZipCrypto zips can still be read. Every
+  problem raises `ArchiveError`. *Modules → Archives* (#101).
 - `MailTemplates`: the HTML (and text) of an email from Jinja2 template files in `MAIL_TEMPLATES`
   (default `resources/mail`), with the optional extra `pip install "remige[mail-templates]"`.
   `render("invoice", invoice=invoice)` reads `invoice.html` and, if present, `invoice.txt`, and
