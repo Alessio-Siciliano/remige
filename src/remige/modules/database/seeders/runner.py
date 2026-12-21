@@ -125,9 +125,13 @@ class SeederRunner:
                 importer.check_dialect(sql, dialect, name)
         except DataTransferError as exc:
             raise SeederError(str(exc)) from exc
+        try:
+            batches = [script.executable(script.split_statements(sql), name) for name, sql in scripts]
+        except DataTransferError as exc:
+            raise SeederError(str(exc)) from None
         count = 0
-        for _, sql in scripts:
-            for statement in script.executable(script.split_statements(sql)):
+        for statements in batches:
+            for statement in statements:
                 self.db.execute(statement)
                 count += 1
         return count

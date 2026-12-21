@@ -387,6 +387,29 @@ def test_names_from_a_file_are_never_code(project: Project, tmp_path: Path) -> N
     assert not spy.exists()
 
 
+def test_a_file_doesnt_touch_the_disk(project: Project, tmp_path: Path) -> None:
+    # the file is read in an in-memory database: it can't create or change other files
+    target = tmp_path / "created.sqlite3"
+    file = tmp_path / "legacy.sql"
+    file.write_text(TABLES + f"ATTACH DATABASE '{target}' AS outside;\nCREATE TABLE outside.t (a);\n")
+    with (
+        project.app.scope(),
+        pytest.raises(MigrationError, match="ATTACH, DETACH and VACUUM INTO aren't allowed"),
+    ):
+        project.migrator().generate(file=file, dialect="sqlite")
+    file.write_text(TABLES + f"VACUUM INTO '{target}';\n")  # it writes a copy of the database
+    with project.app.scope(), pytest.raises(MigrationError):
+        project.migrator().generate(file=file, dialect="sqlite")
+    assert not target.exists()
+
+
+def test_a_file_with_a_rollback(project: Project, tmp_path: Path) -> None:
+    file = tmp_path / "legacy.sql"
+    file.write_text(TABLES + "ROLLBACK;\n")
+    with project.app.scope(), pytest.raises(MigrationError, match="'ROLLBACK' can't be in a file to import"):
+        project.migrator().generate(file=file, dialect="sqlite")
+
+
 def test_generate_from_a_file_without_header_with_the_dialect(project: Project, tmp_path: Path) -> None:
     file = tmp_path / "legacy.sql"
     file.write_text(TABLES)

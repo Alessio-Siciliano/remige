@@ -105,7 +105,7 @@ class MigrationCommand(Command):
         """Writes the SQL of ``--output``: a relative path goes in ``EXPORTS_PATH``."""
         files = SqlFiles(self.config)
         path = files.export_path_of(file)
-        files.write(path, content.splitlines())
+        files.write(path, content.splitlines(), overwrite=True)  # the script of --pretend, generated again
         print(f"SQL written: {path}")
 
     @staticmethod

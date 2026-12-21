@@ -94,7 +94,9 @@ class FakeClock:
     """A fake clock: the worker doesn't really wait."""
 
     def __init__(self) -> None:
-        self.now = time.time()  # the queued jobs have the real time
+        # the queued jobs have the real time, in whole seconds: create the clock after pushing
+        # them, or a job pushed in the next second isn't available yet for the worker
+        self.now = time.time()
         self.sleeps: list[float] = []
 
     def __call__(self) -> float:
@@ -278,8 +280,8 @@ def test_read_and_then_queue_outside_a_transaction(app: Application) -> None:
 
 
 def test_job_with_a_delay(app: Application) -> None:
-    clock = FakeClock()
     app.resolve(Queue).push(Greet("later"), delay=60)
+    clock = FakeClock()
     w = worker(app, clock)
     assert w.run(WorkerOptions(stop_when_empty=True)) == 0  # not available yet
     clock.now += 61
@@ -294,8 +296,8 @@ def test_async_job_in_the_worker(app: Application) -> None:
 
 
 def test_attempts_backoff_and_failed_jobs(app: Application) -> None:
-    clock = FakeClock()
     app.resolve(Queue).push(Fails("broken"))
+    clock = FakeClock()
     w = worker(app, clock)
 
     with log_lines("remige.queue") as lines:
@@ -348,9 +350,9 @@ def test_no_address_in_failed_jobs_nor_in_the_log(
 
 
 def test_every_line_of_the_worker_has_its_fields(app: Application) -> None:
-    clock = FakeClock()
     app.resolve(Queue).push(Greet("Ada"))
     app.resolve(Queue).push(Fails("broken"))
+    clock = FakeClock()
     w = worker(app, clock)
     with log_fields("remige.queue") as fields:
         w.run(WorkerOptions(stop_when_empty=True))
@@ -505,9 +507,9 @@ def test_a_job_taken_by_a_crashed_worker_becomes_available_again(app: Applicatio
 
 
 def test_a_job_that_ends_the_process_only_fails(app: Application) -> None:
-    clock = FakeClock()
     for job in (Exits(), Cancelled(), Greet("Ada")):
         app.resolve(Queue).push(job)
+    clock = FakeClock()
     with log_lines("remige.queue") as lines:
         # Exits twice (no backoff: at once), Cancelled, Greet: the worker is still running
         assert worker(app, clock).run(WorkerOptions(stop_when_empty=True)) == 4
@@ -548,8 +550,8 @@ def test_poison_payloads_fail_and_the_worker_goes_on(app: Application) -> None:
 
 
 def test_an_attempt_that_never_finished_is_not_repeated(app: Application) -> None:
-    clock = FakeClock()
     app.resolve(Queue).push(Fails("broken"))  # 3 tries
+    clock = FakeClock()
     with app.scope():
         db = app.resolve(Connection)
         for _ in range(3):  # three workers took it and died in the middle (killed, out of memory)

@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ....config import Config
-from ....exceptions import MigrationError
+from ....exceptions import DataTransferError, MigrationError
 from ..connection import Connection, Params
 from ..data import script
 from ..data.script import SqlRecorder
@@ -274,9 +274,14 @@ class Migrator:
         SQL for SQLite: in an in-memory database. SQL for the connection's database
         (PostgreSQL): in a temporary schema, inside a transaction rolled back at the end.
         """
-        statements = script.executable(script.split_statements(sql))
+        try:
+            statements = script.executable(script.split_statements(sql), name)
+        except DataTransferError as exc:
+            raise MigrationError(str(exc)) from None
         if Schema.same_database(scheme, "sqlite"):
-            memory = Connection(identifiers_only(sqlite3.connect(":memory:", autocommit=False)))
+            raw = identifiers_only(sqlite3.connect(":memory:", autocommit=False))
+            raw.set_authorizer(_in_memory_only)
+            memory = Connection(raw)
             try:
                 for statement in statements:
                     memory.execute(statement)
@@ -284,6 +289,11 @@ class Migrator:
             except MigrationError:
                 raise
             except Exception as exc:
+                if isinstance(exc, sqlite3.DatabaseError) and "authoriz" in str(exc):
+                    raise MigrationError(
+                        f"{name}: ATTACH, DETACH and VACUUM INTO aren't allowed: the file is read "
+                        "in an in-memory database and must not touch other files."
+                    ) from None
                 raise MigrationError(f"{name}: {exc}") from exc
             finally:
                 memory.close()
@@ -516,3 +526,14 @@ def _hint(exc: Exception) -> str:
             " adding the constraint."
         )
     return ""
+
+
+def _in_memory_only(action: int, *details: object) -> int:
+    """SQLite authorizer of ``schema:import --file``: the file stays in its in-memory database.
+
+    ``ATTACH DATABASE '/path'`` would create or change a file on the disk (``VACUUM INTO`` goes
+    through an ``ATTACH`` too); everything else only touches the in-memory database.
+    """
+    if action in (sqlite3.SQLITE_ATTACH, sqlite3.SQLITE_DETACH):
+        return sqlite3.SQLITE_DENY
+    return sqlite3.SQLITE_OK

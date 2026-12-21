@@ -255,6 +255,19 @@ def test_run_sql_file_with_a_wrong_statement_undoes_everything(project: Project)
     assert project.users() == []
 
 
+def test_run_sql_file_with_a_rollback_runs_nothing(project: Project) -> None:
+    """A ROLLBACK would close the seeder's transaction: the file is refused before running."""
+    project.write(
+        "users.sql",
+        "INSERT INTO users (name) VALUES ('Ada');\nROLLBACK;\nINSERT INTO users (name) VALUES ('B');",
+    )
+    seeder_from_file(project, "users.sql")
+    refused = r"users\.sql: 'ROLLBACK' can't be in a file to import"
+    with project.app.scope(), pytest.raises(SeederError, match=refused):
+        project.runner().seed("FromFileSeeder")
+    assert project.users() == []
+
+
 def test_run_sql_file_from_the_imports_folder(project: Project) -> None:
     """If it isn't among the seeders, the file is looked up in the imports folder (``IMPORTS_PATH``)."""
     folder = project.folder.parent / "import"

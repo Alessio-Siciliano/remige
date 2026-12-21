@@ -8,6 +8,8 @@ import pytest
 
 from remige.exceptions import MigrationError
 from remige.modules.database import Expression, Schema
+from remige.modules.database.data import SqlRecorder
+from remige.modules.database.schema.dialects import Dialect
 
 from ...conftest import FakePostgres
 
@@ -53,7 +55,7 @@ def test_create(pg: FakePostgres) -> None:
         "    \"created\" TIMESTAMPTZ NOT NULL DEFAULT '2026-01-02 03:04:05',\n"
         '    "data" JSONB NOT NULL DEFAULT \'{"a": 1}\',\n'
         '    "code" UUID,\n'
-        "    \"file\" BYTEA NOT NULL DEFAULT '\\x01'::bytea,\n"
+        "    \"file\" BYTEA NOT NULL DEFAULT E'\\\\x01'::bytea,\n"
         '    "country" CHAR(2) COLLATE "C" NOT NULL DEFAULT \'it\',\n'
         '    "note" TEXT,\n'
         '    "level" SMALLINT NOT NULL,\n'
@@ -341,3 +343,24 @@ def test_tables_and_drop_all_tables() -> None:
     empty = FakePostgres()
     assert schema_on(empty).drop_all_tables() == []
     assert empty.sql == []
+
+
+def postgres() -> Dialect:
+    return Schema.dialect_class("postgresql")(SqlRecorder(), SqlRecorder())
+
+
+@pytest.mark.parametrize(
+    ("value", "literal"),
+    [
+        ("O'Hara", "'O''Hara'"),
+        ("C:\\path", "E'C:\\\\path'"),  # read the same with standard_conforming_strings off
+        ("\\'; DROP TABLE x; --", "E'\\\\''; DROP TABLE x; --'"),
+    ],
+)
+def test_string_literals_with_backslashes(value: str, literal: str) -> None:
+    assert postgres().string(value) == literal
+
+
+def test_no_nul_in_a_text() -> None:
+    with pytest.raises(MigrationError, match="PostgreSQL can't store the NUL character in a text"):
+        postgres().string("a\x00b")

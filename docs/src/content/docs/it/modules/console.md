@@ -548,14 +548,15 @@ $ APP_ENV=production remige db:seed --class CountriesSeeder --force
 ### `db:export`
 
 ```text
-remige db:export [FILE | -] [--dialect DATABASE] [--table TABLE ...] [--schema-only | --data-only]
+remige db:export [FILE | -] [--overwrite] [--dialect DATABASE] [--table TABLE ...] [--schema-only | --data-only]
 remige db:export [FOLDER] --per-table [--dialect DATABASE] [--table TABLE ...] [--schema-only | --data-only]
 ```
 
 | Argomento / opzione | Cosa fa |
 |---|---|
 | (nessun `FILE`) | scrive `database/exports/export_<data>_<ora>.sql` |
-| `FILE` | scrive `EXPORTS_PATH/FILE` (o il percorso com'è, con `./`, `../` o assoluto) |
+| `FILE` | scrive `EXPORTS_PATH/FILE` (o il percorso com'è, con `./`, `../` o assoluto), leggibile solo da te. Un file che esiste già non viene sostituito |
+| `--overwrite` | sostituisce `FILE` se esiste già |
 | `-` | stampa l'SQL sullo schermo, per una pipe |
 | `--per-table` | un file per tabella in una cartella (`FILE` è la cartella; senza, `export_<data>_<ora>/`): `001_teams.sql`, `002_users.sql`, ..., in ordine di chiavi esterne. La cartella non deve esistere |
 | `--dialect DATABASE` | l'SQL per un altro database (default: questo) |
@@ -564,12 +565,15 @@ remige db:export [FOLDER] --per-table [--dialect DATABASE] [--table TABLE ...] [
 | `--data-only` | solo le righe, per un database già migrato |
 
 Combinazioni rifiutate: `--schema-only` con `--data-only` (codice `2`), `--per-table` con
-`-` (`Error: --per-table writes a folder, so it can't be used with - (the screen).`).
+`-` (`Error: --per-table writes a folder, so it can't be used with - (the screen).`),
+`--per-table` con `--overwrite`
+(`Error: --overwrite replaces a file; --per-table never replaces a folder: choose another name.`).
 
 | Comando | Risultato |
 |---|---|
 | `remige db:export` | tutto, `database/exports/export_2026-12-11_093000.sql` |
 | `remige db:export backup.sql` | tutto, `database/exports/backup.sql` |
+| `remige db:export backup.sql --overwrite` | tutto, sostituendo `database/exports/backup.sql` |
 | `remige db:export ./backup.sql` | tutto, `./backup.sql` |
 | `remige db:export -` | tutto, sullo schermo |
 | `remige db:export - --schema-only \| less` | lo schema, da sfogliare |

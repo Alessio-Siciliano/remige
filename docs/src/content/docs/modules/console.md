@@ -550,14 +550,15 @@ $ APP_ENV=production remige db:seed --class CountriesSeeder --force
 ### `db:export`
 
 ```text
-remige db:export [FILE | -] [--dialect DATABASE] [--table TABLE ...] [--schema-only | --data-only]
+remige db:export [FILE | -] [--overwrite] [--dialect DATABASE] [--table TABLE ...] [--schema-only | --data-only]
 remige db:export [FOLDER] --per-table [--dialect DATABASE] [--table TABLE ...] [--schema-only | --data-only]
 ```
 
 | Argument / option | What it does |
 |---|---|
 | (no `FILE`) | writes `database/exports/export_<date>_<time>.sql` |
-| `FILE` | writes `EXPORTS_PATH/FILE` (or the path as is, with `./`, `../` or absolute) |
+| `FILE` | writes `EXPORTS_PATH/FILE` (or the path as is, with `./`, `../` or absolute), readable only by you. A file that already exists is not replaced |
+| `--overwrite` | replaces `FILE` if it already exists |
 | `-` | prints the SQL on screen, for a pipe |
 | `--per-table` | one file per table in a folder (`FILE` is the folder; without it, `export_<date>_<time>/`): `001_teams.sql`, `002_users.sql`, ..., in foreign key order. The folder must not exist |
 | `--dialect DATABASE` | the SQL for another database (default: this one) |
@@ -566,12 +567,15 @@ remige db:export [FOLDER] --per-table [--dialect DATABASE] [--table TABLE ...] [
 | `--data-only` | only the rows, for a database that is already migrated |
 
 Rejected combinations: `--schema-only` with `--data-only` (code `2`), `--per-table` with
-`-` (`Error: --per-table writes a folder, so it can't be used with - (the screen).`).
+`-` (`Error: --per-table writes a folder, so it can't be used with - (the screen).`),
+`--per-table` with `--overwrite`
+(`Error: --overwrite replaces a file; --per-table never replaces a folder: choose another name.`).
 
 | Command | Result |
 |---|---|
 | `remige db:export` | everything, `database/exports/export_2026-12-11_093000.sql` |
 | `remige db:export backup.sql` | everything, `database/exports/backup.sql` |
+| `remige db:export backup.sql --overwrite` | everything, replacing `database/exports/backup.sql` |
 | `remige db:export ./backup.sql` | everything, `./backup.sql` |
 | `remige db:export -` | everything, on screen |
 | `remige db:export - --schema-only \| less` | the schema, to browse |
