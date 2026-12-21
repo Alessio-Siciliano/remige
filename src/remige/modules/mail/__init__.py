@@ -26,7 +26,7 @@ The service does not know how the email leaves: ``MAIL_DRIVER`` decides.
     ``failover``     :class:`FailoverTransport`: the transports in ``MAIL_FAILOVER``, in order
     ===============  =============================================================
 
-Settings: ``MAIL_FROM``, ``MAIL_REPLY_TO``, ``MAIL_TO_OVERRIDE``, ``MAIL_QUEUE``; for SMTP
+Settings: ``MAIL_FROM``, ``MAIL_REPLY_TO``, ``MAIL_TO_OVERRIDE``, ``MAIL_QUEUE``, ``MAIL_TEMPLATES``; for SMTP
 ``MAIL_HOST``, ``MAIL_PORT`` (587), ``MAIL_USERNAME``, ``MAIL_PASSWORD``, ``MAIL_STARTTLS`` (true),
 ``MAIL_SSL`` (false), ``MAIL_TIMEOUT`` (10), ``MAIL_KEEPALIVE`` (0), ``MAIL_INSECURE_LOGIN`` (false).
 
@@ -37,6 +37,8 @@ The package:
 - ``address.py``: :class:`Address`;
 - ``message.py``: :class:`Message`, :class:`Attachment`, the conversion to MIME and the file types;
 - ``html.py``: :func:`html_to_text`, the text of an HTML email;
+- ``templates.py``: :class:`MailTemplates`, the HTML and text of an email from template files
+  (``pip install "remige[mail-templates]"``);
 - ``mailer.py``: :class:`Mailer` and the :class:`MailSending`, :class:`MailSent` events;
 - ``transport.py`` and ``smtp.py``: the transports;
 - ``job.py``: :class:`SendMail`, the job of ``mailer.queue()``;
@@ -62,6 +64,7 @@ from .html import html_to_text
 from .mailer import Mailer, MailSending, MailSent
 from .message import MIME_TYPES, Attachment, Message, guess_mimetype
 from .smtp import SmtpTransport
+from .templates import MailTemplates
 from .transport import FailoverTransport, FileTransport, LogTransport, Transport
 
 _NAME = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -72,6 +75,8 @@ class MailProvider(ServiceProvider):
 
     def register(self) -> None:
         self.app.singleton(Mailer, mailer_from_config)
+        # created only when a service asks for it: without Jinja2 the rest of the module works
+        self.app.singleton(MailTemplates, templates_from_config)
 
     def boot(self) -> None:
         # Create the service right away: a wrong setting stops the startup, not the first email.
@@ -97,6 +102,11 @@ def mailer_from_config(config: Config, app: Application) -> Mailer:
         queue=config.get("MAIL_QUEUE") or None,
         app=app,
     )
+
+
+def templates_from_config(config: Config) -> MailTemplates:
+    """The :class:`MailTemplates` of ``MAIL_TEMPLATES`` (default ``resources/mail``)."""
+    return MailTemplates(config.get_path("MAIL_TEMPLATES", "resources/mail"))
 
 
 def transport_from_config(config: Config, app: Application | None, driver: str) -> Transport:
@@ -185,6 +195,7 @@ __all__ = [
     "MailProvider",
     "MailSending",
     "MailSent",
+    "MailTemplates",
     "MailTestCommand",
     "Mailer",
     "Message",

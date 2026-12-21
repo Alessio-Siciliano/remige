@@ -297,6 +297,7 @@ example, without `MailProvider` the `MAIL_*` settings are neither read nor check
 | `MAIL_REPLY_TO` | none | where replies go, if the email doesn't say |
 | `MAIL_TO_OVERRIDE` | none | in staging: every email goes only to these addresses |
 | `MAIL_QUEUE` | the default queue | the queue of emails sent with `queue()` |
+| `MAIL_TEMPLATES` | `resources/mail` | the folder of the email templates of `MailTemplates` (`pip install "remige[mail-templates]"`) |
 | `MAIL_HOST` | required with `smtp` | the SMTP server |
 | `MAIL_PORT` | `587` | the port (`465` with `MAIL_SSL=true`) |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | none | the credentials (without them, no login) |

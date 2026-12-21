@@ -13,6 +13,14 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   hood → Service container* says so: register a class for its scope, never for speed (#161).
 
 ### Added
+- `MailTemplates`: the HTML (and text) of an email from Jinja2 template files in `MAIL_TEMPLATES`
+  (default `resources/mail`), with the optional extra `pip install "remige[mail-templates]"`.
+  `render("invoice", invoice=invoice)` reads `invoice.html` and, if present, `invoice.txt`, and
+  returns them for `Message(..., **rendered)`. Unlike Jinja2's defaults, values are always escaped
+  in the HTML and a missing variable is an error; a missing template, a syntax error or a missing
+  variable raise `InvalidMessage` with the file (and the line, for a syntax error). A line with
+  only a tag leaves no empty line, so `.txt` templates read as written. `MailProvider` creates it only when a
+  service asks for it, so the module works without Jinja2. *Modules → Mail → Templates* (#14).
 - Performance measures (`.github/scripts/benchmark.py`): importing Remige, `remige --help`,
   starting an application with every module, resolving from the container and opening a scope.
   Every pull request that touches `src/` compares them with `main`, in turns on the same machine,
