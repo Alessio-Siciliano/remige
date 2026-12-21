@@ -146,7 +146,7 @@ class DataExporter:
         while rows := cursor.fetchmany(CHUNK):
             if not count:
                 yield ""
-                yield f"-- {info.name}"
+                yield script.comment(info.name)
             values = ",\n    ".join(
                 "("
                 + ", ".join(target.literal(_value(value, i in booleans)) for i, value in enumerate(row))
@@ -183,7 +183,7 @@ class _Plan:
         yield script.header(Schema.database_name(self.target_scheme))
         parts = [part for part, wanted in (("schema", self.schema), ("data", self.data)) if wanted]
         source = Schema.database_name(self.source_scheme)
-        yield f"-- remige db:export from {source}: {' and '.join(parts)}, {what}."
+        yield script.comment(f"remige db:export from {source}: {' and '.join(parts)}, {what}.")
         yield ""
         if self.inline_foreign:
             yield "PRAGMA foreign_keys = OFF;"

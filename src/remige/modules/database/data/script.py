@@ -41,6 +41,12 @@ def header(dialect: str) -> str:
     return f"{HEADER}{dialect}"
 
 
+def comment(text: str) -> str:
+    """``-- text``, an SQL comment on one line: a line break in ``text`` (a table name from
+    someone else's database) would end the comment and turn the rest into SQL."""
+    return "-- " + "".join(char if char.isprintable() else f"\\u{ord(char):04x}" for char in text)
+
+
 def file_dialect(sql: str) -> str | None:
     """The database written in the header of the file, if any (looked for in the first lines)."""
     match = _HEADER.search("\n".join(sql.splitlines()[:5]))

@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from .dialects import Dialect
 
 #: the defaults that mean "now": they become ``use_current()``, which works everywhere.
-_NOW = re.compile(r"^(current_timestamp(\(\d\))?|now\(\)|localtimestamp|datetime\('now'\))$", re.IGNORECASE)
+_NOW = re.compile(r"(current_timestamp(\(\d\))?|now\(\)|localtimestamp|datetime\('now'\))", re.IGNORECASE)
 
 
 def reflect(info: TableInfo, source: Dialect, same_database: bool = True) -> Table:
@@ -131,7 +131,7 @@ def default_value(column: ColumnInfo, kind: str) -> Any:
     assert column.default is not None
     plain, value = plain_default(column.default)
     if not plain:
-        if _NOW.match(value):
+        if _NOW.fullmatch(value):
             return Expression("CURRENT_TIMESTAMP")
         return Expression(value)
     if kind == "boolean" and value in (0, 1, "0", "1", "t", "f"):

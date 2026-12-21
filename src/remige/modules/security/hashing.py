@@ -12,7 +12,7 @@ from ...exceptions import ConfigError
 from .keys import b64, unb64
 
 #: ``$scrypt$n=16384,r=8,p=1$<salt>$<hash>``, in base64 without trailing ``=``.
-FORMAT = re.compile(r"^\$scrypt\$n=(\d+),r=(\d+),p=(\d+)\$([A-Za-z0-9_-]+)\$([A-Za-z0-9_-]+)$")
+FORMAT = re.compile(r"\$scrypt\$n=(\d+),r=(\d+),p=(\d+)\$([A-Za-z0-9_-]+)\$([A-Za-z0-9_-]+)")
 
 #: the highest cost accepted in a stored hash: beyond it, verifying would need too much memory.
 MAX_N = 2**20
@@ -71,7 +71,7 @@ def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
 
 
 def _parse(hashed: str) -> tuple[int, int, int, bytes, bytes]:
-    match = FORMAT.match(hashed)
+    match = FORMAT.fullmatch(hashed)
     if match is None:
         raise ValueError("Not a Remige password hash ($scrypt$...).")
     n, r, p = int(match[1]), int(match[2]), int(match[3])

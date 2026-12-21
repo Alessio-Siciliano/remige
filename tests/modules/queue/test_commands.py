@@ -125,6 +125,48 @@ def test_make_job_and_project_stubs(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert Path("app/jobs/custom.py").read_text() == "# my stub: Custom\n"
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Foo\n",  # "^...$" with match() accepted it: the file was "foo\n.py"
+        "None",  # a keyword: "class None:" isn't Python
+        "True",
+        "A" * 101,  # too long for some file systems
+    ],
+)
+def test_names_that_cant_be_a_class(tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str) -> None:
+    app = make_app(tmp_path, "sync")
+    for command in ("make:event", "make:listener", "make:job"):
+        code, out = run(app, capsys, command, name)
+        assert (code, out.startswith(f"Error: Invalid name {name!r}")) == (1, True)
+    assert not Path("app").exists()
+
+
+def test_the_event_of_a_listener_is_a_class_name(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    app = make_app(tmp_path, "sync")
+    code, out = run(app, capsys, "make:listener", "Spy", "--event", "X; import os; os.system('echo PWNED')")
+    assert code == 1
+    assert out.startswith("Error: invalid --event \"X; import os; os.system('echo PWNED')\"")
+    assert not Path("app/listeners").exists()
+
+
+def test_clean_errors_instead_of_tracebacks(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    app = make_app(tmp_path, "sync")
+    Path("a_file").write_text("")
+    code, out = run(app, capsys, "make:event", "OrderPaid", "--path", "a_file/events")
+    assert code == 1
+    assert out.startswith("Error: Can't create 'a_file/events/__init__.py': ")
+
+    Path("stubs").mkdir()
+    Path("stubs/job.stub").write_text("class {{ class }}({{ base }}): ...\n")
+    code, out = run(app, capsys, "make:job", "SendReport")
+    assert (code, out.strip()) == (
+        1,
+        "Error: The template 'stubs/job.stub' has an unknown placeholder {{ base }}: it can use {{ class }}.",
+    )
+    assert not Path("app/jobs/send_report.py").exists()
+
+
 # -- queue ---------------------------------------------------------------------------------------
 
 

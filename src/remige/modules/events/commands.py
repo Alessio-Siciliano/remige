@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ...config import Config
 from ...console import Command
-from .._generate import make_class_file, module_of
+from .._generate import is_class_name, make_class_file, module_of
 from .events import Events, iter_listener_names
 
 STUBS = Path(__file__).parent / "stubs"
@@ -72,6 +72,9 @@ class MakeListenerCommand(Command):
 
     def handle(self, args: argparse.Namespace) -> int:
         folder = Path(args.path) if args.path else self.config.get_path("LISTENERS_PATH", "app/listeners")
+        if args.event and not is_class_name(args.event):
+            print(f"Error: invalid --event {args.event!r}: use the event's class name, e.g. UserRegistered.")
+            return 1
         if args.event:
             events = self.config.get_path("EVENTS_PATH", "app/events")
             values = {

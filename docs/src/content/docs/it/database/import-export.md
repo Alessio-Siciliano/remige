@@ -488,6 +488,13 @@ la esegue e crea le tabelle. La tabella delle migrazioni non viene importata.
   schema davanti (`users`, non `public.users`).
 - La migrazione **non** è registrata come eseguita: `migrate` creerà le tabelle.
 
+Il file può venire da qualcun altro, e così i suoi nomi. Qualunque cosa contenga il nome di una
+tabella o di una colonna (apici, `"""`, a capo), finisce nella migrazione come stringa Python
+con l'escape (`"a\"b"`), mai come codice: la migrazione crea una tabella con esattamente quel
+nome, e aprirla o eseguirla non esegue nient'altro. Lo stesso vale per
+`make:seeder --from-table` e per i commenti `-- nome` di `db:export`, dove un a capo
+chiuderebbe il commento.
+
 ## 6. Seeder e SQL
 
 ### Un seeder con le righe di una tabella: `--from-table`

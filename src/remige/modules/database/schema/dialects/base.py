@@ -242,6 +242,8 @@ class Dialect:
 
     def quote(self, name: str) -> str:
         """A name in double quotes, valid in SQLite and PostgreSQL: ``"users"``."""
+        if "\x00" in name:
+            raise ValueError(f"The name {name!r} holds the NUL character: no database accepts it.")
         return '"' + name.replace('"', '""') + '"'
 
     def quote_list(self, names: list[str]) -> str:

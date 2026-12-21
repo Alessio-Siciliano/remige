@@ -31,6 +31,17 @@ def generator(db: Connection, *tables: str) -> SeederGenerator:
     return SeederGenerator(db, Schema(db, "sqlite").dialect, list(tables))
 
 
+def test_a_table_name_is_never_code(db: Connection, tmp_path: Any) -> None:
+    spy = tmp_path / "pwned"
+    name = f'a""" + __import__("pathlib").Path({str(spy)!r}).touch() + """b'
+    db.execute(f"CREATE TABLE {Schema(db, 'sqlite').dialect.quote(name)} (id INTEGER PRIMARY KEY)")
+    code = generator(db, name).source_code("EvilSeeder")
+    module: dict[str, Any] = {}
+    exec(compile(code, "evil_seeder.py", "exec"), module)  # noqa: S102 - what db:seed does
+    assert not spy.exists()
+    assert module["__doc__"] == f"EvilSeeder: the rows of {name} (`remige make:seeder --from-table`)."
+
+
 def test_the_rows_as_code(db: Connection) -> None:
     db.execute(
         "CREATE TABLE statuses (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, active BOOLEAN, "

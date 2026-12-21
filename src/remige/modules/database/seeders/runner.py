@@ -14,6 +14,7 @@ from pathlib import Path
 from ....config import Config
 from ....container import resolve
 from ....exceptions import DataTransferError, MigrationError, SeederError
+from ..._generate import MAX_NAME, fill, is_class_name, write_new
 from ..connection import Connection
 from ..data import script
 from ..data.files import _sql_files
@@ -26,7 +27,6 @@ from .seeder import Seeder, current_runner
 #: the seeder run by ``remige db:seed`` without ``--class``.
 DEFAULT_SEEDER = "DatabaseSeeder"
 
-_CLASS_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 
 #: the templates of new seeders (``make:seeder``); the ones in ``STUBS_PATH`` take precedence.
 STUBS = Path(__file__).parent / "stubs"
@@ -138,15 +138,14 @@ class SeederRunner:
         With ``tables`` the seeder contains the rows of those tables, read from the database
         (``make:seeder Name --from-table table``).
         """
-        if not _CLASS_NAME.match(name):
-            raise SeederError(f"Invalid name '{name}': use the class name, e.g. UsersSeeder.")
+        if not is_class_name(name):
+            raise SeederError(
+                f"Invalid name {name!r}: use the class name, e.g. UsersSeeder "
+                f"(at most {MAX_NAME} characters)."
+            )
         file = self.path / f"{_snake(name)}.py"
         if file.exists():
             raise SeederError(f"The seeder '{file}' already exists.")
-        self.path.mkdir(parents=True, exist_ok=True)
-        package = self.path / "__init__.py"
-        if not package.exists():  # so mypy and editors resolve `from .users_seeder import ...`
-            package.write_text('"""The database seeders: `remige db:seed`."""\n', encoding="utf-8")
         if tables:
             source = Schema(self.db, self.database.scheme).dialect
             try:
@@ -156,9 +155,18 @@ class SeederRunner:
         else:
             stub = "seeder.database.stub" if name == DEFAULT_SEEDER else "seeder.stub"
             custom = self.stubs_path / stub
-            template = (custom if custom.is_file() else STUBS / stub).read_text(encoding="utf-8")
-            content = re.sub(r"\{\{\s*class\s*\}\}", name, template)
-        file.write_text(content, encoding="utf-8")
+            chosen = custom if custom.is_file() else STUBS / stub
+            try:
+                content = fill(chosen.read_text(encoding="utf-8"), {"class": name}, chosen)
+            except ValueError as exc:
+                raise SeederError(str(exc)) from None
+        try:
+            package = self.path / "__init__.py"
+            if not package.exists():  # so mypy and editors resolve `from .users_seeder import ...`
+                write_new(package, '"""The database seeders: `remige db:seed`."""\n')
+            write_new(file, content)
+        except OSError as exc:
+            raise SeederError(str(exc)) from None
         return file
 
 

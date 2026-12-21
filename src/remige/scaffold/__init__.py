@@ -27,7 +27,7 @@ from ..console import Command, _Parser
 STUBS = Path(__file__).parent / "stubs"
 
 #: a project name: starts with a letter, then letters, digits, ``-`` and ``_``.
-PROJECT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
+PROJECT_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,99}")
 
 #: the files of every project: where they go → their template in ``stubs/``.
 FILES: dict[str, str] = {
@@ -67,7 +67,7 @@ def create_project(
     """
     if sqlite and postgres:
         raise ValueError("Choose only one database: --sqlite or --postgres.")
-    if not PROJECT_NAME.match(name):
+    if not PROJECT_NAME.fullmatch(name):
         raise ValueError(
             f"Invalid name '{name}': use letters, digits, '-' and '_', starting with a letter "
             "(e.g. shop, my-shop)."

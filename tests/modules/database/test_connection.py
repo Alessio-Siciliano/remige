@@ -12,6 +12,8 @@ import pytest
 
 from remige import Application, Config, ConfigError, DatabaseProvider, transactional
 from remige.modules.database import Connection, Database
+from remige.modules.database.connection import quote as connection_quote
+from remige.modules.database.schema.dialects import SQLiteDialect
 
 
 class UserRepository:
@@ -330,3 +332,11 @@ def test_many_connections_reading_and_writing_together(tmp_path: Path) -> None:
     db = same_file.connect()
     assert db.fetch_value("SELECT count(*) FROM t") == 200
     db.close()
+
+
+def test_a_name_with_nul_is_refused(db: Connection) -> None:
+    # no database accepts NUL in a name: a clear error instead of a driver error, or a name cut short
+    for quote in (connection_quote, SQLiteDialect(db, db).quote):
+        assert quote('a"b') == '"a""b"'
+        with pytest.raises(ValueError, match=r"The name 'users\\x00' holds the NUL character"):
+            quote("users\x00")

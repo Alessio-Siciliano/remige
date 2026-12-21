@@ -148,10 +148,28 @@ def test_make_the_main_seeder(project: Project) -> None:
         project.runner().make("OtherSeeder")  # the folder and its __init__.py are already there
 
 
-@pytest.mark.parametrize("name", ["users_seeder", "Users Seeder", "../Outside", "1Seeder"])
+@pytest.mark.parametrize(
+    "name", ["users_seeder", "Users Seeder", "../Outside", "1Seeder", "UsersSeeder\n", "None", "A" * 101]
+)
 def test_make_rejects_invalid_names(project: Project, name: str) -> None:
     with project.app.scope(), pytest.raises(SeederError, match="Invalid name"):
         project.runner().make(name)
+
+
+def test_clean_errors_for_a_custom_template_and_a_folder_that_is_a_file(
+    project: Project, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)  # STUBS_PATH: stubs/
+    Path("stubs").mkdir()
+    Path("stubs/seeder.stub").write_text("class {{ class }}({{ base }}): ...\n")
+    with project.app.scope(), pytest.raises(SeederError, match=r"unknown placeholder \{\{ base \}\}"):
+        project.runner().make("UsersSeeder")
+    Path("stubs/seeder.stub").unlink()
+    Path("a_file").write_text("")
+    with project.app.scope(), pytest.raises(SeederError, match="Can't create '.*a_file/seeders/__init__.py'"):
+        runner = project.runner()
+        runner.path = tmp_path / "a_file" / "seeders"
+        runner.make("UsersSeeder")
 
 
 def test_make_with_the_rows_of_the_tables(project: Project) -> None:

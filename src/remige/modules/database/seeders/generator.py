@@ -28,6 +28,7 @@ import uuid
 from decimal import Decimal
 from typing import Any
 
+from ..._generate import docstring
 from ..connection import Connection
 from ..schema.dialects import Dialect
 from ..schema.inspection import TableInfo, dependency_order
@@ -70,7 +71,7 @@ class SeederGenerator:
                 body.append(f"self.schema.sync_auto_increment({_string(name)}, column={_string(key)})")
         imports = sorted(self.imports)
         lines = [
-            f'"""{class_name}: the rows of {", ".join(order)} (`remige make:seeder --from-table`)."""',
+            docstring(f"{class_name}: the rows of {', '.join(order)} (`remige make:seeder --from-table`)."),
             "",
             *imports,
             *([""] if imports else []),
