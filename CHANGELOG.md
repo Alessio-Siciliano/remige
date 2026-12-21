@@ -46,6 +46,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - *Getting started → Installation* and CONTRIBUTING.md now state which Python versions Remige
   supports: a new Python version is added in the first release after it comes out, and one at its
   end of life is dropped in the next minor release, never in a patch (#21).
+- The site moves to Astro 7 and Starlight 0.43, with Astro's new Markdown processor (Sätteri),
+  and builds on Node.js 26 in the CI. This clears the 22 known vulnerabilities that OpenSSF
+  Scorecard found in the site's build dependencies (none were in the `remige` package). The menu
+  icons after *Database* (Modules, Mail, ...) and the "Edit this page" ones were missing because of
+  a broken SVG tag: they show again. The CHANGELOG and CONTRIBUTING pages render their tables.
 
 ## [0.1.0a15] - 2026-12-20
 
