@@ -50,7 +50,7 @@ class Report:
 | `put(path, content)` | creates or overwrites a file with that content (`str` or `bytes`), creating the folders |
 | `files(directory="")` | lists the files of a folder and its subfolders, sorted |
 | `read_csv(path, delimiter=",", encoding="utf-8-sig")` | reads a CSV file: a list of rows, each a dictionary with the header's names as keys |
-| `write_csv(path, rows, fieldnames=None, delimiter=",", encoding="utf-8")` | writes the rows (dictionaries) to a CSV file, header first, creating the folders |
+| `write_csv(path, rows, fieldnames=None, delimiter=",", encoding="utf-8", escape_formulas=False)` | writes the rows (dictionaries) to a CSV file, header first, creating the folders; `escape_formulas=True` for a file people open in Excel ([details](#formulas-in-a-csv-escape_formulas)) |
 | `path(path)` | the real path on disk, a `pathlib.Path`, after checking that it doesn't leave the folder: for everything else |
 
 <!-- test: run and compare -->
@@ -172,6 +172,55 @@ with storage.path("imports/huge.csv").open(newline="", encoding="utf-8-sig") as 
 
 </div>
 </div>
+
+### Formulas in a CSV: `escape_formulas`
+
+Excel, LibreOffice and Google Sheets run a cell that starts with `=`, `+`, `-` or `@` as a
+**formula**. When the values come from users, that is an attack ("CSV injection"): Bob writes
+a formula as the note of his profile, you export the customers, a colleague opens the file and
+the formula runs on their computer. With `escape_formulas=True` those texts get a `'` in front:
+
+<!-- test: run and compare -->
+```python
+from remige.modules.storage import Storage
+
+storage = Storage("storage")
+rows = [
+    {"name": "Ada", "phone": "+39 333 1234567", "note": "Customer since 2020"},
+    {"name": "Bob", "phone": "", "note": '=HYPERLINK("http://evil.example","Click here")'},
+]
+storage.write_csv("export/contacts.csv", rows)
+print(storage.path("export/contacts.csv").read_text())
+storage.write_csv("export/contacts.csv", rows, escape_formulas=True)
+print(storage.path("export/contacts.csv").read_text(), end="")
+```
+
+```text
+name,phone,note
+Ada,+39 333 1234567,Customer since 2020
+Bob,,"=HYPERLINK(""http://evil.example"",""Click here"")"
+
+name,phone,note
+Ada,'+39 333 1234567,Customer since 2020
+Bob,,"'=HYPERLINK(""http://evil.example"",""Click here"")"
+```
+
+What the colleague sees in Excel:
+
+| | without `escape_formulas` | with `escape_formulas=True` |
+|---|---|---|
+| Bob's note | <u>Click here</u>: a **working link** to Bob's site | `=HYPERLINK("http://evil.example","Click here")`: plain text |
+| Ada's phone | `+39 333 1234567` | `+39 333 1234567` |
+
+For Excel a `'` at the start means "this cell is text, don't compute it", and it doesn't show
+it. Ada's note doesn't change: it doesn't start with one of those characters.
+
+- Only **texts** that start with `=`, `+`, `-`, `@`, a tab or a carriage return change, the
+  header too; numbers (`-5`) and the other values stay as they are.
+- It is **off by default**, because the `'` is really in the file: Excel hides it, a program
+  doesn't. A program that reads the file (an import, `read_csv`) gets `'+39 333 1234567`, a
+  wrong phone number. So: `escape_formulas=True` for files people open in a spreadsheet, off for
+  files programs read.
 
 ### JSON
 

@@ -240,6 +240,10 @@ db.delete("sessions", {"expires_at": None})                              # ... W
 | una lista | `column IN (...)` |
 | più chiavi | unite con `AND` |
 
+`insert` e `update` scrivono ogni chiave del dizionario: con dati che arrivano da fuori (un form,
+una richiesta JSON) scegli le colonne, o chi li manda può impostarne qualunque (`admin`). Vedi
+[Solo le colonne che scegli tu](query-builder.md#scrivere).
+
 <div class="callout tip" role="note">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
 <div>

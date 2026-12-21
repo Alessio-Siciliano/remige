@@ -150,6 +150,33 @@ def _operator(operator: Any) -> str:
     return op.upper()
 
 
+#: the escape character of the ``LIKE`` patterns: PostgreSQL's default, and SQLite's too
+#: because the builder passes it as a parameter (``ESCAPE ?``): no string literal, so it means
+#: the same whatever ``standard_conforming_strings`` says.
+LIKE_ESCAPE = "\\"
+
+
+def _compare(left: str, operator: Any, right: str, params: list[Any]) -> tuple[str, list[Any]]:
+    """``left OP right`` and its parameters; a ``LIKE`` gets the same escape on every database."""
+    op = _operator(operator)
+    if op.endswith("LIKE"):
+        return f"{left} {op} {right} ESCAPE {_MARK}", [*params, LIKE_ESCAPE]
+    return f"{left} {op} {right}", params
+
+
+def escape_like(text: str) -> str:
+    """``text`` as it is, for a ``like`` pattern: its ``%`` and ``_`` stop being wildcards.
+
+    ``where("name", "like", f"%{escape_like(search)}%")`` finds the names that contain
+    ``search``, even when it is ``50%`` or ``a_b``.
+    """
+    return (
+        text.replace(LIKE_ESCAPE, LIKE_ESCAPE * 2)
+        .replace("%", LIKE_ESCAPE + "%")
+        .replace("_", LIKE_ESCAPE + "_")
+    )
+
+
 def _value_sql(value: Any) -> tuple[str, list[Any]]:
     if isinstance(value, Expression):
         return value.sql, []
@@ -281,7 +308,7 @@ class Conditions:
                 f"Comparing with None using {operator!r} makes no sense: use where_null or where_not_null."
             )
         sql, params = _value_sql(value)
-        return self._add(boolean, f"{target} {op} {sql}", params)
+        return self._add(boolean, *_compare(target, op, sql, params))
 
     def _in(self, boolean: str, column: ColumnRef, values: list[Any], negate: bool) -> Self:
         if not values:
@@ -414,7 +441,7 @@ class BaseQuery[T](Conditions):
         if value is _UNSET:
             operator, value = "=", operator
         sql, params = _value_sql(value)
-        self._havings.append((f"{column_sql(column)} {_operator(operator)} {sql}", params))
+        self._havings.append(_compare(column_sql(column), operator, sql, params))
         return self
 
     def having_raw(self, sql: str, params: Sequence[Any] = ()) -> Self:

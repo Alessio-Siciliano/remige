@@ -96,11 +96,17 @@ class Storage:
         fieldnames: Sequence[str] | None = None,
         delimiter: str = ",",
         encoding: str = "utf-8",
+        escape_formulas: bool = False,
     ) -> None:
         """Write ``rows`` to a CSV file, header first; the folders are created, the file overwritten.
 
         The header is ``fieldnames`` or, if omitted, the keys of the first row. A row without a
         column gets an empty value; with no rows and no ``fieldnames`` the file is empty.
+
+        ``escape_formulas=True`` is for a file people open in Excel, LibreOffice or Google
+        Sheets: a text that starts with ``=``, ``+``, ``-``, ``@``, a tab or a carriage return
+        would run there as a formula, so it gets a ``'`` in front (``'=SUM(A1)``), header
+        included. Numbers and other values stay as they are.
 
         Raises:
             ValueError: if a row has a column that isn't in the header (nothing is written).
@@ -115,11 +121,27 @@ class Storage:
                 )
         file = self.path(path)
         file.parent.mkdir(parents=True, exist_ok=True)
+        cell = _not_a_formula if escape_formulas else _as_is
         with file.open("w", newline="", encoding=encoding) as out:
-            writer = csv.DictWriter(out, fieldnames=header, delimiter=delimiter)
+            writer = csv.writer(out, delimiter=delimiter)
             if header:
-                writer.writeheader()
-            writer.writerows(rows)
+                writer.writerow([cell(name) for name in header])
+            writer.writerows([cell(row.get(name, "")) for name in header] for row in rows)
+
+
+#: what a spreadsheet reads as the start of a formula (OWASP, "CSV Injection").
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _not_a_formula(value: object) -> object:
+    """A text that a spreadsheet would run as a formula, with a ``'`` in front: shown as text."""
+    if isinstance(value, str) and value.startswith(_FORMULA_START):
+        return "'" + value
+    return value
+
+
+def _as_is(value: object) -> object:
+    return value
 
 
 class StorageProvider(ServiceProvider):

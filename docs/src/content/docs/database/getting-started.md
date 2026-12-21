@@ -239,6 +239,10 @@ db.delete("sessions", {"expires_at": None})                              # ... W
 | a list | `column IN (...)` |
 | several keys | joined with `AND` |
 
+`insert` and `update` write every key of the dictionary: with data from outside (a form, a
+JSON request) pick the columns, or the sender can set any of them (`admin`). See
+[Only the columns you choose](query-builder.md#writing).
+
 <div class="callout tip" role="note">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
 <div>

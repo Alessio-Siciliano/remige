@@ -527,7 +527,9 @@ una cosa alla volta, un worker è il numero giusto.
 **`QUEUE_RETRY_AFTER`** (default 90 secondi). Se un worker muore a metà di un job (la macchina
 si spegne, il processo viene ucciso), il job resta "preso". Dopo `QUEUE_RETRY_AFTER` secondi
 torna disponibile, e lo esegue un altro worker. Impostalo **più lungo del tuo job più lento**,
-altrimenti un job ancora in corso verrebbe avviato una seconda volta.
+altrimenti un job ancora in corso verrebbe avviato una seconda volta. L'ora è quella
+dell'orologio di ogni worker: con worker su più server, tieni gli orologi sincronizzati (NTP,
+già attivo su quasi tutte le macchine e i cluster Kubernetes).
 
 Se succede lo stesso, i due worker non si pestano i piedi: ogni volta che un worker prende un
 job riceve una prenotazione sua, e quando il primo finisce in ritardo la sua prenotazione non

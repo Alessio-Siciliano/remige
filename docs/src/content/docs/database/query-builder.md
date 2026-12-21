@@ -182,6 +182,7 @@ an `await` (the Async column).
 | `truncate()` | `await truncate()` | empties the table (`DELETE FROM`, it works inside transactions) |
 | `Page.to_dict()` | — | the page in a dictionary, ready for a JSON response |
 | `Expression(sql)` | — | SQL text that goes into the query as it is, in place of a column name or of a value (`where`, `update`, `insert`) |
+| `escape_like(text)` | — | `text` with its `%` and `_` as plain characters, for a `like` pattern made from what a user typed ([details](#a-users-text-in-like)) |
 
 ## Reading
 
@@ -387,10 +388,14 @@ A query is an object: it is built one piece at a time, `if`s included. It is the
 to write search filters.
 
 ```python
+from remige.modules.database import Connection, escape_like
+
+
 def search(db: Connection, text: str | None, role: str | None, active_only: bool) -> list[dict]:
     q = db.table("users").order_by("name")
     if text:
-        q.where(lambda w: w.where("name", "like", f"%{text}%").or_where("email", "like", f"%{text}%"))
+        pattern = f"%{escape_like(text)}%"   # what the user typed, % and _ included, as plain text
+        q.where(lambda w: w.where("name", "like", pattern).or_where("email", "like", pattern))
     if role:
         q.where("role", role)
     if active_only:
@@ -405,6 +410,50 @@ there is `clone()`:
 active = db.table("users").where("active", True)
 admins = active.clone().where("role", "admin").get()
 editors = active.clone().where("role", "editor").get()   # active has not changed
+```
+
+### A user's text in `like`
+
+In a `like` pattern two characters are **wildcards**: `%` means "any text" and `_` "any one
+character". There are two people writing the pattern:
+
+- **you**, in the code: the `%` on both sides of `f"%{text}%"` mean "contains". They are
+  wildcards, and must be;
+- **the user**, in the search box: `text`. They don't know what a `LIKE` is: if they type
+  `50%`, they are looking for the text "50%".
+
+Without care the user's `%` is a wildcard too. The pattern becomes `%50%%`, "contains 50
+followed by anything", and finds `Shoes 500 off` as well. `escape_like(text)` turns the
+user's `%` and `_` into plain characters; yours stay wildcards:
+
+<!-- test: run and compare -->
+```python
+from remige.modules.database import Database, escape_like
+
+db = Database("sqlite:///:memory:").connect()
+db.execute("CREATE TABLE products (name TEXT)")
+db.table("products").insert([{"name": "Shoes 50% off"}, {"name": "Shoes 500 off"}, {"name": "Bag 20% off"}])
+
+text = "50%"  # what the user typed in the search box
+
+print(db.table("products").where("name", "like", f"%{text}%").pluck("name"))
+print(db.table("products").where("name", "like", f"%{escape_like(text)}%").pluck("name"))  # only what contains "50%"
+```
+
+```text
+['Shoes 50% off', 'Shoes 500 off']
+['Shoes 50% off']
+```
+
+Whether to call it is your choice: in a search box for everyone, `escape_like`; in an advanced
+search where the users **should** use the wildcards, the text as it is.
+
+`escape_like` puts a `\` in front of the user's `%` and `_`. Every `like` and `ilike` of the
+builder says `ESCAPE ?` with `\` as a parameter, PostgreSQL's default, so it works the same on
+SQLite and on PostgreSQL. In a hand-written `LIKE`, add it yourself:
+
+```python
+db.table("products").where_raw("lower(name) LIKE ? ESCAPE ?", [f"%{escape_like(text.lower())}%", "\\"])
 ```
 
 ## Columns
@@ -473,6 +522,21 @@ db.table("posts").order_by("pinned", "desc").order_by("title").get()   # several
 db.table("posts").latest().first()                            # order_by("created_at", "desc")
 db.table("posts").oldest("published_at").first()              # order_by("published_at", "asc")
 db.table("posts").order_by("id").limit(10).offset(20).get()   # offset needs limit too
+```
+
+### A column chosen by the user
+
+`order_by` accepts any column of the table, even one the query doesn't select. With the name
+taken as it is from a request (`?sort=password_hash`), a user could order by a column they
+can't see and, page after page, work out its values. Map what the user may choose onto the
+columns:
+
+```python
+SORTS = {"name": "name", "newest": "created_at", "price": "price"}   # what the user may choose
+
+column = SORTS.get(sort, "name")                 # anything else: the default
+direction = "desc" if direction == "desc" else "asc"
+products = db.table("products").order_by(column, direction).get()
 ```
 
 ## Aggregates
@@ -571,6 +635,17 @@ db.table("cache").truncate()                                                    
 - `update`, `increment`, `decrement` and `delete` return the rows affected.
 - An `Expression` value goes into the SQL as it is:
   `update({"updated_at": Expression("CURRENT_TIMESTAMP")})`.
+
+**Only the columns you choose.** `insert` and `update` write every key of the dictionary. A
+dictionary taken as it is from outside (a form, a JSON request, a CSV row) lets whoever sent
+it write any column, even one they must not touch (`is_admin`, `balance`). Pick the fields:
+
+```python
+data = {"name": "Ada", "email": "ada@example.com", "is_admin": True}   # what arrived
+
+db.table("users").insert(data)                                            # no: is_admin is written too
+db.table("users").insert({key: data[key] for key in ("name", "email")})  # only these two
+```
 
 <div class="callout warning" role="note">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18.5A2 2 0 0 0 3.5 21.5h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17v.01"/></svg>
