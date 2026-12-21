@@ -101,6 +101,11 @@ costruisce da solo.
 
 Si possono chiedere nel costruttore anche `Application`, `Container`, `Config` e `ConsoleApp`.
 
+Il container legge il costruttore di una classe solo la prima volta che la costruisce, poi
+ricorda quello che ha trovato: da lì in poi l'autowiring è veloce quanto risolvere un servizio
+registrato. Quindi registra una classe quando ti serve un altro scope o un'altra
+implementazione, mai per la velocità.
+
 <div class="callout warning" role="note">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18.5A2 2 0 0 0 3.5 21.5h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17v.01"/></svg>
 <div>

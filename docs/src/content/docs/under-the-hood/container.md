@@ -100,6 +100,10 @@ on its own.
 
 The constructor can also ask for `Application`, `Container`, `Config` and `ConsoleApp`.
 
+The container reads a class's constructor only the first time it builds it, then remembers
+what it found: from then on, autowiring is as fast as resolving a registered service. So
+register a class when you need another scope or another implementation, never for speed.
+
 <div class="callout warning" role="note">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18.5A2 2 0 0 0 3.5 21.5h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17v.01"/></svg>
 <div>

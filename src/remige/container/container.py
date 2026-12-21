@@ -78,6 +78,10 @@ class Container:
 
     def __init__(self) -> None:
         self._bindings: dict[type[Any], Binding] = {}
+        #: classes built by autowiring (never registered): their binding is kept, so the
+        #: constructor's signature is read once. ``_bindings`` is checked first: a later
+        #: ``register()`` or ``override()`` wins.
+        self._autowired: dict[type[Any], Binding] = {}
         self._app_singletons: dict[type[Any], Any] = {}
         #: explains a service that is not registered (e.g. from a module that is not active):
         #: ``(type, requested by) -> message`` or ``None``. Set by the ``Application``; a message stops
@@ -243,8 +247,12 @@ class Container:
         if binding is not None:
             return binding
         self._raise_if_explained(key, _name(resolution.chain[-1]) if resolution.chain else None)
+        autowired = self._autowired.get(key)
+        if autowired is not None:
+            return autowired
         if _is_autowirable(key):
-            return Binding(key, key, "transient")
+            # setdefault: two threads resolving it at once keep the same binding
+            return self._autowired.setdefault(key, Binding(key, key, "transient"))
         requested_by = f" (requested by '{_name(resolution.chain[-1])}')" if resolution.chain else ""
         raise ServiceNotRegisteredError(
             f"'{_name(key)}' is not registered in the Container{requested_by}. "
