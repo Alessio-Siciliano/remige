@@ -115,6 +115,20 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
     `MakeListenerCommand`, `EVENT_COMMANDS`.
   - `remige.modules.archive`: `DEFAULT_MAX_FILES`, `DEFAULT_MAX_SIZE` (the same defaults of
     `extract_archive`).
+  - `remige.modules.database`: the built-in drivers and pools (`connect_sqlite`,
+    `connect_sqlite_async`, `connect_postgres`, `connect_postgres_async`, `pool_postgres`,
+    `pool_postgres_async`, `Pool`, `AsyncPool`: chosen by `DATABASE_URL` and `DB_POOL`; a new
+    database uses `Database.register_driver`), the driver types (`DBAPIConnection`,
+    `AsyncDBAPIConnection`, `AsyncCursor`, `Driver`, `AsyncDriver`, `PoolDriver`,
+    `AsyncPoolDriver`, `Params`), `BaseQuery` (use `Query` or `AsyncQuery`),
+    `MigrationRepository`, `MigrationCreator`, `MigrationGenerator`, `SeederGenerator`,
+    `SqlRecorder` (`migrate --pretend` stays), `DEFAULT_SEEDER`, and the command classes with
+    their lists (`MigrateCommand`, `SeedCommand`, `DbExportCommand`, ..., `DATABASE_COMMANDS`,
+    `MIGRATION_COMMANDS`, `SEEDER_COMMANDS`, `DATA_COMMANDS`). The names the guide imported
+    from a subpackage now come from the module, the only promised path:
+    `from remige.modules.database import SqlFiles, split_statements, foreign_keys_suspended,
+    ColumnInfo, IndexInfo, ForeignKeyInfo, CheckInfo` instead of `remige.modules.database.data`
+    and `remige.modules.database.schema`.
   - `remige.modules.log`: everything (`configure_logging`, `describe_error`, ...); the log is
     used through the `LOG_*` settings and Python's `logging`.
   - `remige.asgi`: the ASGI type aliases (`ASGIApp`, `Message`, ...); `RemigeMiddleware` and

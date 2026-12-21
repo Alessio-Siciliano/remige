@@ -342,7 +342,7 @@ For `db:export`, `schema:import` and `make:seeder --from-table` the dialect must
 **read** an existing table and describe it with a `TableInfo`:
 
 ```python
-from remige.modules.database.schema import CheckInfo, ColumnInfo, ForeignKeyInfo, IndexInfo, TableInfo
+from remige.modules.database import CheckInfo, ColumnInfo, ForeignKeyInfo, IndexInfo, TableInfo
 ```
 
 | Class | What it describes |

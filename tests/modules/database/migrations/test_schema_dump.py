@@ -13,7 +13,8 @@ from typing import Any
 import pytest
 
 from remige import MigrationError
-from remige.modules.database import Connection, Params, Schema
+from remige.modules.database import Connection, Schema
+from remige.modules.database.connection import Params
 from remige.modules.database.migrations import MigrationRepository
 
 from .helpers import CREATE_ORDERS, CREATE_USERS, ORDERS, USERS, Project

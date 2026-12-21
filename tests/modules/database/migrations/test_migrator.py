@@ -9,8 +9,8 @@ from typing import Any
 import pytest
 
 from remige import Application, Config, DatabaseProvider, MigrationError
-from remige.modules.database import Connection, Database, Migrator, Params, PostgresDialect, Schema
-from remige.modules.database.connection import quote
+from remige.modules.database import Connection, Database, Migrator, PostgresDialect, Schema
+from remige.modules.database.connection import Params, quote
 
 from .helpers import (
     ADD_EMAIL,

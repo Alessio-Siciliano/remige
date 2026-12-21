@@ -462,7 +462,7 @@ the migrations and the migration runs it, statement by statement:
 ```python title="database/migrations/2026_12_11_090000_load_municipalities.py"
 from pathlib import Path
 
-from remige.modules.database.data import split_statements
+from remige.modules.database import split_statements
 
 
 class LoadMunicipalities(Migration):

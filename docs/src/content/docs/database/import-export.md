@@ -741,14 +741,14 @@ these classes.
 | `DataImporter(db, scheme)` | — | runs SQL files on the `db` connection, whose database is `scheme` |
 | `DataImporter.run(sql, dialect=None, source="SQL")` | — | runs `sql` in one transaction, like `db:import`, and returns how many statements ran; if the file is for another database or a statement fails it raises `DataTransferError` and the database stays as it was; `source` is the name in the error messages |
 | `DataImporter.run_scripts(scripts, dialect=None, name="SQL")` | — | runs several `(name, sql)` files, in order, in a single transaction, like `db:import` of a folder; it checks the database of every file before running anything |
-| `SqlFiles(config)` | — | the folders of the SQL files, `IMPORTS_PATH` and `EXPORTS_PATH` (import it from `remige.modules.database.data`) |
+| `SqlFiles(config)` | — | the folders of the SQL files, `IMPORTS_PATH` and `EXPORTS_PATH` |
 | `SqlFiles.import_path_of(name)` | — | `name` inside `database/imports`, unless it is absolute or starts with `./` or `../` |
 | `SqlFiles.export_path_of(name)` | — | `name` inside `database/exports`, with the same rule |
 | `SqlFiles.to_import(name)` | — | the files that `db:import [name]` runs, in order: with `None` the `.sql` files of the imports folder, with a folder its `.sql` files, with a file that file (it must end in `.sql`); `DataTransferError` if there is nothing to import |
 | `SqlFiles.export_file(now=None, folder=False)` | — | the path of an export without a name, `database/exports/export_<date>_<time>.sql`, or with `folder=True` the folder |
-| `SqlFiles.write(file, lines)` | — | writes the lines to `file` through a `.tmp` file, creating the folder: if something fails, no half-written file |
+| `SqlFiles.write(file, lines, overwrite=False)` | — | writes the lines to `file` through a temporary file readable only by you, creating the folder: if something fails, no half-written file; an existing file is an error unless `overwrite=True` |
 | `SqlFiles.write_folder(folder, files)` | — | writes the `(name, lines)` pairs to a new folder and returns the paths; `DataTransferError` if the folder already exists, and if something fails the folder isn't there |
-| `split_statements(sql)` | — | the statements of an SQL file, without the final `;` and without empty ones; strings, comments, `$$` blocks and triggers are handled (import it from `remige.modules.database.data`) |
+| `split_statements(sql)` | — | the statements of an SQL file, without the final `;` and without empty ones; strings, comments, `$$` blocks and triggers are handled |
 | `Migrator.pretend_migrate(dialect=None)` | — | the SQL that `migrate` would run, without running it: `[(migration, [sql])]`, like `migrate --pretend`; with `dialect` all the migrations, for another database |
 | `Migrator.pretend_rollback(steps=None)` | — | the SQL that `migrate:rollback` would run, without running it |
 | `Migrator.migrate_script(dialect=None)` | — | an SQL file that does what `migrate` would do, with the rows of the migrations table, like `migrate --pretend --output`; with `dialect` it creates everything from scratch for another database |
@@ -762,7 +762,7 @@ from pathlib import Path
 
 from remige import Config
 from remige.modules.database import Connection, DataExporter, DataImporter, Database
-from remige.modules.database.data import SqlFiles
+from remige.modules.database import SqlFiles
 
 
 class Backup:

@@ -23,6 +23,7 @@ PUBLIC = [
     "remige.modules",
     "remige.modules.archive",
     "remige.modules.cache",
+    "remige.modules.database",
     "remige.modules.events",
     "remige.modules.health",
     "remige.modules.log",

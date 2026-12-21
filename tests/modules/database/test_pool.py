@@ -18,18 +18,10 @@ from typing import Any, cast
 import pytest
 
 from remige import Application, Config, ConfigError, DatabaseProvider
-from remige.modules.database import (
-    AsyncConnection,
-    AsyncDBAPIConnection,
-    Connection,
-    Database,
-    DBAPIConnection,
-    PoolSettings,
-    connect_sqlite,
-    connect_sqlite_async,
-    pool_postgres,
-    pool_postgres_async,
-)
+from remige.modules.database import AsyncConnection, Connection, Database, PoolSettings
+from remige.modules.database.connection import AsyncDBAPIConnection, DBAPIConnection
+from remige.modules.database.database import connect_sqlite, connect_sqlite_async
+from remige.modules.database.pool import pool_postgres, pool_postgres_async
 
 #: the SQLite connections opened by the fakes in this file: the fixture closes them at the end of
 #: the test (since Python 3.13 a connection left open raises a ResourceWarning).
