@@ -36,7 +36,10 @@ from .sample import (
     LOG,
     BadData,
     BrokenFailed,
+    BrokenShouldRetry,
+    Cancelled,
     CountUsers,
+    Exits,
     Fails,
     FailsAsync,
     Greet,
@@ -471,6 +474,111 @@ def test_a_job_taken_by_a_crashed_worker_becomes_available_again(app: Applicatio
         assert database_queue(app).reserve(db, ["default"], now + 10) is None  # still "in progress"
         again = database_queue(app).reserve(db, ["default"], now + 90)  # retry_after has passed
         assert again is not None and again.attempts == 2
+
+
+def test_a_job_that_ends_the_process_only_fails(app: Application) -> None:
+    clock = FakeClock()
+    for job in (Exits(), Cancelled(), Greet("Ada")):
+        app.resolve(Queue).push(job)
+    with log_lines("remige.queue") as lines:
+        # Exits twice (no backoff: at once), Cancelled, Greet: the worker is still running
+        assert worker(app, clock).run(WorkerOptions(stop_when_empty=True)) == 4
+    problems = [line for line in lines if line.startswith(("WARNING", "ERROR"))]
+    assert problems == [
+        "WARNING Job Exits: failed (attempt 1 of 2, 0 ms), retrying in 0 s: SystemExit: 3",
+        "ERROR Job Exits: failed for good (attempt 2 of 2, 0 ms): SystemExit: 3",
+        "ERROR Job Cancelled: failed for good (attempt 1 of 1, 0 ms): CancelledError",
+    ]
+    assert LOG == ["failed: SystemExit", "hello Ada"]
+
+
+def test_poison_payloads_fail_and_the_worker_goes_on(app: Application) -> None:
+    sign = database_queue(app)._signed.sign
+    # a valid Job whose field is nested deeper than Python can rebuild (JSON in C may read it:
+    # since 3.14 its limit depends on the stack, but rebuilding the fields is Python, limit 1000)
+    nested = (
+        '{"__remige__":"dataclass","class":"tests.modules.queue.sample:Greet","fields":{"name":'
+        + "[" * 100_000
+        + "]" * 100_000
+        + "}}"
+    )
+    exits = '{"__remige__":"dataclass","class":"tests.modules.queue.exits_on_import:Anything","fields":{}}'
+    with app.scope():
+        db = app.resolve(Connection)
+        for payload in (sign(nested), sign(exits)):
+            db.table("jobs").insert(
+                {"queue": "default", "payload": payload, "attempts": 0, "available_at": 0, "created_at": 0}
+            )
+        db.commit()
+    app.resolve(Queue).push(Greet("Ada"))
+    assert worker(app, FakeClock()).run(WorkerOptions(stop_when_empty=True)) == 3
+    assert LOG == ["hello Ada"]
+    with app.scope():
+        failed = database_queue(app).failed(app.resolve(Connection))
+    assert "RecursionError" in failed[0].exception
+    assert "SystemExit: exits_on_import: imported" in failed[1].exception
+
+
+def test_an_attempt_that_never_finished_is_not_repeated(app: Application) -> None:
+    clock = FakeClock()
+    app.resolve(Queue).push(Fails("broken"))  # 3 tries
+    with app.scope():
+        db = app.resolve(Connection)
+        for _ in range(3):  # three workers took it and died in the middle (killed, out of memory)
+            assert database_queue(app).reserve(db, ["default"], int(clock.now)) is not None
+            clock.now += 90  # QUEUE_RETRY_AFTER
+    with log_lines("remige.queue") as lines, log_fields("remige.queue") as fields:
+        assert worker(app, clock).run(WorkerOptions(stop_when_empty=True)) == 1
+    assert lines == [
+        "ERROR Job Fails: failed for good: attempt 3 of 3 never finished: the worker stopped in the "
+        "middle (it was killed or ran out of memory) or the job took longer than QUEUE_RETRY_AFTER. "
+        "It isn't tried again."
+    ]
+    assert fields[0]["event.name"] == "remige.job.failed"
+    assert fields[0]["remige.job.attempt"] == 4
+    assert LOG == [f"failed: {lines[0].split('good: ')[1]}"]  # failed() is told, handle() doesn't run
+    with app.scope():
+        db = app.resolve(Connection)
+        assert database_queue(app).size(db) == 0
+        assert "never finished" in database_queue(app).failed(db)[0].exception
+
+
+def test_an_error_in_should_retry_means_no_more_attempts(
+    app: Application, caplog: pytest.LogCaptureFixture
+) -> None:
+    app.resolve(Queue).push(BrokenShouldRetry())
+    assert worker(app, FakeClock()).run(WorkerOptions(stop_when_empty=True)) == 1
+    assert "Job BrokenShouldRetry: error in should_retry(): no more attempts" in caplog.text
+    assert "ERROR" in caplog.text and "failed for good (attempt 1 of 3" in caplog.text
+    with app.scope():
+        assert len(database_queue(app).failed(app.resolve(Connection))) == 1
+
+
+def interrupt(*args: object) -> None:
+    raise KeyboardInterrupt
+
+
+@pytest.mark.parametrize(
+    ("job", "method", "failed"),
+    [
+        (Fails("x"), "description", 0),  # while reading the job
+        (Fails("x"), "handle", 0),  # while running it
+        (BadData("x"), "should_retry", 0),  # while deciding to retry
+        (BadData("x"), "failed", 1),  # in failed(): the job is already among the failed ones
+    ],
+)
+def test_ctrl_c_stops_the_worker(
+    app: Application, monkeypatch: pytest.MonkeyPatch, job: Fails | BadData, method: str, failed: int
+) -> None:
+    monkeypatch.setattr(type(job), method, interrupt)
+    app.resolve(Queue).push(job)
+    with pytest.raises(KeyboardInterrupt):
+        worker(app, FakeClock()).run(WorkerOptions(stop_when_empty=True))
+    with app.scope():
+        db = app.resolve(Connection)
+        assert len(database_queue(app).failed(db)) == failed
+        # otherwise still on the queue, taken: QUEUE_RETRY_AFTER brings it back
+        assert database_queue(app).size(db) == 1 - failed
 
 
 def test_worker_options(app: Application) -> None:

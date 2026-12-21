@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import sys
 from dataclasses import dataclass, field
 from datetime import date
 from enum import Enum
@@ -87,6 +89,36 @@ class FailsAsync(Job):
 
     async def failed(self, error: BaseException) -> None:
         LOG.append(f"failed async: {error}")
+
+
+@dataclass
+class Exits(Job):
+    """A job that ends the process: for the worker it's an error like any other."""
+
+    tries = 2
+
+    def handle(self) -> None:
+        sys.exit(3)
+
+    def failed(self, error: BaseException) -> None:
+        LOG.append(f"failed: {type(error).__name__}")
+
+
+@dataclass
+class Cancelled(Job):
+    async def handle(self) -> None:
+        raise asyncio.CancelledError
+
+
+@dataclass
+class BrokenShouldRetry(Job):
+    tries = 3
+
+    def handle(self) -> None:
+        raise RuntimeError("first error")
+
+    def should_retry(self, error: BaseException) -> bool:
+        raise RuntimeError("should_retry is broken")
 
 
 @dataclass
