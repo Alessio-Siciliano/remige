@@ -31,6 +31,7 @@ from .payload import PayloadError, dumps, loads
 if TYPE_CHECKING:
     from ...application import Application
     from ..database import Connection, Database
+    from ..database.query import Query
 
 
 class Queue(ABC):
@@ -263,25 +264,49 @@ class DatabaseQueue(Queue):
                 "a key that is no longer in APP_KEY or APP_PREVIOUS_KEYS."
             ) from None
 
-    def delete(self, db: Connection, job_id: int) -> None:
-        """Removes the job from the queue: it's done."""
-        db.table(self.table).where("id", job_id).delete()
-        db.commit()
+    def delete(self, db: Connection, job: Reserved) -> bool:
+        """Removes the job from the queue: it's done.
 
-    def release(self, db: Connection, job_id: int, delay: int, now: int | None = None) -> None:
-        """Puts the job back on the queue, available in ``delay`` seconds: another attempt."""
-        now = int(time.time()) if now is None else now
-        db.table(self.table).where("id", job_id).update({"reserved_at": None, "available_at": now + delay})
+        ``False`` if the job's reservation expired (``retry_after``) and another worker took it:
+        the row is that worker's now, and it's left alone.
+        """
+        deleted = self._reservation(db, job).delete()
         db.commit()
+        return deleted > 0
 
-    def fail(self, db: Connection, job: Reserved, exception: str, now: int | None = None) -> None:
-        """Moves the job to ``failed_jobs``: no attempts left (or an unreadable job)."""
+    def release(self, db: Connection, job: Reserved, delay: int, now: int | None = None) -> bool:
+        """Puts the job back on the queue, available in ``delay`` seconds: another attempt.
+
+        ``False`` if another worker took it in the meantime, as for :meth:`delete`.
+        """
         now = int(time.time()) if now is None else now
+        released = self._reservation(db, job).update({"reserved_at": None, "available_at": now + delay})
+        db.commit()
+        return released > 0
+
+    def fail(self, db: Connection, job: Reserved, exception: str, now: int | None = None) -> bool:
+        """Moves the job to ``failed_jobs``: no attempts left (or an unreadable job).
+
+        ``False`` if another worker took it in the meantime, as for :meth:`delete`: it isn't
+        moved, that worker decides.
+        """
+        now = int(time.time()) if now is None else now
+        if not self._reservation(db, job).delete():
+            db.commit()
+            return False
         db.table(self.failed_table).insert(
             {"queue": job.queue, "payload": job.payload, "exception": exception, "failed_at": now}
         )
-        db.table(self.table).where("id", job.id).delete()
         db.commit()
+        return True
+
+    def _reservation(self, db: Connection, job: Reserved) -> Query[dict[str, Any]]:
+        """The job's row, only if it's still this reservation.
+
+        Every reservation counts an attempt in the same statement, so ``attempts`` tells it apart
+        from a later one by another worker: a token that needs no extra column.
+        """
+        return db.table(self.table).where("id", job.id).where("attempts", job.attempts)
 
     def size(self, db: Connection, queue: str | None = None) -> int:
         """How many jobs are queued (on one queue, or on all of them)."""

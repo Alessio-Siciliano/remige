@@ -8,6 +8,7 @@ import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import pytest
@@ -27,7 +28,9 @@ from remige.modules.queue import (
     DatabaseQueue,
     FailedJob,
     FakeQueue,
+    Job,
     Queue,
+    Reserved,
     SyncQueue,
     Worker,
     WorkerOptions,
@@ -571,6 +574,108 @@ def test_an_attempt_that_never_finished_is_not_repeated(app: Application) -> Non
         db = app.resolve(Connection)
         assert database_queue(app).size(db) == 0
         assert "never finished" in database_queue(app).failed(db)[0].exception
+
+
+def test_a_reservation_taken_over_is_left_alone(app: Application) -> None:
+    """A job longer than retry_after is taken again by worker B: worker A can't touch B's row."""
+    queue = database_queue(app)
+    queue.push(Greet("Ada"))
+    now = int(time.time())
+    with app.scope():
+        db = app.resolve(Connection)
+        a = queue.reserve(db, ["default"], now)
+        assert a is not None and a.attempts == 1
+        assert queue.reserve(db, ["default"], now + 10) is None  # still A's
+        b = queue.reserve(db, ["default"], now + queue.retry_after)
+        assert b is not None and (b.id, b.attempts) == (a.id, 2)
+        # A finishes late: nothing it does reaches B's row
+        assert queue.delete(db, a) is False
+        assert queue.release(db, a, 0, now + 100) is False
+        assert queue.fail(db, a, "late", now + 100) is False
+        assert queue.size(db) == 1
+        assert queue.failed(db) == []
+        assert queue.reserve(db, ["default"], now + 100) is None  # B's reservation is intact
+        assert queue.delete(db, b) is True
+        assert queue.size(db) == 0
+
+
+def taken_over(app: Application, clock: FakeClock, method: str) -> mock._patch[Any]:
+    """Before worker A calls ``method``, worker B takes the job: A ran longer than retry_after."""
+    queue = database_queue(app)
+    real = getattr(queue, method)
+
+    def late(db: Connection, job: Reserved, *args: Any) -> Any:
+        clock.now += queue.retry_after
+        assert queue.reserve(db, ["default"], int(clock.now)) is not None  # worker B
+        return real(db, job, *args)
+
+    return mock.patch.object(queue, method, late)
+
+
+TAKEN_OVER = (
+    "WARNING Job {}: it took longer than QUEUE_RETRY_AFTER (90 s) and another worker took it "
+    "again: this worker leaves the job to that one, so it may run twice. Set QUEUE_RETRY_AFTER "
+    "longer than the slowest job."
+)
+
+
+@pytest.mark.parametrize(
+    ("job", "method", "before"),
+    [
+        (Greet("Ada"), "delete", []),
+        (Fails("broken"), "release", ["WARNING Job Fails: failed (attempt 1 of 3, 0 ms), retrying in 5 s"]),
+        (BadData("x"), "fail", ["ERROR Job BadData: failed for good (attempt 1 of 3, 0 ms)"]),
+    ],
+)
+def test_a_job_taken_over_by_another_worker(
+    app: Application, job: Job, method: str, before: list[str]
+) -> None:
+    app.resolve(Queue).push(job)
+    clock = FakeClock()
+    with (
+        taken_over(app, clock, method),
+        log_lines("remige.queue") as lines,
+        log_fields("remige.queue") as fields,
+    ):
+        worker(app, clock).run(WorkerOptions(max_jobs=1))
+    problems = [line for line in lines if line.startswith(("WARNING", "ERROR"))]
+    assert len(problems) == len(before) + 1
+    assert all(line.startswith(start) for line, start in zip(problems, before, strict=False))
+    assert problems[-1] == TAKEN_OVER.format(type(job).__name__)
+    assert fields[-1]["event.name"] == "remige.job.taken_over"
+    assert fields[-1]["remige.job.attempt"] == 1
+    assert LOG in ([], ["hello Ada"])  # failed() isn't called: the other worker's attempt may succeed
+    with app.scope():
+        db = app.resolve(Connection)
+        assert database_queue(app).size(db) == 1  # the row is worker B's, untouched
+        assert database_queue(app).failed(db) == []
+        assert database_queue(app).reserve(db, ["default"], int(clock.now)) is None
+
+
+def test_an_unreadable_or_lost_job_taken_over(app: Application) -> None:
+    clock = FakeClock()
+    with app.scope():
+        db = app.resolve(Connection)
+        db.table("jobs").insert(
+            {"queue": "default", "payload": "not signed", "attempts": 0, "available_at": 0, "created_at": 0}
+        )
+        db.commit()
+    with taken_over(app, clock, "fail"), log_lines("remige.queue") as lines:
+        worker(app, clock).run(WorkerOptions(max_jobs=1))
+    assert lines[-1] == TAKEN_OVER.format("#1")
+
+    app.resolve(Queue).push(Fails("broken"))  # 3 tries, all of them never finished
+    with app.scope():
+        db = app.resolve(Connection)
+        db.table("jobs").where("id", 1).delete()
+        for _ in range(3):
+            clock.now += 90
+            assert database_queue(app).reserve(db, ["default"], int(clock.now)) is not None
+    clock.now += 90
+    with taken_over(app, clock, "fail"), log_lines("remige.queue") as lines:
+        worker(app, clock).run(WorkerOptions(max_jobs=1))
+    assert lines[-1] == TAKEN_OVER.format("Fails")
+    assert LOG == []  # failed() isn't called
 
 
 def test_an_error_in_should_retry_means_no_more_attempts(

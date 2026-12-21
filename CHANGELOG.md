@@ -76,6 +76,14 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   SQLite (before, the text was cut at the NUL) and refused for PostgreSQL; a PostgreSQL text
   with a backslash is written `E'...'`, so it reads the same with `standard_conforming_strings`
   off (#176).
+- The queue worker can no longer touch a job another worker took: a job that ran longer than
+  `QUEUE_RETRY_AFTER` was taken again by a second worker, and when the first one finished it
+  deleted, released or failed the row by id, so the second run went on with no row (or a
+  `failed()` call for a job that was still running). Every reservation now counts as a token
+  (the row's id and attempt): the late worker leaves the row alone, doesn't call `failed()`
+  and logs a warning (`remige.job.taken_over`). `DatabaseQueue.delete()`/`release()`/`fail()`
+  take the `Reserved` job and return `False` when the reservation was taken over. The docs say
+  that jobs run at least once (#177).
 
 ### Changed
 - Autowiring is about 14 times faster: a class that isn't registered keeps its binding after the

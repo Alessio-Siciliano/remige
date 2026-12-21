@@ -331,9 +331,11 @@ Regole per `handle()`:
 <span class="title">Scrivi job che possono girare due volte</span>
 
 
-Se il worker si ferma a metà (un deploy, un crash), il job viene rieseguito più tardi.
-Scrivi `handle()` in modo che una seconda esecuzione non faccia danni: controlla prima di
-agire ("questa fattura è già partita?"), usa `INSERT ... ON CONFLICT`, e così via.
+La coda promette che ogni job gira **almeno una volta**, non esattamente una: se il worker si
+ferma a metà (un deploy, un crash), o il job dura più di
+[`QUEUE_RETRY_AFTER`](#5-il-worker-queuework), il job viene rieseguito. Scrivi `handle()` in
+modo che una seconda esecuzione non faccia danni: controlla prima di agire ("questa fattura è
+già partita?"), usa `INSERT ... ON CONFLICT`, e così via.
 
 </div>
 </div>
@@ -526,6 +528,16 @@ una cosa alla volta, un worker è il numero giusto.
 si spegne, il processo viene ucciso), il job resta "preso". Dopo `QUEUE_RETRY_AFTER` secondi
 torna disponibile, e lo esegue un altro worker. Impostalo **più lungo del tuo job più lento**,
 altrimenti un job ancora in corso verrebbe avviato una seconda volta.
+
+Se succede lo stesso, i due worker non si pestano i piedi: ogni volta che un worker prende un
+job riceve una prenotazione sua, e quando il primo finisce in ritardo la sua prenotazione non
+vale più. Non cancella il job, non lo rimette in coda e non lo sposta tra i job falliti (tocca
+al secondo worker, il cui tentativo può ancora riuscire), e non chiama `failed()`. Scrive un
+avviso, così sai che `QUEUE_RETRY_AFTER` è troppo corto:
+
+```text
+WARNING  remige.queue: Job SendInvoice: it took longer than QUEUE_RETRY_AFTER (90 s) and another worker took it again: this worker leaves the job to that one, so it may run twice. Set QUEUE_RETRY_AFTER longer than the slowest job.
+```
 
 Un job che fa morire il worker ogni volta (riempie la memoria, manda in crash Python)
 tornerebbe all'infinito. Non succede: ogni volta che un worker prende un job conta come un
