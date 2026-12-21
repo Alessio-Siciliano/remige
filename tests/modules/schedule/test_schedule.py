@@ -191,7 +191,7 @@ def test_name_options_and_key() -> None:
         "with condition",
         "without_overlapping",
     ]
-    assert task.needs_locks and task.overlap_minutes == 1440
+    assert task.needs_locks and task.overlap_minutes == 5  # minutes without a renewal
     assert Schedule().command("db:export backup.sql").hourly().key != key  # different schedule
 
 

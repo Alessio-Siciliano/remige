@@ -223,16 +223,17 @@ class Task(ABC):
         self._title = title
         return self
 
-    def without_overlapping(self, expires_after: int = 1440) -> Self:
+    def without_overlapping(self, expires_after: int = 5) -> Self:
         """Never twice at the same time, not even on different servers. **Needs the database.**
 
         It doesn't start if the previous run is still going, here or on another server; and in
         each minute it starts on one server only (once finished, the task keeps the lock until
-        the end of the minute).
+        the end of the minute). While the task runs, its lock is renewed every minute, however
+        long the task lasts.
 
         Args:
-            expires_after: minutes after which the lock expires anyway, if the process that
-                held it stopped without releasing it (default 1440, one day).
+            expires_after: minutes without a renewal after which the lock expires: the process
+                that held it stopped without releasing it (killed, out of memory). Default 5.
         """
         if expires_after < 1:
             raise ValueError("without_overlapping(): expires_after is at least 1 minute.")

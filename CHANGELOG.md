@@ -28,6 +28,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   first `resolve`, so its constructor's signature is read once instead of at every `resolve`. A
   later `register()` or `override()` still wins, and `is_registered()` stays `False`. *Under the
   hood → Service container* says so: register a class for its scope, never for speed (#161).
+- `without_overlapping()` renews the lock every minute while the task runs, so a long task
+  keeps it however long it lasts. `expires_after` now means *minutes without a renewal* (a
+  crashed server) and its default goes from 1440 to 5: after a crash the task is free again in
+  5 minutes instead of a day. A run that can't renew its lock logs a `WARNING`
+  (`remige.task.lock_not_renewed`, `remige.task.lock_lost`). An `expires_after` raised for long
+  tasks can go back to the default; raise it only if the database can be unreachable for
+  longer (#184).
 
 ### Fixed
 - `without_overlapping()` no longer runs a task twice in the same minute: a server that
