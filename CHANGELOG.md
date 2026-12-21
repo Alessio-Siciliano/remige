@@ -7,6 +7,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Performance measures (`.github/scripts/benchmark.py`): importing Remige, `remige --help`,
+  starting an application with every module, resolving from the container and opening a scope.
+  Every pull request that touches `src/` compares them with `main`, in turns on the same machine,
+  and fails when a measure is more than 25% slower (#22).
 - A monthly workflow (`.github/workflows/python-versions.yml`) compares the supported Python
   versions with Python's release and end-of-life dates and opens an issue when one must be added or
   dropped; a test checks that the CI matrix, `pyproject.toml`, the tools' settings, the project
