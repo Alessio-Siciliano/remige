@@ -30,6 +30,14 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   hood → Service container* says so: register a class for its scope, never for speed (#161).
 
 ### Fixed
+- The queue worker survives the jobs that used to stop it. A job that ends the process
+  (`sys.exit()`, also while its module is imported) or is cancelled (`asyncio.CancelledError`)
+  fails like any other error, with its attempts; only `KeyboardInterrupt` stops the worker. A
+  payload nested too deep for Python fails as unreadable. An error in `should_retry()` is
+  logged and means no more attempts. An attempt that never finished (the worker was killed or
+  ran out of memory) counts: when no attempts are left the job goes among the failed jobs
+  without running again, and `failed()` is called, instead of crashing the workers for ever.
+  *Modules → Queues and jobs → The worker* (#169).
 - SQLite no longer reads a double-quoted name that doesn't exist as a text. Before, an unknown
   column in `where("nosuchcol", "nosuchcol")` compared the text `'nosuchcol'` with itself, so
   it matched every row, and `update()` or `delete()` changed the whole table. Now it raises

@@ -91,7 +91,7 @@ def from_payload(payload: str) -> str | None:
     """The trace id saved in a job's payload (see ``Queue.push``); ``None`` if there is none."""
     try:
         data = json.loads(payload)
-    except ValueError:
+    except (ValueError, RecursionError):  # not JSON, or nested too deep: the job fails later
         return None
     trace_id = data.get("trace_id") if isinstance(data, dict) else None
     return trace_id if isinstance(trace_id, str) and _TRACE_ID.fullmatch(trace_id) else None

@@ -47,6 +47,9 @@ class Worker:
       try again, or unreadable: it moves to ``failed_jobs`` and the worker calls ``job.failed(error)``.
 
     An error in a job doesn't stop the worker: it's written to the log and the worker moves on.
+    Neither does a job that ends the process (``sys.exit()``) or is cancelled: only
+    ``KeyboardInterrupt`` gets through. An attempt that never finished (the worker was killed,
+    ran out of memory) isn't repeated for ever: past the job's ``tries`` it fails.
 
     Every event is a line of the ``remige.queue`` logger: ``DEBUG`` for a running job, ``INFO``
     for a done one, ``WARNING`` for a failed job that will be retried, ``ERROR`` for one that failed
@@ -123,11 +126,14 @@ class Worker:
             if isinstance(text, PayloadError):
                 raise text
             job: Job = loads(text, Job)
-        except Exception as exc:  # noqa: BLE001 - unreadable: no use trying it again
+            name, tries = job.description(), job.max_tries()
+        except KeyboardInterrupt:
+            raise
+        except BaseException as exc:  # noqa: BLE001 - unreadable (even exit() on import): no use trying it again
             logger.error(
                 "Job #%s: unreadable: %s",
                 reserved.id,
-                exc,
+                _reason(exc),
                 extra={
                     "event.name": "remige.job.unreadable",
                     "remige.job.id": reserved.id,
@@ -137,7 +143,6 @@ class Worker:
             self.queue.fail(db, reserved, _describe(exc), int(self.clock()))
             return False
 
-        name = job.description()
         # the fields of the line, for whoever reads the JSON log (the text doesn't show them)
         fields = {
             "remige.job.name": name,
@@ -145,22 +150,26 @@ class Worker:
             "remige.job.queue": reserved.queue,
             "remige.job.attempt": reserved.attempts,
         }
+        if reserved.attempts > tries:  # the last attempt started and never ended
+            return self._lost(db, reserved, job, name, tries, fields)
         logger.debug("Job %s: running", name, extra={"event.name": "remige.job.started", **fields})
         start = self.clock()  # after the "running" line: the duration is the job's, not the log's too
         try:
             self._execute(job)
-        except Exception as exc:  # noqa: BLE001 - a failed job doesn't stop the worker
+        except KeyboardInterrupt:
+            raise
+        except BaseException as exc:  # noqa: BLE001 - a failed job (even exit()) doesn't stop the worker
             elapsed = self._ms(start)  # a single measure: the text and the field say the same time
-            attempt = f"attempt {reserved.attempts} of {job.max_tries()}, {elapsed} ms"
-            fields |= {"remige.job.max_tries": job.max_tries(), "remige.job.duration_ms": elapsed}
-            if reserved.attempts < job.max_tries() and job.should_retry(exc):
+            attempt = f"attempt {reserved.attempts} of {tries}, {elapsed} ms"
+            fields |= {"remige.job.max_tries": tries, "remige.job.duration_ms": elapsed}
+            if reserved.attempts < tries and self._should_retry(job, exc):
                 delay = job.retry_delay(reserved.attempts)
                 logger.warning(
                     "Job %s: failed (%s), retrying in %s s: %s",
                     name,
                     attempt,
                     delay,
-                    exc,
+                    _reason(exc),
                     extra={"event.name": "remige.job.retry", **fields, "remige.job.retry_in_s": delay},
                 )
                 self.queue.release(db, reserved.id, delay, int(self.clock()))
@@ -169,7 +178,7 @@ class Worker:
                     "Job %s: failed for good (%s): %s",
                     name,
                     attempt,
-                    exc,
+                    _reason(exc),
                     exc_info=exc,
                     extra={"event.name": "remige.job.failed", **fields},
                 )
@@ -186,6 +195,39 @@ class Worker:
         )
         return True
 
+    def _lost(
+        self, db: Connection, reserved: Reserved, job: Job, name: str, tries: int, fields: dict[str, object]
+    ) -> bool:
+        """The job's last attempt never ended: it fails without running again."""
+        error = RuntimeError(
+            f"attempt {reserved.attempts - 1} of {tries} never finished: the worker stopped in the "
+            "middle (it was killed or ran out of memory) or the job took longer than "
+            "QUEUE_RETRY_AFTER. It isn't tried again."
+        )
+        logger.error(
+            "Job %s: failed for good: %s",
+            name,
+            error,
+            extra={"event.name": "remige.job.failed", **fields, "remige.job.max_tries": tries},
+        )
+        self.queue.fail(db, reserved, _describe(error), int(self.clock()))
+        self._failed(job, error)
+        return False
+
+    def _should_retry(self, job: Job, error: BaseException) -> bool:
+        """``job.should_retry(error)``; an error in it is logged and means "don't retry"."""
+        try:
+            return job.should_retry(error)
+        except KeyboardInterrupt:
+            raise
+        except BaseException:  # noqa: BLE001
+            logger.exception(
+                "Job %s: error in should_retry(): no more attempts",
+                job.description(),
+                extra={"event.name": "remige.job.should_retry_error", "remige.job.name": job.description()},
+            )
+            return False
+
     def _execute(self, job: Job) -> None:
         if job.is_async():
             asyncio.run(self.app.run_in_context_async(_call_async, job))
@@ -199,7 +241,9 @@ class Worker:
                 asyncio.run(self.app.run_in_context_async(_failed_async, job, error))
             else:
                 self.app.run_in_context(job.failed, error)
-        except Exception:  # noqa: BLE001
+        except KeyboardInterrupt:
+            raise
+        except BaseException:  # noqa: BLE001
             logger.exception(
                 "Job %s: error in failed()",
                 job.description(),
@@ -220,6 +264,15 @@ async def _call_async(job: Job) -> None:
 
 async def _failed_async(job: Job, error: BaseException) -> None:
     await job.failed(error)
+
+
+def _reason(error: BaseException) -> str:
+    """The error for a log line: its text, with its name when it isn't an ordinary error
+    (``SystemExit: 3``) or has no text (``CancelledError``)."""
+    text, name = str(error), type(error).__name__
+    if not text:
+        return name
+    return text if isinstance(error, Exception) else f"{name}: {text}"
 
 
 def _describe(error: BaseException) -> str:

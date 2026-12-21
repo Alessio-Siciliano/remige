@@ -485,7 +485,9 @@ remige queue:work [--queue QUEUES] [--sleep SECONDS] [--once] [--stop-when-empty
 
 The worker runs the jobs **one at a time**, each in a scope of its own (its own connection,
 its own `scoped` services), as if it were a request. A job's exception does not stop the
-worker: it is recorded and the worker moves on to the next one.
+worker: it is recorded and the worker moves on to the next one. The same goes for a job that
+ends the process (`sys.exit()`, also in a module it imports) or is cancelled
+(`asyncio.CancelledError`): for the worker it's an error like any other, with its attempts.
 
 **Stopping it gracefully.** With `Ctrl+C` or `SIGTERM` (what Docker, Kubernetes and systemd
 send) the worker **finishes the job in progress**, then exits:
@@ -525,6 +527,15 @@ machine is switched off, the process is killed), the job stays "taken". After
 `QUEUE_RETRY_AFTER` seconds it becomes available again, and another worker runs it. Set it
 **longer than your slowest job**, otherwise a job that is still running would be started a
 second time.
+
+A job that kills the worker every time (it fills the memory, it crashes Python) would come
+back for ever. It doesn't: every time a worker takes a job counts as an attempt, even if it
+never finishes. When a worker takes it again with no attempts left, the job goes among the
+[failed jobs](#6-failed-jobs) without running, and `failed()` is called:
+
+```text
+ERROR    remige.queue: Job SendInvoice: failed for good: attempt 3 of 3 never finished: the worker stopped in the middle (it was killed or ran out of memory) or the job took longer than QUEUE_RETRY_AFTER. It isn't tried again.
+```
 
 ## 6. Failed jobs
 
