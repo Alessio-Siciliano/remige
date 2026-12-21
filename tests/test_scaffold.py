@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import re
+import stat
 import subprocess
 import sys
 import tomllib
@@ -102,6 +104,14 @@ def test_the_project_files(folder: Path) -> None:
         "bootstrap",
         "providers",
     ]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no Unix permissions")
+def test_only_the_owner_reads_the_env(folder: Path) -> None:
+    project = folder / "shop"
+    create_project(project, "shop")
+    assert stat.S_IMODE((project / ".env").stat().st_mode) == 0o600  # it has APP_KEY
+    assert stat.S_IMODE((project / ".env.example").stat().st_mode) != 0o600  # it goes in git
 
 
 def test_every_project_has_its_own_key(folder: Path) -> None:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import stat
 from collections.abc import Callable
 from pathlib import Path
 
@@ -84,6 +86,27 @@ def test_rotate(run: Run, tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
     second = key(tmp_path / ".env")
     assert run("--rotate") == 0
     assert key(tmp_path / ".env", "APP_PREVIOUS_KEYS") == f"{second},first"
+
+
+@pytest.mark.parametrize(
+    ("line", "old"),
+    [
+        ('APP_KEY="first-key"', "first-key"),
+        ("APP_KEY='first-key'", "first-key"),
+        ("APP_KEY=first-key # made on Monday", "first-key"),
+    ],
+)
+def test_rotate_reads_the_old_key_as_config_does(run: Run, tmp_path: Path, line: str, old: str) -> None:
+    # before, the quotes went into APP_PREVIOUS_KEYS with the key: the old tokens became unreadable
+    (tmp_path / ".env").write_text(f'{line}\nAPP_PREVIOUS_KEYS="older-key"\n')
+    assert run("--rotate") == 0
+    assert Config.load(tmp_path / ".env", environ={}).get("APP_PREVIOUS_KEYS") == f"{old},older-key"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no Unix permissions")
+def test_the_env_it_creates_is_readable_only_by_its_owner(run: Run, tmp_path: Path) -> None:
+    assert run() == 0
+    assert stat.S_IMODE((tmp_path / ".env").stat().st_mode) == 0o600
 
 
 def test_rotate_without_key(run: Run, capsys: pytest.CaptureFixture[str]) -> None:

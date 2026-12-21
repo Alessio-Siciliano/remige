@@ -17,6 +17,8 @@ Real environment variables take precedence over those in the ``.env`` file.
 from __future__ import annotations
 
 import os
+import stat
+import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -124,3 +126,31 @@ def parse_env_file(text: str) -> dict[str, str]:
             value = value.split(" #", 1)[0].rstrip()  # comment at the end of the line
         values[key] = value
     return values
+
+
+def write_env_file(path: Path, text: str) -> None:
+    """Writes ``.env`` (or another file with secrets) whole, readable only by its owner.
+
+    - A new file is created with permissions ``0600``: it holds ``APP_KEY`` and the passwords, and
+      on a shared server the other users must not read it. An existing file keeps its own.
+    - The text goes into a temporary file in the same folder, which then takes the place of the
+      old one in a single step (``os.replace``): if the write stops halfway (a full disk, a
+      Ctrl+C), the old file is still there, whole.
+    - If ``path`` is a link, the file it points to is written, and the link stays.
+    """
+    target = path.resolve()
+    try:
+        mode = stat.S_IMODE(target.stat().st_mode)
+    except FileNotFoundError:
+        mode = 0o600
+    descriptor, temporary = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as file:  # mkstemp creates it 0600
+            file.write(text)
+            file.flush()
+            os.fsync(file.fileno())  # on the disk before it takes the old file's place
+        os.chmod(temporary, mode)
+        os.replace(temporary, target)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise

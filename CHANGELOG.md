@@ -37,6 +37,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `purpose` with the NUL character raises `ValueError`. Base64 is read strictly everywhere
   (tokens, encrypted texts, password hashes): padding, `+`, `/`, spaces and unused bits make the
   text invalid, so every value has one text only (#172).
+- `.env` is readable only by its owner: `remige new` and `remige key:generate` create it with
+  permissions `0600` (it was `0644`, readable by every user of the machine); an existing `.env`
+  keeps its permissions. `key:generate` writes it whole or not at all (a temporary file, then
+  `os.replace`): an interrupted write no longer truncates it and loses the key. `--rotate` reads
+  the old key as the application does: `APP_KEY="..."` went into `APP_PREVIOUS_KEYS` with its
+  quotes, so what was signed or encrypted with it became unreadable (#173).
 
 ### Changed
 - Autowiring is about 14 times faster: a class that isn't registered keeps its binding after the
