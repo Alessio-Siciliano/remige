@@ -39,7 +39,8 @@ ENABLED_PROVIDERS = [
 app = Application(providers=ENABLED_PROVIDERS)
 ```
 
-Con `MailProvider` puoi chiedere `Mailer` e hai il comando `remige mail:test`. Metti
+Con `MailProvider` puoi chiedere `Mailer` (e `MailTemplates`, per i [template](#template)) e
+hai il comando `remige mail:test`. Metti
 `MailProvider` **prima** di `AppProvider` in `ENABLED_PROVIDERS`: i provider dei moduli vanno
 all'inizio, così il tuo provider può sostituire uno dei loro servizi se serve. All'avvio
 controlla le impostazioni `MAIL_*`: un `MAIL_FROM` che non è un indirizzo, o `MAIL_DRIVER=smtp`
@@ -92,8 +93,9 @@ non aspetta il server di posta e, se il server è giù, l'email non si perde (ve
 
 
 In `html=f"...{name}..."` il nome finisce dentro l'HTML così com'è: se arriva da un utente,
-passalo prima da `html.escape(name)` (libreria standard), come in una pagina web. Il testo
-semplice e l'oggetto non hanno questo problema.
+passalo prima da `html.escape(name)` (libreria standard), come in una pagina web, oppure usa
+i [template](#template), che lo proteggono da soli. Il testo semplice e l'oggetto non hanno
+questo problema.
 
 </div>
 </div>
@@ -508,6 +510,470 @@ finiscono nell'email: se il tuo provider le legge da un'intestazione, mettila in
 (per esempio `X-PM-Tag` per Postmark, `X-SES-MESSAGE-TAGS` per Amazon SES, `X-Mailgun-Tag` per
 Mailgun).
 
+## Template
+
+Finora l'HTML è stato una f-string nel codice. Per una riga o due va bene, ma un'email con
+un'impaginazione vera (un'intestazione, una tabella di prodotti, un piè di pagina) diventa in
+fretta una stringa lunga da mantenere, e ogni valore che arriva da un utente deve passare da
+`html.escape`.
+
+Con i **template** l'HTML sta in file suoi, accanto al codice, e il codice dice solo quale
+template usare e con quali valori. Remige usa
+[Jinja2](https://jinja.palletsprojects.com/templates/), il linguaggio di template di Flask e
+Ansible.
+
+I template sono **opzionali**. Se non li usi non installi niente e non crei nessuna cartella:
+`MailTemplates` viene creato solo quando un servizio lo chiede.
+
+### Configurarli
+
+**1. Installa l'extra.** Aggiunge Jinja2:
+
+```bash
+pip install "remige[mail-templates]"
+```
+
+Nel `pyproject.toml` del progetto scrivi l'extra nella riga di `remige`, così ogni
+installazione (il server, la CI, il portatile di un collega) ha anche Jinja2:
+
+```toml title="pyproject.toml"
+dependencies = [
+    "remige[mail-templates]>={{ remige_version }}",
+]
+```
+
+**2. Attiva il modulo mail**, con `MailProvider` in `bootstrap/app.py` (vedi
+[Attivarlo](#attivarlo)). I template non chiedono altro nei provider.
+
+**3. Crea la cartella `resources/mail`** nella cartella del progetto, accanto ad `app` e
+`bootstrap`:
+
+<!-- test: translated -->
+```text
+shop/
+├── app/
+├── bootstrap/
+├── resources/
+│   └── mail/
+│       ├── layout.html     # quello che tutte le email hanno in comune
+│       ├── invoice.html    # un'email
+│       └── invoice.txt     # facoltativo: la sua versione testo
+└── .env
+```
+
+**4. Solo se vuoi un'altra cartella**, imposta `MAIL_TEMPLATES` nel `.env`:
+
+```dotenv title=".env"
+MAIL_TEMPLATES=resources/mail
+```
+
+Un percorso relativo parte dalla cartella da cui lanci i comandi (quella del progetto), come per
+`MAIL_PATH`. Se l'applicazione può partire da un'altra cartella, usa un percorso assoluto:
+`MAIL_TEMPLATES=/app/resources/mail`.
+
+### Il primo template
+
+Un **layout** contiene quello che tutte le email hanno in comune. `{% block content %}{% endblock %}`
+segna il punto che ogni email riempie:
+
+```html title="resources/mail/layout.html"
+<html>
+  <body style="font-family: sans-serif">
+    {% block content %}{% endblock %}
+    <p style="color: #888">Shop · Via Roma 1, Milano</p>
+  </body>
+</html>
+```
+
+L'email dice quale layout usa (`{% extends %}`) e cosa mettere nel blocco. `{{ ... }}` stampa
+un valore, `{% for %}` ripete un pezzo per ogni elemento di una lista:
+
+```html title="resources/mail/invoice.html"
+{% extends "layout.html" %}
+{% block content %}
+<h1>Invoice {{ invoice.number }}</h1>
+<p>Hi {{ customer.name }}, here is your invoice for <b>{{ invoice.total }}</b>.</p>
+<ul>
+  {% for line in invoice.lines %}
+  <li>{{ line }}</li>
+  {% endfor %}
+</ul>
+{% endblock %}
+```
+
+Chiedi `MailTemplates` nel costruttore, come il `Mailer`, e passa i valori con il loro nome:
+nel template, `customer` e `invoice` sono gli oggetti che passi.
+
+```python title="app/mail.py"
+from dataclasses import dataclass
+
+from remige.modules.mail import Mailer, MailTemplates, Message
+
+
+@dataclass
+class Customer:
+    name: str
+    email: str
+
+
+@dataclass
+class Invoice:
+    number: str
+    total: str
+    lines: list[str]
+
+
+class InvoiceEmails:
+    def __init__(self, mailer: Mailer, templates: MailTemplates) -> None:
+        self.mailer = mailer
+        self.templates = templates
+
+    def send(self, customer: Customer, invoice: Invoice) -> None:
+        email = self.templates.render("invoice", customer=customer, invoice=invoice)
+        self.mailer.send(Message(to=customer.email, subject=f"Invoice {invoice.number}", **email))
+```
+
+`render("invoice", ...)` legge `invoice.html` (e `invoice.txt`, se esiste), lo riempie con i
+valori e restituisce `{"html": "..."}`. Il `**` in `Message(..., **email)` passa quello che
+contiene come se avessi scritto `html="..."`. L'oggetto resta nel codice: è una riga, e spesso
+contiene un valore.
+
+```python title="script.py"
+from app.mail import Customer, Invoice, InvoiceEmails
+from bootstrap.app import app
+
+emails = app.resolve(InvoiceEmails)
+emails.send(
+    Customer("Ada", "ada@example.com"),
+    Invoice("2026-042", "€ 42.00", ["2 × Coffee beans", "1 × Moka pot"]),
+)
+```
+
+```text
+$ python script.py
+2026-12-11 09:00:00,000 INFO     Shop: Email (not sent, MAIL_DRIVER=log)
+  From:       Shop <noreply@shop.com>
+  To:         ada@example.com
+  Subject:    Invoice 2026-042
+  HTML:       yes, 268 characters
+  Message-ID: <...@shop.com>
+
+Invoice 2026-042
+
+Hi Ada, here is your invoice for € 42.00.
+
+- 2 × Coffee beans
+- 1 × Moka pot
+
+Shop · Via Roma 1, Milano
+```
+
+Non c'è un `invoice.txt`, quindi il testo l'ha ricavato Remige dall'HTML, come in
+[Testo e HTML](#testo-e-html).
+
+### Scrivere i template
+
+Quello che userai più spesso (tutto il linguaggio è nella
+[guida di Jinja2](https://jinja.palletsprojects.com/templates/)):
+
+| Scrivi | Cosa fa |
+|---|---|
+| `{{ name }}` | stampa un valore |
+| `{{ invoice.total }}` | un attributo di un oggetto, o una chiave di un dizionario |
+| `{{ name\|title }}` | un *filtro* trasforma il valore: `title`, `upper`, `lower`, `round`, `format`, `join`, `default`... ([tutti](https://jinja.palletsprojects.com/templates/#list-of-builtin-filters)) |
+| `{% if order.express %} ... {% else %} ... {% endif %}` | mostra un pezzo o un altro |
+| `{% for product in order.products %} ... {% endfor %}` | ripete un pezzo per ogni elemento; `{{ loop.index }}` è il suo numero, da 1 |
+| `{% include "signature.txt" %}` | inserisce un altro template |
+| `{% extends "layout.html" %}` e `{% block content %} ... {% endblock %}` | usa un layout e ne riempie i blocchi |
+| `{# ... #}` | un commento: non finisce nell'email |
+
+Gli stessi tag valgono nei `.html` e nei `.txt`. Una riga con solo un tag (`{% for ... %}`,
+`{% endif %}`) non lascia una riga vuota, così un template di testo si legge come lo scrivi:
+
+<!-- test: run and compare -->
+```python
+from pathlib import Path
+
+from remige.modules.mail import MailTemplates
+
+folder = Path("resources/mail")
+folder.mkdir(parents=True)
+(folder / "order.txt").write_text(
+    """\
+{# a comment: it doesn't end up in the email #}
+Hi {{ customer.name|title }},
+{% if order.express %}
+your order arrives tomorrow.
+{% else %}
+your order arrives within 3 days.
+{% endif %}
+
+{% for product in order.products %}
+{{ loop.index }}. {{ product.name }}: € {{ "%.2f"|format(product.price) }}
+{% endfor %}
+Total: € {{ "%.2f"|format(order.products|sum(attribute="price")) }}
+
+{% include "signature.txt" %}
+"""
+)
+(folder / "signature.txt").write_text("The Shop team\n")
+
+order = {
+    "express": True,
+    "products": [{"name": "Coffee beans", "price": 12.5}, {"name": "Moka pot", "price": 29.9}],
+}
+print(MailTemplates(folder).render("order", customer={"name": "ada lovelace"}, order=order)["text"])
+```
+
+```text
+Hi Ada Lovelace,
+your order arrives tomorrow.
+
+1. Coffee beans: € 12.50
+2. Moka pot: € 29.90
+Total: € 42.40
+
+The Shop team
+```
+
+I valori possono essere oggetti (una dataclass, un modello), dizionari, liste, numeri:
+`{{ a.b }}` funziona sia con gli attributi sia con le chiavi. Per le chiavi dei dizionari
+evita i nomi `items`, `keys` e `values`: `{{ order.items }}` troverebbe prima il metodo
+`items()` del dizionario.
+
+### Cosa cambia rispetto a Jinja2 da solo
+
+Funziona tutto il linguaggio standard: ogni tag, filtro e test della
+[guida di Jinja2](https://jinja.palletsprojects.com/templates/), compresi `{% set %}`,
+`{% with %}` e `{% macro %}` (un pezzo riutilizzabile, come una funzione). Quattro cose sono
+diverse, di proposito.
+
+**1. Una variabile che non passi è sempre un errore, anche dentro un `if`.** Con Jinja2 da solo,
+`{% if coupon %}` su una variabile mancante è semplicemente falso; qui si ferma, perché è così
+che si scopre un errore di battitura. Per un valore davvero facoltativo usa `is defined` o il
+filtro `default` (oppure passalo sempre, anche con `None`).
+
+**2. Le tue funzioni si passano come valori.** Non c'è un elenco di filtri personalizzati da
+registrare: per formattare un prezzo sempre nello stesso modo, passa la funzione a `render` e
+chiamala nel template.
+
+<!-- test: run and compare -->
+```python
+from pathlib import Path
+
+from remige.modules.mail import MailTemplates
+
+
+def money(amount: float) -> str:
+    return f"€ {amount:.2f}"
+
+
+folder = Path("resources/mail")
+folder.mkdir(parents=True)
+(folder / "receipt.txt").write_text(
+    """\
+{% macro row(label, amount) -%}
+{{ label }}: {{ money(amount) }}
+{%- endmacro %}
+{{ row("Subtotal", subtotal) }}
+{% if coupon is defined %}
+{{ row("Coupon " ~ coupon.code, -coupon.amount) }}
+{% endif %}
+Note: {{ note|default("none") }}
+"""
+)
+
+templates = MailTemplates(folder)
+print(templates.render("receipt", money=money, subtotal=42.4)["text"])
+coupon = {"code": "WELCOME", "amount": 5}
+print(templates.render("receipt", money=money, subtotal=42.4, coupon=coupon, note="gift wrap")["text"])
+```
+
+```text
+Subtotal: € 42.40
+Note: none
+
+Subtotal: € 42.40
+Coupon WELCOME: € -5.00
+Note: gift wrap
+```
+
+`is defined` nasconde la riga del coupon quando non c'è, `default` scrive `none` quando manca la
+nota, e `money` è una normale funzione Python. Il `-` in `-%}` e `{%-` toglie gli a capo accanto
+al tag, così la macro restituisce una riga sola.
+
+<div class="callout warning" role="note">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18.5A2 2 0 0 0 3.5 21.5h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17v.01"/></svg>
+<div>
+<span class="title">Non disponibile</span>
+
+
+- **Le estensioni di Jinja2**: niente `{% break %}` e `{% continue %}` nei cicli (filtra prima
+  la lista, per esempio `{% for p in products if p.available %}`) e niente `{% trans %}`: un tag
+  sconosciuto è un errore, con la sua riga.
+- **Template scritti dagli utenti**: i template girano con i poteri del tuo codice (la sandbox di
+  Jinja2 non è attiva). Sono file del progetto, scritti da chi lo sviluppa: non farne mai
+  scrivere uno agli utenti, per esempio un template salvato nel database e modificato da un
+  pannello di amministrazione.
+
+</div>
+</div>
+
+### La versione testo
+
+Senza un `.txt`, il testo viene ricavato dall'HTML: per la maggior parte delle email basta.
+Scrivi `invoice.txt` accanto a `invoice.html` quando vuoi scegliere tu le parole, per esempio
+un link scritto per intero su una riga sua:
+
+```text title="resources/mail/invoice.txt"
+Invoice {{ invoice.number }}
+
+Hi {{ customer.name }}, here is your invoice for {{ invoice.total }}.
+
+{% for line in invoice.lines %}
+- {{ line }}
+{% endfor %}
+
+The Shop team
+```
+
+Allora `render` restituisce entrambi, `{"html": "...", "text": "..."}`. Con solo
+`invoice.txt` (senza `.html`) l'email è di solo testo. I file `.txt` non vengono mai protetti
+con l'escaping: sono testo semplice, e un `<` resta un `<`.
+
+### Template in sottocartelle
+
+Con molte email, raggruppale in sottocartelle e scrivi il percorso nel nome, senza
+estensione:
+
+<!-- test: translated -->
+```text
+resources/mail/
+├── layout.html
+├── account/
+│   ├── welcome.html          # render("account/welcome", ...)
+│   └── password_reset.html   # render("account/password_reset", ...)
+└── orders/
+    ├── confirmed.html        # render("orders/confirmed", ...)
+    └── shipped.html          # render("orders/shipped", ...)
+```
+
+`{% extends "layout.html" %}` e `{% include %}` partono sempre da `resources/mail`, da
+qualsiasi sottocartella. Un nome non può uscire dalla cartella: `render("../secret")` non
+trova niente.
+
+### Due impostazioni predefinite sicure
+
+Rispetto a Jinja2 usato da solo, `MailTemplates` cambia due impostazioni predefinite, entrambe
+per evitare errori che altrimenti passerebbero inosservati:
+
+- **i valori vengono protetti** (escaping) nei file `.html`: un `<script>` in un nome si vede
+  come testo, non viene mai eseguito;
+- **una variabile mancante è un errore**, non uno spazio vuoto: un errore di battitura blocca
+  l'email invece di spedirla con un buco.
+
+<!-- test: run and compare -->
+```python
+from pathlib import Path
+
+from remige.modules.mail import InvalidMessage, MailTemplates
+
+folder = Path("resources/mail")
+folder.mkdir(parents=True)
+(folder / "welcome.html").write_text("<p>Hi {{ name }}, welcome!</p>")
+
+templates = MailTemplates(folder)
+print(templates.render("welcome", name="Ada <script>"))
+
+try:
+    templates.render("welcome", nmae="Ada")  # un errore di battitura nel nome della variabile
+except InvalidMessage as error:
+    print(error)
+```
+
+```text
+{'html': '<p>Hi Ada &lt;script&gt;, welcome!</p>'}
+Email template welcome.html: 'name' is undefined.
+```
+
+<div class="callout warning" role="note">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18.5A2 2 0 0 0 3.5 21.5h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17v.01"/></svg>
+<div>
+<span class="title">Il filtro safe</span>
+
+
+`{{ value|safe }}` spegne l'escaping per quel valore: l'HTML che contiene resta com'è. Usalo
+solo per HTML costruito dal tuo codice, mai per qualcosa scritto da un utente.
+
+</div>
+</div>
+
+### Quando qualcosa non va
+
+Ogni problema solleva un'eccezione **dove chiami `render`**, prima che l'email parta: un'email
+non viene mai spedita riempita a metà.
+
+| Problema | Il messaggio |
+|---|---|
+| nessun `.html` né `.txt` con quel nome | `No email template 'welcome': neither welcome.html nor welcome.txt in resources/mail (MAIL_TEMPLATES).` |
+| il nome ha l'estensione | `Template 'invoice.html': write the name without extension, e.g. 'invoice': Remige looks for both the .html and the .txt.` |
+| non hai passato una variabile che il template usa | `Email template invoice.html: 'invoice' is undefined.` |
+| un tag non chiuso, o scritto male | `Email template broken.html, line 1: Unexpected end of template. ...` |
+| il layout di `{% extends %}` (o un `{% include %}`) non esiste | `Email template framed.html: 'base.html' not found in resources/mail.` |
+| Jinja2 non è installato | `MailTemplates needs the Jinja2 package: install it with pip install "remige[mail-templates]".` |
+
+I primi cinque sono un `InvalidMessage`, come un `Message` scritto male: un errore nel
+template o nel codice, che ritentare non risolve. L'ultimo è un `ConfigError`, sollevato
+quando un servizio chiede `MailTemplates`.
+
+### Email in coda
+
+Prima generi il template, poi metti in coda il `Message` come sempre:
+
+```python
+email = self.templates.render("invoice", customer=customer, invoice=invoice)
+self.mailer.queue(Message(to=customer.email, subject=f"Invoice {invoice.number}", **email))
+```
+
+In coda c'è l'email finita, con il suo HTML: il worker la spedisce senza leggere i template, e
+un errore in un template ferma subito il tuo codice, non il worker più tardi.
+
+### Testare i template
+
+Il test spedisce con un [`FakeMailer`](#nei-test) e legge i template veri di `resources/mail`
+(pytest parte dalla cartella del progetto):
+
+```python title="tests/test_invoice_emails.py"
+from app.mail import Customer, Invoice, InvoiceEmails
+from remige import Application
+from remige.modules.mail import FakeMailer, Mailer
+
+
+def test_the_invoice_email(app: Application) -> None:
+    mailer = FakeMailer()
+    app.instance(Mailer, mailer)
+
+    app.resolve(InvoiceEmails).send(
+        Customer("Ada <script>", "ada@example.com"),
+        Invoice("2026-042", "€ 42.00", ["2 × Coffee beans"]),
+    )
+
+    [email] = mailer.assert_sent(to="ada@example.com", subject="Invoice 2026-042")
+    assert "Hi Ada &lt;script&gt;" in email.html  # protetto con l'escaping nell'HTML
+    assert "- 2 × Coffee beans" in email.text  # il testo ricavato dall'HTML
+```
+
+Un test così scopre anche una variabile mancante o un tag rotto: è il modo più economico per
+controllare ogni template.
+
+### In produzione
+
+- **I template sono codice**: metti `resources/mail` in git, e pubblicala insieme al resto. Con
+  il `COPY . .` di [Deploy](../getting-started/deployment.md) è già nell'immagine.
+- **Anche lì serve Jinja2**: per questo l'extra va nel `pyproject.toml` (passo 1).
+- **Il percorso**: `resources/mail` viene letto dalla cartella in cui parte l'applicazione (la
+  `WORKDIR` dell'immagine). Se parte da un'altra, imposta un `MAIL_TEMPLATES` assoluto.
+
 ## Inviare: subito, in coda, a gruppi
 
 | Funzione | Async | Cosa fa |
@@ -528,6 +994,8 @@ Mailgun).
 | `Attachment.inline(content_id, content, mimetype=None, filename=None)` | — | un'immagine dentro l'HTML, mostrata con `<img src="cid:...">` |
 | `guess_mimetype(filename, content=None)` | — | il tipo MIME dal nome (prima `MIME_TYPES`, poi quelli di Python), altrimenti dai primi byte di `content`, altrimenti `application/octet-stream` |
 | `html_to_text(html)` | — | il testo leggibile di un HTML: senza tag, con i link scritti per intero (dà il `text` quando scrivi solo `html`) |
+| `MailTemplates(folder)` | — | i template delle email di `folder` (Jinja2, `pip install "remige[mail-templates]"`); lo crea `MailProvider` da `MAIL_TEMPLATES`: chiedilo nel costruttore ([template](#template)) |
+| `MailTemplates.render(name, /, **context)` | — | `name.html` e/o `name.txt` con le variabili di `context`, come `{"html": ..., "text": ...}` per `Message(..., **rendered)`; `InvalidMessage` per un template o una variabile mancante |
 | `MailSending.cancel()` | — | in un listener di `MailSending`: l'email non parte, e `send` restituisce `None` |
 | `LogTransport(log=None)` | — | scrive l'email nel log invece di inviarla (`MAIL_DRIVER=log`) |
 | `FileTransport(directory)` | — | salva ogni email in un file `.eml` nella cartella `directory` (`MAIL_DRIVER=file`) |
@@ -1323,5 +1791,5 @@ Alcune cose sono del provider, o di librerie fatte apposta:
   danno i provider, con le loro statistiche e i webhook;
 - **ricevere** e leggere le email in arrivo;
 - **le liste delle newsletter**, gli iscritti e le campagne;
-- **i template HTML** e l'**inlining del CSS**: l'HTML lo crei come vuoi (f-string, Jinja2,
-  il motore che usa la tua app web) e lo passi in `html`.
+- **l'inlining del CSS** (spostare le regole di `<style>` nello `style` di ogni elemento):
+  scrivi tu gli stili in `style`, oppure usa uno strumento che lo fa prima di passare l'HTML.

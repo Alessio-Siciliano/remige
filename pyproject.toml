@@ -60,6 +60,9 @@ Changelog = "https://github.com/Alessio-Siciliano/remige/blob/main/CHANGELOG.md"
 postgres = ["psycopg[binary,pool]>=3.1"]
 # encryption (Encrypter of remige.modules.security): pip install "remige[crypto]"
 crypto = ["cryptography>=42"]
+# HTML email templates (MailTemplates of remige.modules.mail): pip install "remige[mail-templates]"
+# 3.1.6: the first with the security fixes of 2024-2025
+mail-templates = ["jinja2>=3.1.6"]
 
 # What only Remige's developers need: groups (PEP 735), not extras, so they don't end up in the
 # metadata on PyPI. `uv sync` installs the dev group by itself; with pip 25.1 or later:

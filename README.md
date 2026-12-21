@@ -94,6 +94,7 @@ print(app.resolve(Welcome).greeting.text())           # -> Hello from Remige!
 pip install remige
 pip install "remige[postgres]"    # with the PostgreSQL driver
 pip install "remige[crypto]"      # with data encryption (cryptography)
+pip install "remige[mail-templates]"   # with HTML email templates (Jinja2)
 ```
 
 Remige is in alpha (`0.1.0aN`): the API may still change between versions. What each version
@@ -262,7 +263,7 @@ app = Application(providers=[DatabaseProvider, MailProvider])
 | Module | Ask for in the constructor | Implementations (chosen by settings) |
 |---|---|---|
 | `remige.modules.database` | `Connection` | SQL databases: SQLite, PostgreSQL with the `postgres` extra (`DATABASE_URL`) |
-| `remige.modules.mail` | `Mailer` | SMTP with failover, log, `.eml` files (`MAIL_DRIVER`): text and HTML, cc/bcc, attachments with the right MIME type, inline images, one-click unsubscribe, queued sending with retries only for temporary errors, `MailSending`/`MailSent` events, `mail:test`; `FakeMailer` for tests |
+| `remige.modules.mail` | `Mailer` | SMTP with failover, log, `.eml` files (`MAIL_DRIVER`): text and HTML, cc/bcc, attachments with the right MIME type, inline images, one-click unsubscribe, queued sending with retries only for temporary errors, `MailSending`/`MailSent` events, `mail:test`; HTML templates with the `mail-templates` extra (`MailTemplates`); `FakeMailer` for tests |
 | `remige.modules.storage` | `Storage` | the files in a folder (`STORAGE_ROOT`), with safe paths |
 | `remige.modules.cache` | `Cache` | in memory or in a database table shared by every pod (`CACHE_DRIVER`, `CACHE_TTL`, `CACHE_TABLE`): `many`, `remember`, atomic `add`/`increment`, locks, async; `cache:table`, `cache:clear`, `cache:prune` |
 | `remige.modules.log` | `logging.Logger`, always on | standard output or file (`LOG_LEVEL`, `LOG_FILE`) |
