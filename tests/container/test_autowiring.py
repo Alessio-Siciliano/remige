@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import threading
 from abc import ABC, abstractmethod
 from typing import Any, Protocol, cast
@@ -366,3 +367,70 @@ def test_a_hook_that_explains_nothing_lets_the_class_be_built() -> None:
     container.explain_missing = no_explanation
     assert isinstance(container.resolve(Repository), Repository)
     assert Repository in asked
+
+
+# -- an autowired class is examined once (#161) ------------------------------
+
+
+def test_the_constructor_signature_is_read_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    read: list[object] = []
+    signature = inspect.signature
+
+    def counting(obj: Any, **options: Any) -> Any:
+        read.append(obj)
+        return signature(obj, **options)
+
+    monkeypatch.setattr(inspect, "signature", counting)
+    container = Container()
+    first, second = container.resolve(Repository), container.resolve(Repository)
+    assert first is not second  # still transient: a new object every time
+    assert read == [Repository, Connection]  # each class once, not at every resolve
+
+
+def test_an_autowired_class_is_not_registered() -> None:
+    container = Container()
+    container.resolve(Repository)
+    assert not container.is_registered(Repository)
+
+
+def test_registering_after_autowiring_wins() -> None:
+    container = Container()
+    container.resolve(Connection)
+    container.register(Connection, scope="app_singleton")
+    assert container.resolve(Connection) is container.resolve(Connection)
+
+
+def test_an_override_after_autowiring_wins_and_ends() -> None:
+    container = Container()
+    container.resolve(Connection)
+    fake = Connection()
+    with container.override(Connection, fake):
+        assert container.resolve(Repository).db is fake
+    assert container.resolve(Repository).db is not fake
+
+
+def test_the_hook_is_still_asked_after_autowiring() -> None:
+    # explain_missing is asked at every resolve, as before: an explanation that appears later
+    # (e.g. a hook set after the first resolve) still stops autowiring
+    container = Container()
+    container.resolve(Repository)
+    container.explain_missing = lambda key, requested_by: "turn on its module"
+    with pytest.raises(ServiceNotRegisteredError, match="turn on its module"):
+        container.resolve(Repository)
+
+
+def test_threads_autowiring_the_same_class_at_once() -> None:
+    container = Container()
+    start = threading.Barrier(8)
+    built: list[Repository] = []
+
+    def resolve() -> None:
+        start.wait()
+        built.append(container.resolve(Repository))
+
+    threads = [threading.Thread(target=resolve) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(built) == 8 and all(isinstance(repository, Repository) for repository in built)

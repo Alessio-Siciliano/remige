@@ -6,6 +6,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Autowiring is about 14 times faster: a class that isn't registered keeps its binding after the
+  first `resolve`, so its constructor's signature is read once instead of at every `resolve`. A
+  later `register()` or `override()` still wins, and `is_registered()` stays `False`. *Under the
+  hood → Service container* says so: register a class for its scope, never for speed (#161).
+
 ### Added
 - Performance measures (`.github/scripts/benchmark.py`): importing Remige, `remige --help`,
   starting an application with every module, resolving from the container and opening a scope.
