@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import builtins
 from typing import Any
 
@@ -9,10 +10,10 @@ import pytest
 
 from remige.exceptions import ConfigError
 from remige.modules.security import DecryptionError, Encrypter, Keys
-from remige.modules.security.keys import ENCRYPTION_PURPOSE, SIGNING_PURPOSE
+from remige.modules.security.keys import ENCRYPTION_PURPOSE, SIGNING_PURPOSE, unb64
 
-KEY = "k" * 40
-OTHER = "a" * 40
+KEY = "the-k-key-for-tests-0123456789-abcdef"
+OTHER = "the-a-key-for-tests-0123456789-abcdef"
 
 encrypter = Encrypter(Keys(KEY))
 
@@ -45,6 +46,16 @@ def test_changed() -> None:
 def test_invalid(text: str) -> None:
     with pytest.raises(DecryptionError, match="Invalid encrypted text."):
         encrypter.decrypt(text)
+
+
+def test_the_same_bytes_written_otherwise_are_invalid() -> None:
+    # only what encrypt writes: padding, the other alphabet or spaces aren't read as the same value
+    encrypted = encrypter.encrypt("secret")
+    standard = base64.b64encode(unb64(encrypted)).decode()  # with "+", "/" and "="
+    assert standard.endswith("=")  # 34 bytes: padding is needed
+    for text in (encrypted + "=" * (-len(encrypted) % 4 or 4), f" {encrypted}", f"{encrypted}\n", standard):
+        with pytest.raises(DecryptionError, match="Invalid encrypted text."):
+            encrypter.decrypt(text)
 
 
 def test_key_rotation() -> None:

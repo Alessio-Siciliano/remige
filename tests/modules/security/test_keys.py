@@ -11,12 +11,15 @@ from remige.modules.security.keys import b64, hkdf, keys_from_config, unb64
 
 
 def test_from_the_settings() -> None:
-    keys = keys_from_config(
-        Config({"APP_KEY": " " + "k" * 40 + " ", "APP_PREVIOUS_KEYS": "a" * 32 + ", ," + "b" * 32})
+    current, old_a, old_b = (
+        "the-k-key-for-tests-0123456789-abcdef",
+        "the-old-key-a-0123456789-abcdefgh",
+        "the-old-key-b-0123456789-abcdefgh",
     )
-    assert keys.current == "k" * 40
-    assert keys.previous == ("a" * 32, "b" * 32)
-    assert keys.all == ("k" * 40, "a" * 32, "b" * 32)
+    keys = keys_from_config(Config({"APP_KEY": f" {current} ", "APP_PREVIOUS_KEYS": f"{old_a}, ,{old_b}"}))
+    assert keys.current == current
+    assert keys.previous == (old_a, old_b)
+    assert keys.all == (current, old_a, old_b)
 
 
 @pytest.mark.parametrize("values", [{}, {"APP_KEY": ""}, {"APP_KEY": "   "}])
@@ -55,7 +58,30 @@ def test_too_short() -> None:
     ):
         Keys("short")
     with pytest.raises(ConfigError, match="APP_PREVIOUS_KEYS is too short"):
-        Keys("k" * 32, previous=("short",))
+        Keys("the-k-key-for-tests-0123456789-abc", previous=("short",))
+
+
+@pytest.mark.parametrize("key", ["a" * 32, "abab" * 8, "012345678" * 4])
+def test_too_simple(key: str) -> None:
+    # long enough, but one character, a pair, nine digits: not a secret
+    with pytest.raises(ConfigError, match="APP_KEY is too simple: it needs at least 10 different characters"):
+        Keys(key)
+    with pytest.raises(ConfigError, match="APP_PREVIOUS_KEYS is too simple"):
+        Keys("the-k-key-for-tests-0123456789-abc", previous=(key,))
+
+
+def test_the_keys_of_key_generate_are_never_too_simple() -> None:
+    from remige.modules.security import generate_key
+
+    for _ in range(1000):
+        Keys(generate_key())
+
+
+def test_repr_hides_the_keys() -> None:
+    # a repr ends up in logs, error reports and tracebacks with the local variables
+    keys = Keys("the-k-key-for-tests-0123456789-abc", previous=("the-old-key-a-0123456789-abcdefgh",))
+    assert repr(keys) == str(keys) == "Keys(1 previous)"
+    assert "key" not in repr({"keys": keys}).replace("'keys'", "")
 
 
 def test_hkdf_rfc5869() -> None:
@@ -69,3 +95,21 @@ def test_hkdf_rfc5869() -> None:
 def test_base64_for_urls() -> None:
     assert b64(b"\xfb\xff") == "-_8"
     assert unb64("-_8") == b"\xfb\xff"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "-_8=",  # padding
+        "+/8",  # the other base64 alphabet
+        "-_ 8",  # a space: the decoder would skip it
+        "-_\x008",  # NUL: the decoder would skip it too
+        "-_\u00e9",  # outside ASCII
+        "-_9",  # the same bytes as "-_8": the last bits don't count, so they must be 0
+        "a",  # one character can't be a byte
+    ],
+)
+def test_base64_is_strict(text: str) -> None:
+    # one text for each value: a changed text is never read as the same value
+    with pytest.raises(ValueError, match="Not URL-safe base64 without padding"):
+        unb64(text)

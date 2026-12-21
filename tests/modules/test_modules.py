@@ -58,7 +58,7 @@ def test_providers_turn_on_the_modules(tmp_path: Path) -> None:
             "DATABASE_URL": "sqlite:///:memory:",
             "STORAGE_ROOT": str(tmp_path),
             "LOG_NAME": "t",
-            "APP_KEY": "k" * 40,
+            "APP_KEY": "the-k-key-for-tests-0123456789-abcdef",
         }
     )
     app = Application(providers=ALL_PROVIDERS, config=config)

@@ -8,8 +8,8 @@ import pytest
 
 from remige.modules.security import BadSignature, Keys, SignatureExpired, Signer
 
-KEY = "k" * 40
-OTHER = "a" * 40
+KEY = "the-k-key-for-tests-0123456789-abcdef"
+OTHER = "the-a-key-for-tests-0123456789-abcdef"
 
 
 class Clock:
@@ -77,6 +77,32 @@ def test_changed_or_forged(signer: Signer) -> None:
             signer.loads(forged, purpose="invite")
     with pytest.raises(BadSignature, match="Invalid token."):
         signer.loads("a.b.c.d", purpose="invite")
+
+
+def test_characters_we_never_write_are_an_invalid_token(signer: Signer) -> None:
+    # a token from a URL may contain anything: always BadSignature, never TypeError (a 500)
+    token = signer.dumps({"id": 7}, purpose="invite", expires_in=60)
+    body, expires, mac = token.split(".")
+    for forged in (
+        f"{body}.{expires}.{mac[:-1]}\u00e9",  # outside ASCII in the signature
+        f"{body}\u00e9.{expires}.{mac}",
+        f"{body}.{expires[:-1]}١.{mac}",  # an Arabic digit: int() would read it
+        f"{body}\x00.{expires}.{mac}",  # NUL: the base64 decoder would skip it
+        f"{body}=.{expires}.{mac}",  # padding
+        f"{body.replace('-', '+')}+.{expires}.{mac}",  # the other base64 alphabet
+        f" {token}",
+        f"{token}\n",
+    ):
+        with pytest.raises(BadSignature, match="Invalid token."):
+            signer.loads(forged, purpose="invite")
+
+
+def test_purpose_without_nul(signer: Signer) -> None:
+    # NUL separates the purpose from the token in what is signed
+    with pytest.raises(ValueError, match="The purpose can't contain the NUL character."):
+        signer.sign("x", purpose="invite\x00")
+    with pytest.raises(ValueError, match="The purpose can't contain the NUL character."):
+        signer.unsign(signer.sign("x", purpose="invite"), purpose="invite\x00")
 
 
 def test_another_key_is_not_valid(signer: Signer, clock: Clock) -> None:

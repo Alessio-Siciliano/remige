@@ -67,7 +67,7 @@ accanto all'impronta.
 Gli hash comuni (SHA-256) sono velocissimi: un computer ne calcola miliardi al secondo. Per le
 password è un difetto, perché chi ha rubato le impronte può provare miliardi di password al
 secondo finché non trova quella giusta. Un hash **per password**, come **scrypt** (quello di
-Remige), è lento e consuma memoria **di proposito**: circa 50 ms e 16 MB per ogni tentativo. Per
+Remige), è lento e consuma memoria **di proposito**: circa 190 ms e 16 MB per ogni tentativo. Per
 chi fa login non si nota; per chi prova miliardi di password diventa un muro. Quanto è lento lo
 decide il **costo**.
 
@@ -110,7 +110,9 @@ un'intestazione HTTP. I token di `Signer` sono firmati, quelli di `Encrypter` ci
 
 I risultati di firme e cifrature sono byte qualsiasi, che non si possono mettere in un link. La
 **base64** li riscrive usando solo lettere, numeri, `-` e `_`. **Non è una protezione**: chiunque
-la decodifica in un attimo. Remige usa la variante "per URL", senza `=` finali.
+la decodifica in un attimo. Remige usa la variante "per URL", senza `=` finali, e rilegge solo
+quello che scrive: un testo con `=`, `+`, `/`, spazi o accenti non è valido, così ogni valore ha
+un solo testo.
 
 ### `purpose`
 
@@ -163,7 +165,7 @@ print(hasher.hash("same") == hasher.hash("same"))
 ```
 
 ```text
-$scrypt$n=1024,r=8,p=1
+$scrypt$n=1024,r=8,p=5
 True
 False
 False
@@ -193,38 +195,41 @@ print(len(stored), "characters in all")
 
 ```text
 scrypt
-n=1024,r=8,p=1
+n=1024,r=8,p=5
 22 characters of salt
 43 characters of fingerprint
 89 characters in all
 ```
 
-`$scrypt$n=1024,r=8,p=1$<salt>$<fingerprint>`: l'algoritmo, i parametri del costo, il sale (16 byte
+`$scrypt$n=1024,r=8,p=5$<salt>$<fingerprint>`: l'algoritmo, i parametri del costo, il sale (16 byte
 casuali, in base64) e l'impronta (32 byte, in base64). Tutto quello che serve per controllare la
 password è nella stringa stessa: anche se un giorno cambi il costo, le password salvate prima si
 controllano con i **loro** parametri. Nel database basta una colonna di testo da 100 caratteri
 (con il costo di default la stringa è lunga 90).
 
-### `Hasher(n=16384, r=8, p=1)`
+### `Hasher(n=16384, r=8, p=5)`
 
 Di solito non lo costruisci tu: lo chiedi nel costruttore, e `SecurityProvider` lo crea con
 `n` preso da `HASH_SCRYPT_N`. I tre parametri sono quelli di scrypt:
 
 | Parametro | Default | Cosa decide |
 |---|---|---|
-| `n` | `16384` | il **costo**: quante volte lavora scrypt. Dev'essere una potenza di 2, tra `1024` e `1048576`. Raddoppiarlo raddoppia tempo e memoria |
-| `r` | `8` | la dimensione dei blocchi su cui lavora. La memoria usata è circa `128 × n × r` byte: con i default, 16 MB |
-| `p` | `1` | quanti calcoli indipendenti fa in sequenza: moltiplica il tempo, non la memoria |
+| `n` | `16384` | il **costo**: quante volte lavora scrypt. Dev'essere una potenza di 2, tra `1024` e `262144`. Raddoppiarlo raddoppia tempo e memoria |
+| `r` | `8` | la dimensione dei blocchi su cui lavora, da 1 a 64. La memoria usata è circa `128 × n × r` byte: con i default, 16 MB; mai più di 256 MB |
+| `p` | `5` | quanti calcoli indipendenti fa in sequenza, da 1 a 16: moltiplica il tempo, non la memoria |
 
-Un `n` fuori da quei limiti (o non potenza di 2) solleva `ConfigError` già alla costruzione:
-l'applicazione non parte con un costo sbagliato. Nella pratica si cambia solo `n`, con
-`HASH_SCRYPT_N`:
+I default sono una delle impostazioni che [OWASP consiglia](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#scrypt)
+per scrypt: robusta quanto `n=131072` con `p=1`, ma con 16 MB per hash invece di 128.
+
+Valori fuori da quei limiti (un `n` che non è potenza di 2, più di 256 MB) sollevano
+`ConfigError` già alla costruzione: l'applicazione non parte con un costo sbagliato. Nella
+pratica si cambia solo `n`, con `HASH_SCRYPT_N`:
 
 | `HASH_SCRYPT_N` | Tempo e memoria per hash | Quando |
 |---|---|---|
-| `1024` | ~3 ms, 1 MB | solo nei test |
-| `16384` (default) | ~50 ms, 16 MB | produzione |
-| `32768`, `65536` | ~100-200 ms, 32-64 MB | se il server ha memoria e i login sono pochi |
+| `1024` | ~10 ms, 1 MB | solo nei test |
+| `16384` (default) | ~190 ms, 16 MB | produzione |
+| `32768`, `65536` | ~400-800 ms, 32-64 MB | se il server ha memoria e i login sono pochi |
 
 Ricorda che ogni login in corso usa quella memoria: con `65536` (64 MB) e 20 login insieme
 servono 1,3 GB. Per cambiare anche `r` o `p` registra un tuo `Hasher` in un provider:
@@ -232,14 +237,14 @@ servono 1,3 GB. Per cambiare anche `r` o `p` registra un tuo `Hasher` in un prov
 ```python title="providers/app_provider.py"
 class AppProvider(ServiceProvider):
     def register(self) -> None:
-        self.app.singleton(Hasher, lambda: Hasher(n=32768, r=8, p=2))
+        self.app.singleton(Hasher, lambda: Hasher(n=32768, r=8, p=3))
 ```
 
 ### I metodi
 
 | Funzione | Async | Cosa fa |
 |---|---|---|
-| `Hasher(n=16384, r=8, p=1)` | — | l'hasher delle password, con i parametri di costo di scrypt; un `n` sbagliato solleva `ConfigError` |
+| `Hasher(n=16384, r=8, p=5)` | — | l'hasher delle password, con i parametri di costo di scrypt; parametri sbagliati sollevano `ConfigError` |
 | `hash(password)` | — | la stringa da salvare nel database: diversa ogni volta, per il sale casuale |
 | `verify(password, hashed)` | — | `True` se `password` corrisponde a `hashed`; con `hashed=None` calcola comunque un hash e restituisce `False`. Solleva `ValueError` se `hashed` non è un hash di `hash` |
 | `needs_rehash(hashed)` | — | `True` se `hashed` usa parametri diversi da quelli attuali: ricalcolalo al login |
@@ -253,7 +258,8 @@ Uno per uno, nel dettaglio:
 | `password` | la password in chiaro, come l'ha scritta l'utente (`str`, anche con accenti ed emoji) |
 
 Restituisce la stringa da salvare. Genera un sale nuovo a ogni chiamata, quindi il risultato
-cambia sempre. Non solleva eccezioni.
+cambia sempre. Non solleva eccezioni: anche un testo con mezza coppia surrogata (`"\ud800"`, che
+può arrivare da un JSON) è una password come le altre.
 
 ### `verify(password, hashed) → bool`
 
@@ -267,12 +273,13 @@ Restituisce `True` se corrispondono. Rifà il calcolo con il sale e i parametri 
 
 **Con `hashed=None`** calcola comunque un hash, e restituisce `False`. Sembra uno spreco, ma
 senza, il login di un'email che non esiste risponderebbe in 1 ms e quello di un'email vera in
-50 ms: misurando i tempi, chiunque potrebbe scoprire quali email sono registrate. Così rispondono
-entrambi in 50 ms.
+190 ms: misurando i tempi, chiunque potrebbe scoprire quali email sono registrate. Così rispondono
+entrambi in 190 ms.
 
 **Solleva `ValueError`** se `hashed` non è una stringa prodotta da `hash` (per esempio un hash
 bcrypt importato da un altro sistema, o una password salvata in chiaro per errore), o se ha
-parametri assurdi (un costo enorme che bloccherebbe il server). Non è una password sbagliata: è un
+parametri assurdi (più di 256 MB di memoria, o un costo che bloccherebbe il server: chi può
+scrivere nel database potrebbe metterceli). Non è una password sbagliata: è un
 dato sbagliato nel database, e va corretto.
 
 ### `needs_rehash(hashed) → bool`
@@ -282,7 +289,8 @@ dato sbagliato nel database, e va corretto.
 | `hashed` | un hash salvato |
 
 `True` se è stato calcolato con parametri diversi da quelli attuali di questo `Hasher`. Succede
-quando alzi `HASH_SCRYPT_N`: le password salvate prima restano col costo vecchio. Il momento
+quando alzi `HASH_SCRYPT_N`, o quando Remige alza il suo default (`p` è passato da 1 a 5): le
+password salvate prima restano col costo vecchio. Il momento
 giusto per aggiornarle è il login riuscito, l'unico in cui hai la password in chiaro. Solleva
 `ValueError` negli stessi casi di `verify`.
 
@@ -326,7 +334,8 @@ password non hanno bisogno di una chiave. Chi la conosce può firmare link valid
 cifrati e mettere job in coda, quindi va trattata come la password del database: mai in git, una
 diversa per ogni ambiente.
 
-Deve essere lunga almeno 32 caratteri: una chiave più corta ferma l'avvio con un `ConfigError`.
+Deve essere lunga almeno 32 caratteri, con almeno 10 caratteri diversi (`"a" * 32` è lunga, ma
+non è un segreto): una chiave più corta o più semplice ferma l'avvio con un `ConfigError`.
 Senza `APP_KEY` l'applicazione parte lo stesso (non tutti firmano o cifrano), e solo chiedere
 `Signer` o `Encrypter` dà l'errore (la coda e la cache `database`, invece, fermano l'avvio):
 
@@ -461,7 +470,9 @@ d'ambiente.
 | `all` | tutte, la attuale per prima |
 | `derive(purpose)` | le chiavi ricavate con HKDF per uno scopo, una per ogni chiave: le usano `Signer` (`"remige:signing"`) ed `Encrypter` (`"remige:encryption"`) |
 
-Ogni chiave più corta di 32 caratteri solleva `ConfigError`.
+Ogni chiave più corta di 32 caratteri, o con meno di 10 caratteri diversi, solleva
+`ConfigError`. `repr(keys)` non le mostra, dice solo quante sono le vecchie (`Keys(1 previous)`):
+un `repr` finisce nei log e nei report degli errori, le chiavi no.
 
 ## 4. Link e token firmati: `Signer`
 
@@ -561,7 +572,7 @@ I parametri:
 |---|---|
 | `value` / `data` | cosa firmare |
 | `token` | la stringa restituita da `sign` o `dumps` |
-| `purpose` | **obbligatorio**, solo per nome: lo scopo del token. Un testo qualsiasi non vuoto, uguale quando firmi e quando rileggi. Un `purpose` vuoto solleva `ValueError` |
+| `purpose` | **obbligatorio**, solo per nome: lo scopo del token. Un testo qualsiasi non vuoto e senza il carattere NUL (`\x00`), uguale quando firmi e quando rileggi. Un `purpose` vuoto solleva `ValueError` |
 | `expires_in` | tra quanto scade: secondi (`3600`) o un `timedelta` (`timedelta(hours=1)`). `None` (il default): non scade mai. Un valore negativo crea un token già scaduto |
 
 ### Le eccezioni
@@ -569,7 +580,7 @@ I parametri:
 | Eccezione | Quando |
 |---|---|
 | `SignatureExpired` | la firma è giusta, ma la scadenza è passata (`Token expired.`) |
-| `BadSignature` | il token è stato modificato, è falso, è malformato, è firmato con una chiave che non c'è più, o lo scopo è un altro (`Invalid signature.` o `Invalid token.`) |
+| `BadSignature` | il token è stato modificato, è falso, è malformato (anche con caratteri che `sign` non scrive mai, come un accento o uno spazio arrivati da un URL), è firmato con una chiave che non c'è più, o lo scopo è un altro (`Invalid signature.` o `Invalid token.`) |
 
 `SignatureExpired` è un caso particolare di `BadSignature`: un solo `except BadSignature` le
 prende tutte e due. Ne servono due solo se vuoi rispondere in modo diverso:
@@ -765,7 +776,8 @@ Se `cryptography` non è installato, la costruzione solleva `ConfigError`.
 `decrypt` e `decrypt_json` sollevano **`DecryptionError`** (che deriva anche da `ValueError`)
 se il dato:
 
-- non è base64 valido, o è troppo corto per essere un dato cifrato (`Invalid encrypted text.`);
+- non è la base64 che scrive `encrypt` (anche con `=`, `+`, `/` o spazi), o è troppo corto per
+  essere un dato cifrato (`Invalid encrypted text.`);
 - è stato modificato, anche di un solo carattere;
 - è stato cifrato con una chiave che non è né `APP_KEY` né in `APP_PREVIOUS_KEYS`
   (`Can't decrypt: the data was changed, or encrypted with another key.`).
@@ -859,11 +871,11 @@ riavvio ([i passi in Kubernetes](#in-kubernetes-gke-la-chiave-in-un-secret)).
 
 | Impostazione | Default | Cosa fa |
 |---|---|---|
-| `APP_KEY` | nessuno | la chiave per firmare e cifrare, almeno 32 caratteri (`remige key:generate`). Serve a `Signer`, `Encrypter` e alla coda e alla cache `database` |
+| `APP_KEY` | nessuno | la chiave per firmare e cifrare, almeno 32 caratteri, 10 diversi (`remige key:generate`). Serve a `Signer`, `Encrypter` e alla coda e alla cache `database` |
 | `APP_PREVIOUS_KEYS` | nessuna | le chiavi vecchie, separate da virgole: valide solo per rileggere |
-| `HASH_SCRYPT_N` | `16384` | il costo di scrypt per le password, una potenza di 2 tra `1024` e `1048576` |
+| `HASH_SCRYPT_N` | `16384` | il costo di scrypt per le password, una potenza di 2 tra `1024` e `262144` |
 
-Una `APP_KEY` (o una chiave in `APP_PREVIOUS_KEYS`) troppo corta, o un `HASH_SCRYPT_N`
+Una `APP_KEY` (o una chiave in `APP_PREVIOUS_KEYS`) troppo corta o troppo semplice, o un `HASH_SCRYPT_N`
 sbagliato, fermano l'avvio con un `ConfigError`: meglio subito che al primo login.
 
 `SecurityProvider` registra i tre servizi come `app_singleton` (uno per tutta l'applicazione) e
@@ -1285,3 +1297,7 @@ la tua applicazione, `Signer` ed `Encrypter` fanno già tutto.
   `OAuth2PasswordBearer`); `Hasher` e `Signer` sono i mattoni che usano.
 - **Un'implementazione di JWT**: si usa PyJWT, come nel [§10](#10-jwt-token-che-capiscono-anche-gli-altri).
 - **bcrypt e Argon2**: scrypt è nella libreria standard e altrettanto robusto.
+- **Un `purpose` per `Encrypter`**: un valore cifrato per una colonna si decifra anche se qualcuno
+  lo copia in un'altra colonna. Può farlo solo chi può già scrivere nel database; se due colonne
+  cifrate non devono mai scambiarsi, metti dentro il valore a cosa serve
+  (`encrypt_json({"iban": ...})`) e controllalo dopo aver decifrato.

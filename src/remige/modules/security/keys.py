@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import re
 from dataclasses import dataclass
 
 from ...config import Config
@@ -12,6 +13,11 @@ from ...exceptions import ConfigError
 
 #: the minimum length of ``APP_KEY``; ``remige key:generate`` creates one of 43 characters.
 MIN_KEY_LENGTH = 32
+#: the minimum number of different characters: ``"a" * 32`` is long, but not a secret.
+MIN_KEY_CHARACTERS = 10
+
+#: the alphabet of :func:`b64`: nothing else is accepted when reading back.
+BASE64 = re.compile(r"[A-Za-z0-9_-]*")
 
 # The HKDF labels of the keys derived for signing and for encrypting. Never change them:
 # they are part of the derived keys, so every signed token and every encrypted value would stop
@@ -28,7 +34,11 @@ CACHE_PURPOSE = "remige:cache"
 
 @dataclass(frozen=True)
 class Keys:
-    """The current key and the previous ones, still accepted for reading (rotation)."""
+    """The current key and the previous ones, still accepted for reading (rotation).
+
+    Its ``repr`` doesn't show them (``Keys(1 previous)``): a ``repr`` ends up in logs and error
+    reports, the keys must not.
+    """
 
     current: str
     previous: tuple[str, ...] = ()
@@ -40,6 +50,14 @@ class Keys:
                     f"{name} is too short: it needs at least {MIN_KEY_LENGTH} characters. "
                     "Create one with remige key:generate."
                 )
+            if len(set(key)) < MIN_KEY_CHARACTERS:
+                raise ConfigError(
+                    f"{name} is too simple: it needs at least {MIN_KEY_CHARACTERS} different characters. "
+                    "Create one with remige key:generate."
+                )
+
+    def __repr__(self) -> str:
+        return f"Keys({len(self.previous)} previous)"
 
     @property
     def all(self) -> tuple[str, ...]:
@@ -94,5 +112,17 @@ def b64(data: bytes) -> str:
 
 
 def unb64(text: str) -> bytes:
-    """The inverse of :func:`b64`. Raises ``ValueError`` (or ``binascii.Error``) if it's not valid."""
-    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+    """The inverse of :func:`b64`, strict: only what :func:`b64` writes.
+
+    No padding, no ``+`` or ``/``, no spaces: one text for each value, so a changed text is
+    never read as the same value.
+
+    Raises:
+        ValueError: if it's not valid (``binascii.Error`` is a ``ValueError``).
+    """
+    if BASE64.fullmatch(text) is None or len(text) % 4 == 1:  # one character more can't be a byte
+        raise ValueError("Not URL-safe base64 without padding.")
+    data = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+    if b64(data) != text:  # the last character had bits that don't count
+        raise ValueError("Not URL-safe base64 without padding.")
+    return data

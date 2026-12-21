@@ -9,6 +9,7 @@ import binascii
 import hashlib
 import hmac
 import json
+import re
 import time
 from collections.abc import Callable
 from datetime import timedelta
@@ -16,6 +17,9 @@ from typing import Any
 
 from ...exceptions import RemigeError
 from .keys import SIGNING_PURPOSE, Keys, b64, unb64
+
+#: ``<body>.<expires>.<signature>``: base64 of the text, seconds (or nothing), base64 of HMAC-SHA256.
+TOKEN = re.compile(r"([A-Za-z0-9_-]*)\.([0-9]*)\.([A-Za-z0-9_-]{43})")
 
 
 class BadSignature(RemigeError, ValueError):
@@ -54,11 +58,11 @@ class Signer:
             SignatureExpired: if it has expired.
             BadSignature: if it was changed, is forged or has another ``purpose``.
         """
-        parts = token.split(".")
-        if len(parts) != 3:
-            raise BadSignature("Invalid token.")
-        body, expires, mac = parts
         _check_purpose(purpose)
+        match = TOKEN.fullmatch(token)
+        if match is None:  # also what comes from a URL with characters we never write (accents, %, spaces)
+            raise BadSignature("Invalid token.")
+        body, expires, mac = match.groups()
         if not any(hmac.compare_digest(self._mac(key, purpose, body, expires), mac) for key in self._keys):
             raise BadSignature("Invalid signature.")
         if expires and self._clock() >= int(expires):
@@ -86,6 +90,8 @@ class Signer:
 def _check_purpose(purpose: str) -> None:
     if not purpose:
         raise ValueError("A purpose is needed: what the token is for (e.g. 'reset-password').")
+    if "\x00" in purpose:  # it separates the purpose from the token in what is signed
+        raise ValueError("The purpose can't contain the NUL character.")
 
 
 def _seconds(value: timedelta | float) -> float:

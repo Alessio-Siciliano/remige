@@ -22,6 +22,21 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   so `increment` still adds in a single statement. `CACHE_DRIVER=database` needs `APP_KEY`;
   the values saved by an older version count as missing after the upgrade (`remige cache:clear`
   removes them). *Modules → Cache → The values are signed* (#168).
+- **Breaking:** `APP_KEY` and the keys in `APP_PREVIOUS_KEYS` need at least 10 different
+  characters, besides 32 in all: `"a" * 32` stops the startup. The keys of
+  `remige key:generate` always have them. `repr(Keys)` no longer shows the keys
+  (`Keys(1 previous)`), so they don't end up in logs and error reports.
+- Passwords: the default cost of scrypt goes from `p=1` to `p=5` (`n=16384, r=8, p=5`, one of
+  OWASP's settings): about 190 ms per hash instead of 50, still 16 MiB. `needs_rehash()` is
+  `True` for the hashes stored before, so they are updated at the next login. A stored hash may
+  ask for at most 256 MiB (a forged one could ask for 8 GiB), so **`HASH_SCRYPT_N` goes up to
+  `262144`** (was `1048576`). `Hasher` checks `r` and `p` too. A password with half of a
+  surrogate pair (`"\ud800"`, from JSON) is a wrong password instead of a `UnicodeEncodeError`.
+- `Signer.unsign()` raises `BadSignature` for a token with characters it never writes: an
+  accent in the signature raised `TypeError` (a 500 that `except BadSignature` missed). A
+  `purpose` with the NUL character raises `ValueError`. Base64 is read strictly everywhere
+  (tokens, encrypted texts, password hashes): padding, `+`, `/`, spaces and unused bits make the
+  text invalid, so every value has one text only (#172).
 
 ### Changed
 - Autowiring is about 14 times faster: a class that isn't registered keeps its binding after the
