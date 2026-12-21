@@ -494,7 +494,14 @@ def test_a_job_that_ends_the_process_only_fails(app: Application) -> None:
 
 def test_poison_payloads_fail_and_the_worker_goes_on(app: Application) -> None:
     sign = database_queue(app)._signed.sign
-    nested = '{"trace_id":' + "[" * 100_000 + "]" * 100_000 + "}"  # deeper than Python can read
+    # a valid Job whose field is nested deeper than Python can rebuild (JSON in C may read it:
+    # since 3.14 its limit depends on the stack, but rebuilding the fields is Python, limit 1000)
+    nested = (
+        '{"__remige__":"dataclass","class":"tests.modules.queue.sample:Greet","fields":{"name":'
+        + "[" * 100_000
+        + "]" * 100_000
+        + "}}"
+    )
     exits = '{"__remige__":"dataclass","class":"tests.modules.queue.exits_on_import:Anything","fields":{}}'
     with app.scope():
         db = app.resolve(Connection)
