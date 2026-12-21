@@ -63,7 +63,8 @@ poetry add remige
 
 
 Remige is in alpha (`0.1.0aN`): the API may still change from one release to the next.
-What's new in each release is in the [Changelog](../project/changelog.md).
+What's new in each release is in the [Changelog](../project/changelog.md); what each version
+promises, and how to update, is in [Versions and compatibility](../project/compatibility.md).
 
 </div>
 </div>

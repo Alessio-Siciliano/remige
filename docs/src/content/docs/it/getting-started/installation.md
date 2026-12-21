@@ -62,7 +62,8 @@ poetry add remige
 
 
 Remige è in versione alfa (`0.1.0aN`): l'API può ancora cambiare tra una versione e
-l'altra. Le novità di ogni versione sono nelle [Novità](../project/changelog.md).
+l'altra. Le novità di ogni versione sono nelle [Novità](../project/changelog.md); cosa
+promette ogni versione, e come aggiornare, è in [Versioni e compatibilità](../project/compatibility.md).
 
 </div>
 </div>

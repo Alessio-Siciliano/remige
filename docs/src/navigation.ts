@@ -233,6 +233,8 @@ export const SECTIONS: NavSection[] = [
         items: [
           { kind: 'page', slug: 'project/changelog', en: 'Release notes', it: 'Novità', icon: 'doc' },
           { kind: 'page', slug: 'project/contributing', en: 'Contributing', it: 'Contribuire', icon: 'doc' },
+          { kind: 'page', slug: 'project/compatibility', en: 'Versions and compatibility', it: 'Versioni e compatibilità', icon: 'doc' },
+          { kind: 'page', slug: 'project/upgrading', en: 'Upgrading Remige', it: 'Aggiornare Remige', icon: 'doc' },
         ],
       },
     ],
