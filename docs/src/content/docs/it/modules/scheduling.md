@@ -403,7 +403,9 @@ Come funziona: prima di partire, l'attività prende un **lucchetto**: scrive nel
 della [tabella delle attività](#8-cosa-ricorda-la-tabella-delle-attività) "questa è mia, fino
 alle 10:07". Chi trova il lucchetto preso salta l'attività. Quando
 l'attività finisce, il lucchetto resta preso **fino alla fine di quel minuto**: così un server
-che arriva qualche secondo dopo non rifà un'attività che un altro server ha appena finito.
+che arriva in ritardo non rifà un'attività che un altro server ha appena finito, anche a minuto
+già finito. Ogni giro ha un codice di lucchetto suo: un giro durato troppo non libera mai il
+lucchetto del giro dopo.
 
 <div class="callout info" role="note">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
@@ -425,15 +427,18 @@ senza la regola (lucchetto liberato a fine attività):
 
 con la regola (lucchetto tenuto fino alla fine del minuto):
 10:00:00.000  il server 1 prende il lucchetto ed esegue l'attività
-10:00:00.050  il server 1 finisce: il lucchetto resta chiuso fino alle 10:00:59
+10:00:00.050  il server 1 finisce: il lucchetto resta chiuso fino alle 10:01:00
 10:00:00.200  il server 2 arriva in ritardo, trova il lucchetto preso → la salta  ✓
 10:01:00.000  il lucchetto è libero: il giro delle 10:01 può partire, su un server solo
+10:01:11.000  il server 3, rallentato da un'attività lunga prima di lei, arriva solo ora
+              al giro delle 10:00 → la salta: quel minuto è già stato fatto  ✓
 ```
 
 Quindi, quando l'attività finisce, Remige non cancella il lucchetto: lo fa scadere alla
-fine del minuto a cui l'attività appartiene (`10:00:59`). Al minuto dopo è di nuovo libero
-e il giro successivo parte normalmente. Se l'attività finisce **dopo** il suo minuto
-(un'attività lunga), non c'è niente da aspettare: il lucchetto viene liberato subito.
+fine del minuto a cui l'attività appartiene (`10:01:00`). Un server lo confronta con il minuto
+del giro che vuole far partire, non con il suo orologio: il giro delle 10:01 lo trova libero,
+un giro delle 10:00 che arriva alle 10:01:11 lo trova preso. Se l'attività finisce **dopo** il
+suo minuto (un'attività lunga), non c'è niente da aspettare: il minuto dopo può partire subito.
 
 </div>
 </div>
@@ -456,6 +461,9 @@ Il lucchetto si riconosce da **cosa** fa l'attività e **quando** (`db:export ba
   `expires_after` minuti (default 1440, un giorno), la rete di sicurezza per un server
   caduto. Tienilo più lungo dell'esecuzione più lunga dell'attività:
   `without_overlapping(expires_after=180)` per un'attività che non dura mai più di 3 ore.
+- gli orari sono quelli dell'orologio di ogni server: i server devono avere l'ora
+  sincronizzata (NTP, già attivo su quasi tutte le macchine e i cluster Kubernetes). Un
+  orologio indietro di minuti farebbe vedere al suo server i minuti all'ora sbagliata.
 
 **Vuole un database.** Il lucchetto deve stare in un posto comune a tutti i server: il database.
 Remige ha già tutto pronto; collegato il database, basta creare la tabella, una volta sola:
@@ -687,7 +695,7 @@ riscritta a ogni giro. Serve a due cose:
 | `last_status` | com'è andata: `running` (in corso), `done` (fatta) o `failed` (fallita) | `done` |
 | `last_duration_ms` | quanto è durata, in millisecondi | `48210` |
 | `last_error` | il messaggio dell'errore, se è fallita | `disk full` |
-| `locked_by`, `locked_until` | il lucchetto: chi la sta eseguendo, e fino a quando | `web-7f9c:12:a1b2c3d4` |
+| `locked_by`, `locked_until` | il lucchetto: chi la sta eseguendo (macchina, processo, un codice per ogni giro), e fino a quando | `web-7f9c:12:a1b2c3d4:5e6f7a8b` |
 
 I tempi sono salvati come secondi Unix (numeri interi), come nella coda: funzionano uguali su
 ogni database.

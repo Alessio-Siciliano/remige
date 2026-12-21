@@ -399,8 +399,9 @@ schedule.call(SyncOrders).every_five_minutes().without_overlapping()
 
 How it works: before starting, the task takes a **lock**: it writes in its row of the
 [tasks table](#8-what-it-remembers-the-tasks-table) "this is mine, until 10:07". Whoever finds the lock taken skips the task. When the task ends, the lock
-stays taken **until the end of that minute**: so a server that arrives a few seconds late
-doesn't run again a task that another server has just finished.
+stays taken **until the end of that minute**: so a server that arrives late doesn't run again
+a task that another server has just finished, even after that minute is over. Each run has a
+lock code of its own: a run that lasted too long never releases the lock of the next one.
 
 <div class="callout info" role="note">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
@@ -421,15 +422,18 @@ without the rule (lock released at the end of the task):
 
 with the rule (lock kept until the end of the minute):
 10:00:00.000  server 1 takes the lock and runs the task
-10:00:00.050  server 1 finishes: the lock stays closed until 10:00:59
+10:00:00.050  server 1 finishes: the lock stays closed until 10:01:00
 10:00:00.200  server 2 arrives late, finds the lock taken → skips it  ✓
 10:01:00.000  the lock is free: the 10:01 run can start, on one server only
+10:01:11.000  server 3, slowed down by a long task before it, only now reaches the
+              10:00 run → skips it: that minute is already done  ✓
 ```
 
 So, when the task ends, Remige doesn't delete the lock: it sets it to expire at the end of
-the minute the task belongs to (`10:00:59`). At the next minute it is free again, and the
-next run starts normally. If the task ends **after** its minute (a long task), there is
-nothing to wait for: the lock is released straight away.
+the minute the task belongs to (`10:01:00`). A server compares that with the minute of the
+run it wants to start, not with its clock: the 10:01 run finds it free, a 10:00 run that
+arrives at 10:01:11 finds it taken. If the task ends **after** its minute (a long task),
+there is nothing to wait for: the next minute can start straight away.
 
 </div>
 </div>
@@ -452,6 +456,9 @@ The lock is recognised by **what** the task does and **when** (`db:export backup
   `expires_after` minutes (default 1440, one day), the safety net for a crashed server.
   Keep it longer than the task's longest run: `without_overlapping(expires_after=180)` for a
   task that never takes more than 3 hours.
+- the times are those of each server's clock: the servers need the time in sync (NTP, already
+  on in almost every machine and Kubernetes cluster). A clock minutes off would make its
+  server see the minutes at the wrong time.
 
 **It needs a database.** The lock must be in a place shared by all the servers: the database.
 Remige has everything ready; once the database is connected, you only need to create the
@@ -684,7 +691,7 @@ every run. It is used for two things:
 | `last_status` | how it went: `running`, `done` or `failed` | `done` |
 | `last_duration_ms` | how long it took, in milliseconds | `48210` |
 | `last_error` | the error message, if it failed | `disk full` |
-| `locked_by`, `locked_until` | the lock: who is running it, and until when | `web-7f9c:12:a1b2c3d4` |
+| `locked_by`, `locked_until` | the lock: who is running it (machine, process, a code for each run), and until when | `web-7f9c:12:a1b2c3d4:5e6f7a8b` |
 
 Times are stored as Unix seconds (integers), as in the queue: they work the same on every
 database.

@@ -111,9 +111,10 @@ class Scheduler:
 
     def _run_task(self, task: Task, minute: datetime) -> TaskResult:
         try:
-            skipped = self._skip_reason(task)
+            code = self._lock(task, minute)
         except Exception as exc:  # noqa: BLE001 - e.g. the table is missing
             return self._failed(task, exc, time.monotonic())
+        skipped = SKIPPED if code is None else ""
         if skipped:
             logger.debug(
                 "Task %s: skipped: %s",
@@ -150,20 +151,24 @@ class Scheduler:
         if store is not None:
             status, error = (FAILED, result.detail) if result.status == "failed" else (DONE, None)
             self._remember(lambda: store.finished(task.key, status, _milliseconds(start), error))
-            if task.overlap_minutes:
+            if code:
                 # held until the end of the minute: another server that arrives later doesn't run it again
-                end_of_minute = _unix(minute) + 59
-                self._remember(lambda: store.release(task.key, end_of_minute, _unix(self.clock())))
+                end_of_minute = _unix(minute) + 60
+                self._remember(lambda: store.release(task.key, code, end_of_minute, _unix(self.clock())))
         return result
 
-    def _skip_reason(self, task: Task) -> str:
-        """Why the task must not start (the lock is already taken), or ``""``."""
+    def _lock(self, task: Task, minute: datetime) -> str | None:
+        """The code of the task's lock; ``""`` if it doesn't use one; ``None`` if it's taken."""
         if self.store is None or not task.overlap_minutes:
             return ""
-        acquired = self.store.acquire(
-            task.key, task.overlap_minutes * 60, _unix(self.clock()), task.title, task.expression
+        return self.store.acquire(
+            task.key,
+            task.overlap_minutes * 60,
+            _unix(self.clock()),
+            task.title,
+            task.expression,
+            minute=_unix(minute),
         )
-        return "" if acquired else SKIPPED
 
     def _remember(self, action: Callable[[], None]) -> None:
         """Writes the state; if the table is missing it stops nothing (health and schedule:list report it)."""

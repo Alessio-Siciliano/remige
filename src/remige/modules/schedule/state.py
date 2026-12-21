@@ -60,7 +60,8 @@ class ScheduleStore:
     def __init__(self, database: Database, table: str = "scheduled_tasks") -> None:
         self.database = database
         self.table = table
-        #: who runs the tasks of this process: machine, process and a random suffix.
+        #: who runs the tasks of this process: machine, process and a random suffix. Each lock
+        #: adds a code of its own: two runs of the same process never release each other's lock.
         self.owner = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
 
     # -- at every loop ------------------------------------------------------------------------
@@ -79,13 +80,25 @@ class ScheduleStore:
                     (now, task.title, task.expression, task.key),
                 )
 
-    def acquire(self, key: str, seconds: int, now: int, title: str = "", expression: str = "") -> bool:
-        """Takes the lock of the task ``key`` for ``seconds`` seconds.
+    def acquire(
+        self,
+        key: str,
+        seconds: int,
+        now: int,
+        title: str = "",
+        expression: str = "",
+        minute: int | None = None,
+    ) -> str | None:
+        """Takes the lock of the task ``key`` for ``seconds`` seconds, for the run of ``minute``.
 
-        ``False`` if someone else already holds it. An expired lock (of a process that stopped
-        without releasing it) is taken back. It's a single ``UPDATE`` with the condition: two
-        servers trying together never both get it.
+        Returns the code of this lock, for :meth:`release`; ``None`` if someone else holds it.
+        The lock is free when it expired **by the start of ``minute``** (default: ``now``): a
+        run that finished keeps it until the end of its minute (:meth:`release`), so a server
+        that reaches the same minute late, even after it ended, doesn't run the task again. An
+        expired lock (of a process that stopped without releasing it) is taken back. It's a
+        single ``UPDATE`` with the condition: two servers trying together never both get it.
         """
+        code = f"{self.owner}:{uuid.uuid4().hex[:8]}"
         with self._connection() as db:
             self._insert(db, key, title, expression, now)
             changed = db.execute(
@@ -93,9 +106,9 @@ class ScheduleStore:
                     f"UPDATE {self._table} SET locked_by = ?, locked_until = ? "
                     "WHERE task_key = ? AND (locked_until IS NULL OR locked_until <= ?)"
                 ),
-                (self.owner, now + seconds, key, now),
+                (code, now + seconds, key, now if minute is None else minute),
             ).rowcount
-        return bool(changed)
+        return code if changed else None
 
     def started(self, key: str, now: int) -> None:
         """The task started."""
@@ -116,22 +129,22 @@ class ScheduleStore:
                 (status, duration_ms, error, key),
             )
 
-    def release(self, key: str, keep_until: int, now: int) -> None:
-        """Releases the lock, if it belongs to this process.
+    def release(self, key: str, code: str, end_of_minute: int, now: int) -> None:
+        """Releases the lock ``code`` (from :meth:`acquire`), if it's still that one.
 
-        With ``keep_until`` in the future it doesn't open it: it keeps it held until that moment
-        (the end of the minute, so a server that arrives later doesn't run the task again).
+        It expires at ``end_of_minute``, the end of the minute of the run: until then it stays
+        held, and after that only a later minute takes it again. If the lock expired meanwhile
+        and was taken by another run, it isn't touched.
         """
+        holder = code if end_of_minute > now else None  # who holds it until the end of the minute
         with self._connection() as db:
-            if keep_until > now:
-                sql = f"UPDATE {self._table} SET locked_until = ? WHERE task_key = ? AND locked_by = ?"
-                db.execute(self._sql(sql), (keep_until, key, self.owner))
-            else:
-                sql = (
-                    f"UPDATE {self._table} SET locked_by = NULL, locked_until = NULL "
+            db.execute(
+                self._sql(
+                    f"UPDATE {self._table} SET locked_by = ?, locked_until = ? "
                     "WHERE task_key = ? AND locked_by = ?"
-                )
-                db.execute(self._sql(sql), (key, self.owner))
+                ),
+                (holder, end_of_minute, key, code),
+            )
 
     # -- reading and pruning ------------------------------------------------------------------
 

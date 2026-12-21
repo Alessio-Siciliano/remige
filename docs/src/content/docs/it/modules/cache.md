@@ -403,7 +403,9 @@ cache.set(f"products:category:{category}:page:{page}", products)
 ```
 
 Così si leggono bene nella tabella e non si scontrano tra parti diverse dell'applicazione. Le
-chiavi che iniziano con `remige:lock:` sono dei [lucchetti](#lucchetti).
+chiavi che iniziano con `remige:lock:` sono dei [lucchetti](#lucchetti): puoi leggerle (`has`),
+ma `set`, `add`, `increment` e `delete` le rifiutano, perché un `delete` libererebbe il lucchetto
+di un altro. Usa `cache.lock(...)`.
 
 ### `remember`, il metodo più utile
 
@@ -686,6 +688,16 @@ cache.get("name")        # "Anna"
 Con `CACHE_DRIVER=database` il controllo sta nella stessa istruzione SQL della somma:
 `increment` resta atomico.
 
+Un contatore è un **intero a 64 bit**, il `BIGINT` dei database: da −9223372036854775808 a
+9223372036854775807. Superarlo dà `OverflowError` con ogni driver (altrimenti SQLite
+trasformerebbe il numero in un decimale, PostgreSQL si fermerebbe con un errore suo), e il
+valore resta com'è:
+
+```python
+cache.set("big", 2**63 - 1)
+cache.increment("big")  # OverflowError: increment(): the key 'big' would go past the range of a 64-bit integer (...).
+```
+
 ## Lucchetti
 
 Un lucchetto garantisce che una parte di codice la esegua **un solo processo alla volta**, su tutti
@@ -727,7 +739,15 @@ except LockTimeout:
 Se un pod si spegne mentre tiene il lucchetto (un deploy, un crash) non lo libera mai. Per questo
 ogni lucchetto **scade da solo** dopo `seconds` secondi: poi un altro lo può prendere. Scegli
 `seconds` **più lungo** del tempo che serve al lavoro dentro il blocco: se il lavoro dura di più,
-il lucchetto si apre mentre è ancora in corso e un secondo processo può entrare.
+il lucchetto si apre mentre è ancora in corso e un secondo processo può entrare. `seconds` è un
+numero sopra 0: `0`, un numero negativo o `nan` (due detentori insieme, o un lucchetto che non
+scade mai) danno `ValueError`.
+
+La scadenza è calcolata con l'**orologio del server** che prende il lucchetto, e controllata con
+l'orologio di quello che lo vuole. Quindi i server devono avere l'ora sincronizzata: NTP, già
+attivo su quasi tutte le macchine, le macchine virtuali e i cluster Kubernetes, li tiene entro
+pochi millisecondi. Senza, due orologi distanti qualche secondo aprono il lucchetto altrettanto
+prima per uno dei due: lascia qualche secondo di margine in `seconds`.
 
 ### Senza `with`: `acquire` e `release`
 
@@ -745,7 +765,10 @@ else:
 - `acquire(wait=None)` aspetta fino a `wait` secondi (`None`: quelli del lucchetto) e dice se
   l'ha preso;
 - `release()` lo libera **solo se è ancora suo**: se nel frattempo è scaduto ed è stato preso da
-  un altro processo, non lo tocca e restituisce `False`.
+  un altro processo, non lo tocca e restituisce `False`;
+- ogni `acquire` ha un codice nuovo, quindi un `Lock` tenuto in una variabile e ripreso non
+  libera mai il lucchetto che un altro ha preso nel frattempo. Un `Lock` che lo tiene già rifiuta
+  un altro `acquire` (`RuntimeError`): prima liberalo.
 
 ### Come funziona
 
