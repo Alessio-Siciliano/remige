@@ -15,8 +15,11 @@ from remige import Application, Config, DatabaseProvider, QueueProvider, _trace,
 from remige.asgi import RemigeMiddleware, _ASGIScope, _Message, _Receive, _Send
 from remige.console import main
 from remige.modules.log import _configure_logging
-from remige.modules.queue import DatabaseQueue, Job, Queue, Worker, WorkerOptions
-from remige.modules.schedule import Schedule, Scheduler
+from remige.modules.queue import Job, Queue
+from remige.modules.queue.queues import DatabaseQueue
+from remige.modules.queue.worker import Worker, WorkerOptions
+from remige.modules.schedule import Schedule
+from remige.modules.schedule.runner import Scheduler
 
 from .helpers import TEST_APP_KEY, unconfigured_logging
 from .modules.queue.sample import Fails, Greet

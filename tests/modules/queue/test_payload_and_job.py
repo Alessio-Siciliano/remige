@@ -107,31 +107,31 @@ def test_class_paths() -> None:
 
 
 def test_attempts_and_delays() -> None:
-    assert Greet("x").max_tries() == 1
-    assert Fails("x").max_tries() == 3
-    assert [Fails("x").retry_delay(n) for n in (1, 2, 3)] == [5, 30, 30]
-    assert Greet("x").retry_delay(1) == 0
+    assert Greet("x")._max_tries() == 1
+    assert Fails("x")._max_tries() == 3
+    assert [Fails("x")._retry_delay(n) for n in (1, 2, 3)] == [5, 30, 30]
+    assert Greet("x")._retry_delay(1) == 0
     assert backoff_delay(-5, 1) == 0
     assert backoff_delay([], 1) == 0
     assert backoff_delay([10], 0) == 10
-    assert CountUsers("x").queue_name() == "report"
-    assert Greet("x").queue_name() is None
-    assert Greet("x").description() == "Greet"
+    assert CountUsers("x")._queue_name() == "report"
+    assert Greet("x")._queue_name() is None
+    assert Greet("x")._description() == "Greet"
     assert Greet("x").failed(RuntimeError()) is None
 
 
 def test_the_dependencies_of_handle(tmp_path: object) -> None:
     app = Application(providers=[DatabaseProvider], config=Config({"DATABASE_URL": "sqlite:///:memory:"}))
     with app.scope() as scope:
-        WithDefault().call(scope)
+        WithDefault()._call(scope)
         with pytest.raises(TypeError, match="has no type"):
-            Untyped().call(scope)
+            Untyped()._call(scope)
 
     class NoHandle(Job):
         pass
 
     with pytest.raises(TypeError, match="handle\\(\\) method"):
-        NoHandle().handler()
+        NoHandle()._handler()
 
 
 def test_variable_parameters_and_untyped_with_default() -> None:
@@ -139,7 +139,7 @@ def test_variable_parameters_and_untyped_with_default() -> None:
 
     app = Application()
     with app.scope() as scope:
-        VariousParameters().call(scope)
+        VariousParameters()._call(scope)
     assert LOG[-1] == "various 4"
     LOG.clear()
 

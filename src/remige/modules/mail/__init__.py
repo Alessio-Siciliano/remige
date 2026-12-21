@@ -57,7 +57,6 @@ from ...config import Config
 from ...exceptions import ConfigError
 from ...provider import ServiceProvider
 from .address import Address, parse_addresses
-from .commands import MAIL_COMMANDS, MailTestCommand
 from .errors import InvalidMessage, MailError
 from .fake import FakeMailer, QueuedMail
 from .html import html_to_text
@@ -74,24 +73,26 @@ class MailProvider(ServiceProvider):
     """Registers the :class:`Mailer` (a singleton with the ``MAIL_DRIVER`` transport) and ``mail:test``."""
 
     def register(self) -> None:
-        self.app.singleton(Mailer, mailer_from_config)
+        self.app.singleton(Mailer, _mailer_from_config)
         # created only when a service asks for it: without Jinja2 the rest of the module works
-        self.app.singleton(MailTemplates, templates_from_config)
+        self.app.singleton(MailTemplates, _templates_from_config)
 
     def boot(self) -> None:
         # Create the service right away: a wrong setting stops the startup, not the first email.
         self.app.resolve(Mailer)
+        from .commands import MAIL_COMMANDS
+
         self.app.console.add(*MAIL_COMMANDS)
 
 
-def mailer_from_config(config: Config, app: Application) -> Mailer:
+def _mailer_from_config(config: Config, app: Application) -> Mailer:
     """Creates the :class:`Mailer` from the ``MAIL_*`` settings.
 
     Raises:
         ConfigError: for an unknown ``MAIL_DRIVER``, a missing ``MAIL_HOST`` with ``smtp``,
             an invalid address in ``MAIL_FROM``, ``MAIL_REPLY_TO`` or ``MAIL_TO_OVERRIDE``.
     """
-    transport = transport_from_config(config, app, config.get_str("MAIL_DRIVER", "log").lower())
+    transport = _transport_from_config(config, app, config.get_str("MAIL_DRIVER", "log").lower())
     return Mailer(
         transport,
         sender=_setting(config, "MAIL_FROM", Address.parse),
@@ -104,12 +105,12 @@ def mailer_from_config(config: Config, app: Application) -> Mailer:
     )
 
 
-def templates_from_config(config: Config) -> MailTemplates:
+def _templates_from_config(config: Config) -> MailTemplates:
     """The :class:`MailTemplates` of ``MAIL_TEMPLATES`` (default ``resources/mail``)."""
     return MailTemplates(config.get_path("MAIL_TEMPLATES", "resources/mail"))
 
 
-def transport_from_config(config: Config, app: Application | None, driver: str) -> Transport:
+def _transport_from_config(config: Config, app: Application | None, driver: str) -> Transport:
     """The ``driver`` transport (``log``, ``file``, ``smtp``, ``failover``) from the settings."""
     if driver == "failover":
         names = [
@@ -163,15 +164,6 @@ def smtp_from_config(config: Config, prefix: str = "MAIL_", name: str = "smtp") 
     )
 
 
-def smtp_transports(transport: Transport) -> list[SmtpTransport]:
-    """The SMTP servers of a transport: itself, or those of a failover (for the health check)."""
-    if isinstance(transport, SmtpTransport):
-        return [transport]
-    if isinstance(transport, FailoverTransport):
-        return [item for item in transport.transports if isinstance(item, SmtpTransport)]
-    return []
-
-
 def _setting[T](config: Config, key: str, parse: Callable[[str], T]) -> T | None:
     value = config.get(key)
     if not value:
@@ -196,7 +188,6 @@ __all__ = [
     "MailSending",
     "MailSent",
     "MailTemplates",
-    "MailTestCommand",
     "Mailer",
     "Message",
     "QueuedMail",
@@ -204,9 +195,6 @@ __all__ = [
     "Transport",
     "guess_mimetype",
     "html_to_text",
-    "mailer_from_config",
     "parse_addresses",
     "smtp_from_config",
-    "smtp_transports",
-    "transport_from_config",
 ]

@@ -15,8 +15,10 @@ import pytest
 from remige import Application, Config, DatabaseProvider, ScheduleProvider, ServiceProvider
 from remige.exceptions import ConfigError
 from remige.modules.database import Database
-from remige.modules.schedule import Schedule, Scheduler, ScheduleStore, ScheduleTableError, ScheduleWorker
+from remige.modules.schedule import Schedule
 from remige.modules.schedule import runner as runner_module
+from remige.modules.schedule.runner import Scheduler, ScheduleWorker
+from remige.modules.schedule.state import ScheduleStore, ScheduleTableError
 
 from ...helpers import log_fields, log_lines
 from ..queue.sample import LOG
@@ -261,7 +263,7 @@ def test_without_overlapping_one_run_at_a_time(app: Application, log: list[str])
 
     # another process is still running it
     clock.now = MONDAY_8 + timedelta(minutes=2)
-    assert store(app).acquire(task.key, 600, now=int(clock.now.timestamp()))
+    assert store(app).acquire(task._key, 600, now=int(clock.now.timestamp()))
     assert [r.status for r in runner.run(clock.now)] == ["skipped"]
     assert LOG == ["sync", "sync"]
 
@@ -329,7 +331,7 @@ def test_without_overlapping_never_and_anywhere(app: Application) -> None:
     APP[:] = [app]
     DURING.clear()
     CLOCK.now = MONDAY_8
-    assert sync().tasks[0].key == sync().tasks[0].key  # the same on every server
+    assert sync()._tasks[0]._key == sync()._tasks[0]._key  # the same on every server
 
     runner = server(app, sync(), CLOCK)
     assert [r.status for r in runner.run(MONDAY_8)] == ["done"]
@@ -428,7 +430,7 @@ def test_a_long_task_keeps_its_lock(app: Application) -> None:
     seen: list[str] = []
 
     def renewed() -> bool:  # the expiry moved to one minute after the (fake) present
-        return store(app).states()[task.key].locked_until == int(clock.now.timestamp()) + 60
+        return store(app).states()[task._key].locked_until == int(clock.now.timestamp()) + 60
 
     def long_task() -> None:
         clock.now = other.now = MONDAY_8 + timedelta(minutes=3)  # three times its expiry

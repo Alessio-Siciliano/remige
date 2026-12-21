@@ -30,7 +30,7 @@ importare e chiamare, senza provider né impostazioni ([Archivi](archives.md)).
 | `remige.modules.cache` | `Cache` | `MemoryCache`, `DatabaseCache` | [Cache](cache.md) |
 | `remige.modules.log` | `logging.Logger` | standard output o file | [Log](logging.md) |
 | `remige.modules.events` | `Events` | `Events`, `FakeEvents` | [Eventi](events.md) |
-| `remige.modules.queue` | `Queue` | `SyncQueue`, `DatabaseQueue`, `FakeQueue` (`QUEUE_DRIVER`) | [Code e job](queues.md) |
+| `remige.modules.queue` | `Queue` | `QUEUE_DRIVER=sync` (esegue il job subito) o `database` (lo esegue `remige queue:work`); `FakeQueue` nei test | [Code e job](queues.md) |
 | `remige.modules.schedule` | `Schedule` | le attività del metodo `schedule()` dei provider, lanciate da `schedule:run` | [Attività pianificate](scheduling.md) |
 | `remige.modules.security` | `Hasher`, `Signer`, `Encrypter` | scrypt, HMAC; AES-GCM con `remige[crypto]` | [Password, firme e cifratura](security.md) |
 | `remige.modules.health` | `Health` | i controlli dei moduli presenti e quelli del metodo `health()` dei provider; `remige health`, `/livez`, `/readyz`, `/healthz` | [Salute dell'applicazione](health.md) |
@@ -87,7 +87,7 @@ sostituire un servizio di un modulo (vedi [Aggiungere un'implementazione](#aggiu
 | cache | `CacheProvider` | `Cache`; `cache:table`, `cache:clear`, `cache:prune` | [Cache](cache.md#attivarla) |
 | eventi | `EventsProvider` | `Events`; il dizionario `listen` dei provider; `event:list`, `make:event`, `make:listener` | [Eventi](events.md#attivarlo) |
 | coda | `QueueProvider` | `Queue`; `queue:*`, `make:job` | [Code e job](queues.md#attivarlo) |
-| scheduler | `ScheduleProvider` | `Schedule`, `Scheduler`; il metodo `schedule()` dei provider; `schedule:*` | [Attività pianificate](scheduling.md#attivarlo) |
+| scheduler | `ScheduleProvider` | `Schedule`; il metodo `schedule()` dei provider; `schedule:*` | [Attività pianificate](scheduling.md#attivarlo) |
 | sicurezza | `SecurityProvider` | `Hasher`, `Signer`, `Encrypter`; `key:generate` | [Password, firme e cifratura](security.md#attivarlo) |
 | salute | `HealthProvider` | `Health`; il metodo `health()` dei provider; `health`; `health_app()` e `--health-port` | [Salute dell'applicazione](health.md#attivarlo) |
 

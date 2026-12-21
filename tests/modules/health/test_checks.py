@@ -34,9 +34,11 @@ from remige.modules.health.checks import (
 )
 from remige.modules.health.health import FAIL, OK, WARN
 from remige.modules.mail import SmtpTransport
-from remige.modules.queue import DatabaseQueue, Queue
-from remige.modules.schedule import Schedule, Scheduler, ScheduleStore
-from remige.modules.schedule.state import FAILED
+from remige.modules.queue import Queue
+from remige.modules.queue.queues import DatabaseQueue
+from remige.modules.schedule import Schedule
+from remige.modules.schedule.runner import Scheduler
+from remige.modules.schedule.state import FAILED, ScheduleStore
 from remige.modules.storage import Storage
 
 from ...helpers import TEST_APP_KEY
@@ -305,7 +307,7 @@ def test_scheduler_with_a_failed_task(tmp_path: Path) -> None:
     runner = app.resolve(Scheduler)
     runner.run(MONDAY_8)
     assert runner.store is not None
-    key = next(task.key for task in runner.schedule.tasks if task.title == "backup")
+    key = next(task._key for task in runner.schedule._tasks if task.title == "backup")
     runner.store.finished(key, FAILED, 12, "disk full")
     result = scheduler_check(app, MONDAY_8 + timedelta(minutes=5)).check()
     assert (result.status, result.detail) == (WARN, "'backup' failed last time: disk full")

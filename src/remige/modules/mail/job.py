@@ -31,5 +31,5 @@ class SendMail(Job):
             return False
         return not isinstance(error, MailError) or error.temporary
 
-    def description(self) -> str:
+    def _description(self) -> str:
         return f'SendMail "{self.message.subject}"'

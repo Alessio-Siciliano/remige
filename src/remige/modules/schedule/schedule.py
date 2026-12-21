@@ -52,7 +52,7 @@ class Task(ABC):
 
     def __init__(self, description: str, identity: str | None = None) -> None:
         #: what the task does, generated from its target (e.g. ``db:export backup.sql``).
-        self.description = description
+        self._description = description
         self._identity = identity or description
         self._fields = ["*", "*", "*", "*", "*"]
         self._title: str | None = None
@@ -61,7 +61,7 @@ class Task(ABC):
         self._between: tuple[time, time] | None = None
         self._conditions: list[Callable[[], bool]] = []
         #: minutes after which the lock of :meth:`without_overlapping` expires (0: not used).
-        self.overlap_minutes = 0
+        self._overlap_minutes = 0
 
     # -- what ---------------------------------------------------------------------------------
 
@@ -237,7 +237,7 @@ class Task(ABC):
         """
         if expires_after < 1:
             raise ValueError("without_overlapping(): expires_after is at least 1 minute.")
-        self.overlap_minutes = expires_after
+        self._overlap_minutes = expires_after
         return self
 
     # -- read by the scheduler --------------------------------------------------------------
@@ -245,63 +245,59 @@ class Task(ABC):
     @property
     def title(self) -> str:
         """The name shown: the one of :meth:`name`, or the description."""
-        return self._title or self.description
+        return self._title or self._description
 
     @property
-    def expression(self) -> str:
+    def _expression(self) -> str:
         """The cron expression of the task, e.g. ``0 2 * * *``."""
         return " ".join(self._fields)
 
     @property
-    def needs_locks(self) -> bool:
+    def _needs_locks(self) -> bool:
         """``True`` if it uses :meth:`without_overlapping` (that is, the database)."""
-        return bool(self.overlap_minutes)
+        return bool(self._overlap_minutes)
 
     @property
-    def key(self) -> str:
+    def _key(self) -> str:
         """A stable name for the locks, the same on every server: what it does and when."""
-        return hashlib.sha256(f"{self._identity}|{self.expression}".encode()).hexdigest()[:24]
+        return hashlib.sha256(f"{self._identity}|{self._expression}".encode()).hexdigest()[:24]
 
-    @property
-    def zone(self) -> tzinfo | None:
-        return self._timezone
-
-    def is_due(self, now: datetime, environment: str = "local", default_zone: tzinfo | None = None) -> bool:
+    def _is_due(self, now: datetime, environment: str = "local", default_zone: tzinfo | None = None) -> bool:
         """``True`` if the task must start in the minute of ``now``."""
-        return self.is_scheduled(now, environment, default_zone) and self.conditions_met(now, default_zone)
+        return self._is_scheduled(now, environment, default_zone) and self._conditions_met(now, default_zone)
 
-    def runs_in(self, environment: str) -> bool:
+    def _runs_in(self, environment: str) -> bool:
         """``True`` if the task applies in this environment (see :meth:`environments`)."""
         return not self._environments or environment in self._environments
 
-    def is_scheduled(
+    def _is_scheduled(
         self, now: datetime, environment: str = "local", default_zone: tzinfo | None = None
     ) -> bool:
         """``True`` if it's due in the minute of ``now``, before looking at ``between`` and ``when``."""
-        if not self.runs_in(environment):
+        if not self._runs_in(environment):
             return False
-        return Cron.parse(self.expression).matches(_in_zone(now, self._timezone or default_zone))
+        return Cron.parse(self._expression).matches(_in_zone(now, self._timezone or default_zone))
 
-    def conditions_met(self, now: datetime, default_zone: tzinfo | None = None) -> bool:
+    def _conditions_met(self, now: datetime, default_zone: tzinfo | None = None) -> bool:
         """``True`` if ``between`` and the conditions of ``when`` let it start now."""
         local = _in_zone(now, self._timezone or default_zone)
         if self._between is not None and not _inside(local.time(), *self._between):
             return False
         return all(condition() for condition in self._conditions)
 
-    def last_scheduled(self, before: datetime, default_zone: tzinfo | None = None) -> datetime:
+    def _last_scheduled(self, before: datetime, default_zone: tzinfo | None = None) -> datetime:
         """The last minute, up to ``before`` included, in which it was due (without ``between`` and ``when``).
 
         Raises:
             ValueError: if it never fires.
         """
-        return Cron.parse(self.expression).last_before(_in_zone(before, self._timezone or default_zone))
+        return Cron.parse(self._expression).last_before(_in_zone(before, self._timezone or default_zone))
 
-    def next_run(self, now: datetime, default_zone: tzinfo | None = None) -> datetime:
+    def _next_run(self, now: datetime, default_zone: tzinfo | None = None) -> datetime:
         """The next minute in which it will start (not counting ``between`` and ``when``)."""
-        return Cron.parse(self.expression).next_after(_in_zone(now, self._timezone or default_zone))
+        return Cron.parse(self._expression).next_after(_in_zone(now, self._timezone or default_zone))
 
-    def options(self) -> list[str]:
+    def _options(self) -> list[str]:
         """The active options, for ``schedule:list``."""
         found = []
         if self._timezone is not None:
@@ -312,7 +308,7 @@ class Task(ABC):
             found.append("only " + ", ".join(self._environments))
         if self._conditions:
             found.append("with condition")
-        if self.overlap_minutes:
+        if self._overlap_minutes:
             found.append("without_overlapping")
         return found
 
@@ -320,7 +316,7 @@ class Task(ABC):
         names = ("minute", "hour", "day", "month", "weekday")
         for name, value in fields.items():
             self._fields[names.index(name)] = value
-        Cron.parse(self.expression)  # a wrong value is an error right away, not at runtime
+        Cron.parse(self._expression)  # a wrong value is an error right away, not at runtime
         return self
 
 
@@ -399,7 +395,7 @@ class JobTask(Task):
             )
         self.job = job
         self.queue = queue
-        super().__init__(job.description(), f"{type(job).__module__}.{job!r}|{queue}")
+        super().__init__(job._description(), f"{type(job).__module__}.{job!r}|{queue}")
 
     def run(self, app: Application) -> None:
         from ..queue import Queue
@@ -421,10 +417,10 @@ class Schedule:
 
     def __init__(self, environment: str = "local", timezone: str | tzinfo | None = None) -> None:
         #: the environment (``APP_ENV``), for :meth:`Task.environments`.
-        self.environment = environment
+        self._environment = environment
         #: the time zone of the times (``SCHEDULE_TIMEZONE``); ``None``: the server's time.
-        self.timezone: tzinfo | None = _zone(timezone) if timezone is not None else None
-        self.tasks: list[Task] = []
+        self._timezone: tzinfo | None = _zone(timezone) if timezone is not None else None
+        self._tasks: list[Task] = []
 
     def command(self, line: str) -> CommandTask:
         """A ``remige`` command with its arguments: ``command("db:export backup.sql")``."""
@@ -440,10 +436,10 @@ class Schedule:
 
     def due(self, now: datetime) -> list[Task]:
         """The tasks that start in the minute of ``now``, in the order they're written."""
-        return [task for task in self.tasks if task.is_due(now, self.environment, self.timezone)]
+        return [task for task in self._tasks if task._is_due(now, self._environment, self._timezone)]
 
     def _add[T: Task](self, task: T) -> T:
-        self.tasks.append(task)
+        self._tasks.append(task)
         return task
 
 

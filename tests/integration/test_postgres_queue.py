@@ -12,7 +12,9 @@ import pytest
 from remige import Application, Config, DatabaseProvider, EventsProvider, QueueProvider
 from remige.modules.database import Connection
 from remige.modules.events import Events
-from remige.modules.queue import DatabaseQueue, Queue, Worker, WorkerOptions
+from remige.modules.queue import Queue
+from remige.modules.queue.queues import DatabaseQueue
+from remige.modules.queue.worker import Worker, WorkerOptions
 
 from ..helpers import TEST_APP_KEY
 from ..modules.queue.sample import LOG, BrokenFailed, Greet, Queued, UserRegistered

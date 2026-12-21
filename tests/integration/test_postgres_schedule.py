@@ -12,7 +12,9 @@ import pytest
 
 from remige import Application, Config, DatabaseProvider, ScheduleProvider
 from remige.modules.database import Connection, Database
-from remige.modules.schedule import Schedule, Scheduler, ScheduleStore
+from remige.modules.schedule import Schedule
+from remige.modules.schedule.runner import Scheduler
+from remige.modules.schedule.state import ScheduleStore
 
 MINUTE = datetime(2026, 12, 14, 8, 0)
 

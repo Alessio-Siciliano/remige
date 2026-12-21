@@ -24,17 +24,9 @@ from remige import (
     transactional,
 )
 from remige.modules.database import AsyncConnection, Connection, Database
-from remige.modules.queue import (
-    DatabaseQueue,
-    FailedJob,
-    FakeQueue,
-    Job,
-    Queue,
-    Reserved,
-    SyncQueue,
-    Worker,
-    WorkerOptions,
-)
+from remige.modules.queue import FakeQueue, Job, Queue
+from remige.modules.queue.queues import DatabaseQueue, FailedJob, Reserved, SyncQueue
+from remige.modules.queue.worker import Worker, WorkerOptions
 from remige.modules.security.keys import Keys
 
 from ...helpers import TEST_APP_KEY, log_fields, log_lines
@@ -696,7 +688,7 @@ def interrupt(*args: object) -> None:
 @pytest.mark.parametrize(
     ("job", "method", "failed"),
     [
-        (Fails("x"), "description", 0),  # while reading the job
+        (Fails("x"), "_description", 0),  # while reading the job
         (Fails("x"), "handle", 0),  # while running it
         (BadData("x"), "should_retry", 0),  # while deciding to retry
         (BadData("x"), "failed", 1),  # in failed(): the job is already among the failed ones

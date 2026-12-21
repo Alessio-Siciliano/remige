@@ -30,7 +30,7 @@ call, with no provider and no settings ([Archives](archives.md)).
 | `remige.modules.cache` | `Cache` | `MemoryCache`, `DatabaseCache` | [Cache](cache.md) |
 | `remige.modules.log` | `logging.Logger` | standard output or file | [Logging](logging.md) |
 | `remige.modules.events` | `Events` | `Events`, `FakeEvents` | [Events](events.md) |
-| `remige.modules.queue` | `Queue` | `SyncQueue`, `DatabaseQueue`, `FakeQueue` (`QUEUE_DRIVER`) | [Queues and jobs](queues.md) |
+| `remige.modules.queue` | `Queue` | `QUEUE_DRIVER=sync` (runs the job right away) or `database` (`remige queue:work` runs it); `FakeQueue` in tests | [Queues and jobs](queues.md) |
 | `remige.modules.schedule` | `Schedule` | the tasks of the providers' `schedule()` method, run by `schedule:run` | [Task scheduling](scheduling.md) |
 | `remige.modules.security` | `Hasher`, `Signer`, `Encrypter` | scrypt, HMAC; AES-GCM with `remige[crypto]` | [Passwords, signing and encryption](security.md) |
 | `remige.modules.health` | `Health` | the checks of the modules present and those of the providers' `health()` method; `remige health`, `/livez`, `/readyz`, `/healthz` | [Application health](health.md) |
@@ -86,7 +86,7 @@ module's service (see [Adding an implementation](#adding-an-implementation)).
 | cache | `CacheProvider` | `Cache`; `cache:table`, `cache:clear`, `cache:prune` | [Cache](cache.md#enabling-it) |
 | events | `EventsProvider` | `Events`; the providers' `listen` dict; `event:list`, `make:event`, `make:listener` | [Events](events.md#enabling-it) |
 | queue | `QueueProvider` | `Queue`; `queue:*`, `make:job` | [Queues and jobs](queues.md#enabling-it) |
-| scheduler | `ScheduleProvider` | `Schedule`, `Scheduler`; the providers' `schedule()` method; `schedule:*` | [Task scheduling](scheduling.md#enabling-it) |
+| scheduler | `ScheduleProvider` | `Schedule`; the providers' `schedule()` method; `schedule:*` | [Task scheduling](scheduling.md#enabling-it) |
 | security | `SecurityProvider` | `Hasher`, `Signer`, `Encrypter`; `key:generate` | [Passwords, signing and encryption](security.md#enabling-it) |
 | health | `HealthProvider` | `Health`; the providers' `health()` method; `health`; `health_app()` and `--health-port` | [Application health](health.md#enabling-it) |
 

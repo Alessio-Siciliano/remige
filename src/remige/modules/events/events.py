@@ -151,19 +151,19 @@ class CallQueuedListener(Job):
     def listener_class(self) -> type[Any]:
         return load_class(self.listener)
 
-    def max_tries(self) -> int:
+    def _max_tries(self) -> int:
         return max(1, int(getattr(self.listener_class(), "tries", 1)))
 
-    def retry_delay(self, attempt: int) -> int:
+    def _retry_delay(self, attempt: int) -> int:
         return backoff_delay(getattr(self.listener_class(), "backoff", 0), attempt)
 
-    def queue_name(self) -> str | None:
+    def _queue_name(self) -> str | None:
         return getattr(self.listener_class(), "queue", None)
 
-    def handler(self) -> Callable[..., Any]:
+    def _handler(self) -> Callable[..., Any]:
         return self.listener_class().handle  # type: ignore[no-any-return]
 
-    def call(self, scope: Scope) -> Any:
+    def _call(self, scope: Scope) -> Any:
         cls = self.listener_class()
         # only a listener of this event: a queued text can't call the handle() of any class
         if cls not in scope.resolve(Events).listeners_for(type(self.event)):
@@ -173,7 +173,7 @@ class CallQueuedListener(Job):
             )
         return scope.resolve(cls).handle(self.event)
 
-    def failed_is_async(self) -> bool:
+    def _failed_is_async(self) -> bool:
         return inspect.iscoroutinefunction(getattr(self.listener_class(), "failed", None))
 
     def failed(self, error: BaseException) -> Any:
@@ -183,7 +183,7 @@ class CallQueuedListener(Job):
             return None
         return get_active_scope().resolve(cls).failed(self.event, error)
 
-    def description(self) -> str:
+    def _description(self) -> str:
         return f"{self.listener.rpartition(':')[2]} ({type(self.event).__qualname__})"
 
 

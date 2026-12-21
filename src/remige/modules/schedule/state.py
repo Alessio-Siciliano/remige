@@ -70,14 +70,14 @@ class ScheduleStore:
         """Records the new tasks (``tasks``) and marks the ones that were due this minute (``due``)."""
         with self._connection() as db:
             for task in tasks:
-                self._insert(db, task.key, task.title, task.expression, now)
+                self._insert(db, task._key, task.title, task._expression, now)
             for task in due:
                 db.execute(
                     self._sql(
                         f"UPDATE {self._table} SET last_due_at = ?, title = ?, expression = ? "
                         "WHERE task_key = ?"
                     ),
-                    (now, task.title, task.expression, task.key),
+                    (now, task.title, task._expression, task._key),
                 )
 
     def acquire(
