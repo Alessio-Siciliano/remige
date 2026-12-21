@@ -6,6 +6,7 @@ import re
 import smtplib
 import socket
 import ssl
+import traceback
 from typing import Any
 from unittest import mock
 
@@ -362,7 +363,7 @@ def test_errors_while_connecting(
     with pytest.raises(MailError, match=message) as error:
         SmtpTransport("smtp.example.com", username="me").send(email())
     assert error.value.temporary is temporary
-    assert error.value.__cause__ is exception
+    assert error.value.__cause__ is None and error.value.__suppress_context__  # see below
     fake_smtp.return_value.close.assert_called_once()  # the connection does not stay open
 
 
@@ -393,3 +394,17 @@ def test_an_error_that_does_not_come_from_smtp_stays_as_it_is(fake_smtp: mock.Ma
     with pytest.raises(KeyError):
         SmtpTransport("smtp.example.com").send(email())
     assert isinstance(smtp_error(KeyError("x"), SmtpTransport("h")), KeyError)
+
+
+def test_the_traceback_has_no_address(smtp_server: FakeSmtpServer) -> None:
+    # smtplib's exception has the addresses ({'ada@example.com': (550, ...)}): it isn't chained,
+    # so no traceback prints it (the log, failed_jobs, an error tracker)
+    smtp_server.reject_rcpt["ada@example.com"] = (550, "5.1.1 <ada@example.com>: unknown user")
+    with pytest.raises(MailError) as error:
+        transport(smtp_server).send(email(to="ada@example.com"))
+    printed = "".join(
+        traceback.format_exception(error.value, limit=0)
+    )  # the chain, without the lines of code
+    assert "550 5.1.1 <recipient>: unknown user" in printed
+    assert "ada@example.com" not in printed
+    assert "SMTPRecipientsRefused" not in printed

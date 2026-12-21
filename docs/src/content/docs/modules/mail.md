@@ -1115,8 +1115,10 @@ The `MailError` message never contains the recipients' addresses, because it end
 (written by the worker, the `remige` command, or your code): they are personal data. The
 server's reply stays, with its code and reason, but every address you were sending to becomes
 `<recipient>`. Your sender and the server's name stay: you need them to
-understand the error. If the server refuses all recipients, the addresses are in `refused`
-(empty for the other errors):
+understand the error. `smtplib`'s exception isn't chained to it (`raise ... from None`): it has
+the addresses (`SMTPRecipientsRefused: {'ada@example.com': ...}`), and a traceback would print it
+in the log and in the failed jobs. If the server refuses all recipients, the addresses are in
+`refused` (empty for the other errors):
 
 ```python
 try:

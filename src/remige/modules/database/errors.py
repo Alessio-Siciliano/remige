@@ -1,4 +1,4 @@
-"""Integrity errors, the same with every database: a constraint violated by a row.
+"""Integrity and data errors, the same with every database: a constraint violated, a value refused.
 
 Every driver has its own exceptions (``sqlite3.IntegrityError``, psycopg's errors, ...):
 :class:`Connection` and :class:`AsyncConnection` translate them into these, so the same code
@@ -9,9 +9,10 @@ works on SQLite and PostgreSQL::
     except UniqueViolation as exc:
         raise AlreadySubscribed(email) from exc
 
-The driver's exception stays in ``__cause__``. The message gives table and columns, never the
-values: PostgreSQL's message contains them (``Key (email)=(ada@example.com)``), and an error
-message often ends up in the logs.
+The message gives table and columns, never the values: PostgreSQL's message contains them
+(``Key (email)=(ada@example.com)``), and an error ends up in the logs and in ``failed_jobs``. For
+the same reason the driver's exception is not chained (``raise ... from None``): a traceback
+would print it, values included.
 """
 
 from __future__ import annotations
@@ -19,7 +20,15 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-__all__ = ["IntegrityError", "UniqueViolation", "ForeignKeyViolation", "NotNullViolation", "integrity_error"]
+__all__ = [
+    "DataError",
+    "ForeignKeyViolation",
+    "IntegrityError",
+    "NotNullViolation",
+    "UniqueViolation",
+    "data_error",
+    "integrity_error",
+]
 
 
 class IntegrityError(Exception):
@@ -68,6 +77,22 @@ class NotNullViolation(IntegrityError):
     reason = "missing required value"
 
 
+class DataError(Exception):
+    """The database refused a value: not valid for the column's type, out of range, too long.
+
+    The message is the database's, with the values in quotes replaced by ``"…"``:
+    ``invalid input syntax for type integer: "…"``.
+
+    Attributes:
+        sqlstate: the code of the SQL standard, if the database gives it (``22P02``: not valid
+            for the type; ``22001``: too long; ``22003``: out of range).
+    """
+
+    def __init__(self, message: str, sqlstate: str | None = None) -> None:
+        super().__init__(message)
+        self.sqlstate = sqlstate
+
+
 # The SQLSTATE codes of the SQL standard, class 23: PostgreSQL and other databases use them.
 _SQLSTATE: dict[str, type[IntegrityError]] = {
     "23505": UniqueViolation,
@@ -91,6 +116,8 @@ _SQLITE_CHECK = re.compile(r"constraint failed: (?P<constraint>\w+)$")
 # PostgreSQL's detail: 'Key (email, list)=(...) already exists.'
 _POSTGRES_KEY = re.compile(r"^Key \((?P<columns>.*?)\)=\(")
 _IDENTIFIER = re.compile(r"\w+")
+# from the first double quote to the last one: a value may contain quotes too
+_QUOTED = re.compile(r'".*"', re.DOTALL)
 
 
 def integrity_error(exc: BaseException) -> IntegrityError | None:
@@ -107,6 +134,24 @@ def integrity_error(exc: BaseException) -> IntegrityError | None:
     if any(cls.__name__ == "IntegrityError" for cls in type(exc).__mro__):
         return IntegrityError()
     return None
+
+
+def data_error(exc: BaseException) -> DataError | None:
+    """The data error matching the driver's exception (SQLSTATE class 22), or ``None`` if it isn't one.
+
+    Only the first line of the message, without the values: the ``DETAIL`` and ``HINT`` lines
+    that follow may contain them too.
+    """
+    sqlstate = getattr(exc, "sqlstate", None) or getattr(exc, "pgcode", None)
+    if isinstance(sqlstate, str):
+        if not sqlstate.startswith("22"):
+            return None
+    elif not any(cls.__name__ == "DataError" for cls in type(exc).__mro__):  # another DB-API driver
+        return None
+    primary = getattr(getattr(exc, "diag", None), "message_primary", None) or str(exc)
+    first_line = primary.strip().splitlines()[0] if primary.strip() else "invalid value"
+    message = _QUOTED.sub('"…"', first_line)
+    return DataError(f"{message[:1].upper()}{message[1:]}.", sqlstate if isinstance(sqlstate, str) else None)
 
 
 def _from_sqlite(exc: BaseException, name: str) -> IntegrityError | None:

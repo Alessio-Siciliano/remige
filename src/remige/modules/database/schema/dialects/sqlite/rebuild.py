@@ -72,7 +72,7 @@ class TableRebuilder:
             try:
                 self.execute(insert)
             except IntegrityError as exc:
-                raise _on_table(exc, name) from exc.__cause__
+                raise _on_table(exc, name) from None  # the values stay out (see errors.py)
         self.execute(f"DROP TABLE {self.quote(name)}")
         # with legacy_alter_table the rename doesn't check the views and triggers that use the table:
         # right now the table "doesn't exist", and the check would fail

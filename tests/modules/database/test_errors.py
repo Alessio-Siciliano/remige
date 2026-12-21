@@ -7,6 +7,7 @@ SQLite is real; PostgreSQL's exceptions are faked with their attributes (``sqlst
 from __future__ import annotations
 
 import sqlite3
+import traceback
 from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
@@ -22,7 +23,7 @@ from remige.modules.database import (
     NotNullViolation,
     UniqueViolation,
 )
-from remige.modules.database.errors import integrity_error
+from remige.modules.database.errors import DataError, data_error, integrity_error
 
 SCHEMA = [
     "CREATE TABLE lists (id INTEGER PRIMARY KEY)",
@@ -68,7 +69,7 @@ def test_a_duplicate_value(db: Connection) -> None:
     assert (error.table, error.columns, error.constraint) == ("subscribers", ("email",), None)
     assert str(error) == "Duplicate value in subscribers.email."
     assert isinstance(error, IntegrityError)
-    assert isinstance(error.__cause__, sqlite3.IntegrityError)  # the driver's exception stays
+    assert error.__cause__ is None and error.__suppress_context__  # the driver's one isn't chained
 
 
 def test_the_message_does_not_contain_the_values(db: Connection) -> None:
@@ -187,6 +188,18 @@ class FakeAsyncConnection:
 
     async def close(self) -> None:
         pass
+
+
+async def test_a_value_refused_at_async_commit() -> None:
+    async def open_refusing() -> Any:
+        return FakeAsyncConnection(
+            postgres_error("22P02", message_primary='invalid input syntax for type integer: "ada"')
+        )
+
+    db = AsyncConnection(open_refusing)
+    await db.raw()
+    with pytest.raises(DataError, match='Invalid input syntax for type integer: "…".'):
+        await db.commit()
 
 
 async def test_at_async_commit() -> None:
@@ -309,3 +322,71 @@ def test_sqlite_without_columns_in_the_message() -> None:
     busy = sqlite3.OperationalError("database is locked")
     busy.sqlite_errorname = "SQLITE_BUSY"
     assert integrity_error(busy) is None
+
+
+# --- data errors: a value refused (SQLSTATE class 22) ------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("primary", "message"),
+    [
+        (
+            'invalid input syntax for type integer: "ada@example.com"',
+            'Invalid input syntax for type integer: "…".',
+        ),
+        (
+            'value "99999999999" is out of range for type integer',
+            'Value "…" is out of range for type integer.',
+        ),
+        ('invalid input syntax for type integer: "say "hi""', 'Invalid input syntax for type integer: "…".'),
+        ("value too long for type character varying(5)", "Value too long for type character varying(5)."),
+        (
+            'invalid input syntax for type json\nDETAIL: Token "ada" is invalid.',
+            "Invalid input syntax for type json.",
+        ),
+    ],
+)
+def test_postgres_value_refused(primary: str, message: str) -> None:
+    # the values between quotes may be anything the user wrote: an email, a name
+    error = data_error(postgres_error("22P02", message_primary=primary))
+    assert isinstance(error, DataError)
+    assert (str(error), error.sqlstate) == (message, "22P02")
+
+
+def test_postgres_data_error_without_diag() -> None:
+    # psycopg2: only pgcode and the message
+    error = Exception('invalid input syntax for type uuid: "ada"\nLINE 1: SELECT ...')
+    error.pgcode = "22P02"  # type: ignore[attr-defined]
+    assert str(data_error(error)) == 'Invalid input syntax for type uuid: "…".'
+    assert str(data_error(PsycopgError("22000", None))) == "Server error, with the values: ada@example.com."
+
+
+def test_only_class_22_is_a_data_error() -> None:
+    assert data_error(postgres_error("23505")) is None  # an integrity error
+    assert data_error(postgres_error("42P01")) is None  # a missing table
+    assert data_error(RuntimeError("connection lost")) is None
+
+
+def test_data_error_of_another_db_api_driver() -> None:
+    class DataError(Exception):  # as in every driver that follows PEP 249
+        pass
+
+    error = data_error(DataError('1366 Incorrect integer value: "ada" for column "age"'))
+    assert error is not None and str(error) == '1366 Incorrect integer value: "…".' and error.sqlstate is None
+    assert str(data_error(DataError(""))) == "Invalid value."
+
+
+def test_a_data_error_through_the_connection() -> None:
+    class Cursor:
+        def execute(self, sql: str, params: Any) -> None:
+            raise postgres_error(
+                "22P02", message_primary='invalid input syntax for type integer: "ada@example.com"'
+            )
+
+    raw = SimpleNamespace(cursor=Cursor, rollback=lambda: None)
+    with pytest.raises(DataError) as caught:
+        Connection(raw).execute("SELECT CAST(%s AS integer)", ("ada@example.com",))
+    printed = "".join(
+        traceback.format_exception(caught.value, limit=0)
+    )  # the chain, without the lines of code
+    assert "ada@example.com" not in printed  # neither in the message nor in a chained exception

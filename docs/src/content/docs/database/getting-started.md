@@ -299,9 +299,22 @@ The error says **where**, as far as the database tells:
 When the database doesn't say something, the attribute is `None` (`columns` is empty).
 
 - The message never contains **the values**: an email doesn't end up in the logs because of
-  an error. The driver's original exception is still there, in `error.__cause__`.
+  an error. The driver's exception isn't chained to it either (`raise ... from None`):
+  PostgreSQL's has them (`DETAIL: Key (email)=(ada@example.com) already exists.`), and a
+  traceback would print it in the log, in the failed jobs and in an error tracker.
 - A constraint checked at the end of the transaction (`DEFERRABLE` on PostgreSQL) fails on
   `commit()`, with the same errors.
+- A **value** the column's type refuses (text in a number, a date that doesn't exist, a text
+  too long) is a `DataError` on PostgreSQL, whose message would contain the value too. Remige
+  keeps the database's message and replaces what is between quotes with `"…"`; `sqlstate` says
+  which case it is (`22P02` not valid for the type, `22001` too long, `22003` out of range).
+  SQLite doesn't refuse values for their type, unless the table is `STRICT`: then the error is
+  `sqlite3`'s own, which names the column and not the value (`cannot store TEXT value in
+  INTEGER column subscribers.age`). On PostgreSQL:
+
+  ```text
+  DataError: Invalid input syntax for type integer: "…".
+  ```
 - Every other error (a syntax error, a missing table, a dropped connection) stays the
   driver's own.
 

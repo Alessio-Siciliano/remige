@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Sequence
 from typing import TYPE_CHECKING, Any, NoReturn, Protocol, overload
 
-from .errors import integrity_error
+from .errors import data_error, integrity_error
 
 if TYPE_CHECKING:
     from .query import AsyncQuery, Query
@@ -60,8 +60,9 @@ class Connection:
 
         Raises:
             IntegrityError: (or a subclass, like :class:`UniqueViolation`) if the database
-                rejects the row because of a constraint; the driver's other exceptions
-                come through as they are.
+                rejects the row because of a constraint.
+            DataError: if it refuses a value (not valid for the type, too long, out of range);
+                the driver's other exceptions come through as they are.
         """
         try:
             cursor = self._execute(sql, params)
@@ -380,11 +381,16 @@ def _stale_read(exc: Exception, started: bool) -> bool:
 
 
 def _reraise(exc: Exception) -> NoReturn:
-    """Raises the driver's exception again: translated into :class:`IntegrityError`, if it is one."""
-    error = integrity_error(exc)
+    """Raises the driver's exception again: translated into :class:`IntegrityError` or
+    :class:`DataError`, if it is one.
+
+    ``from None``: the driver's exception would print the values (``Key (email)=(ada@...)``)
+    in every traceback, in the log and in ``failed_jobs``.
+    """
+    error = integrity_error(exc) or data_error(exc)
     if error is None:
         raise exc
-    raise error from exc
+    raise error from None
 
 
 # -- rows as objects --------------------------------------------------------------
