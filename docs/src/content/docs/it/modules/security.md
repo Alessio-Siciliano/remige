@@ -319,13 +319,16 @@ class Accounts:
 
 ### Cos'è e chi la usa
 
-`APP_KEY` è la chiave di `Signer` ed `Encrypter`. `Hasher` non la usa: le password non hanno
-bisogno di una chiave. Chi la conosce può firmare link validi e leggere i dati cifrati, quindi va
-trattata come la password del database: mai in git, una diversa per ogni ambiente.
+`APP_KEY` è la chiave di `Signer` ed `Encrypter`, e firma anche i job di
+[`QUEUE_DRIVER=database`](queues.md#i-job-sono-firmati-app_key) e i valori di
+[`CACHE_DRIVER=database`](cache.md#i-valori-sono-firmati-app_key). `Hasher` non la usa: le
+password non hanno bisogno di una chiave. Chi la conosce può firmare link validi, leggere i dati
+cifrati e mettere job in coda, quindi va trattata come la password del database: mai in git, una
+diversa per ogni ambiente.
 
 Deve essere lunga almeno 32 caratteri: una chiave più corta ferma l'avvio con un `ConfigError`.
 Senza `APP_KEY` l'applicazione parte lo stesso (non tutti firmano o cifrano), e solo chiedere
-`Signer` o `Encrypter` dà l'errore:
+`Signer` o `Encrypter` dà l'errore (la coda e la cache `database`, invece, fermano l'avvio):
 
 ```text
 APP_KEY is missing, the key for signing and encrypting: create it with remige key:generate (or set it in the environment variables).
@@ -828,6 +831,8 @@ Le chiavi vecchie vanno tolte, prima o poi:
 
 - **per i link firmati** basta aspettare la loro scadenza più lunga (un'ora, un giorno), poi si
   toglie la chiave;
+- **per i job della coda `database`** aspetta che la coda non contenga più job messi prima del
+  cambio (la cache non conta: un valore che non sa più leggere viene ricalcolato);
 - **per i dati cifrati** no: restano cifrati con la vecchia finché non li ricifri. Prima di
   togliere la chiave, rileggili e riscrivili:
 
@@ -841,7 +846,8 @@ def reencrypt_all(self) -> None:
 ### Subito: `--force`
 
 Se la chiave è stata **rubata**, non la si tiene valida nemmeno in lettura: `--force` la
-sostituisce, e i link firmati con la vecchia smettono subito di funzionare. I dati cifrati con
+sostituisce, e i link firmati con la vecchia smettono subito di funzionare, come i job messi in
+coda con lei (finiscono tra i falliti). I dati cifrati con
 la vecchia, però, non si leggono più: ricifrali prima con `--rotate` e lo script sopra, poi
 togli la chiave vecchia da `APP_PREVIOUS_KEYS`.
 
@@ -853,7 +859,7 @@ riavvio ([i passi in Kubernetes](#in-kubernetes-gke-la-chiave-in-un-secret)).
 
 | Impostazione | Default | Cosa fa |
 |---|---|---|
-| `APP_KEY` | nessuno | la chiave per firmare e cifrare, almeno 32 caratteri (`remige key:generate`). Serve solo a `Signer` ed `Encrypter` |
+| `APP_KEY` | nessuno | la chiave per firmare e cifrare, almeno 32 caratteri (`remige key:generate`). Serve a `Signer`, `Encrypter` e alla coda e alla cache `database` |
 | `APP_PREVIOUS_KEYS` | nessuna | le chiavi vecchie, separate da virgole: valide solo per rileggere |
 | `HASH_SCRYPT_N` | `16384` | il costo di scrypt per le password, una potenza di 2 tra `1024` e `1048576` |
 

@@ -55,12 +55,23 @@ def dumps(value: Any, same_process: bool = False, trace_id: str | None = None) -
     return json.dumps(encoded, ensure_ascii=False, separators=(",", ":"))
 
 
-def loads(text: str) -> Any:
-    """The value saved with :func:`dumps`."""
+def loads(text: str, base: type[Any] | None = None) -> Any:
+    """The value saved with :func:`dumps`.
+
+    ``base``: the class the value must be (``Job``), checked **before** building it.
+    """
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
         raise PayloadError(f"The queued job isn't valid JSON: {exc}.") from None
+    if base is not None:
+        kind = data.get(TAG) if isinstance(data, dict) else None
+        try:
+            cls = load_class(str(data.get("class"))) if kind == "dataclass" else None
+        except ImportError as exc:
+            raise PayloadError(str(exc)) from exc
+        if cls is None or not issubclass(cls, base):
+            raise PayloadError(f"the queued text isn't a {base.__name__}.")
     return decode(data)
 
 

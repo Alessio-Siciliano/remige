@@ -164,7 +164,14 @@ class CallQueuedListener(Job):
         return self.listener_class().handle  # type: ignore[no-any-return]
 
     def call(self, scope: Scope) -> Any:
-        return scope.resolve(self.listener_class()).handle(self.event)
+        cls = self.listener_class()
+        # only a listener of this event: a queued text can't call the handle() of any class
+        if cls not in scope.resolve(Events).listeners_for(type(self.event)):
+            raise TypeError(
+                f"{cls.__qualname__} isn't a listener of {type(self.event).__qualname__}: the queued "
+                "job doesn't match the listeners of the application (was it removed from `listen`?)."
+            )
+        return scope.resolve(cls).handle(self.event)
 
     def failed_is_async(self) -> bool:
         return inspect.iscoroutinefunction(getattr(self.listener_class(), "failed", None))

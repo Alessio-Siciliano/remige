@@ -370,7 +370,7 @@ See [Task scheduling](../modules/scheduling.md).
 
 | Setting | Default | What it does |
 |---|---|---|
-| `APP_KEY` | none | the key for signing and encrypting, at least 32 characters (`remige key:generate`); only `Signer` and `Encrypter` need it |
+| `APP_KEY` | none | the key for signing and encrypting, at least 32 characters (`remige key:generate`); `Signer`, `Encrypter` and the `database` queue and cache need it |
 | `APP_PREVIOUS_KEYS` | none | the old keys, separated by commas: valid only for reading back |
 | `HASH_SCRYPT_N` | `16384` | the scrypt cost for passwords (`1024` in tests) |
 

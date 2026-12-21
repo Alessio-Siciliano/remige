@@ -409,6 +409,10 @@ class SendWelcomeEmail:
   [types that can be saved](queues.md#3-what-can-go-in-a-job): ids, text, numbers, dates.
 - The listener class must be importable (in a module, not defined inside a function), because
   the worker is another process and finds it by name.
+- The worker runs it only if it is **still a listener of that event** in `listen`: a job can't
+  call the `handle()` of any other class. If you remove a listener from `listen`, its jobs
+  still in the queue fail ("isn't a listener of UserRegistered") and go among the
+  [failed jobs](queues.md#6-failed-jobs).
 
 ## 7. Families of events
 

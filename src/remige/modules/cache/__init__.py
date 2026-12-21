@@ -34,6 +34,7 @@ from ...application import Application
 from ...config import Config
 from ...exceptions import ConfigError
 from ...provider import ServiceProvider
+from ..security.keys import signing_keys
 from .base import Cache, CacheError, CacheValueError, Lock, LockTimeout
 from .commands import CACHE_COMMANDS, CacheClearCommand, CachePruneCommand, CacheTableCommand
 from .database import DatabaseCache
@@ -68,7 +69,10 @@ def cache_from_config(config: Config, app: Application) -> Cache:
                 inactive(app, "database", "CACHE_DRIVER=database keeps the cache in the database")
             )
         return DatabaseCache(
-            app.resolve(Database), table=config.get_str("CACHE_TABLE", "cache"), default_ttl=default_ttl
+            app.resolve(Database),
+            signing_keys(config, "CACHE_DRIVER=database signs the values it saves"),
+            table=config.get_str("CACHE_TABLE", "cache"),
+            default_ttl=default_ttl,
         )
     raise ConfigError(f"Invalid CACHE_DRIVER '{driver}'. Allowed: memory, database.")
 

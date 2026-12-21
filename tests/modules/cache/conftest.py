@@ -9,6 +9,9 @@ import pytest
 from remige import Application, CacheProvider, Config, DatabaseProvider
 from remige.modules.cache import Cache, DatabaseCache, MemoryCache
 from remige.modules.database import Database
+from remige.modules.security.keys import Keys
+
+from ...helpers import TEST_APP_KEY
 
 
 class FakeClock:
@@ -36,6 +39,7 @@ def app(tmp_path: Path) -> Application:
         {
             "DATABASE_URL": f"sqlite:///{tmp_path / 'app.sqlite3'}",
             "MIGRATIONS_PATH": str(tmp_path / "migrations"),
+            "APP_KEY": TEST_APP_KEY,
             "CACHE_DRIVER": "database",
             "CACHE_TABLE": "cache_app",
         }
@@ -51,4 +55,4 @@ def cache(request: pytest.FixtureRequest, clock: FakeClock) -> Cache:
     if request.param == "memory":
         return MemoryCache(clock=clock)
     app: Application = request.getfixturevalue("app")
-    return DatabaseCache(app.resolve(Database), "cache_app", clock=clock)
+    return DatabaseCache(app.resolve(Database), Keys(TEST_APP_KEY), "cache_app", clock=clock)

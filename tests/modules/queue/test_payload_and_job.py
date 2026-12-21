@@ -78,6 +78,18 @@ def test_invalid_texts() -> None:
         loads(json.dumps({TAG: "enum", "class": "tests.modules.queue.sample:Greet", "value": 1}))
 
 
+def test_only_a_job_is_read_as_a_job() -> None:
+    assert loads(dumps(Greet("Ada")), Job) == Greet("Ada")
+    with pytest.raises(PayloadError, match="isn't a Job"):
+        loads(json.dumps([1, 2]), Job)
+    with pytest.raises(PayloadError, match="isn't a Job"):
+        loads(
+            json.dumps({TAG: "dataclass", "class": "tests.modules.queue.sample:Address", "fields": {}}), Job
+        )
+    with pytest.raises(PayloadError, match="Gone"):
+        loads(json.dumps({TAG: "dataclass", "class": "tests.modules.queue.sample:Gone", "fields": {}}), Job)
+
+
 def test_class_paths() -> None:
     assert class_path(Greet) == "tests.modules.queue.sample:Greet"
     assert load_class("tests.modules.queue.sample:Greet") is Greet

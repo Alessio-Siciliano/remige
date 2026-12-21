@@ -216,7 +216,12 @@ they see each other:
 from remige import Application, CacheProvider, Config, DatabaseProvider
 from remige.modules.cache import Cache
 
-settings = {"DATABASE_URL": "sqlite:///app.sqlite3", "CACHE_DRIVER": "database"}
+# the pods share APP_KEY: each one reads what the others signed
+settings = {
+    "DATABASE_URL": "sqlite:///app.sqlite3",
+    "CACHE_DRIVER": "database",
+    "APP_KEY": "a-key-only-for-tests-at-least-32-characters-long",
+}
 
 
 def start_pod() -> Application:
@@ -271,6 +276,7 @@ assert cache_b.lock("report:monthly").acquire(wait=0) is True
 | `CACHE_DRIVER` | `memory` | `memory` (in the process) or `database` (in a shared table) |
 | `CACHE_TTL` | no expiry | the default duration, in seconds, when `set` gives no `ttl` |
 | `CACHE_TABLE` | `cache` | the table name for `CACHE_DRIVER=database` |
+| `APP_KEY` | none | required with `database`: it [signs the values](#the-values-are-signed-app_key); every process needs the same one |
 
 ### With the database, step by step
 
@@ -822,24 +828,55 @@ wait for anything. `clear` and `prune` have no async version: they're used from 
 | Column | Type | What it holds |
 |---|---|---|
 | `key` | string (255), **primary key** | the key |
-| `value` | text | the value, as JSON |
+| `value` | text | the value, as JSON: [signed](#the-values-are-signed-app_key), integers as they are |
 | `expires_at` | big integer, nullable | when it expires, in milliseconds since 1970 (`NULL`: never) |
 
 After a few `set` calls:
 
 ```text
- key                 | value                                   | expires_at
----------------------+-----------------------------------------+---------------
- rate:eur-usd        | 1.08                                    | 1797066600000
- user:42:profile     | {"name":"Anna","city":"Turin"}          | 1797069600000
- visits              | 12                                      | NULL
- remige:lock:report  | "9f1c2e7a4b..."                         | 1797066060000
+ key                 | value                                                                         | expires_at
+---------------------+-------------------------------------------------------------------------------+---------------
+ rate:eur-usd        | v1.ObtpBe4OSPf9a80RtcwTvk3g_PE6gQpbSwfvIDRL65c.1.08                           | 1797066600000
+ user:42:profile     | v1.C0QKmwNgoBYHbKsC7ZCsQPbulL_eZiSKdTBfFyPbMVU.{"name":"Anna","city":"Turin"} | 1797069600000
+ visits              | 12                                                                            | NULL
+ remige:lock:report  | v1.wILU6Wwltho8r_0yWcHM20iNScQo2lb__n-nZTCJ0Ps."9f1c2e7a4b8d"                 | 1797066060000
 ```
 
 `expires_at` is in **milliseconds** since 1970 (not seconds: `to_timestamp(expires_at)` would
 give the year 58933). To read it as a date and time in SQL, divide by `1000`:
 `to_timestamp(expires_at / 1000.0)` on PostgreSQL, or
 `datetime(expires_at / 1000, 'unixepoch')` on SQLite.
+
+### The values are signed: `APP_KEY`
+
+Your code trusts what it reads from the cache: a price, a profile, the result of a check.
+Whoever can write into the table (a database account shared with another program, an SQL
+injection somewhere else) could put a value of their choice there. So the cache **signs** every
+value with `APP_KEY`, like the [queue signs its jobs](queues.md#the-jobs-are-signed-app_key):
+`v1.`, the signature, then the JSON. The signature is computed from the value and from the key:
+without the key nobody can compute it, and changing the value makes it wrong.
+
+- A value **not signed** by your application, or changed afterwards, **counts as missing**:
+  `get` returns the default, `remember` computes it again, `set` replaces it. Only `add` still
+  sees the row until it expires (the database decides it, in a single statement): `set` or
+  `delete` it.
+- **Integers** are saved as they are (`visits` above): `increment` adds in the database, in a
+  single statement, and couldn't do it on a signed text. So a counter isn't protected: whoever
+  can write into the table can change it.
+- **`APP_KEY` is required** with `CACHE_DRIVER=database` (`remige new` already wrote it in
+  `.env`): without it the application stops at startup. Every process and pod needs the
+  **same** one, or each would count the values of the others as missing.
+- **Changing the key** with [`remige key:generate --rotate`](security.md#6-changing-the-key)
+  keeps the values: the old key, in `APP_PREVIOUS_KEYS`, still reads them. With `--force` the
+  values signed with the old key count as missing, and are computed again.
+
+<div class="callout info" role="note">
+
+**Upgrading from a version before 0.1.0b1.** The values saved by an older version aren't signed:
+after the upgrade they count as missing (the integers excepted) and are computed again. Nothing
+breaks; to remove them from the table right away, run `remige cache:clear` after the upgrade.
+
+</div>
 
 ### What each method runs
 

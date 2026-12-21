@@ -13,6 +13,9 @@ import pytest
 from remige import Application, CacheProvider, Config, DatabaseProvider
 from remige.modules.cache import Cache, DatabaseCache
 from remige.modules.database import Connection, Database
+from remige.modules.security.keys import Keys
+
+from ..helpers import TEST_APP_KEY
 
 
 @pytest.fixture
@@ -21,6 +24,7 @@ def app(postgres_url: str, tmp_path: Path) -> Iterator[Application]:
     config = Config(
         {
             "DATABASE_URL": postgres_url,
+            "APP_KEY": TEST_APP_KEY,
             "CACHE_DRIVER": "database",
             "CACHE_TABLE": f"cache_{suffix}",
             "MIGRATIONS_PATH": str(tmp_path / "migrations"),
@@ -42,7 +46,7 @@ def pod(app: Application) -> DatabaseCache:
     """Another cache on the same table: like another pod."""
     cache = app.resolve(Cache)
     assert isinstance(cache, DatabaseCache)
-    return DatabaseCache(app.resolve(Database), cache.table)
+    return DatabaseCache(app.resolve(Database), Keys(TEST_APP_KEY), cache.table)
 
 
 def together(count: int, work: Callable[[int], object]) -> None:
@@ -150,7 +154,7 @@ def test_remember_with_lock_computes_once(app: Application) -> None:
 
 async def test_async_on_postgres(app: Application) -> None:
     database = app.resolve(Database)
-    cache = DatabaseCache(database, pod(app).table)
+    cache = DatabaseCache(database, Keys(TEST_APP_KEY), pod(app).table)
     try:
         await cache.set_many_async({"a": 1, "b": [2]}, ttl=60)
         assert await cache.many_async(["a", "b", "c"]) == {"a": 1, "b": [2], "c": None}

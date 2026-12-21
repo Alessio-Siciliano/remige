@@ -16,11 +16,14 @@ two pods trying together don't step on each other's toes.
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Literal
 
+from .._signed import InvalidSignature, SignedText
 from ..database.connection import quote
+from ..security.keys import CACHE_PURPOSE, Keys
 from .base import Cache, CacheError
 
 if TYPE_CHECKING:
@@ -36,8 +39,13 @@ Statement = tuple[str, list[Any]]
 class DatabaseCache(Cache):
     """The cache in the database table ``table``, shared by every process.
 
+    The values are signed with ``APP_KEY``: one written into the table by someone else (or
+    changed) is never read, it counts as missing. Integers are the exception: ``increment``
+    adds to them in SQL, and a number can't make the cache import or build anything.
+
     Args:
         database: the database (the one of ``DATABASE_URL``).
+        keys: the keys that sign the values (``APP_KEY``, ``APP_PREVIOUS_KEYS``).
         table: the name of the table (``CACHE_TABLE``).
         default_ttl: the default duration in seconds (``None``: no expiry).
         clock: the Unix time in seconds; replaceable in tests to make time pass.
@@ -46,6 +54,7 @@ class DatabaseCache(Cache):
     def __init__(
         self,
         database: Database,
+        keys: Keys,
         table: str = "cache",
         default_ttl: float | None = None,
         clock: Callable[[], float] = time.time,
@@ -53,6 +62,26 @@ class DatabaseCache(Cache):
         super().__init__(default_ttl, clock)
         self.database = database
         self.table = table
+        self._signed = SignedText(keys, CACHE_PURPOSE)
+
+    # -- the signature ---------------------------------------------------------------------------
+
+    def _seal(self, text: str) -> str:
+        """The text to save: signed, unless it's an integer (``increment`` adds to it in SQL)."""
+        return text if _INTEGER.fullmatch(text) else self._signed.sign(text)
+
+    def _open(self, found: dict[str, str]) -> dict[str, str]:
+        """The values read, without the ones whose signature isn't valid: for the cache they're missing."""
+        opened: dict[str, str] = {}
+        for key, text in found.items():
+            if _INTEGER.fullmatch(text):
+                opened[key] = text
+                continue
+            try:
+                opened[key] = self._signed.open(text)
+            except InvalidSignature:
+                continue
+        return opened
 
     # -- the SQL -------------------------------------------------------------------------------
 
@@ -146,19 +175,19 @@ class DatabaseCache(Cache):
     # -- the basic operations ------------------------------------------------------------------
 
     def _read(self, keys: list[str], now: float) -> dict[str, str]:
-        return _found(self._run(self._read_sql(keys, now), "rows"))
+        return self._open(_found(self._run(self._read_sql(keys, now), "rows")))
 
     def _write(self, items: dict[str, str], expires_at: float | None) -> None:
-        self._run(self._write_sql(items, expires_at), "none")
+        self._run(self._write_sql(self._sealed(items), expires_at), "none")
 
     def _add(self, key: str, text: str, expires_at: float | None, now: float) -> bool:
-        return bool(self._run([self._add_sql(key, text, expires_at, now)], "count"))
+        return bool(self._run([self._add_sql(key, self._seal(text), expires_at, now)], "count"))
 
     def _increment(self, key: str, by: int, expires_at: float | None, now: float) -> int:
         return _counted(key, self._run([self._increment_sql(key, by, expires_at, now)], "value"))
 
     def _delete(self, key: str, text: str | None = None) -> bool:
-        return bool(self._run([self._delete_sql(key, text)], "count"))
+        return bool(self._run([self._delete_sql(key, None if text is None else self._seal(text))], "count"))
 
     def _clear(self) -> None:
         self._run([(f"DELETE FROM {self._t}", [])], "none")
@@ -167,19 +196,23 @@ class DatabaseCache(Cache):
         return int(self._run([self._prune_sql(now)], "count"))
 
     async def _read_async(self, keys: list[str], now: float) -> dict[str, str]:
-        return _found(await self._run_async(self._read_sql(keys, now), "rows"))
+        return self._open(_found(await self._run_async(self._read_sql(keys, now), "rows")))
 
     async def _write_async(self, items: dict[str, str], expires_at: float | None) -> None:
-        await self._run_async(self._write_sql(items, expires_at), "none")
+        await self._run_async(self._write_sql(self._sealed(items), expires_at), "none")
 
     async def _add_async(self, key: str, text: str, expires_at: float | None, now: float) -> bool:
-        return bool(await self._run_async([self._add_sql(key, text, expires_at, now)], "count"))
+        return bool(await self._run_async([self._add_sql(key, self._seal(text), expires_at, now)], "count"))
 
     async def _increment_async(self, key: str, by: int, expires_at: float | None, now: float) -> int:
         return _counted(key, await self._run_async([self._increment_sql(key, by, expires_at, now)], "value"))
 
     async def _delete_async(self, key: str, text: str | None = None) -> bool:
-        return bool(await self._run_async([self._delete_sql(key, text)], "count"))
+        sealed = None if text is None else self._seal(text)
+        return bool(await self._run_async([self._delete_sql(key, sealed)], "count"))
+
+    def _sealed(self, items: dict[str, str]) -> dict[str, str]:
+        return {key: self._seal(text) for key, text in items.items()}
 
     # -- running ------------------------------------------------------------------------------
 
@@ -238,6 +271,10 @@ class DatabaseCache(Cache):
             f"The cache in the database doesn't answer (table '{self.table}': {exc}). Does the table "
             "exist? Create it with: remige cache:table, then remige migrate."
         )
+
+
+#: an integer as JSON writes it (``41``, ``-3``): the values ``increment`` adds to, saved unsigned.
+_INTEGER = re.compile(r"-?(?:0|[1-9][0-9]*)")
 
 
 def _ms(seconds: float) -> int:

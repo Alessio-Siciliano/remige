@@ -317,13 +317,17 @@ class Accounts:
 
 ### What it is and who uses it
 
-`APP_KEY` is the key of `Signer` and `Encrypter`. `Hasher` doesn't use it: passwords don't need a
-key. Whoever knows it can sign valid links and read encrypted data, so treat it like the
-database password: never in git, a different one for every environment.
+`APP_KEY` is the key of `Signer` and `Encrypter`, and it also signs the jobs of
+[`QUEUE_DRIVER=database`](queues.md#the-jobs-are-signed-app_key) and the values of
+[`CACHE_DRIVER=database`](cache.md#the-values-are-signed-app_key). `Hasher` doesn't use it:
+passwords don't need a key. Whoever knows it can sign valid links, read encrypted data and
+queue jobs, so treat it like the database password: never in git, a different one for every
+environment.
 
 It must be at least 32 characters long: a shorter key stops the startup with a `ConfigError`.
 Without `APP_KEY` the application still starts (not everyone signs or encrypts), and only asking
-for `Signer` or `Encrypter` gives the error:
+for `Signer` or `Encrypter` gives the error (the `database` queue and cache, instead, stop the
+startup):
 
 ```text
 APP_KEY is missing, the key for signing and encrypting: create it with remige key:generate (or set it in the environment variables).
@@ -831,6 +835,8 @@ The old keys must be removed, sooner or later:
 
 - **for signed links** it's enough to wait for their longest expiry (an hour, a day), then
   remove the key;
+- **for the jobs of the `database` queue** wait until the queue no longer holds jobs queued
+  before the change (the cache doesn't matter: a value it can no longer read is computed again);
 - **for encrypted data** it isn't: it stays encrypted with the old key until you re-encrypt it.
   Before removing the key, read it back and write it again:
 
@@ -844,7 +850,8 @@ def reencrypt_all(self) -> None:
 ### Straight away: `--force`
 
 If the key was **stolen**, you don't keep it valid even for reading: `--force` replaces it, and
-links signed with the old one stop working straight away. Data encrypted with the old one,
+links signed with the old one stop working straight away, and so do the jobs queued with it
+(they go among the failed jobs). Data encrypted with the old one,
 though, can no longer be read: re-encrypt it first with `--rotate` and the script above, then
 remove the old key from `APP_PREVIOUS_KEYS`.
 
@@ -855,7 +862,7 @@ In production, where the key lives in the platform's secrets, the procedure is t
 
 | Setting | Default | What it does |
 |---|---|---|
-| `APP_KEY` | none | the key for signing and encrypting, at least 32 characters (`remige key:generate`). Only `Signer` and `Encrypter` need it |
+| `APP_KEY` | none | the key for signing and encrypting, at least 32 characters (`remige key:generate`). `Signer`, `Encrypter` and the `database` queue and cache need it |
 | `APP_PREVIOUS_KEYS` | none | the old keys, separated by commas: valid only for reading back |
 | `HASH_SCRYPT_N` | `16384` | the scrypt cost for passwords, a power of 2 between `1024` and `1048576` |
 

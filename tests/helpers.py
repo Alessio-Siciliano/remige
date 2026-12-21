@@ -117,3 +117,7 @@ def unconfigured_logging() -> Iterator[None]:
         yield
     finally:
         root.handlers = handlers
+
+
+#: the APP_KEY of the tests: the database queue and cache sign what they save with it.
+TEST_APP_KEY = "test-key-test-key-test-key-test-key-1234"

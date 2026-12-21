@@ -21,7 +21,7 @@ from remige.modules.database import AsyncConnection, Connection
 from remige.modules.events import CallQueuedListener, Events, FakeEvents
 from remige.modules.queue import FakeQueue, Queue, Worker, WorkerOptions
 
-from ...helpers import log_lines
+from ...helpers import TEST_APP_KEY, log_lines
 from ..queue.sample import (
     LOG,
     Audit,
@@ -52,7 +52,12 @@ class AppProvider(ServiceProvider):
 
 
 def make_app(tmp_path: Path, *providers: type[ServiceProvider], **config: str) -> Application:
-    settings = {"DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}", "QUEUE_DRIVER": "sync", **config}
+    settings = {
+        "DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}",
+        "APP_KEY": TEST_APP_KEY,
+        "QUEUE_DRIVER": "sync",
+        **config,
+    }
     app = Application(
         providers=[DatabaseProvider, EventsProvider, QueueProvider, *providers], config=Config(settings)
     )
@@ -217,6 +222,14 @@ def test_queued_listener_in_the_worker(tmp_path: Path) -> None:
         assert worker.run(WorkerOptions(queues=["mail", "default"], stop_when_empty=True)) == 3
     assert LOG == ["queued ada@example.com", "queued async failed: async listener broken"]
     assert any(line.startswith("ERROR Job QueuedPlain (UserRegistered): failed") for line in lines)
+
+
+def test_a_queued_job_runs_only_a_listener_of_its_event(tmp_path: Path) -> None:
+    app = make_app(tmp_path)  # Queued isn't a listener of UserRegistered here
+    job = CallQueuedListener("tests.modules.queue.sample:Queued", UserRegistered(1, "ada@example.com"))
+    with app.scope() as scope, pytest.raises(TypeError, match="Queued isn't a listener of UserRegistered"):
+        job.call(scope)
+    assert LOG == []
 
 
 def test_binding_errors(tmp_path: Path) -> None:

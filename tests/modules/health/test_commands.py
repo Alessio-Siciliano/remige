@@ -27,7 +27,7 @@ from remige.modules.queue import commands as queue_commands
 from remige.modules.schedule import Schedule, Scheduler, ScheduleWorker
 from remige.modules.schedule import commands as schedule_commands
 
-from ...helpers import log_fields, log_lines
+from ...helpers import TEST_APP_KEY, log_fields, log_lines
 
 
 def works() -> Result:
@@ -136,6 +136,7 @@ def test_queue_work_with_health_port(
     config = Config(
         {
             "DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}",
+            "APP_KEY": TEST_APP_KEY,
             "QUEUE_DRIVER": "database",
             "MIGRATIONS_PATH": str(tmp_path / "migrations"),
         }
@@ -164,7 +165,13 @@ def test_queue_work_with_health_port(
 
 
 def test_the_heartbeat_of_the_worker(tmp_path: Path) -> None:
-    config = Config({"DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}", "QUEUE_DRIVER": "database"})
+    config = Config(
+        {
+            "DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}",
+            "APP_KEY": TEST_APP_KEY,
+            "QUEUE_DRIVER": "database",
+        }
+    )
     app = Application(providers=[DatabaseProvider, QueueProvider], config=config)
     queue = app.resolve(Queue)
     assert isinstance(queue, DatabaseQueue)

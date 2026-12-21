@@ -110,14 +110,19 @@ class Worker:
         Every attempt is a new piece (``span_id``) of the story of whoever queued the
         job (``trace_id``): in the log its lines are tied to those of the request.
         """
-        with _trace.traced(_trace.from_payload(reserved.payload)):
-            return self._process(db, reserved)
-
-    def _process(self, db: Connection, reserved: Reserved) -> bool:
         try:
-            job: Job = loads(reserved.payload)
-            if not isinstance(job, Job):
-                raise PayloadError("the queued text isn't a Job.")
+            text: str | PayloadError = self.queue.open(reserved.payload)
+        except PayloadError as exc:  # nothing of it is read: not even the trace id
+            text = exc
+        with _trace.traced(None if isinstance(text, PayloadError) else _trace.from_payload(text)):
+            return self._process(db, reserved, text)
+
+    def _process(self, db: Connection, reserved: Reserved, text: str | PayloadError) -> bool:
+        """``text``: the job's verified text, or why its signature isn't valid."""
+        try:
+            if isinstance(text, PayloadError):
+                raise text
+            job: Job = loads(text, Job)
         except Exception as exc:  # noqa: BLE001 - unreadable: no use trying it again
             logger.error(
                 "Job #%s: unreadable: %s",

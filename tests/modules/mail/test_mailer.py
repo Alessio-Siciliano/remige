@@ -47,7 +47,7 @@ from remige.modules.queue.payload import dumps, loads
 from remige.modules.queue.queues import DatabaseQueue
 from remige.modules.storage import Storage
 
-from ...helpers import log_fields, log_lines
+from ...helpers import TEST_APP_KEY, log_fields, log_lines
 from .smtp_server import FakeSmtpServer
 
 PDF = b"%PDF-1.7"
@@ -425,6 +425,7 @@ def test_the_job_goes_to_json_and_back() -> None:
 def queue_app(tmp_path: Path) -> Application:
     config = {
         "DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}",
+        "APP_KEY": TEST_APP_KEY,
         "QUEUE_DRIVER": "database",
         "MIGRATIONS_PATH": str(tmp_path / "migrations"),
         "MAIL_FROM": "noreply@shop.com",

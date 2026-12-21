@@ -15,7 +15,7 @@ from remige import Application, Config, DatabaseProvider, EventsProvider, QueueP
 from remige.modules.queue import Queue
 from remige.modules.queue.commands import _on_stop_signals, _said
 
-from ...helpers import log_fields, log_lines
+from ...helpers import TEST_APP_KEY, log_fields, log_lines
 from .sample import LOG, BrokenFailed, Greet, Queued, RecordStat, SendEmail, UserRegistered
 
 
@@ -49,6 +49,7 @@ def make_app(tmp_path: Path, driver: str = "database", *providers: type[ServiceP
         {
             "DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}",
             "QUEUE_DRIVER": driver,
+            "APP_KEY": TEST_APP_KEY,
             "MIGRATIONS_PATH": str(tmp_path / "migrations"),
         }
     )
