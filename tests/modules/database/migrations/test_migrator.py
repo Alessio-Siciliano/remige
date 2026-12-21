@@ -383,6 +383,14 @@ def test_generate_from_a_file_with_errors(project: Project, tmp_path: Path) -> N
         project.migrator().generate(tables=["posts"], file=users_only)
 
 
+def test_a_file_reads_double_quoted_names_as_names(project: Project, tmp_path: Path) -> None:
+    """Like the real database: "x" is a column, never the string 'x'."""
+    file = tmp_path / "legacy.sql"
+    file.write_text('CREATE TABLE users (name TEXT CHECK (name <> "admin"));\n')
+    with project.app.scope(), pytest.raises(MigrationError, match=r"legacy\.sql: no such column: admin"):
+        project.migrator().generate(file=file, dialect="sqlite")
+
+
 def test_generate_from_a_file_for_another_database(project: Project, tmp_path: Path) -> None:
     file = tmp_path / "pg.sql"
     file.write_text("-- remige: dialect=postgresql\nCREATE TABLE users (id BIGSERIAL PRIMARY KEY);\n")

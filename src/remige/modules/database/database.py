@@ -250,6 +250,7 @@ def connect_sqlite(url: str) -> sqlite3.Connection:
     # rollback() also undoes schema changes (migrations need this).
     conn = sqlite3.connect(path or ":memory:", check_same_thread=False, autocommit=True)
     try:
+        identifiers_only(conn)
         conn.execute("PRAGMA foreign_keys = ON")
         if path not in ("", ":memory:"):
             _use_wal(conn)
@@ -257,6 +258,19 @@ def connect_sqlite(url: str) -> sqlite3.Connection:
     except BaseException:
         conn.close()  # a connection never handed to anyone: whoever opened it closes it
         raise
+    return conn
+
+
+def identifiers_only(conn: sqlite3.Connection) -> sqlite3.Connection:
+    """Makes ``"name"`` always a column or a table on this SQLite connection, never a string.
+
+    By default SQLite reads a double-quoted name that doesn't exist as a string: with an unknown
+    column, ``WHERE "nosuchcol" = 'nosuchcol'`` is true for every row, and an ``update`` or a
+    ``delete`` changes the whole table. Off, the same query raises ``no such column``, as on
+    PostgreSQL. Strings are written between single quotes (``'text'``).
+    """
+    conn.setconfig(sqlite3.SQLITE_DBCONFIG_DQS_DML, False)
+    conn.setconfig(sqlite3.SQLITE_DBCONFIG_DQS_DDL, False)
     return conn
 
 

@@ -360,6 +360,73 @@ una SQL injection.
 </div>
 </div>
 
+### Apici: 'valori' e "colonne"
+
+In SQL i due tipi di apici vogliono dire cose diverse, e confonderli è un errore frequente:
+
+| Scrivi | SQL lo legge come | Esempio |
+|---|---|---|
+| `'ada'`, apici singoli | un **valore**: il testo *ada* | `WHERE name = 'ada'` |
+| `"name"`, doppi apici | il **nome** di una colonna o di una tabella | `SELECT "name" FROM "users"` |
+| `name`, senza apici | anche questo un nome | `SELECT name FROM users` |
+
+I doppi apici servono solo per i nomi che SQL altrimenti leggerebbe male: una parola riservata
+(`"order"`), le maiuscole da conservare (`"firstName"`) o uno spazio (`"first name"`). Il query
+builder (`table()`, `insert`, `update`, `delete`) li mette da solo attorno a ogni nome.
+
+Quindi `WHERE name = "ada"` non vuol dire "il nome è *ada*": vuol dire "la colonna `name` è
+uguale alla colonna `ada`", e siccome la colonna `ada` non c'è, il database si ferma con un
+errore:
+
+<!-- test: run and compare -->
+```python
+from remige.modules.database import Database
+
+db = Database("sqlite:///:memory:").connect()
+db.execute("CREATE TABLE users (name TEXT)")
+db.execute("INSERT INTO users (name) VALUES ('ada')")
+
+print(db.fetch_value("SELECT name FROM users WHERE name = 'ada'"))  # apici singoli: il testo ada
+print(db.fetch_value("SELECT name FROM users WHERE name = ?", ("ada",)))  # meglio: il valore come parametro
+try:
+    db.fetch_value('SELECT name FROM users WHERE name = "ada"')  # doppi apici: la colonna "ada", che non esiste
+except Exception as error:
+    print(error)
+```
+
+```text
+ada
+ada
+no such column: ada
+```
+
+Un valore che arriva da un utente va sempre in un parametro (`?`), mai tra apici dentro l'SQL:
+vedi il riquadro sopra.
+
+<div class="callout info" role="note">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
+<div>
+<span class="title">SQLite da solo tira a indovinare: Remige non glielo lascia fare</span>
+
+
+Da solo, SQLite legge come testo un nome tra doppi apici che non è una colonna: `"ada"`
+diventa `'ada'`. Sembra comodo, ma l'ipotesi dipende dalle colonne che esistono in quel
+momento:
+
+- lo stesso `CHECK (name <> "admin")` rifiuta il nome *admin* in una tabella senza la colonna
+  `admin`, e in una tabella che ce l'ha confronta invece due colonne, senza dire niente;
+- con una colonna scritta male o sconosciuta, `where("nosuchcol", "nosuchcol")` confronterebbe
+  un testo con se stesso e troverebbe **tutte le righe**: un `update` o un `delete` cambierebbe
+  tutta la tabella.
+
+Remige spegne l'ipotesi su ogni connessione SQLite, così le regole della tabella valgono
+sempre, esattamente come su PostgreSQL. Vale anche per i file di `db:import` e
+`schema:import --file`: un testo tra doppi apici li ferma con `no such column`, e si corregge
+scrivendolo tra apici singoli.
+
+</div>
+</div>
+
 ## Connessioni asincrone
 
 Negli endpoint `async def` usa **`AsyncConnection`**: stessi metodi di `Connection`, con
