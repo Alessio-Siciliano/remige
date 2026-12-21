@@ -5,6 +5,7 @@ Every test works in a PostgreSQL schema of its own (``search_path``), dropped at
 
 from __future__ import annotations
 
+import traceback
 import uuid
 from collections.abc import Iterator
 
@@ -14,6 +15,7 @@ from remige.modules.database import (
     AsyncConnection,
     Connection,
     Database,
+    DataError,
     ForeignKeyViolation,
     IntegrityError,
     NotNullViolation,
@@ -71,9 +73,12 @@ def test_a_duplicate_value(pg: Connection) -> None:
         "subscribers_email_unique",
     )
     assert str(error) == "Duplicate value in subscribers.email (constraint subscribers_email_unique)."
-    assert "ada@example.com" in str(error.__cause__)  # PostgreSQL's message has the value...
-    assert "ada@example.com" not in str(error)  # ...ours doesn't
-    assert isinstance(error.__cause__, psycopg.errors.UniqueViolation)
+    # PostgreSQL's message has the value (DETAIL: Key (email)=(ada@example.com) already exists),
+    # ours doesn't, and PostgreSQL's isn't chained: no traceback prints it
+    printed = "".join(traceback.format_exception(error, limit=0))  # the chain, without the lines of code
+    assert "Duplicate value in subscribers.email" in printed
+    assert "ada@example.com" not in printed
+    assert "psycopg" not in printed
 
 
 def test_several_columns_and_an_index_on_an_expression(pg: Connection) -> None:
@@ -106,6 +111,36 @@ def test_a_deferred_constraint_at_commit(pg: Connection) -> None:
     pg.insert("later", {"list_id": 9})  # DEFERRABLE INITIALLY DEFERRED: it passes for now
     with pytest.raises(ForeignKeyViolation):
         pg.commit()
+
+
+@pytest.mark.parametrize(
+    ("sql", "message", "sqlstate"),
+    [
+        ("SELECT CAST(%s AS integer)", 'Invalid input syntax for type integer: "…".', "22P02"),
+        ("SELECT CAST(%s AS date)", 'Invalid input syntax for type date: "…".', "22007"),
+    ],
+)
+def test_a_value_refused_without_the_value(pg: Connection, sql: str, message: str, sqlstate: str) -> None:
+    # PostgreSQL writes the value in the message: 'invalid input syntax for type integer: "ada@..."'
+    with pytest.raises(DataError) as caught:
+        pg.execute(sql, ("ada@example.com",))
+    assert (str(caught.value), caught.value.sqlstate) == (message, sqlstate)
+    printed = "".join(
+        traceback.format_exception(caught.value, limit=0)
+    )  # the chain, without the lines of code
+    assert "ada@example.com" not in printed
+    assert "psycopg" not in printed
+
+
+def test_the_failing_row_is_not_printed(pg: Connection) -> None:
+    # NOT NULL and CHECK: 'DETAIL: Failing row contains (2, null, ...)', with the other values
+    with pytest.raises(NotNullViolation) as caught:
+        pg.insert("subscribers", {"first": "Ada", "last": "Byron"})
+    printed = "".join(
+        traceback.format_exception(caught.value, limit=0)
+    )  # the chain, without the lines of code
+    assert "Missing required value in subscribers.email" in printed
+    assert "Byron" not in printed
 
 
 def test_the_other_errors_stay_psycopg_s(pg: Connection) -> None:

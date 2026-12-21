@@ -352,7 +352,9 @@ def _raise(exc: Exception, transport: SmtpTransport, recipients: Sequence[str] =
     error = smtp_error(exc, transport, recipients)
     if error is exc:
         raise exc
-    raise error from exc
+    # from None: smtplib's exception has the addresses (SMTPRecipientsRefused: {'ada@...': ...}),
+    # and a traceback would print it in the log and in failed_jobs; the MailError has the rest
+    raise error from None
 
 
 def _hider(recipients: Sequence[str]) -> Callable[[str], str]:

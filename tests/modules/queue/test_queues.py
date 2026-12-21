@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
+import smtplib
 import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
@@ -39,6 +42,7 @@ from .sample import (
     BrokenShouldRetry,
     Cancelled,
     CountUsers,
+    EmailsARefusedAddress,
     Exits,
     Fails,
     FailsAsync,
@@ -317,6 +321,30 @@ def test_attempts_backoff_and_failed_jobs(app: Application) -> None:
     assert failed[0].name == "Fails"
     assert failed[0].queue == "default"
     assert "RuntimeError: broken" in failed[0].exception
+
+
+def test_no_address_in_failed_jobs_nor_in_the_log(
+    app: Application, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # smtplib's exception has the address ({'ada@example.com': (550, ...)}): Remige's message
+    # hides it, and the exception isn't chained, so neither failed_jobs nor the log print it
+    smtp = mock.MagicMock()
+    smtp.return_value.send_message.side_effect = smtplib.SMTPRecipientsRefused(
+        {"ada@example.com": (550, b"5.1.1 <ada@example.com>: unknown user")}
+    )
+    monkeypatch.setattr(smtplib, "SMTP", smtp)
+    app.resolve(Queue).push(EmailsARefusedAddress("ada@example.com"))
+    with caplog.at_level(logging.DEBUG, logger="remige"):
+        assert worker(app, FakeClock()).run(WorkerOptions(stop_when_empty=True)) == 1
+    with app.scope():
+        [failed] = database_queue(app).failed(app.resolve(Connection))
+    assert "MailError: smtp (smtp.example.com:587): the recipient was refused" in failed.exception
+    assert "<recipient>: unknown user" in failed.exception
+    log = "\n".join(logging.Formatter().format(record) for record in caplog.records)  # with the tracebacks
+    assert "the recipient was refused" in log
+    for text in (failed.exception, log):
+        assert "ada@example.com" not in text
+        assert "SMTPRecipientsRefused" not in text
 
 
 def test_every_line_of_the_worker_has_its_fields(app: Application) -> None:

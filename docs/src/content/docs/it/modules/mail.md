@@ -1117,8 +1117,10 @@ Il messaggio di `MailError` non contiene mai gli indirizzi dei destinatari, perc
 log (lo scrive il worker, il comando `remige`, o il tuo codice): sono dati personali. La risposta
 del server resta, con il codice e il motivo, ma ogni indirizzo a cui stavi mandando l'email
 diventa `<recipient>`. Il tuo mittente e il nome del server restano: servono per capire
-l'errore. Se il server rifiuta tutti i destinatari, gli indirizzi sono in `refused` (vuoto per
-gli altri errori):
+l'errore. L'eccezione di `smtplib` non gli resta attaccata (`raise ... from None`): contiene gli
+indirizzi (`SMTPRecipientsRefused: {'ada@example.com': ...}`), e un traceback la stamperebbe nel
+log e nei job falliti. Se il server rifiuta tutti i destinatari, gli indirizzi sono in `refused`
+(vuoto per gli altri errori):
 
 ```python
 try:

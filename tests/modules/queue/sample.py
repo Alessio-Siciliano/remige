@@ -53,6 +53,21 @@ class GreetAsync(Job):
 
 
 @dataclass
+class EmailsARefusedAddress(Job):
+    """Sends an email that the SMTP server refuses: the test fakes ``smtplib.SMTP``."""
+
+    to: str
+    tries = 1
+
+    def handle(self) -> None:
+        from remige.modules.mail import Message, SmtpTransport
+
+        SmtpTransport("smtp.example.com").send(
+            Message(to=self.to, subject="Welcome", text="Hi", sender="noreply@shop.com")
+        )
+
+
+@dataclass
 class Fails(Job):
     reason: str
     tries = 3

@@ -43,6 +43,14 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `os.replace`): an interrupted write no longer truncates it and loses the key. `--rotate` reads
   the old key as the application does: `APP_KEY="..."` went into `APP_PREVIOUS_KEYS` with its
   quotes, so what was signed or encrypted with it became unreadable (#173).
+- No personal data in the tracebacks of `MailError` and of the database errors: `smtplib`'s and
+  the driver's exceptions are no longer chained (`raise ... from None`), so the log, the
+  `failed_jobs` table and error trackers no longer print `SMTPRecipientsRefused:
+  {'ada@example.com': ...}` or PostgreSQL's `DETAIL: Key (email)=(ada@example.com)`. Remige's
+  messages already had everything else. `IntegrityError.__cause__` is now `None`. New
+  `DataError`: a value PostgreSQL refuses for the column's type (SQLSTATE class 22, e.g.
+  `invalid input syntax for type integer: "ada@example.com"`) keeps the database's message with
+  the values replaced by `"…"`, and its `sqlstate` (#174).
 
 ### Changed
 - Autowiring is about 14 times faster: a class that isn't registered keeps its binding after the

@@ -272,7 +272,7 @@ def test_a_not_null_column_without_default_on_a_full_table_fails(users: Schema) 
     # the real table, not the temporary one of the rebuild: as on PostgreSQL
     assert str(caught.value) == "Missing required value in users.required."
     assert (caught.value.table, caught.value.columns) == ("users", ("required",))
-    assert isinstance(caught.value.__cause__, sqlite3.IntegrityError)  # the driver's one
+    assert caught.value.__cause__ is None  # the driver's one isn't chained: it may have the values
 
 
 def test_a_primary_key_on_repeated_values_names_the_table(users: Schema, db: Recorder) -> None:

@@ -300,9 +300,22 @@ L'errore dice **dove**, per quanto lo dice il database:
 Quello che il database non dice vale `None` (`columns` è vuota).
 
 - Il messaggio non contiene mai **i valori**: un'email non finisce nei log per colpa di un
-  errore. L'eccezione originale del driver resta, in `error.__cause__`.
+  errore. Nemmeno l'eccezione del driver gli resta attaccata (`raise ... from None`): quella di
+  PostgreSQL li contiene (`DETAIL: Key (email)=(ada@example.com) already exists.`), e un
+  traceback la stamperebbe nel log, nei job falliti e in un sistema di raccolta errori.
 - Un vincolo controllato alla fine della transazione (`DEFERRABLE` su PostgreSQL) fallisce
   al `commit()`, con gli stessi errori.
+- Un **valore** che il tipo della colonna rifiuta (un testo in un numero, una data che non
+  esiste, un testo troppo lungo) è un `DataError` su PostgreSQL, il cui messaggio conterrebbe
+  anche il valore. Remige tiene il messaggio del database e sostituisce quello che sta tra
+  virgolette con `"…"`; `sqlstate` dice di che caso si tratta (`22P02` non valido per il tipo,
+  `22001` troppo lungo, `22003` fuori dai limiti). SQLite non rifiuta i valori per il tipo,
+  tranne in una tabella `STRICT`: lì l'errore è quello di `sqlite3`, che nomina la colonna e non
+  il valore (`cannot store TEXT value in INTEGER column subscribers.age`). Su PostgreSQL:
+
+  ```text
+  DataError: Invalid input syntax for type integer: "…".
+  ```
 - Ogni altro errore (una sintassi sbagliata, una tabella che non c'è, una connessione caduta)
   resta quello del driver.
 
