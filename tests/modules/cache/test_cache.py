@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import enum
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -373,6 +374,86 @@ def test_lock_expires_by_itself(cache: Cache, clock: FakeClock) -> None:
     assert new.release()
 
 
+def test_a_lock_reused_after_it_expired_never_releases_the_next_one(cache: Cache, clock: FakeClock) -> None:
+    # the same Lock object, kept and used again: before, the second user got the same code, and
+    # the release of the first one deleted the lock of the second
+    shared = cache.lock("sync", seconds=10)
+    assert shared.acquire(wait=0)
+    first_code = shared.owner
+    clock.forward(10)  # expired while its first user still runs
+    with pytest.raises(RuntimeError, match="The lock 'sync' is already held by this Lock: release it first"):
+        shared.acquire(wait=0)
+    other = cache.lock("sync", seconds=10)
+    assert other.acquire(wait=0)  # expired: someone else takes it
+    assert not shared.release()  # not its own any more: the other's lock stays
+    assert cache.has("remige:lock:sync")
+    assert other.release()
+    assert shared.acquire(wait=0)
+    assert shared.owner != first_code  # a new code at every acquire
+    assert shared.release()
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        ({"seconds": 0}, "seconds is a number of seconds above 0, not 0"),
+        ({"seconds": -5}, "seconds is a number of seconds above 0, not -5"),
+        ({"seconds": float("nan")}, "seconds .* not nan"),  # it would never expire
+        ({"seconds": float("inf")}, "seconds .* not inf"),
+        ({"seconds": True}, "seconds .* not True"),
+        ({"wait": -1}, "wait is a number of seconds, 0 or more, not -1"),
+        ({"wait": float("nan")}, "wait is a number of seconds, 0 or more, not nan"),
+    ],
+)
+def test_a_lock_needs_real_durations(cache: Cache, options: dict[str, float], message: str) -> None:
+    with pytest.raises(ValueError, match=f"lock\\('report'\\): {message}"):
+        cache.lock("report", **options)
+    with pytest.raises(ValueError, match=f"lock\\('report'\\): {message}"):
+        cache.lock_async("report", **options)
+
+
+def test_the_keys_of_the_locks_are_only_read(cache: Cache) -> None:
+    with cache.lock("report"):
+        assert cache.has("remige:lock:report")  # reading tells whether it's taken
+        writes: list[Callable[[], object]] = [
+            lambda: cache.delete("remige:lock:report"),  # it would release someone else's lock
+            lambda: cache.set("remige:lock:report", "mine"),
+            lambda: cache.set_many({"remige:lock:report": "mine"}),
+            lambda: cache.add("remige:lock:report", "mine"),
+            lambda: cache.increment("remige:lock:report"),
+        ]
+        for write in writes:
+            with pytest.raises(ValueError, match="belong to the locks: use cache.lock\\('report'\\)"):
+                write()
+        assert cache.has("remige:lock:report")
+
+
+def test_a_counter_stays_a_64_bit_integer(cache: Cache) -> None:
+    cache.set("big", 2**63 - 2)
+    assert cache.increment("big") == 2**63 - 1
+    with pytest.raises(OverflowError, match="'big' would go past the range of a 64-bit integer"):
+        cache.increment("big")
+    assert cache.get("big") == 2**63 - 1  # untouched
+    cache.set("small", -(2**63) + 1)
+    assert cache.decrement("small") == -(2**63)
+    with pytest.raises(OverflowError, match="'small' would go past"):
+        cache.decrement("small")
+    with pytest.raises(ValueError, match="adds a 64-bit integer, not 9223372036854775808"):
+        cache.increment("new", 2**63)
+    cache.set("name", "Anna")
+    with pytest.raises(TypeError, match="'name' doesn't hold an integer"):
+        cache.increment("name")
+
+
+async def test_a_counter_stays_a_64_bit_integer_async(cache: Cache) -> None:
+    await cache.set_async("big", 2**63 - 1)
+    with pytest.raises(OverflowError, match="'big' would go past"):
+        await cache.increment_async("big")
+    await cache.set_async("name", "Anna")
+    with pytest.raises(TypeError, match="'name' doesn't hold an integer"):
+        await cache.increment_async("name")
+
+
 def test_lock_only_one_at_a_time_across_threads(cache: Cache) -> None:
     inside: list[int] = []
     peak: list[int] = []
@@ -430,9 +511,10 @@ async def test_remember_async(cache: Cache) -> None:
 
 
 async def test_remember_async_with_lock_checks_again(cache: Cache) -> None:
-    assert cache.lock("remember:k").acquire()
+    other = cache.lock("remember:k")
+    assert other.acquire()
     cache.set("k", "the other's")  # the other one stored it but still holds the lock
-    cache.delete("remige:lock:remember:k")
+    assert other.release()
 
     async def mine() -> str:
         return "mine"  # pragma: no cover
@@ -482,6 +564,7 @@ async def test_lock_async(cache: Cache) -> None:
             async with other:
                 pass  # pragma: no cover
     assert not cache.has("remige:lock:report")
+    assert not await lock.release_async()  # already released by `async with`
     first = cache.lock_async("x")
     assert await first.acquire_async(wait=0)
     assert not await cache.lock_async("x").acquire_async(wait=0)

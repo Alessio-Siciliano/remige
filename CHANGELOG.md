@@ -30,6 +30,20 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   hood → Service container* says so: register a class for its scope, never for speed (#161).
 
 ### Fixed
+- `without_overlapping()` no longer runs a task twice in the same minute: a server that
+  reached the minute late (more than 59 s in, slowed down by a task before it) found the lock
+  expired and ran it again. The lock is now compared with the minute of the run, not with the
+  clock. Each run takes the lock with a code of its own, so a run longer than `expires_after`
+  no longer releases the lock of the next run of the same process. No change to the table.
+- Cache locks: every `acquire()` has a new code, so a `Lock` taken again after it expired no
+  longer releases the lock someone else took in between, and a `Lock` that already holds it
+  refuses another `acquire()`. `lock(seconds=...)` must be a number above 0 and `wait` 0 or
+  more (`0`, negative, `nan` and `inf` raise `ValueError`). `set`, `add`, `increment` and
+  `delete` refuse the `remige:lock:` keys (a `delete` released someone else's lock); reading
+  them still works. `increment` keeps counters within 64 bits and raises `OverflowError` with
+  every driver: SQLite turned the number into a REAL, PostgreSQL stopped with its own error.
+  *Modules → Cache* and *Task scheduling* explain that the servers need the time in sync (NTP)
+  (#171).
 - Names that come from a database, an SQL file or the command line can no longer become code.
   `schema:import` (also `--file`, someone else's dump) and `make:seeder --from-table` write table
   names as escaped Python strings, in the code and in the docstring: a name that closed the string

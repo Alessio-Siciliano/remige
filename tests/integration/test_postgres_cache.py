@@ -114,6 +114,19 @@ def test_increment_on_a_key_that_doesnt_hold_an_integer(app: Application, value:
     assert cache.get("name", "missing") == value
 
 
+def test_a_counter_stays_a_64_bit_integer(app: Application) -> None:
+    """The same OverflowError as the cache in memory and SQLite, not "bigint out of range"."""
+    cache = pod(app)
+    cache.set("big", 2**63 - 1)
+    with pytest.raises(OverflowError, match="'big' would go past the range of a 64-bit integer"):
+        cache.increment("big")
+    cache.set("small", -(2**63))
+    with pytest.raises(OverflowError, match="'small' would go past"):
+        cache.decrement("small")
+    assert (cache.get("big"), cache.get("small")) == (2**63 - 1, -(2**63))
+    assert cache.increment("small", 2**63 - 1) == -1
+
+
 async def test_increment_async_on_a_text(app: Application) -> None:
     cache = pod(app)
     cache.set("name", "Anna")

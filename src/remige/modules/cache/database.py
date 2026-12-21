@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from .._signed import InvalidSignature, SignedText
 from ..database.connection import quote
 from ..security.keys import CACHE_PURPOSE, Keys
-from .base import Cache, CacheError
+from .base import MAX_INTEGER, MIN_INTEGER, Cache, CacheError, out_of_range
 
 if TYPE_CHECKING:
     from ..database import Database
@@ -135,8 +135,13 @@ class DatabaseCache(Cache):
     def _increment_sql(self, key: str, by: int, expires_at: float | None, now: float) -> Statement:
         # missing: creates it with `by`; there but expired: starts again from `by`; there: adds,
         # without changing the expiry. All in one statement, so no count is lost. If it's there
-        # and doesn't hold an integer the WHERE updates nothing, and RETURNING gives no rows.
+        # and doesn't hold an integer, or the sum would leave the 64-bit range (SQLite would turn
+        # it into a REAL), the WHERE updates nothing, and RETURNING gives no rows.
         t = self._t
+        # the range checked before the sum, so it never overflows: CASE, because PostgreSQL
+        # doesn't promise to check "is an integer" before the CAST
+        bound, limit = ("<=", MAX_INTEGER - by) if by >= 0 else (">=", MIN_INTEGER - by)
+        in_range = f'CASE WHEN {self._integer()} THEN CAST({t}."value" AS BIGINT) {bound} ? ELSE 1 = 0 END'
         sql = (
             f'INSERT INTO {t} ("key", "value", "expires_at") VALUES (?, ?, ?) '
             'ON CONFLICT ("key") DO UPDATE SET '
@@ -144,11 +149,11 @@ class DatabaseCache(Cache):
             f'ELSE CAST(CAST({t}."value" AS BIGINT) + ? AS TEXT) END, '
             f'"expires_at" = CASE WHEN {self._expired()} THEN excluded."expires_at" '
             f'ELSE {t}."expires_at" END '
-            f"WHERE {self._expired()} OR {self._integer()} "
+            f"WHERE {self._expired()} OR {in_range} "
             'RETURNING "value"'
         )
         at = None if expires_at is None else _ms(expires_at)
-        return self._sql(sql), [key, str(by), at, _ms(now), by, _ms(now), _ms(now)]
+        return self._sql(sql), [key, str(by), at, _ms(now), by, _ms(now), _ms(now), limit]
 
     def _integer(self) -> str:
         """The condition "the existing row holds an integer", inside an ``ON CONFLICT``.
@@ -184,7 +189,8 @@ class DatabaseCache(Cache):
         return bool(self._run([self._add_sql(key, self._seal(text), expires_at, now)], "count"))
 
     def _increment(self, key: str, by: int, expires_at: float | None, now: float) -> int:
-        return _counted(key, self._run([self._increment_sql(key, by, expires_at, now)], "value"))
+        row = self._run([self._increment_sql(key, by, expires_at, now)], "value")
+        return _counted(key, row, None if row else self._read([key], now).get(key))
 
     def _delete(self, key: str, text: str | None = None) -> bool:
         return bool(self._run([self._delete_sql(key, None if text is None else self._seal(text))], "count"))
@@ -205,7 +211,8 @@ class DatabaseCache(Cache):
         return bool(await self._run_async([self._add_sql(key, self._seal(text), expires_at, now)], "count"))
 
     async def _increment_async(self, key: str, by: int, expires_at: float | None, now: float) -> int:
-        return _counted(key, await self._run_async([self._increment_sql(key, by, expires_at, now)], "value"))
+        row = await self._run_async([self._increment_sql(key, by, expires_at, now)], "value")
+        return _counted(key, row, None if row else (await self._read_async([key], now)).get(key))
 
     async def _delete_async(self, key: str, text: str | None = None) -> bool:
         sealed = None if text is None else self._seal(text)
@@ -282,9 +289,12 @@ def _ms(seconds: float) -> int:
     return round(seconds * 1000)
 
 
-def _counted(key: str, row: Any) -> int:
-    """The result of ``increment``: no row means the key doesn't hold an integer."""
+def _counted(key: str, row: Any, current: str | None) -> int:
+    """The result of ``increment``. No row: the key doesn't hold an integer, or (``current`` is
+    one) the sum would leave the range of a 64-bit integer."""
     if row is None:
+        if current is not None and _INTEGER.fullmatch(current):
+            raise OverflowError(out_of_range(key))
         raise TypeError(f"increment(): the key {key!r} doesn't hold an integer.")
     return int(row[0])
 

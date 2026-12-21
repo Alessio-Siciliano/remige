@@ -406,7 +406,9 @@ cache.set(f"products:category:{category}:page:{page}", products)
 ```
 
 That way they read well in the table and different parts of the application don't clash. Keys
-starting with `remige:lock:` are [locks](#locks).
+starting with `remige:lock:` are [locks](#locks): you can read them (`has`), but `set`, `add`,
+`increment` and `delete` refuse them, because a `delete` would release someone else's lock. Use
+`cache.lock(...)`.
 
 ### `remember`, the most useful method
 
@@ -690,6 +692,16 @@ cache.get("name")        # "Anna"
 With `CACHE_DRIVER=database` the check is in the same SQL statement as the sum: `increment`
 stays atomic.
 
+A counter is a **64-bit integer**, the `BIGINT` of the databases: from −9223372036854775808 to
+9223372036854775807. Going past it raises `OverflowError` with every driver (SQLite would
+otherwise turn the number into a decimal, PostgreSQL would stop with its own error), and the
+value stays as it is:
+
+```python
+cache.set("big", 2**63 - 1)
+cache.increment("big")  # OverflowError: increment(): the key 'big' would go past the range of a 64-bit integer (...).
+```
+
 ## Locks
 
 A lock makes sure that a piece of code runs in **only one process at a time**, across every pod:
@@ -730,7 +742,15 @@ except LockTimeout:
 If a pod shuts down while holding the lock (a deploy, a crash) it never releases it. That's why
 every lock **expires by itself** after `seconds` seconds: then someone else can take it. Choose
 `seconds` **longer** than the work inside the block takes: if the work lasts longer, the lock
-opens while it's still running and a second process can get in.
+opens while it's still running and a second process can get in. `seconds` is a number above 0:
+`0`, a negative number or `nan` (two holders at once, or a lock that never expires) raise
+`ValueError`.
+
+The expiry is computed with the **clock of the server** that takes the lock, and checked with the
+clock of the one that wants it. So the servers need the time in sync: NTP, already on in almost
+every machine, virtual machine and Kubernetes cluster, keeps them within a few milliseconds.
+Without it, two clocks a few seconds apart open the lock that much earlier for one of them:
+leave a few seconds of margin in `seconds`.
 
 ### Without `with`: `acquire` and `release`
 
@@ -748,7 +768,10 @@ else:
 - `acquire(wait=None)` waits up to `wait` seconds (`None`: the lock's own) and tells you whether
   it took it;
 - `release()` releases it **only if it's still yours**: if in the meantime it expired and another
-  process took it, it leaves it alone and returns `False`.
+  process took it, it leaves it alone and returns `False`;
+- every `acquire` has a new code, so a `Lock` kept in a variable and taken again never releases
+  the lock someone else took in between. A `Lock` that already holds it refuses another
+  `acquire` (`RuntimeError`): release it first.
 
 ### How it works
 

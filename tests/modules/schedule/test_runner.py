@@ -350,26 +350,59 @@ def test_without_overlapping_never_and_anywhere(app: Application) -> None:
 
 def test_held_until_the_end_of_the_minute_or_released(app: Application) -> None:
     mine, other = store(app), store(app)
-    assert mine.acquire("backup", 600, now=1000)
-    mine.release("backup", keep_until=1059, now=1010)  # finished early: held until the end of the minute
-    assert not other.acquire("backup", 600, now=1058)
-    assert other.acquire("backup", 600, now=1059)
-    other.release("backup", keep_until=1059, now=1200)  # finished after the end of the minute: released
-    assert mine.acquire("backup", 600, now=1200)
+    code = mine.acquire("backup", 600, now=1010, minute=1000)
+    assert code
+    mine.release("backup", code, end_of_minute=1060, now=1020)  # finished early: held to the end
+    assert other.acquire("backup", 600, now=1059, minute=1000) is None  # same minute: already done
+    assert other.acquire("backup", 600, now=1075, minute=1000) is None  # even reached late
+    code = other.acquire("backup", 600, now=1061, minute=1060)  # the next minute starts again
+    assert code
+    other.release("backup", code, end_of_minute=1120, now=1200)  # finished after its minute
+    (state,) = other.states().values()
+    assert (state.locked_by, state.locked(1200)) == (None, False)
+    assert mine.acquire("backup", 600, now=1200, minute=1200)
+
+
+def test_a_server_late_on_a_minute_doesnt_run_it_again(app: Application, log: list[str]) -> None:
+    # server A runs the minute 8:00 at 8:00:01; server B, slowed down by a task before it,
+    # reaches the same minute at 8:01:11, when the lock of A had already "expired" at 8:00:59
+    schedule = Schedule()
+    schedule.call(lambda: write("invoices")).every_minute().without_overlapping()
+    a, b = Clock(), Clock()
+    a.now, b.now = MONDAY_8.replace(second=1), MONDAY_8 + timedelta(minutes=1, seconds=11)
+    assert [r.status for r in server(app, schedule, a).run(MONDAY_8)] == ["done"]
+    assert [r.status for r in server(app, schedule, b).run(MONDAY_8)] == ["skipped"]
+    assert [r.status for r in server(app, schedule, b).run(MONDAY_8 + timedelta(minutes=1))] == ["done"]
+    assert LOG == ["invoices", "invoices"]  # once per minute
 
 
 def test_the_locks(app: Application) -> None:
     mine, other = store(app), store(app)
     assert mine.owner != other.owner
-    assert mine.acquire("backup", 60, now=1000)
-    assert not other.acquire("backup", 60, now=1030)
-    other.release("backup", keep_until=0, now=1030)  # not its own: it stays
-    assert not mine.acquire("backup", 60, now=1030)
-    mine.release("backup", keep_until=0, now=1030)
-    assert other.acquire("backup", 60, now=1031)
-    assert mine.acquire("backup", 60, now=1091)  # expired: whoever took it stopped
+    code = mine.acquire("backup", 60, now=1000)
+    assert code and code.startswith(mine.owner + ":")
+    assert other.acquire("backup", 60, now=1030) is None
+    other.release("backup", "someone-else", end_of_minute=0, now=1030)  # not its own: it stays
+    assert other.acquire("backup", 60, now=1030) is None
+    mine.release("backup", code, end_of_minute=0, now=1030)
+    code = other.acquire("backup", 60, now=1031)
+    assert code
+    newer = mine.acquire("backup", 60, now=1091)  # expired: whoever took it stopped
+    assert newer
     (state,) = mine.states().values()
-    assert (state.locked_by, state.locked_until, state.locked(1150)) == (mine.owner, 1151, True)
+    assert (state.locked_by, state.locked_until, state.locked(1150)) == (newer, 1151, True)
+
+
+def test_each_run_has_its_own_lock(app: Application) -> None:
+    # the same process (schedule:work runs each minute in a thread): run 1 lasted longer than its
+    # lock, run 2 took it; when run 1 finishes it must not release the lock of run 2
+    table = store(app)
+    first = table.acquire("backup", 60, now=1000)
+    second = table.acquire("backup", 60, now=1060)
+    assert first and second and first != second
+    table.release("backup", first, end_of_minute=1060, now=1070)
+    assert table.acquire("backup", 60, now=1080) is None  # run 2 still holds it
+    assert table.states()["backup"].locked_by == second
 
 
 def test_the_rows_of_removed_tasks(app: Application) -> None:

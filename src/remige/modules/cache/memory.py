@@ -7,7 +7,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from .base import Cache
+from .base import MAX_INTEGER, MIN_INTEGER, Cache, out_of_range
 
 
 class MemoryCache(Cache):
@@ -63,6 +63,8 @@ class MemoryCache(Cache):
             number = json.loads(current)
             if isinstance(number, bool) or not isinstance(number, int):
                 raise TypeError(f"increment(): the key {key!r} doesn't hold an integer.")
+            if not MIN_INTEGER <= number + by <= MAX_INTEGER:  # as the databases: a BIGINT
+                raise OverflowError(out_of_range(key))
             self._items[key] = (str(number + by), self._items[key][1])
             return number + by
 

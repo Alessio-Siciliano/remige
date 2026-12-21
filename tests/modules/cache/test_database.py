@@ -190,6 +190,9 @@ def test_increment_in_memory_on_a_non_integer_value() -> None:
 )
 def test_increment_checks_the_integer_in_the_same_statement(url: str, placeholder: str, integer: str) -> None:
     sql, params = DatabaseCache(Database(url), Keys(TEST_APP_KEY))._increment_sql("n", 1, None, 0)
-    assert f"OR {integer} RETURNING" in sql
+    # the integer first, then the range: the sum never leaves 64 bits
+    range_check = f'CASE WHEN {integer} THEN CAST("cache"."value" AS BIGINT) <= {placeholder} ELSE 1 = 0 END'
+    assert f"OR {range_check} RETURNING" in sql
+    assert params[-1] == 2**63 - 2  # the largest value that can still take +1
     # a "?" in the regex would become one placeholder too many: one per parameter
     assert sql.count(placeholder) == len(params)

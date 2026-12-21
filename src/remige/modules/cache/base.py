@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import time
 import uuid
 from abc import ABC, abstractmethod
@@ -30,6 +31,8 @@ MAX_KEY_LENGTH = 255
 LOCK_PREFIX = "remige:lock:"
 #: how often, in seconds, a busy lock tries again.
 LOCK_POLL = 0.1
+#: the range of a counter (``increment``): a 64-bit integer, the ``BIGINT`` of the databases.
+MIN_INTEGER, MAX_INTEGER = -(2**63), 2**63 - 1
 
 #: a duration: seconds, or a ``timedelta``.
 TTL = float | timedelta | None
@@ -336,28 +339,38 @@ class Lock:
     It's a cache key (``remige:lock:<name>``) holding a random code of whoever took it: taking it
     is a :meth:`Cache.add`, so only one succeeds; releasing it deletes the key only if the code is
     still its own. It releases itself after ``seconds`` seconds.
+
+    Every :meth:`acquire` has a new code: a ``Lock`` taken again after it expired never releases
+    the lock that someone else took meanwhile.
     """
 
     def __init__(self, cache: Cache, name: str, seconds: float, wait: float) -> None:
+        if not _finite(seconds) or seconds <= 0:
+            raise ValueError(f"lock('{name}'): seconds is a number of seconds above 0, not {seconds!r}.")
+        if not _finite(wait) or wait < 0:
+            raise ValueError(f"lock('{name}'): wait is a number of seconds, 0 or more, not {wait!r}.")
         self.cache = cache
         self.name = name
-        self.key = _key(f"{LOCK_PREFIX}{name}")
+        self.key = _length(f"{LOCK_PREFIX}{name}")
         self.seconds = seconds
         self.wait = wait
-        #: the code of its holder: only the holder can release it.
-        self.owner = uuid.uuid4().hex
-        self._text = json.dumps(self.owner)
+        #: the code of its holder, new at every :meth:`acquire`: only the holder can release it.
+        self.owner = ""
         self.acquired = False
 
     def acquire(self, wait: float | None = None) -> bool:
         """Tries to take it, waiting at most ``wait`` seconds (default: the lock's own).
 
         ``wait=0`` tries only once. ``True`` if it took it.
+
+        Raises:
+            RuntimeError: if this ``Lock`` already holds it (release it first).
         """
+        text = self._new_owner()
         deadline = time.monotonic() + (self.wait if wait is None else wait)
         while True:
             now = self.cache.clock()
-            if self.cache._add(self.key, self._text, now + self.seconds, now):
+            if self.cache._add(self.key, text, now + self.seconds, now):
                 self.acquired = True
                 return True
             remaining = deadline - time.monotonic()
@@ -367,15 +380,18 @@ class Lock:
 
     def release(self) -> bool:
         """Releases it, if it's still its own; ``False`` if it expired meanwhile (maybe taken by others)."""
+        if not self.acquired:
+            return False
         self.acquired = False
-        return self.cache._delete(self.key, self._text)
+        return self.cache._delete(self.key, json.dumps(self.owner))
 
     async def acquire_async(self, wait: float | None = None) -> bool:
         """Like :meth:`acquire`, without blocking the event loop while it waits."""
+        text = self._new_owner()
         deadline = time.monotonic() + (self.wait if wait is None else wait)
         while True:
             now = self.cache.clock()
-            if await self.cache._add_async(self.key, self._text, now + self.seconds, now):
+            if await self.cache._add_async(self.key, text, now + self.seconds, now):
                 self.acquired = True
                 return True
             remaining = deadline - time.monotonic()
@@ -385,8 +401,17 @@ class Lock:
 
     async def release_async(self) -> bool:
         """Like :meth:`release`."""
+        if not self.acquired:
+            return False
         self.acquired = False
-        return await self.cache._delete_async(self.key, self._text)
+        return await self.cache._delete_async(self.key, json.dumps(self.owner))
+
+    def _new_owner(self) -> str:
+        """A new code for this attempt, as the JSON text to store."""
+        if self.acquired:
+            raise RuntimeError(f"The lock '{self.name}' is already held by this Lock: release it first.")
+        self.owner = uuid.uuid4().hex
+        return json.dumps(self.owner)
 
     def __enter__(self) -> Lock:
         if not self.acquire():
@@ -413,6 +438,17 @@ class Lock:
 
 
 def _key(key: str) -> str:
+    """A key the cache's functions write: not one of the locks', which only :class:`Lock` writes
+    (a ``delete`` would release someone else's lock). Reading them is allowed (``has``)."""
+    if isinstance(key, str) and key.startswith(LOCK_PREFIX):
+        raise ValueError(
+            f"The keys that start with '{LOCK_PREFIX}' belong to the locks: "
+            f"use cache.lock({key.removeprefix(LOCK_PREFIX)!r})."
+        )
+    return _length(key)
+
+
+def _length(key: str) -> str:
     if not isinstance(key, str) or not key:
         raise ValueError(f"A cache key is a non-empty string, not {key!r}.")
     if len(key) > MAX_KEY_LENGTH:
@@ -420,10 +456,23 @@ def _key(key: str) -> str:
     return key
 
 
+def out_of_range(key: str) -> str:
+    """The message of a counter that would leave the 64-bit range."""
+    return (
+        f"increment(): the key {key!r} would go past the range of a 64-bit integer "
+        f"({MIN_INTEGER} to {MAX_INTEGER})."
+    )
+
+
+def _finite(value: object) -> bool:
+    """A real number (not ``True``, NaN or infinity)."""
+    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+
+
 def _keys(keys: Iterable[str]) -> list[str]:
     if isinstance(keys, str):
         raise TypeError("many() wants a list of keys: many(['a', 'b']), not many('a').")
-    return [_key(key) for key in keys]
+    return [_length(key) for key in keys]  # reading: the locks' keys too
 
 
 def _unique(keys: list[str]) -> list[str]:
@@ -433,6 +482,8 @@ def _unique(keys: list[str]) -> list[str]:
 def _integer(by: int) -> int:
     if isinstance(by, bool) or not isinstance(by, int):
         raise TypeError(f"increment() adds an integer, not {by!r}.")
+    if not MIN_INTEGER <= by <= MAX_INTEGER:
+        raise ValueError(f"increment() adds a 64-bit integer, not {by}.")
     return by
 
 
