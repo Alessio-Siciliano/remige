@@ -10,7 +10,15 @@ from pathlib import Path
 import pytest
 
 from remige import Application, Config, DatabaseProvider, MigrationError, transactional
-from remige.modules.database import AsyncConnection, Connection, Database, Expression, Migrator, Schema
+from remige.modules.database import (
+    AsyncConnection,
+    Connection,
+    Database,
+    Expression,
+    Migrator,
+    Schema,
+    escape_like,
+)
 
 
 class PostgresUser:
@@ -375,6 +383,16 @@ def test_query_builder(postgres_app: Application, table_name: str) -> None:
         assert db.table(table_name).where("name", "ilike", "B%").pluck("name") == ["bruno"]
         assert db.table(table_name).where_raw("name NOT LIKE 'C%'").where("id", ">", 0).count() == 2
         assert db.table(table_name).where_raw("name LIKE 'A%'").value("name") == "Ada"
+        # escape_like: the escape is a parameter, so even standard_conforming_strings off can't change it
+        users.insert([{"name": "50% off"}, {"name": "500 off"}, {"name": "back\\slash"}])
+        for setting in ("on", "off"):
+            db.execute(f"SET standard_conforming_strings = {setting}")
+            found = db.table(table_name).where("name", "ilike", f"%{escape_like('50%')}%").pluck("name")
+            assert found == ["50% off"]
+            backslash = db.table(table_name).where("name", "like", f"%{escape_like('k' + chr(92) + 's')}%")
+            assert backslash.pluck("name") == ["back\\slash"]
+        db.execute("SET standard_conforming_strings = on")
+        db.table(table_name).where("id", ">", 3).delete()
         page = db.table(table_name).order_by("id").paginate(page=2, per_page=2)
         assert ([row["name"] for row in page.items], page.total) == (["Carla"], 3)
         assert db.table(table_name).where("id", new_id).update({"name": Expression("upper(name)")}) == 1

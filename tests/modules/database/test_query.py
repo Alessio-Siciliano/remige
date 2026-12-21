@@ -13,7 +13,15 @@ from typing import Any
 
 import pytest
 
-from remige.modules.database import AsyncConnection, Connection, Database, Expression, Page, Query
+from remige.modules.database import (
+    AsyncConnection,
+    Connection,
+    Database,
+    Expression,
+    Page,
+    Query,
+    escape_like,
+)
 
 USERS: list[dict[str, Any]] = [
     {"name": "Ada", "email": "ada@example.com", "age": 36, "role": "admin", "active": 1, "team": "core"},
@@ -292,14 +300,36 @@ def test_update_increment_delete_truncate(db: Connection) -> None:
         db.table("users").where("id", 1).increment("views", "1")  # type: ignore[arg-type]
 
 
+def test_a_search_with_wildcards_in_it(db: Connection) -> None:
+    """A user's text in a LIKE: escape_like makes its % and _ plain characters."""
+    db.table("users").insert([{"name": "50% off"}, {"name": "500 off"}, {"name": "a_b"}, {"name": "axb"}])
+    db.table("users").insert({"name": "back\\slash"})
+
+    def search(text: str) -> list[str]:
+        return db.table("users").where("name", "like", f"%{escape_like(text)}%").order_by("id").pluck("name")
+
+    assert db.table("users").where("name", "like", "%50%%").order_by("id").pluck("name") == [
+        "50% off",
+        "500 off",
+    ]
+    assert search("50%") == ["50% off"]
+    assert search("a_b") == ["a_b"]
+    assert search("k\\s") == ["back\\slash"]  # the escape character itself
+    assert escape_like("50%_\\") == "50\\%\\_\\\\"
+    # the escape is a parameter, on SQLite as on PostgreSQL; between two columns no user text
+    sql, params = db.table("users").where("name", "like", "a").having("name", "not like", "b").to_sql()
+    assert (sql.count("ESCAPE ?"), params) == (2, ["a", "\\", "b", "\\"])
+    assert db.table("users").where_column("name", "like", "name").to_sql()[0].endswith('LIKE "name"')
+
+
 # -- the SQL -------------------------------------------------------------------------------
 
 
 def test_sql_for_postgres_with_the_driver_placeholders() -> None:
     query = postgres().table("users").where("name", "like", "A%").where_raw("note <> '50%'").limit(5)
     sql, params = query.to_sql()
-    assert sql == """SELECT * FROM "users" WHERE "name" LIKE %s AND (note <> '50%%') LIMIT 5"""
-    assert params == ["A%"]
+    assert sql == """SELECT * FROM "users" WHERE "name" LIKE %s ESCAPE %s AND (note <> '50%%') LIMIT 5"""
+    assert params == ["A%", "\\"]
     # without parameters the driver looks for no placeholders: the % stays as it is
     assert postgres().table("users").where_raw("note <> '50%'").to_sql()[0].endswith("(note <> '50%')")
 

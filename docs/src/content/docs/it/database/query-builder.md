@@ -182,6 +182,7 @@ stessi con `Connection` e con `AsyncConnection`; i metodi che la eseguono, con
 | `truncate()` | `await truncate()` | svuota la tabella (`DELETE FROM`, funziona dentro le transazioni) |
 | `Page.to_dict()` | — | la pagina in un dizionario, pronta per una risposta JSON |
 | `Expression(sql)` | — | testo SQL che entra nella query così com'è, al posto del nome di una colonna o di un valore (`where`, `update`, `insert`) |
+| `escape_like(text)` | — | `text` con i suoi `%` e `_` come caratteri normali, per un pattern `like` fatto con quello che ha scritto un utente ([dettagli](#il-testo-di-un-utente-in-like)) |
 
 ## Leggere
 
@@ -389,10 +390,14 @@ Una query è un oggetto: si costruisce un pezzo alla volta, anche con degli `if`
 naturale per i filtri di una ricerca.
 
 ```python
+from remige.modules.database import Connection, escape_like
+
+
 def search(db: Connection, text: str | None, role: str | None, active_only: bool) -> list[dict]:
     q = db.table("users").order_by("name")
     if text:
-        q.where(lambda w: w.where("name", "like", f"%{text}%").or_where("email", "like", f"%{text}%"))
+        pattern = f"%{escape_like(text)}%"   # quello che ha scritto l'utente, % e _ compresi, come testo
+        q.where(lambda w: w.where("name", "like", pattern).or_where("email", "like", pattern))
     if role:
         q.where("role", role)
     if active_only:
@@ -407,6 +412,50 @@ varianti c'è `clone()`:
 active = db.table("users").where("active", True)
 admins = active.clone().where("role", "admin").get()
 editors = active.clone().where("role", "editor").get()   # active non è cambiata
+```
+
+### Il testo di un utente in `like`
+
+In un pattern `like` due caratteri sono **jolly**: `%` vuol dire "qualunque testo" e `_` "un
+carattere qualunque". A scrivere il pattern sono in due:
+
+- **tu**, nel codice: i `%` ai due lati di `f"%{text}%"` vogliono dire "contiene". Sono jolly,
+  e devono esserlo;
+- **l'utente**, nella casella di ricerca: `text`. Non sa cos'è un `LIKE`: se scrive `50%`, cerca
+  il testo "50%".
+
+Senza attenzione anche il `%` dell'utente fa da jolly. Il pattern diventa `%50%%`, "contiene 50
+seguito da qualunque cosa", e trova anche `Shoes 500 off`. `escape_like(text)` rende
+caratteri normali i `%` e i `_` dell'utente; i tuoi restano jolly:
+
+<!-- test: run and compare -->
+```python
+from remige.modules.database import Database, escape_like
+
+db = Database("sqlite:///:memory:").connect()
+db.execute("CREATE TABLE products (name TEXT)")
+db.table("products").insert([{"name": "Shoes 50% off"}, {"name": "Shoes 500 off"}, {"name": "Bag 20% off"}])
+
+text = "50%"  # quello che l'utente ha scritto nella casella di ricerca
+
+print(db.table("products").where("name", "like", f"%{text}%").pluck("name"))
+print(db.table("products").where("name", "like", f"%{escape_like(text)}%").pluck("name"))  # solo quello che contiene "50%"
+```
+
+```text
+['Shoes 50% off', 'Shoes 500 off']
+['Shoes 50% off']
+```
+
+Se chiamarla lo decidi tu: in una casella di ricerca per tutti, `escape_like`; in una ricerca
+avanzata dove gli utenti **devono** poter usare i jolly, il testo così com'è.
+
+`escape_like` mette una `\` davanti ai `%` e ai `_` dell'utente. Ogni `like` e `ilike` del
+builder dice `ESCAPE ?` con `\` come parametro, il default di PostgreSQL, così funziona uguale
+su SQLite e su PostgreSQL. In un `LIKE` scritto a mano, aggiungilo tu:
+
+```python
+db.table("products").where_raw("lower(name) LIKE ? ESCAPE ?", [f"%{escape_like(text.lower())}%", "\\"])
 ```
 
 ## Colonne
@@ -475,6 +524,21 @@ db.table("posts").order_by("pinned", "desc").order_by("title").get()   # più co
 db.table("posts").latest().first()                            # order_by("created_at", "desc")
 db.table("posts").oldest("published_at").first()              # order_by("published_at", "asc")
 db.table("posts").order_by("id").limit(10).offset(20).get()   # offset vuole anche limit
+```
+
+### Una colonna scelta dall'utente
+
+`order_by` accetta qualunque colonna della tabella, anche una che la query non seleziona. Con il
+nome preso così com'è da una richiesta (`?sort=password_hash`), un utente potrebbe ordinare
+per una colonna che non vede e, pagina dopo pagina, ricavarne i valori. Fai corrispondere
+quello che l'utente può scegliere alle colonne:
+
+```python
+SORTS = {"name": "name", "newest": "created_at", "price": "price"}   # quello che l'utente può scegliere
+
+column = SORTS.get(sort, "name")                 # qualunque altra cosa: il default
+direction = "desc" if direction == "desc" else "asc"
+products = db.table("products").order_by(column, direction).get()
 ```
 
 ## Aggregati
@@ -572,6 +636,18 @@ db.table("cache").truncate()                                                    
 - `update`, `increment`, `decrement` e `delete` restituiscono le righe toccate.
 - Un valore `Expression` va nell'SQL così com'è:
   `update({"updated_at": Expression("CURRENT_TIMESTAMP")})`.
+
+**Solo le colonne che scegli tu.** `insert` e `update` scrivono ogni chiave del dizionario. Un
+dizionario preso così com'è da fuori (un form, una richiesta JSON, una riga di un CSV) permette
+a chi l'ha mandato di scrivere qualunque colonna, anche una che non deve toccare (`is_admin`,
+`balance`). Scegli i campi:
+
+```python
+data = {"name": "Ada", "email": "ada@example.com", "is_admin": True}   # quello che è arrivato
+
+db.table("users").insert(data)                                            # no: scrive anche is_admin
+db.table("users").insert({key: data[key] for key in ("name", "email")})  # solo questi due
+```
 
 <div class="callout warning" role="note">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18.5A2 2 0 0 0 3.5 21.5h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17v.01"/></svg>

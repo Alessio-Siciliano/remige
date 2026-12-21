@@ -528,7 +528,8 @@ With SQLite, which writes one thing at a time, one worker is the right number.
 machine is switched off, the process is killed), the job stays "taken". After
 `QUEUE_RETRY_AFTER` seconds it becomes available again, and another worker runs it. Set it
 **longer than your slowest job**, otherwise a job that is still running would be started a
-second time.
+second time. The time is each worker's clock: with workers on several servers, keep their
+clocks in sync (NTP, already on in almost every machine and Kubernetes cluster).
 
 If it happens anyway, the two workers don't get in each other's way: every time a worker takes
 a job it gets its own reservation, and when the first one finishes late its reservation is no

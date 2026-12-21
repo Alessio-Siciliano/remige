@@ -97,6 +97,31 @@ def test_write_csv_header_values_and_overwrite(storage: Storage) -> None:
     assert storage.read_csv("a.csv") == []
 
 
+def test_write_csv_escape_formulas_writes_no_formulas(storage: Storage) -> None:
+    """CSV injection: a cell a spreadsheet would run as a formula is written as text."""
+    rows: list[dict[str, object]] = [
+        {"name": '=HYPERLINK("http://evil.example","click")', "phone": "+39 333", "debt": -5},
+        {"name": "@SUM(A1)", "phone": "-1", "debt": 0},
+        {"name": "\tTab", "phone": "\rCR", "debt": None},
+        {"name": "Ada = 1", "phone": "", "debt": 1.5},
+    ]
+    storage.write_csv("plain.csv", rows)  # by default: as it is, for programs
+    assert storage.read_csv("plain.csv")[0]["name"] == rows[0]["name"]
+
+    storage.write_csv("people.csv", rows, fieldnames=["name", "phone", "debt", "=cmd"], escape_formulas=True)
+    assert storage.read_csv("people.csv") == [
+        {
+            "name": '\'=HYPERLINK("http://evil.example","click")',
+            "phone": "'+39 333",
+            "debt": "-5",
+            "'=cmd": "",
+        },
+        {"name": "'@SUM(A1)", "phone": "'-1", "debt": "0", "'=cmd": ""},
+        {"name": "'\tTab", "phone": "'\rCR", "debt": "", "'=cmd": ""},
+        {"name": "Ada = 1", "phone": "", "debt": "1.5", "'=cmd": ""},  # only the first character counts
+    ]
+
+
 def test_write_csv_refuses_a_column_outside_the_header(storage: Storage) -> None:
     with pytest.raises(ValueError, match=r"^'a.csv': row 2 has columns that aren't in the header: age\.$"):
         storage.write_csv("a.csv", [{"name": "Ada"}, {"name": "Bob", "age": 36}])

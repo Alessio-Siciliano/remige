@@ -84,6 +84,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   and logs a warning (`remige.job.taken_over`). `DatabaseQueue.delete()`/`release()`/`fail()`
   take the `Reserved` job and return `False` when the reservation was taken over. The docs say
   that jobs run at least once (#177).
+- New `escape_like(text)`: a user's `%` and `_` in a `like` search are plain characters
+  (searching `50%` no longer finds `500 off`). Every `like`/`ilike` of the query builder now
+  says `ESCAPE ?` with `\` as a parameter, PostgreSQL's default: on PostgreSQL nothing changes,
+  on SQLite a `\` in a pattern now escapes the next character, as on PostgreSQL. New
+  `write_csv(..., escape_formulas=True)`: a text starting with `=`, `+`, `-`, `@`, a tab or a
+  carriage return gets a `'` in front, so Excel doesn't run it as a formula (CSV injection).
+  The docs show how to order by a column the user picks (an allow-list), how to pick the
+  fields of an `insert`/`update` from outside data, and that the queue workers need clocks in
+  sync (#178).
 
 ### Changed
 - Autowiring is about 14 times faster: a class that isn't registered keeps its binding after the

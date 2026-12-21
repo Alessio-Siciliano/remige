@@ -122,7 +122,7 @@ from .pool import (
     pool_postgres_async,
 )
 from .provider import DatabaseProvider
-from .query import AsyncQuery, BaseQuery, Conditions, Page, Query
+from .query import AsyncQuery, BaseQuery, Conditions, Page, Query, escape_like
 from .schema import (
     Column,
     Dialect,
@@ -148,6 +148,7 @@ __all__ = [
     "Conditions",
     "Page",
     "Query",
+    "escape_like",
     "connect_sqlite_async",
     "connect_postgres_async",
     "Connection",
