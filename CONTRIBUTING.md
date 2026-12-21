@@ -164,6 +164,28 @@ REMIGE_TEST_MAILPIT_SMTP=localhost:1025 REMIGE_TEST_MAILPIT_API=http://localhost
     pytest -m integration tests/integration
 ```
 
+## Performance
+
+`.github/scripts/benchmark.py` measures the paths every application takes: `import remige`,
+`remige --help`, starting an application with every module, resolving services from the
+container (autowiring, singletons) and opening a scope. Standard library only:
+
+```bash
+python .github/scripts/benchmark.py                          # this checkout: a table of times
+python .github/scripts/benchmark.py --compare ../other/src   # this checkout against another one
+```
+
+Every pull request that touches `src/` runs it in `.github/workflows/benchmark.yml`, against
+`main`. Times on a shared CI machine vary by 10-20% between runs, so the job doesn't compare
+with numbers saved earlier: it measures `main` and the branch in turns on the same machine,
+three rounds each, and keeps the fastest run of each measure. The table is in the run's
+summary (the **Summary** page of the workflow run). A measure more than 10% slower is marked
+⚠️, more than 25% slower ❌, and fails the job.
+
+The job isn't a required check: a change that is slower on purpose (a new safety check, for
+example) can be merged, saying why in the pull request. A new measure goes in `MEASURES`, with
+a docstring that says what it measures.
+
 ## Documentation
 
 The documentation is a [Starlight](https://starlight.astro.build/) (Astro) site, in
