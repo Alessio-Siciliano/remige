@@ -359,6 +359,73 @@ an SQL injection.
 </div>
 </div>
 
+### Quotes: 'values' and "columns"
+
+In SQL the two kinds of quotes mean different things, and mixing them up is a common mistake:
+
+| You write | SQL reads it as | Example |
+|---|---|---|
+| `'ada'`, single quotes | a **value**: the text *ada* | `WHERE name = 'ada'` |
+| `"name"`, double quotes | the **name** of a column or a table | `SELECT "name" FROM "users"` |
+| `name`, no quotes | a name, too | `SELECT name FROM users` |
+
+Double quotes are needed only for names that SQL would otherwise misread: a reserved word
+(`"order"`), capital letters you want to keep (`"firstName"`) or a space (`"first name"`). The
+query builder (`table()`, `insert`, `update`, `delete`) puts them around every name for you.
+
+So `WHERE name = "ada"` doesn't mean "the name is *ada*": it means "the column `name` is equal
+to the column `ada`", and since there's no column `ada`, the database stops with an error:
+
+<!-- test: run -->
+```python
+from remige.modules.database import Database
+
+db = Database("sqlite:///:memory:").connect()
+db.execute("CREATE TABLE users (name TEXT)")
+db.execute("INSERT INTO users (name) VALUES ('ada')")
+
+print(db.fetch_value("SELECT name FROM users WHERE name = 'ada'"))  # single quotes: the text ada
+print(db.fetch_value("SELECT name FROM users WHERE name = ?", ("ada",)))  # better: the value as a parameter
+try:
+    db.fetch_value('SELECT name FROM users WHERE name = "ada"')  # double quotes: the column "ada", which doesn't exist
+except Exception as error:
+    print(error)
+```
+
+```text
+ada
+ada
+no such column: "ada" - should this be a string literal in single-quotes?
+```
+
+SQLite's own message suggests the fix. Versions of SQLite older than those bundled with
+recent Python releases write only `no such column: ada`.
+
+A value that comes from a user always goes in a parameter (`?`), never between quotes inside
+the SQL: see the box above.
+
+<div class="callout info" role="note">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
+<div>
+<span class="title">SQLite on its own guesses: Remige doesn't let it</span>
+
+
+Left alone, SQLite reads a double-quoted name that isn't a column as a text: `"ada"` becomes
+`'ada'`. It looks helpful, but the guess depends on the columns that exist at that moment:
+
+- the same `CHECK (name <> "admin")` refuses the name *admin* in a table without an `admin`
+  column, and in a table with one it silently compares two columns instead;
+- with a mistyped or unknown column, `where("nosuchcol", "nosuchcol")` would compare a text
+  with itself and match **every row**: an `update` or a `delete` would change the whole table.
+
+Remige turns the guess off on every SQLite connection, so the rules in the table always hold,
+exactly as on PostgreSQL. This also applies to the files of `db:import` and
+`schema:import --file`: a text between double quotes stops them with `no such column`, and
+the fix is to write it between single quotes.
+
+</div>
+</div>
+
 ## Async connections
 
 In `async def` endpoints use **`AsyncConnection`**: the same methods as `Connection`, with

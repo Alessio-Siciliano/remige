@@ -15,7 +15,7 @@ from ....exceptions import MigrationError
 from ..connection import Connection, Params
 from ..data import script
 from ..data.script import SqlRecorder
-from ..database import Database
+from ..database import Database, identifiers_only
 from ..errors import IntegrityError, NotNullViolation, UniqueViolation
 from ..schema import Schema
 from ..schema.dialects import Dialect
@@ -276,7 +276,7 @@ class Migrator:
         """
         statements = script.executable(script.split_statements(sql))
         if Schema.same_database(scheme, "sqlite"):
-            memory = Connection(sqlite3.connect(":memory:", autocommit=False))
+            memory = Connection(identifiers_only(sqlite3.connect(":memory:", autocommit=False)))
             try:
                 for statement in statements:
                     memory.execute(statement)
@@ -423,7 +423,7 @@ class Migrator:
         if scheme != "sqlite":
             yield None, (self.db if same else None)
             return
-        copy = Connection(sqlite3.connect(":memory:", autocommit=False))
+        copy = Connection(identifiers_only(sqlite3.connect(":memory:", autocommit=False)))
         try:
             rows = (
                 self.db.fetch_all(

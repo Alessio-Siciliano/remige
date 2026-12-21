@@ -12,6 +12,14 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   later `register()` or `override()` still wins, and `is_registered()` stays `False`. *Under the
   hood → Service container* says so: register a class for its scope, never for speed (#161).
 
+### Fixed
+- SQLite no longer reads a double-quoted name that doesn't exist as a text. Before, an unknown
+  column in `where("nosuchcol", "nosuchcol")` compared the text `'nosuchcol'` with itself, so
+  it matched every row, and `update()` or `delete()` changed the whole table. Now it raises
+  `no such column`, as PostgreSQL does. Raw SQL that wrote texts between double quotes on
+  SQLite (`WHERE name = "ada"`) must use single quotes (`'ada'`). *Database → Connections and
+  queries → Quotes: 'values' and "columns"* explains the rule from scratch (#167).
+
 ### Added
 - `remige.modules.archive`: `create_archive(archive, files)` creates a `.zip`, `.tar`, `.tar.gz`,
   `.tar.bz2` or `.tar.xz` (the extension picks the format) from `{name inside: file}` or a folder,
