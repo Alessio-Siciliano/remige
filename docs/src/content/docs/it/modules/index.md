@@ -18,13 +18,15 @@ Ogni modulo ha:
   modulo è spento.
 
 Lo storage fa eccezione: è una classe sola che lavora su una cartella, e nei test usa una
-cartella temporanea ([Storage](storage.md#nei-test)).
+cartella temporanea ([Storage](storage.md#nei-test)). Anche gli archivi: due funzioni da
+importare e chiamare, senza provider né impostazioni ([Archivi](archives.md)).
 
 | Modulo | Chiedi nel costruttore | Implementazioni | Guida |
 |---|---|---|---|
 | `remige.modules.database` | `Connection`, `AsyncConnection` | SQLite, PostgreSQL (`DATABASE_URL`) | [Connessioni e query](../database/getting-started.md) |
 | `remige.modules.mail` | `Mailer` | trasporti `SmtpTransport`, `LogTransport`, `FileTransport`, `FailoverTransport`; `FakeMailer` | [Mail](mail.md) |
 | `remige.modules.storage` | `Storage` | una cartella su disco (`STORAGE_ROOT`) | [Storage](storage.md) |
+| `remige.modules.archive` | niente: importa `create_archive`, `extract_archive` | `.zip` (con password: `remige[zip-password]`), `.tar`, `.tar.gz`, `.tar.bz2`, `.tar.xz` | [Archivi](archives.md) |
 | `remige.modules.cache` | `Cache` | `MemoryCache`, `DatabaseCache` | [Cache](cache.md) |
 | `remige.modules.log` | `logging.Logger` | standard output o file | [Log](logging.md) |
 | `remige.modules.events` | `Events` | `Events`, `FakeEvents` | [Eventi](events.md) |

@@ -29,7 +29,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
           # the postgres extra: projects from `remige new --postgres` and the tutorial really use it
           # (Remige's unit tests, instead, use a fake psycopg); templates: MailTemplates (Jinja2)
-          sync: --group dev --extra postgres --extra mail-templates
+          sync: --group dev --extra postgres --extra mail-templates --extra zip-password
 
       - name: Lint (ruff)
         run: |

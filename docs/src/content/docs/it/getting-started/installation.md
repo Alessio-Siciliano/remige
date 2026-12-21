@@ -113,6 +113,7 @@ fa la stessa cosa.
 | `remige[postgres]` | `psycopg[binary,pool]`: PostgreSQL, sincrono e asincrono, con il pool |
 | `remige[crypto]` | `cryptography`: la cifratura dei dati con [`Encrypter`](../modules/security.md#5-dati-cifrati-encrypter) |
 | `remige[mail-templates]` | `jinja2`: template HTML per le email con [`MailTemplates`](../modules/mail.md#template) |
+| `remige[zip-password]` | `pyzipper`: archivi zip con password (AES-256) con [`create_archive`](../modules/archives.md#zip-con-password) |
 
 Remige non installa un framework web: il middleware ASGI funziona con quello che usi già
 (FastAPI, Starlette, Litestar, ...). Vedi [Integrazione web](../modules/web.md).

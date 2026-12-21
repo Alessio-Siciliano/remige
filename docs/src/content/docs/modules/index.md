@@ -18,13 +18,15 @@ Every module has:
   module is off.
 
 Storage is the exception: it's a single class working on a folder, and tests give it a
-temporary folder ([Storage](storage.md#in-tests)).
+temporary folder ([Storage](storage.md#in-tests)). Archives too: two functions to import and
+call, with no provider and no settings ([Archives](archives.md)).
 
 | Module | Ask for in the constructor | Implementations | Guide |
 |---|---|---|---|
 | `remige.modules.database` | `Connection`, `AsyncConnection` | SQLite, PostgreSQL (`DATABASE_URL`) | [Connections and queries](../database/getting-started.md) |
 | `remige.modules.mail` | `Mailer` | transports `SmtpTransport`, `LogTransport`, `FileTransport`, `FailoverTransport`; `FakeMailer` | [Mail](mail.md) |
 | `remige.modules.storage` | `Storage` | a folder on disk (`STORAGE_ROOT`) | [Storage](storage.md) |
+| `remige.modules.archive` | nothing: import `create_archive`, `extract_archive` | `.zip` (with a password: `remige[zip-password]`), `.tar`, `.tar.gz`, `.tar.bz2`, `.tar.xz` | [Archives](archives.md) |
 | `remige.modules.cache` | `Cache` | `MemoryCache`, `DatabaseCache` | [Cache](cache.md) |
 | `remige.modules.log` | `logging.Logger` | standard output or file | [Logging](logging.md) |
 | `remige.modules.events` | `Events` | `Events`, `FakeEvents` | [Events](events.md) |

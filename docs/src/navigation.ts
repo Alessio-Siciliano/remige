@@ -131,6 +131,7 @@ export const SECTIONS: NavSection[] = [
         items: [
           { kind: 'page', slug: 'modules/cache', en: 'Cache', it: 'Cache', icon: 'box' },
           { kind: 'page', slug: 'modules/storage', en: 'Storage', it: 'Storage', icon: 'folder' },
+          { kind: 'page', slug: 'modules/archives', en: 'Archives', it: 'Archivi', icon: 'archive' },
           { kind: 'page', slug: 'modules/mail', en: 'Mail', it: 'Mail', icon: 'mail' },
           { kind: 'page', slug: 'modules/logging', en: 'Logging', it: 'Log', icon: 'list' },
           { kind: 'page', slug: 'modules/security', en: 'Passwords, signing and encryption', it: 'Password, firme e cifratura', icon: 'key' },
