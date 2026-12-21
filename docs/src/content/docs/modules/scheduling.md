@@ -78,7 +78,7 @@ scheduler to remember its runs (the `schedule:table` table); `schedule.job(...)`
 | `Task.environments(*names)` | — | only in these environments (`APP_ENV`) |
 | `Task.timezone(zone)` | — | the time zone of this task's times: `timezone("Europe/Rome")` |
 | `Task.name(title)` | — | the name shown in the log and in `schedule:list` |
-| `Task.without_overlapping(expires_after=1440)` | — | never two runs at the same time, not even on different servers; the lock expires anyway after `expires_after` minutes. Needs the database |
+| `Task.without_overlapping(expires_after=5)` | — | never two runs at the same time, not even on different servers; the lock is renewed every minute while the task runs, and expires after `expires_after` minutes without a renewal (a crashed server). Needs the database |
 | `Task.title` | — | the name shown: the one given with `name()`, or the task's description |
 | `Task.run(app)` | — | runs the task now (a `call` in a scope of its own); an error is an exception |
 
@@ -403,6 +403,10 @@ stays taken **until the end of that minute**: so a server that arrives late does
 a task that another server has just finished, even after that minute is over. Each run has a
 lock code of its own: a run that lasted too long never releases the lock of the next one.
 
+While the task runs, Remige **renews** the lock every minute ("still mine, until 10:12"): a
+task that lasts three hours keeps it for three hours. If the server crashes, nobody renews it
+any more, and the lock expires by itself after `expires_after` minutes (default 5).
+
 <div class="callout info" role="note">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
 <div>
@@ -447,15 +451,17 @@ there is nothing to wait for: the next minute can start straight away.
 | the task ended, the next minute comes | it runs, on one server only |
 
 The lock is recognised by **what** the task does and **when** (`db:export backup.sql` at
-`0 2 * * *`): with the same code, it is the same on every server. Two consequences:
+`0 2 * * *`): with the same code, it is the same on every server. Three consequences:
 
 - during a deployment that **changes** a task's time, the old and the new version are two
   different tasks for a few minutes. Deploy the change outside the task's time, or stop the
   old scheduler first;
-- the only time the lock is released while the task is still running is after
-  `expires_after` minutes (default 1440, one day), the safety net for a crashed server.
-  Keep it longer than the task's longest run: `without_overlapping(expires_after=180)` for a
-  task that never takes more than 3 hours.
+- after a crash, the task stays blocked for `expires_after` minutes (default 5): the time
+  without a renewal after which Remige considers the run dead. It has nothing to do with how
+  long the task lasts, so you don't need to raise it for long tasks. Raise it only if the
+  database can be unreachable for longer than that: a run that can't renew its lock for
+  `expires_after` minutes loses it, and another server may start the task (it logs a
+  `WARNING`, see [section 9](#9-logs-and-errors)).
 - the times are those of each server's clock: the servers need the time in sync (NTP, already
   on in almost every machine and Kubernetes cluster). A clock minutes off would make its
   server see the minutes at the wrong time.
@@ -801,6 +807,8 @@ logger, one line `Task <name>: <status>` for every step:
 | `Task X: done in 12 ms` | `INFO` | it has finished, in that time |
 | `Task X: failed (40 ms): message` | `ERROR` | it raised an exception; the traceback follows |
 | `Task X: skipped: already running, or already done this minute` | `DEBUG` | `without_overlapping`: the task is running here or on another server, or another server has just done it |
+| `Task X: lock not renewed, trying again in 60 s: message` | `WARNING` | `without_overlapping`: the database didn't answer while renewing the lock; the task goes on |
+| `Task X: lost its lock (not renewed for 5 minutes): another server may start it` | `WARNING` | the lock went unrenewed for `expires_after` minutes and another server took it: the task goes on here, but it may run twice |
 | `No tasks to run at 08:01.` | `DEBUG` | `schedule:run` had nothing to do in this minute |
 | `Scheduler started…`, `Stop requested…`, `Scheduler stopped.` | `INFO` | `schedule:work` starts, receives Ctrl+C or `SIGTERM`, exits |
 

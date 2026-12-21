@@ -110,6 +110,18 @@ class ScheduleStore:
             ).rowcount
         return code if changed else None
 
+    def renew(self, key: str, code: str, seconds: int, now: int) -> bool:
+        """Moves the expiry of the lock ``code`` to ``seconds`` from ``now``: the run is alive.
+
+        ``False`` if the lock isn't that one any more (it expired and someone else took it).
+        """
+        with self._connection() as db:
+            changed = db.execute(
+                self._sql(f"UPDATE {self._table} SET locked_until = ? WHERE task_key = ? AND locked_by = ?"),
+                (now + seconds, key, code),
+            ).rowcount
+        return bool(changed)
+
     def started(self, key: str, now: int) -> None:
         """The task started."""
         with self._connection() as db:

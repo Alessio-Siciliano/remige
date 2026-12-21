@@ -526,6 +526,7 @@ them you filter and chart without reading the text:
 | `remige.task.started` | a task starts (`DEBUG`) | `remige.task.name`, `remige.task.schedule`: when it runs, e.g. `0 8 * * 1` |
 | `remige.task.done`, `remige.task.failed` | a task is done, or failed | the same, and `remige.task.duration_ms` |
 | `remige.task.skipped` | a task was skipped (`DEBUG`) | the same, and `remige.task.skip_reason` |
+| `remige.task.lock_not_renewed`, `remige.task.lock_lost` | the lock of a running task was not renewed, or was lost (`WARNING`) | `remige.task.name`, `remige.task.schedule` |
 
 **The emails** (`remige.mail`, [Mail](mail.md#in-the-log)):
 

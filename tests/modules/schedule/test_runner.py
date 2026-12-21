@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import threading
+import time
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -15,6 +16,7 @@ from remige import Application, Config, DatabaseProvider, ScheduleProvider, Serv
 from remige.exceptions import ConfigError
 from remige.modules.database import Database
 from remige.modules.schedule import Schedule, Scheduler, ScheduleStore, ScheduleTableError, ScheduleWorker
+from remige.modules.schedule import runner as runner_module
 
 from ...helpers import log_fields, log_lines
 from ..queue.sample import LOG
@@ -403,6 +405,93 @@ def test_each_run_has_its_own_lock(app: Application) -> None:
     table.release("backup", first, end_of_minute=1060, now=1070)
     assert table.acquire("backup", 60, now=1080) is None  # run 2 still holds it
     assert table.states()["backup"].locked_by == second
+
+
+def wait_for(condition: Any, seconds: float = 5) -> None:
+    """Waits for the renewal thread (it runs every few milliseconds in these tests)."""
+    deadline = time.monotonic() + seconds
+    while not condition():
+        assert time.monotonic() < deadline, "the lock wasn't renewed in time"
+        time.sleep(0.005)
+
+
+@pytest.fixture
+def fast_renewal(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(runner_module, "RENEW_EVERY", 0.01)
+
+
+@pytest.mark.usefixtures("fast_renewal")
+def test_a_long_task_keeps_its_lock(app: Application) -> None:
+    # expires_after=1: without renewal, after a minute another server would start it again
+    clock = Clock()
+    other = Clock()
+    seen: list[str] = []
+
+    def renewed() -> bool:  # the expiry moved to one minute after the (fake) present
+        return store(app).states()[task.key].locked_until == int(clock.now.timestamp()) + 60
+
+    def long_task() -> None:
+        clock.now = other.now = MONDAY_8 + timedelta(minutes=3)  # three times its expiry
+        wait_for(renewed)
+        seen.extend(r.status for r in server(app, schedule, other).run(other.now))
+
+    schedule = Schedule()
+    task = schedule.call(long_task).every_minute().without_overlapping(expires_after=1)
+    assert [r.status for r in server(app, schedule, clock).run(MONDAY_8)] == ["done"]
+    assert seen == ["skipped"]  # another server, while it was running: the lock was still held
+    assert not [t for t in threading.enumerate() if t.name == "remige-lock"]  # renewal stopped
+
+
+def test_a_crashed_run_frees_the_task_after_expires_after(app: Application) -> None:
+    table = store(app)
+    assert table.acquire("backup", 300, now=1000, minute=960)  # then the process is killed
+    assert table.acquire("backup", 300, now=1260, minute=1260) is None  # 4 minutes: still held
+    assert table.acquire("backup", 300, now=1320, minute=1320)  # 5 minutes without renewal: free
+
+
+@pytest.mark.usefixtures("fast_renewal")
+def test_a_renewal_that_fails_doesnt_stop_the_task(
+    app: Application, monkeypatch: pytest.MonkeyPatch, log: list[str]
+) -> None:
+    attempts: list[int] = []
+
+    def database_down(*args: object) -> bool:
+        attempts.append(1)
+        raise ScheduleTableError("the database doesn't answer")
+
+    monkeypatch.setattr(ScheduleStore, "renew", database_down)
+    schedule = Schedule()
+    schedule.call(lambda: wait_for(lambda: len(attempts) >= 2)).every_minute().without_overlapping()
+    with log_fields("remige.schedule") as fields:
+        assert [r.status for r in server(app, schedule, Clock()).run(MONDAY_8)] == ["done"]
+    assert (
+        "WARNING Task <lambda>: lock not renewed, trying again in 0.01 s: the database doesn't answer" in log
+    )
+    assert {
+        "event.name": "remige.task.lock_not_renewed",
+        "remige.task.name": "<lambda>",
+        "remige.task.schedule": "* * * * *",
+    } in fields
+
+
+@pytest.mark.usefixtures("fast_renewal")
+def test_a_lock_taken_by_someone_else_isnt_renewed(
+    app: Application, monkeypatch: pytest.MonkeyPatch, log: list[str]
+) -> None:
+    calls: list[int] = []
+
+    def taken(*args: object) -> bool:
+        calls.append(1)
+        return False  # it expired (the database was down for minutes) and another server took it
+
+    monkeypatch.setattr(ScheduleStore, "renew", taken)
+    schedule = Schedule()
+    schedule.call(lambda: time.sleep(0.1)).every_minute().without_overlapping()
+    assert [r.status for r in server(app, schedule, Clock()).run(MONDAY_8)] == ["done"]
+    assert calls == [1]  # it stops trying
+    assert (
+        "WARNING Task <lambda>: lost its lock (not renewed for 5 minutes): another server may start it" in log
+    )
 
 
 def test_the_rows_of_removed_tasks(app: Application) -> None:

@@ -524,6 +524,7 @@ quelli filtri e fai grafici senza leggere il testo:
 | `remige.task.started` | un'attività parte (`DEBUG`) | `remige.task.name`, `remige.task.schedule`: quando parte, es. `0 8 * * 1` |
 | `remige.task.done`, `remige.task.failed` | un'attività è fatta, o fallita | gli stessi, e `remige.task.duration_ms` |
 | `remige.task.skipped` | un'attività è saltata (`DEBUG`) | gli stessi, e `remige.task.skip_reason` |
+| `remige.task.lock_not_renewed`, `remige.task.lock_lost` | il lucchetto di un'attività in corso non è stato rinnovato, o è stato perso (`WARNING`) | `remige.task.name`, `remige.task.schedule` |
 
 **Le email** (`remige.mail`, [Email](mail.md#nel-log)):
 

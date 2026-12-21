@@ -7,7 +7,8 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
@@ -28,6 +29,9 @@ ALIVE_SECONDS = 90
 
 #: why a task with without_overlapping() doesn't start.
 SKIPPED = "already running, or already done this minute"
+
+#: at most how often, in seconds, a running task renews its lock (more often if it expires sooner).
+RENEW_EVERY = 60.0
 
 
 @dataclass(frozen=True)
@@ -136,7 +140,8 @@ class Scheduler:
         start = time.monotonic()  # after the database: the duration is the task's, not the database's too
         result: TaskResult
         try:
-            task.run(self.app)
+            with self._renewing(task, code):
+                task.run(self.app)
         except Exception as exc:  # noqa: BLE001 - a failed task doesn't stop the others
             result = self._failed(task, exc, start)
         else:
@@ -156,6 +161,50 @@ class Scheduler:
                 end_of_minute = _unix(minute) + 60
                 self._remember(lambda: store.release(task.key, code, end_of_minute, _unix(self.clock())))
         return result
+
+    @contextmanager
+    def _renewing(self, task: Task, code: str | None) -> Iterator[None]:
+        """While the task runs, a thread renews its lock: it expires only if this process stops."""
+        if not code or self.store is None:
+            yield
+            return
+        stop = threading.Event()
+        seconds = task.overlap_minutes * 60
+        every = min(RENEW_EVERY, seconds / 3)  # always well before the lock expires
+        thread = threading.Thread(
+            target=self._renew, args=(self.store, task, code, seconds, every, stop), name="remige-lock"
+        )
+        thread.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            thread.join()
+
+    def _renew(
+        self, store: ScheduleStore, task: Task, code: str, seconds: int, every: float, stop: threading.Event
+    ) -> None:
+        fields = _fields(task)
+        while not stop.wait(every):
+            try:
+                renewed = store.renew(task.key, code, seconds, _unix(self.clock()))
+            except Exception as exc:  # noqa: BLE001 - e.g. the database is down: the task goes on, it tries again
+                logger.warning(
+                    "Task %s: lock not renewed, trying again in %g s: %s",
+                    task.title,
+                    every,
+                    exc,
+                    extra={"event.name": "remige.task.lock_not_renewed", **fields},
+                )
+                continue
+            if not renewed:
+                logger.warning(
+                    "Task %s: lost its lock (not renewed for %s minutes): another server may start it",
+                    task.title,
+                    task.overlap_minutes,
+                    extra={"event.name": "remige.task.lock_lost", **fields},
+                )
+                return
 
     def _lock(self, task: Task, minute: datetime) -> str | None:
         """The code of the task's lock; ``""`` if it doesn't use one; ``None`` if it's taken."""

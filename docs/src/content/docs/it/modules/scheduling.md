@@ -78,7 +78,7 @@ anche `QueueProvider`.
 | `Task.environments(*names)` | — | solo in questi ambienti (`APP_ENV`) |
 | `Task.timezone(zone)` | — | il fuso orario degli orari di questa attività: `timezone("Europe/Rome")` |
 | `Task.name(title)` | — | il nome mostrato nel log e in `schedule:list` |
-| `Task.without_overlapping(expires_after=1440)` | — | mai due esecuzioni insieme, nemmeno su server diversi; il blocco scade comunque dopo `expires_after` minuti. Vuole il database |
+| `Task.without_overlapping(expires_after=5)` | — | mai due esecuzioni insieme, nemmeno su server diversi; il blocco si rinnova ogni minuto mentre l'attività gira, e scade dopo `expires_after` minuti senza rinnovo (un server caduto). Vuole il database |
 | `Task.title` | — | il nome mostrato: quello dato con `name()`, o la descrizione dell'attività |
 | `Task.run(app)` | — | esegue l'attività subito (una `call` in uno scope suo); un errore è un'eccezione |
 
@@ -407,6 +407,10 @@ che arriva in ritardo non rifà un'attività che un altro server ha appena finit
 già finito. Ogni giro ha un codice di lucchetto suo: un giro durato troppo non libera mai il
 lucchetto del giro dopo.
 
+Mentre l'attività gira, Remige **rinnova** il lucchetto ogni minuto ("ancora mia, fino alle
+10:12"): un'attività che dura tre ore lo tiene per tre ore. Se il server cade, nessuno lo
+rinnova più, e il lucchetto scade da solo dopo `expires_after` minuti (default 5).
+
 <div class="callout info" role="note">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
 <div>
@@ -452,15 +456,17 @@ suo minuto (un'attività lunga), non c'è niente da aspettare: il minuto dopo pu
 | l'attività è finita, arriva il minuto dopo | parte, su un server solo |
 
 Il lucchetto si riconosce da **cosa** fa l'attività e **quando** (`db:export backup.sql` alle
-`0 2 * * *`): con lo stesso codice, è lo stesso su ogni server. Due conseguenze:
+`0 2 * * *`): con lo stesso codice, è lo stesso su ogni server. Tre conseguenze:
 
 - durante un deploy che **cambia** l'orario di un'attività, la versione vecchia e quella nuova
   sono per qualche minuto due attività diverse. Fai il deploy fuori dall'orario
   dell'attività, o ferma prima lo scheduler vecchio;
-- l'unico caso in cui il lucchetto si libera mentre l'attività è ancora in corso è dopo
-  `expires_after` minuti (default 1440, un giorno), la rete di sicurezza per un server
-  caduto. Tienilo più lungo dell'esecuzione più lunga dell'attività:
-  `without_overlapping(expires_after=180)` per un'attività che non dura mai più di 3 ore.
+- dopo un crash, l'attività resta bloccata per `expires_after` minuti (default 5): il tempo
+  senza rinnovo dopo il quale Remige considera il giro morto. Non dipende da quanto dura
+  l'attività, quindi non serve alzarlo per le attività lunghe. Alzalo solo se il database può
+  restare irraggiungibile più a lungo: un giro che non riesce a rinnovare il lucchetto per
+  `expires_after` minuti lo perde, e un altro server può far partire l'attività (lo scrive
+  nel log con un `WARNING`, vedi la [sezione 9](#9-log-ed-errori)).
 - gli orari sono quelli dell'orologio di ogni server: i server devono avere l'ora
   sincronizzata (NTP, già attivo su quasi tutte le macchine e i cluster Kubernetes). Un
   orologio indietro di minuti farebbe vedere al suo server i minuti all'ora sbagliata.
@@ -807,6 +813,8 @@ una riga `Task <nome>: <stato>` per ogni passaggio:
 | `Task X: done in 12 ms` | `INFO` | è finita, in quel tempo |
 | `Task X: failed (40 ms): message` | `ERROR` | ha sollevato un'eccezione; sotto c'è il traceback |
 | `Task X: skipped: already running, or already done this minute` | `DEBUG` | `without_overlapping`: l'attività è in corso qui o su un altro server, o un altro server l'ha appena fatta |
+| `Task X: lock not renewed, trying again in 60 s: message` | `WARNING` | `without_overlapping`: il database non ha risposto mentre rinnovava il lucchetto; l'attività continua |
+| `Task X: lost its lock (not renewed for 5 minutes): another server may start it` | `WARNING` | il lucchetto è rimasto senza rinnovo per `expires_after` minuti e un altro server l'ha preso: qui l'attività continua, ma potrebbe girare due volte |
 | `No tasks to run at 08:01.` | `DEBUG` | `schedule:run` non aveva niente da fare in questo minuto |
 | `Scheduler started…`, `Stop requested…`, `Scheduler stopped.` | `INFO` | `schedule:work` parte, riceve Ctrl+C o `SIGTERM`, esce |
 
