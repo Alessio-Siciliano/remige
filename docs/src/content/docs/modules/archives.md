@@ -66,9 +66,14 @@ docs/README.txt  23 bytes
 - If the archive already exists it is replaced, but **only when the new one is complete**: the
   archive is written to a temporary file first, so nobody ever reads a half-written one.
 - Instead of the mapping you can pass a **folder**: all its files go in, with their path
-  relative to it (`create_archive("report.zip", "storage/reports/2026")`).
-- Names inside the archive must be plain relative paths: `../x` or `/etc/x` raise
-  `ArchiveError`.
+  relative to it (`create_archive("report.zip", "storage/reports/2026")`). A **link** in the
+  folder raises `ArchiveError`: it may point outside it (to a file with passwords, for
+  example). To put a linked file in, pass it in the mapping.
+- Names inside the archive must be plain relative paths, valid on every system: `../x`,
+  `/etc/x`, and names Windows refuses (`CON`, `nul.txt`, `a:b`, `why?.txt`, a dot or a space at
+  the end) raise `ArchiveError`. So do two names for the same file (`a/b.txt` and `a\b.txt`,
+  `Report.csv` and `report.csv`) and a name used for both a file and a folder: the archive
+  couldn't be extracted.
 
 ### The formats
 
@@ -91,17 +96,28 @@ yourself, which may have been made on purpose to do harm. Before and while extra
 checks that:
 
 - **every file lands inside `destination`**: a name like `../../home/app/.bashrc` would
-  otherwise write anywhere on the server (it's called *zip slip*);
+  otherwise write anywhere on the server (it's called *zip slip*). A link already in
+  `destination` isn't followed either: with `destination/sub` pointing to `/etc`, an entry
+  `sub/x` stops the extraction (`destination` itself may be a link: it's your choice);
 - **there are only files and folders**: links (which could point to `/etc/passwd`) and
   devices are refused;
 - **the total size stays under `max_size`** (default 1 GB): a *zip bomb* is a small archive
   that expands to gigabytes and fills the disk. The size is counted on the bytes really
   written, because the archive's index can lie;
-- **there are at most `max_files` files** (default 10,000);
-- **no file already in `destination` is overwritten**, and no file is in the archive twice.
+- **there are at most `max_files` entries, files and folders** (default 10,000). The limits are
+  checked one entry at a time, while reading: a `.tar.gz` of a few MB with a million empty
+  entries stops at the 10,001st, without decompressing the rest;
+- **no file already in `destination` is overwritten**, not even by another extraction into
+  the same folder at the same moment: each name is claimed atomically, and the second one
+  stops;
+- **every name is valid everywhere**: once, even ignoring case and the Unicode form of
+  accents (`Report.csv` and `report.csv` are the same file on Windows and macOS), never both a
+  file and a folder, and nothing Windows refuses (`CON`, `nul.txt`, `a.txt:x`, `<>:"|?*`).
 
-If a check fails, `ArchiveError` is raised and **`destination` is as it was**: the files are
-extracted into a temporary folder first and moved in only at the end.
+If a check fails, or a file can't be written (a full disk), `ArchiveError` is raised and
+**`destination` is as it was**: the files are extracted into a hidden temporary folder inside
+it first and moved in only at the end; if a move fails, the files already moved and the folders
+created are taken away again.
 
 <!-- test: run and compare -->
 ```python
@@ -258,11 +274,13 @@ class UploadedBatch:
 | Problem | Exception |
 |---|---|
 | an extension that isn't one of the formats above | `ArchiveError` |
-| a name that isn't a plain relative path (`../x`, `/etc/x`, `C:\x`) | `ArchiveError` |
+| a name that isn't a plain relative path (`../x`, `/etc/x`, `C:\x`), or that Windows refuses (`CON`, `a:b`, `x?`) | `ArchiveError` |
+| a link in the folder to archive, or in the destination on the way of a file | `ArchiveError` |
 | a file to archive that doesn't exist, or an archive to extract that doesn't exist | `ArchiveError` |
 | a link or a special file in the archive | `ArchiveError` |
-| more than `max_size` bytes or `max_files` files | `ArchiveError` |
-| a file already in the destination, or twice in the archive | `ArchiveError` |
+| more than `max_size` bytes or `max_files` files and folders | `ArchiveError` |
+| a file already in the destination, twice in the archive, or both a file and a folder | `ArchiveError` |
+| a file that can't be written (a full disk) | `ArchiveError`, and the destination is as it was |
 | a damaged file, or not an archive at all | `ArchiveError` |
 | an encrypted zip without password, or with the wrong one; a password on a tar | `ArchiveError` |
 | a password without the `zip-password` extra | `ConfigError`, with the `pip install` to run |
@@ -275,7 +293,7 @@ the user "this archive can't be imported" with the reason.
 | Function | What it does |
 |---|---|
 | `create_archive(archive, files, *, password=None)` | creates `archive` (format from the extension) with `files`: a mapping `{name inside: path}` or a folder; `password` only for `.zip` (AES-256, `remige[zip-password]`). Returns its path |
-| `extract_archive(archive, destination, *, password=None, max_size=1_000_000_000, max_files=10_000)` | extracts safely into `destination`: only inside it, only files and folders, within the limits, nothing overwritten, nothing left if it fails. Returns the extracted files |
+| `extract_archive(archive, destination, *, password=None, max_size=1_000_000_000, max_files=10_000)` | extracts safely into `destination`: only inside it (no links followed), only files and folders, within the limits checked while reading, nothing overwritten (not even by a concurrent extraction), nothing left if it fails. Returns the extracted files |
 | `ArchiveError` | the exception of both, for every problem with an archive |
 
 ## In tests

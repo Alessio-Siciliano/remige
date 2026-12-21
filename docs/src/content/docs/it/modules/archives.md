@@ -66,9 +66,14 @@ docs/README.txt  23 bytes
 - Se l'archivio esiste già viene sostituito, ma **solo quando il nuovo è completo**: l'archivio
   viene scritto prima in un file temporaneo, così nessuno ne legge mai uno scritto a metà.
 - Al posto del dizionario puoi passare una **cartella**: entrano tutti i suoi file, con il
-  percorso relativo a lei (`create_archive("report.zip", "storage/reports/2026")`).
-- I nomi dentro l'archivio devono essere percorsi relativi semplici: `../x` o `/etc/x`
-  sollevano `ArchiveError`.
+  percorso relativo a lei (`create_archive("report.zip", "storage/reports/2026")`). Un
+  **link** nella cartella solleva `ArchiveError`: potrebbe puntare fuori (a un file con delle
+  password, per esempio). Per mettere dentro un file collegato, passalo nel dizionario.
+- I nomi dentro l'archivio devono essere percorsi relativi semplici, validi su ogni sistema:
+  `../x`, `/etc/x` e i nomi che Windows rifiuta (`CON`, `nul.txt`, `a:b`, `why?.txt`, un punto o
+  uno spazio in fondo) sollevano `ArchiveError`. Lo stesso per due nomi dello stesso file
+  (`a/b.txt` e `a\b.txt`, `Report.csv` e `report.csv`) e per un nome usato sia per un file sia
+  per una cartella: l'archivio non si potrebbe estrarre.
 
 ### I formati
 
@@ -91,18 +96,29 @@ potrebbero essere stati costruiti apposta per fare danni. Prima e durante l'estr
 controlla che:
 
 - **ogni file finisca dentro `destination`**: un nome come `../../home/app/.bashrc`
-  altrimenti scriverebbe ovunque sul server (si chiama *zip slip*);
+  altrimenti scriverebbe ovunque sul server (si chiama *zip slip*). Nemmeno un link che c'è
+  già in `destination` viene seguito: con `destination/sub` che punta a `/etc`, una voce
+  `sub/x` ferma l'estrazione (`destination` stessa può essere un link: è una tua scelta);
 - **ci siano solo file e cartelle**: i link (che potrebbero puntare a `/etc/passwd`) e i
   dispositivi vengono rifiutati;
 - **la dimensione totale resti sotto `max_size`** (default 1 GB): una *zip bomb* è un archivio
   piccolo che si espande in gigabyte e riempie il disco. La dimensione si conta sui byte
   scritti davvero, perché l'indice dell'archivio può mentire;
-- **ci siano al massimo `max_files` file** (default 10.000);
-- **nessun file già presente in `destination` venga sovrascritto**, e nessun file compaia
-  due volte nell'archivio.
+- **ci siano al massimo `max_files` voci, file e cartelle** (default 10.000). I limiti si
+  controllano una voce alla volta, mentre legge: un `.tar.gz` di pochi MB con un milione di
+  voci vuote si ferma alla 10.001ª, senza decomprimere il resto;
+- **nessun file già presente in `destination` venga sovrascritto**, nemmeno da un'altra
+  estrazione nella stessa cartella nello stesso momento: ogni nome viene prenotato in modo
+  atomico, e la seconda si ferma;
+- **ogni nome sia valido ovunque**: una volta sola, anche senza contare maiuscole e forma
+  Unicode degli accenti (`Report.csv` e `report.csv` sono lo stesso file su Windows e macOS),
+  mai sia file sia cartella, e niente che Windows rifiuta (`CON`, `nul.txt`, `a.txt:x`,
+  `<>:"|?*`).
 
-Se un controllo fallisce viene sollevato `ArchiveError` e **`destination` resta com'era**: i
-file vengono estratti prima in una cartella temporanea e spostati solo alla fine.
+Se un controllo fallisce, o un file non si può scrivere (disco pieno), viene sollevato
+`ArchiveError` e **`destination` resta com'era**: i file vengono estratti prima in una
+cartella temporanea nascosta al suo interno e spostati solo alla fine; se uno spostamento
+fallisce, i file già spostati e le cartelle create vengono tolti di nuovo.
 
 <!-- test: run and compare -->
 ```python
@@ -262,11 +278,13 @@ class UploadedBatch:
 | Problema | Eccezione |
 |---|---|
 | un'estensione che non è tra i formati sopra | `ArchiveError` |
-| un nome che non è un percorso relativo semplice (`../x`, `/etc/x`, `C:\x`) | `ArchiveError` |
+| un nome che non è un percorso relativo semplice (`../x`, `/etc/x`, `C:\x`), o che Windows rifiuta (`CON`, `a:b`, `x?`) | `ArchiveError` |
+| un link nella cartella da archiviare, o nella destinazione sulla strada di un file | `ArchiveError` |
 | un file da archiviare che non esiste, o un archivio da estrarre che non esiste | `ArchiveError` |
 | un link o un file speciale nell'archivio | `ArchiveError` |
-| più di `max_size` byte o di `max_files` file | `ArchiveError` |
-| un file già presente nella destinazione, o due volte nell'archivio | `ArchiveError` |
+| più di `max_size` byte o di `max_files` file e cartelle | `ArchiveError` |
+| un file già presente nella destinazione, due volte nell'archivio, o sia file sia cartella | `ArchiveError` |
+| un file che non si può scrivere (disco pieno) | `ArchiveError`, e la destinazione resta com'era |
 | un file danneggiato, o che non è proprio un archivio | `ArchiveError` |
 | uno zip cifrato senza password, o con quella sbagliata; una password su un tar | `ArchiveError` |
 | una password senza l'extra `zip-password` | `ConfigError`, con il `pip install` da lanciare |
@@ -279,7 +297,7 @@ rispondere all'utente "questo archivio non si può importare" con il motivo.
 | Funzione | Cosa fa |
 |---|---|
 | `create_archive(archive, files, *, password=None)` | crea `archive` (formato dall'estensione) con `files`: un dizionario `{nome dentro: percorso}` o una cartella; `password` solo per `.zip` (AES-256, `remige[zip-password]`). Restituisce il suo percorso |
-| `extract_archive(archive, destination, *, password=None, max_size=1_000_000_000, max_files=10_000)` | estrae in sicurezza in `destination`: solo dentro, solo file e cartelle, entro i limiti, niente sovrascritto, niente lasciato se fallisce. Restituisce i file estratti |
+| `extract_archive(archive, destination, *, password=None, max_size=1_000_000_000, max_files=10_000)` | estrae in sicurezza in `destination`: solo dentro (senza seguire link), solo file e cartelle, entro i limiti controllati mentre legge, niente sovrascritto (nemmeno da un'estrazione in contemporanea), niente lasciato se fallisce. Restituisce i file estratti |
 | `ArchiveError` | l'eccezione di entrambe, per ogni problema con un archivio |
 
 ## Nei test
