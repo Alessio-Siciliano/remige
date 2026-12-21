@@ -140,7 +140,7 @@ class Worker:
                     "remige.job.queue": reserved.queue,
                 },
             )
-            self.queue.fail(db, reserved, _describe(exc), int(self.clock()))
+            self._fail(db, reserved, exc, f"#{reserved.id}", {"remige.job.id": reserved.id})
             return False
 
         # the fields of the line, for whoever reads the JSON log (the text doesn't show them)
@@ -172,7 +172,8 @@ class Worker:
                     _reason(exc),
                     extra={"event.name": "remige.job.retry", **fields, "remige.job.retry_in_s": delay},
                 )
-                self.queue.release(db, reserved.id, delay, int(self.clock()))
+                if not self.queue.release(db, reserved, delay, int(self.clock())):
+                    self._taken_over(name, fields)
             else:
                 logger.error(
                     "Job %s: failed for good (%s): %s",
@@ -182,18 +183,43 @@ class Worker:
                     exc_info=exc,
                     extra={"event.name": "remige.job.failed", **fields},
                 )
-                self.queue.fail(db, reserved, _describe(exc), int(self.clock()))
-                self._failed(job, exc)
+                if self._fail(db, reserved, exc, name, fields):
+                    self._failed(job, exc)
             return False
         elapsed = self._ms(start)  # as soon as the job is done: its time, not the database's too
-        self.queue.delete(db, reserved.id)
+        deleted = self.queue.delete(db, reserved)
         logger.info(
             "Job %s: done in %s ms",
             name,
             elapsed,
             extra={"event.name": "remige.job.done", **fields, "remige.job.duration_ms": elapsed},
         )
+        if not deleted:
+            self._taken_over(name, fields)
         return True
+
+    def _fail(
+        self, db: Connection, reserved: Reserved, error: BaseException, name: str, fields: dict[str, object]
+    ) -> bool:
+        """Moves the job to the failed jobs; ``False`` if another worker took it in the meantime.
+
+        Then that worker decides: its attempt may still succeed, so ``failed()`` isn't called.
+        """
+        if self.queue.fail(db, reserved, _describe(error), int(self.clock())):
+            return True
+        self._taken_over(name, fields)
+        return False
+
+    def _taken_over(self, name: str, fields: dict[str, object]) -> None:
+        """The job ran longer than ``retry_after``: another worker took it, and its row is that worker's."""
+        logger.warning(
+            "Job %s: it took longer than QUEUE_RETRY_AFTER (%s s) and another worker took it again: "
+            "this worker leaves the job to that one, so it may run twice. Set QUEUE_RETRY_AFTER "
+            "longer than the slowest job.",
+            name,
+            self.queue.retry_after,
+            extra={"event.name": "remige.job.taken_over", **fields},
+        )
 
     def _lost(
         self, db: Connection, reserved: Reserved, job: Job, name: str, tries: int, fields: dict[str, object]
@@ -210,8 +236,8 @@ class Worker:
             error,
             extra={"event.name": "remige.job.failed", **fields, "remige.job.max_tries": tries},
         )
-        self.queue.fail(db, reserved, _describe(error), int(self.clock()))
-        self._failed(job, error)
+        if self._fail(db, reserved, error, name, fields):
+            self._failed(job, error)
         return False
 
     def _should_retry(self, job: Job, error: BaseException) -> bool:

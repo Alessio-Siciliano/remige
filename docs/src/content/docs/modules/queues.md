@@ -331,9 +331,11 @@ Rules for `handle()`:
 <span class="title">Write jobs that can run twice</span>
 
 
-If the worker stops halfway (a deployment, a crash), the job is run again later. Write
-`handle()` so that a second run does no damage: check before acting ("has this invoice
-already been sent?"), use `INSERT ... ON CONFLICT`, and so on.
+The queue promises that every job runs **at least once**, not exactly once: if the worker
+stops halfway (a deployment, a crash), or the job runs longer than
+[`QUEUE_RETRY_AFTER`](#5-the-worker-queuework), the job is run again. Write `handle()` so that
+a second run does no damage: check before acting ("has this invoice already been sent?"), use
+`INSERT ... ON CONFLICT`, and so on.
 
 </div>
 </div>
@@ -527,6 +529,16 @@ machine is switched off, the process is killed), the job stays "taken". After
 `QUEUE_RETRY_AFTER` seconds it becomes available again, and another worker runs it. Set it
 **longer than your slowest job**, otherwise a job that is still running would be started a
 second time.
+
+If it happens anyway, the two workers don't get in each other's way: every time a worker takes
+a job it gets its own reservation, and when the first one finishes late its reservation is no
+longer valid. It doesn't delete the job, put it back or move it among the failed jobs (that is
+up to the second worker, whose attempt may still succeed), and it doesn't call `failed()`. It
+writes a warning, so you know `QUEUE_RETRY_AFTER` is too short:
+
+```text
+WARNING  remige.queue: Job SendInvoice: it took longer than QUEUE_RETRY_AFTER (90 s) and another worker took it again: this worker leaves the job to that one, so it may run twice. Set QUEUE_RETRY_AFTER longer than the slowest job.
+```
 
 A job that kills the worker every time (it fills the memory, it crashes Python) would come
 back for ever. It doesn't: every time a worker takes a job counts as an attempt, even if it
