@@ -6,6 +6,17 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- A monthly workflow (`.github/workflows/python-versions.yml`) compares the supported Python
+  versions with Python's release and end-of-life dates and opens an issue when one must be added or
+  dropped; a test checks that the CI matrix, `pyproject.toml`, the tools' settings, the project
+  template and the docs name the same versions (#21).
+
+### Documentation
+- *Getting started → Installation* and CONTRIBUTING.md now state which Python versions Remige
+  supports: a new Python version is added in the first release after it comes out, and one at its
+  end of life is dropped in the next minor release, never in a patch (#21).
+
 ## [0.1.0a15] - 2026-12-20
 
 Documentation walkthrough overhaul and URL reorganization (#132, #137). Every page and folder now

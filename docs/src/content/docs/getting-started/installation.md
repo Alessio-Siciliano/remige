@@ -7,6 +7,21 @@ title: "Installation"
 - **Python 3.12** or newer (Remige is tested up to 3.15).
 - Nothing else: without extras, Remige uses only the standard library.
 
+### Supported Python versions
+
+Remige follows Python's own calendar. A new Python version comes out every October and gets
+security fixes for five years; after that it reaches its *end of life* and gets no more fixes.
+
+- **A new Python version** is supported from the first Remige release after it comes out.
+- **A version at its end of life** is dropped in the next minor release of Remige (for
+  example 0.4.0), never in a patch release (0.3.2): the [CHANGELOG](https://github.com/Alessio-Siciliano/remige/blob/main/CHANGELOG.md)
+  says so.
+
+You don't have to keep track of it: `pip` installs the last Remige that works with your
+Python. The dates of every version are on
+[Python's release calendar](https://devguide.python.org/versions/); Python 3.12, for example,
+reaches its end of life in October 2028.
+
 ## Installing Remige
 
 <div class="tabset">

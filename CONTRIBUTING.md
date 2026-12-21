@@ -92,6 +92,30 @@ the CI and for development, and it is what the CI installs, checking the hashes.
   update it, it must be changed by hand (with a version that `setup-uv` knows, see
   `require-checksums`).
 
+## Supported Python versions
+
+Remige follows Python's own calendar (<https://devguide.python.org/versions/>):
+
+- **a new Python version** is added in the first Remige release after it comes out;
+- **a version at its end of life** is dropped in the next minor release, never in a patch,
+  with a line in the CHANGELOG.
+
+The supported versions are the `Programming Language :: Python :: 3.X` classifiers in
+`pyproject.toml`. Nobody has to watch the calendar:
+
+- `.github/workflows/python-versions.yml` runs on the 1st of every month (or by hand from the
+  Actions tab). Its script, `.github/scripts/python_versions.py`, compares the classifiers
+  with the dates on [endoflife.date](https://endoflife.date/python) and opens a
+  `maintenance` issue, with the checklist of what to change, when a version must be added
+  or dropped. An issue with the same title already open is not opened again.
+- `tests/test_python_versions.py` fails if the places that name the versions don't agree:
+  the CI matrix, `requires-python`, ruff's `target-version`, mypy's `python_version`, the
+  `python-version` of the other jobs (always the oldest), the `pyproject.toml` of
+  `remige new`, the README and the docs. The error says which place to update.
+
+The change itself is a normal pull request. Adding or dropping a version also changes the
+required status checks of the `main` ruleset (`Test (Python 3.X)`): update them together.
+
 ## Running the tests
 
 The tests use [pytest](https://docs.pytest.org/) and the `tests/` folder mirrors the packages of
