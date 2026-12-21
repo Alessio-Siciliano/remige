@@ -96,7 +96,8 @@ pip install "remige[postgres]"    # with the PostgreSQL driver
 pip install "remige[crypto]"      # with data encryption (cryptography)
 ```
 
-Remige is in alpha (`0.1.0aN`): the API may still change between versions.
+Remige is in alpha (`0.1.0aN`): the API may still change between versions. What each version
+promises, and how to upgrade: [Versions and compatibility](https://alessio-siciliano.github.io/remige/project/compatibility/).
 
 Requires **Python 3.12+** (tested up to 3.15). Without extras, Remige has no dependencies.
 

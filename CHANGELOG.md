@@ -13,6 +13,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   template and the docs name the same versions (#21).
 
 ### Documentation
+- Two new pages under *Project*, linked from the version menu, the footer, the installation
+  page and the README: *Versions and compatibility* (what alpha, beta and 1.x promise, what the
+  public API covers, deprecations that live until the next major release and how pytest shows
+  them) and *Upgrading Remige* (step by step, which versions to accept, going back) (#20).
 - *Getting started → Installation* and CONTRIBUTING.md now state which Python versions Remige
   supports: a new Python version is added in the first release after it comes out, and one at its
   end of life is dropped in the next minor release, never in a patch (#21).
