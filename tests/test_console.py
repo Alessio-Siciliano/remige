@@ -17,7 +17,7 @@ import remige
 from remige import Application, Command, Config
 from remige.console import ApplicationNotFound, load_app, main, production_confirmed
 from remige.modules.database import DatabaseProvider
-from remige.modules.log import configure_logging
+from remige.modules.log import _configure_logging
 
 from .helpers import FakeResource, unconfigured_logging
 
@@ -546,7 +546,7 @@ def test_with_a_log_file_the_terminal_says_where_to_look(
         with unconfigured_logging():
             assert main(["configure"]) == 1
     finally:
-        configure_logging(Config({}))  # the log goes back to standard output, for the other tests
+        _configure_logging(Config({}))  # the log goes back to standard output, for the other tests
     assert capsys.readouterr() == ("", f"Command failed: the details are in the log ({file}).\n")
     # a Remige error already explains what to do: no traceback
     assert file.read_text() == "ERROR Command configure failed: SERVICE_URL is missing: add it to .env.\n"
@@ -576,7 +576,7 @@ def test_with_daily_the_terminal_names_today_s_file(
         with unconfigured_logging():
             assert main(["crash"]) == 1
     finally:
-        configure_logging(Config({}))
+        _configure_logging(Config({}))
     today = f"logs/app-{date.today().isoformat()}.log"
     assert capsys.readouterr() == ("", f"Command failed: the details are in the log ({today}).\n")
     assert "Command crash failed: RuntimeError: broken" in (project / today).read_text()

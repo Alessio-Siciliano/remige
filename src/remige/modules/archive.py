@@ -36,12 +36,12 @@ from typing import IO, Any, Literal
 
 from ..exceptions import ConfigError, RemigeError
 
-__all__ = ["DEFAULT_MAX_FILES", "DEFAULT_MAX_SIZE", "ArchiveError", "create_archive", "extract_archive"]
+__all__ = ["ArchiveError", "create_archive", "extract_archive"]
 
 #: :func:`extract_archive`'s default limit on the total size of the extracted files: 1 GB.
-DEFAULT_MAX_SIZE = 1_000_000_000
+_DEFAULT_MAX_SIZE = 1_000_000_000
 #: :func:`extract_archive`'s default limit on the number of files.
-DEFAULT_MAX_FILES = 10_000
+_DEFAULT_MAX_FILES = 10_000
 
 #: extension -> the format: ``"zip"`` or the ``tarfile`` compression (``""`` for none).
 _FORMATS = {
@@ -206,8 +206,8 @@ def extract_archive(
     destination: str | Path,
     *,
     password: str | None = None,
-    max_size: int = DEFAULT_MAX_SIZE,
-    max_files: int = DEFAULT_MAX_FILES,
+    max_size: int = _DEFAULT_MAX_SIZE,
+    max_files: int = _DEFAULT_MAX_FILES,
 ) -> list[Path]:
     """Extracts ``archive`` into ``destination``, safely even when the archive comes from outside.
 

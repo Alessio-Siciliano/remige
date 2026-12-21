@@ -34,9 +34,8 @@ from ...application import Application
 from ...config import Config
 from ...exceptions import ConfigError
 from ...provider import ServiceProvider
-from ..security.keys import signing_keys
+from ..security.keys import signing_keys as _signing_keys
 from .base import Cache, CacheError, CacheValueError, Lock, LockTimeout
-from .commands import CACHE_COMMANDS, CacheClearCommand, CachePruneCommand, CacheTableCommand
 from .database import DatabaseCache
 from .memory import MemoryCache
 
@@ -45,15 +44,17 @@ class CacheProvider(ServiceProvider):
     """Registers the :class:`Cache` chosen by ``CACHE_DRIVER`` (singleton) and the ``cache:*`` commands."""
 
     def register(self) -> None:
-        self.app.singleton(Cache, cache_from_config)
+        self.app.singleton(Cache, _cache_from_config)
 
     def boot(self) -> None:
         # Build the service now: a wrong setting stops the startup, not the first request.
         self.app.resolve(Cache)
+        from .commands import CACHE_COMMANDS
+
         self.app.console.add(*CACHE_COMMANDS)
 
 
-def cache_from_config(config: Config, app: Application) -> Cache:
+def _cache_from_config(config: Config, app: Application) -> Cache:
     """Builds the :class:`Cache` chosen by the ``CACHE_*`` settings."""
     driver = config.get_str("CACHE_DRIVER", "memory").lower()
     default_ttl = config.get_float("CACHE_TTL", None)
@@ -70,7 +71,7 @@ def cache_from_config(config: Config, app: Application) -> Cache:
             )
         return DatabaseCache(
             app.resolve(Database),
-            signing_keys(config, "CACHE_DRIVER=database signs the values it saves"),
+            _signing_keys(config, "CACHE_DRIVER=database signs the values it saves"),
             table=config.get_str("CACHE_TABLE", "cache"),
             default_ttl=default_ttl,
         )
@@ -78,17 +79,12 @@ def cache_from_config(config: Config, app: Application) -> Cache:
 
 
 __all__ = [
-    "CACHE_COMMANDS",
     "Cache",
-    "CacheClearCommand",
     "CacheError",
     "CacheProvider",
-    "CachePruneCommand",
-    "CacheTableCommand",
     "CacheValueError",
     "DatabaseCache",
     "Lock",
     "LockTimeout",
     "MemoryCache",
-    "cache_from_config",
 ]

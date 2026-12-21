@@ -8,7 +8,8 @@ import time
 import pytest
 
 from remige import Application, Config, ConfigError, HealthProvider, ServiceProvider
-from remige.modules.health import FAIL, OK, WARN, CheckResult, Health, Report, Result
+from remige.modules.health import CheckResult, Health, Report, Result
+from remige.modules.health.health import FAIL, OK, WARN
 
 
 class Greetings:

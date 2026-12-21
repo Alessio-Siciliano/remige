@@ -12,9 +12,9 @@ from typing import Any
 import pytest
 
 from remige import Application, Config, DatabaseProvider, QueueProvider, _trace, current_trace_id
-from remige.asgi import ASGIScope, Message, Receive, RemigeMiddleware, Send
+from remige.asgi import RemigeMiddleware, _ASGIScope, _Message, _Receive, _Send
 from remige.console import main
-from remige.modules.log import configure_logging
+from remige.modules.log import _configure_logging
 from remige.modules.queue import DatabaseQueue, Job, Queue, Worker, WorkerOptions
 from remige.modules.schedule import Schedule, Scheduler
 
@@ -27,7 +27,7 @@ TRACEPARENT = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
 @pytest.fixture(autouse=True)
 def restore_logging() -> Iterator[None]:
     yield
-    configure_logging(Config({}))
+    _configure_logging(Config({}))
 
 
 class Traces(list[tuple[str, str, str]]):
@@ -284,23 +284,23 @@ def test_a_remige_command_is_a_story(tmp_path: Path, monkeypatch: pytest.MonkeyP
 # -- web requests -----------------------------------------------------------------------------
 
 
-async def _receive() -> Message:
+async def _receive() -> _Message:
     return {"type": "http.request", "body": b"", "more_body": False}
 
 
-async def _send(message: Message) -> None:
+async def _send(message: _Message) -> None:
     pass
 
 
-def _request(**headers: str) -> ASGIScope:
+def _request(**headers: str) -> _ASGIScope:
     encoded = [(name.encode(), value.encode("latin-1")) for name, value in headers.items()]
     return {"type": "http", "method": "GET", "path": "/", "headers": [(b"accept", b"*/*"), *encoded]}
 
 
-async def _send_request(app: Application, asgi_scope: ASGIScope) -> _trace.Trace | None:
+async def _send_request(app: Application, asgi_scope: _ASGIScope) -> _trace.Trace | None:
     seen: list[_trace.Trace | None] = []
 
-    async def endpoint(asgi_scope: ASGIScope, receive: Receive, send: Send) -> None:
+    async def endpoint(asgi_scope: _ASGIScope, receive: _Receive, send: _Send) -> None:
         seen.append(_trace.current())
 
     await RemigeMiddleware(endpoint, application=app)(asgi_scope, _receive, _send)

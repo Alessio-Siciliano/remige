@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from remige import Application, CacheProvider, Config, ConfigError, DatabaseProvider
-from remige.modules.cache import Cache, DatabaseCache, MemoryCache, cache_from_config
+from remige.modules.cache import Cache, DatabaseCache, MemoryCache, _cache_from_config
 
 from ...helpers import TEST_APP_KEY
 
@@ -116,11 +116,11 @@ def test_provider_database(app: Application) -> None:
 def test_wrong_settings() -> None:
     app = Application(providers=[], config=Config({}))
     with pytest.raises(ConfigError, match="Invalid CACHE_DRIVER 'redis'. Allowed: memory, database."):
-        cache_from_config(Config({"CACHE_DRIVER": "redis"}), app)
+        _cache_from_config(Config({"CACHE_DRIVER": "redis"}), app)
     with pytest.raises(
         ConfigError,
         match="CACHE_DRIVER=database keeps the cache in the database, but the database module is not active",
     ):
-        cache_from_config(Config({"APP_KEY": TEST_APP_KEY, "CACHE_DRIVER": "database"}), app)
+        _cache_from_config(Config({"APP_KEY": TEST_APP_KEY, "CACHE_DRIVER": "database"}), app)
     with pytest.raises(ConfigError):
         Application(providers=[CacheProvider], config=Config({"CACHE_TTL": "soon"}))

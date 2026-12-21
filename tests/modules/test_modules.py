@@ -21,7 +21,6 @@ from remige import (
     DatabaseProvider,
     EventsProvider,
     HealthProvider,
-    LogProvider,
     MailProvider,
     QueueProvider,
     ScheduleProvider,
@@ -43,7 +42,6 @@ ALL_PROVIDERS = [
     MailProvider,
     StorageProvider,
     CacheProvider,
-    LogProvider,
     EventsProvider,
     QueueProvider,
     ScheduleProvider,
@@ -99,8 +97,7 @@ def test_a_service_of_a_module_that_is_off_says_what_to_add(module: str, service
 
 
 def test_every_provider_has_its_module() -> None:
-    # LogProvider stays only for projects that list it: the log is always on
-    providers = set(remige.modules.__all__) - {"LogProvider"}
+    providers = set(remige.modules.__all__)
     assert {module.provider for module in _activation.MODULES.values()} == providers
 
 

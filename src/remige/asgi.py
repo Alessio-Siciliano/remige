@@ -34,15 +34,17 @@ from . import _trace
 if TYPE_CHECKING:
     from .application import Application
 
+__all__ = ["RemigeMiddleware", "health_app"]
+
 # Minimal ASGI types, compatible with Starlette's (no external dependency).
-ASGIScope = MutableMapping[str, Any]
-Message = MutableMapping[str, Any]
-Receive = Callable[[], Awaitable[Message]]
-Send = Callable[[Message], Awaitable[None]]
-ASGIApp = Callable[[ASGIScope, Receive, Send], Awaitable[None]]
+_ASGIScope = MutableMapping[str, Any]
+_Message = MutableMapping[str, Any]
+_Receive = Callable[[], Awaitable[_Message]]
+_Send = Callable[[_Message], Awaitable[None]]
+_ASGIApp = Callable[[_ASGIScope, _Receive, _Send], Awaitable[None]]
 
 #: the ASGI connection types for which a Remige scope is opened.
-SCOPED_CONNECTION_TYPES = frozenset({"http", "websocket"})
+_SCOPED_CONNECTION_TYPES = frozenset({"http", "websocket"})
 
 # Messages with which the inner app ends the lifespan: in both cases the server is shutting
 # down, so we close the ``app_singleton`` services anyway.
@@ -67,15 +69,15 @@ class RemigeMiddleware:
             closed on shutdown (useful if you handle it yourself).
     """
 
-    def __init__(self, app: ASGIApp, application: Application, *, shutdown_on_lifespan: bool = True) -> None:
+    def __init__(self, app: _ASGIApp, application: Application, *, shutdown_on_lifespan: bool = True) -> None:
         self.app = app
         self.application = application
         self.shutdown_on_lifespan = shutdown_on_lifespan
 
-    async def __call__(self, asgi_scope: ASGIScope, receive: Receive, send: Send) -> None:
+    async def __call__(self, asgi_scope: _ASGIScope, receive: _Receive, send: _Send) -> None:
         connection_type = asgi_scope["type"]
 
-        if connection_type in SCOPED_CONNECTION_TYPES:
+        if connection_type in _SCOPED_CONNECTION_TYPES:
             # every request is a piece of a story in the log: it continues the `traceparent` one, if any
             with _trace.traced(_trace.from_traceparent(_header(asgi_scope, b"traceparent"))):
                 async with self.application.scope_async():
@@ -88,10 +90,10 @@ class RemigeMiddleware:
 
         await self.app(asgi_scope, receive, send)
 
-    def _lifespan_send(self, send: Send) -> Send:
+    def _lifespan_send(self, send: _Send) -> _Send:
         """Wraps ``send`` to close the ``app_singleton`` services when the server shuts down."""
 
-        async def wrapped_send(message: Message) -> None:
+        async def wrapped_send(message: _Message) -> None:
             if message["type"] in _SHUTDOWN_MESSAGES:
                 await self.application.shutdown_async()
             await send(message)
@@ -99,7 +101,7 @@ class RemigeMiddleware:
         return wrapped_send
 
 
-def _header(asgi_scope: ASGIScope, name: bytes) -> str | None:
+def _header(asgi_scope: _ASGIScope, name: bytes) -> str | None:
     """The value of the ``name`` header (lowercase, as in ASGI), or ``None``."""
     for key, value in asgi_scope.get("headers") or []:
         if key == name:
@@ -107,7 +109,7 @@ def _header(asgi_scope: ASGIScope, name: bytes) -> str | None:
     return None
 
 
-def health_app(application: Application) -> ASGIApp:
+def health_app(application: Application) -> _ASGIApp:
     """An ASGI app with ``/livez``, ``/readyz`` and ``/healthz``, to mount wherever you like.
 
     With FastAPI or Starlette::
@@ -127,7 +129,7 @@ def health_app(application: Application) -> ASGIApp:
     health = health_of(application)
     endpoints = HealthEndpoints(health, application.config)
 
-    async def app(asgi_scope: ASGIScope, receive: Receive, send: Send) -> None:
+    async def app(asgi_scope: _ASGIScope, receive: _Receive, send: _Send) -> None:
         if asgi_scope["type"] == "lifespan":  # on its own, as the main app: just shut down
             while (await receive())["type"] != "lifespan.shutdown":
                 await send({"type": "lifespan.startup.complete"})

@@ -14,7 +14,8 @@ import threading
 
 import pytest
 
-from remige import Application, NoActiveScopeError, get_active_app, get_active_scope, resolve
+from remige import Application, NoActiveScopeError, resolve
+from remige.container import get_active_app, get_active_scope
 
 from ..helpers import BrokenClose, FakeResource, NoClose, OnlyAclose
 

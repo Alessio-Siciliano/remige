@@ -7,7 +7,8 @@ from collections.abc import Awaitable
 
 import pytest
 
-from remige import Application, NoActiveScopeError, ScopeMismatchError, get_active_scope, transactional
+from remige import Application, NoActiveScopeError, ScopeMismatchError, transactional
+from remige.container import get_active_scope
 
 from .helpers import FakeResource
 

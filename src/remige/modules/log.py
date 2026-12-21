@@ -19,7 +19,7 @@ If Python's logging is already configured (``logging.basicConfig()``, a ``dictCo
 logger, pytest), Remige's output keeps quiet and the lines go to that configuration, only once.
 
 An error nobody handles ends up in the log too: ``CRITICAL`` if it stops the program, ``ERROR``
-if it stops only a thread (:func:`install_error_hooks`).
+if it stops only a thread (:func:`_install_error_hooks`).
 
 Settings:
 
@@ -54,19 +54,21 @@ from typing import Any, TextIO
 from .. import _trace
 from ..config import Config
 from ..exceptions import ConfigError
-from ..provider import ServiceProvider
+
+#: nothing to import: the log works through the ``LOG_*`` settings and Python's ``logging``.
+__all__: list[str] = []
 
 #: the ``text`` format, the default one.
-DEFAULT_FORMAT = "%(asctime)s %(levelname)-8s %(name)s: %(message)s"
+_DEFAULT_FORMAT = "%(asctime)s %(levelname)-8s %(name)s: %(message)s"
 
 #: Remige's logger: the modules write to its children (``remige.mail``, ``remige.queue``, ...).
-REMIGE_LOGGER = "remige"
+_REMIGE_LOGGER = "remige"
 
 #: the channels you can write in ``LOG_CHANNELS``.
-CHANNELS = ("console", "file", "daily", "null")
+_CHANNELS = ("console", "file", "daily", "null")
 
 #: how many days ``daily`` keeps without ``LOG_RETENTION_DAYS``.
-DEFAULT_RETENTION_DAYS = 14
+_DEFAULT_RETENTION_DAYS = 14
 
 _LEVELS = "DEBUG, INFO, WARNING, ERROR, CRITICAL"
 
@@ -74,11 +76,7 @@ _LEVELS = "DEBUG, INFO, WARNING, ERROR, CRITICAL"
 _HANDLER_NAME = "remige"
 
 
-class LogProvider(ServiceProvider):
-    """No longer needed: the log is always on. It stays so that the projects listing it keep working."""
-
-
-def configure_logging(config: Config) -> logging.Logger:
+def _configure_logging(config: Config) -> logging.Logger:
     """Connects the log to the ``LOG_*`` settings and returns the application's logger.
 
     The ``Application`` calls it when it's created. The application's logger and Remige's get the
@@ -91,16 +89,16 @@ def configure_logging(config: Config) -> logging.Logger:
     # the logger lets through what the "chattiest" channel needs; each channel filters its own
     level = min(channel.level for channel in channels)
     app_logger = logging.getLogger(config.get("LOG_NAME") or config.get("APP_NAME") or "app")
-    for logger in (logging.getLogger(REMIGE_LOGGER), app_logger):
+    for logger in (logging.getLogger(_REMIGE_LOGGER), app_logger):
         _attach(logger, handlers)
         logger.setLevel(level)
         # the lines go on to the root logger: if someone configured it, they go there
         logger.propagate = True
-    install_error_hooks()
+    _install_error_hooks()
     return app_logger
 
 
-def install_error_hooks() -> None:
+def _install_error_hooks() -> None:
     """Sends the errors nobody handles to the log, instead of Python's bare traceback.
 
     Python calls ``sys.excepthook`` when an exception rises to the top without anyone stopping
@@ -121,9 +119,9 @@ def _unhandled(kind: type[BaseException], error: BaseException, traceback: Trace
     if issubclass(kind, KeyboardInterrupt):  # Ctrl+C isn't an error: as before
         sys.__excepthook__(kind, error, traceback)
         return
-    logging.getLogger(REMIGE_LOGGER).critical(
+    logging.getLogger(_REMIGE_LOGGER).critical(
         "Unhandled error, the program stops: %s",
-        describe_error(error),
+        _describe_error(error),
         exc_info=(kind, error, traceback),
         extra={"event.name": "remige.error.unhandled"},
     )
@@ -135,16 +133,16 @@ def _unhandled_in_thread(args: threading.ExceptHookArgs) -> None:
         return
     name = args.thread.name if args.thread is not None else "?"
     error = args.exc_value if args.exc_value is not None else args.exc_type()
-    logging.getLogger(REMIGE_LOGGER).error(
+    logging.getLogger(_REMIGE_LOGGER).error(
         'Unhandled error in thread "%s": %s',
         name,
-        describe_error(error),
+        _describe_error(error),
         exc_info=(args.exc_type, error, args.exc_traceback),
         extra={"event.name": "remige.error.unhandled"},
     )
 
 
-def describe_error(error: BaseException) -> str:
+def _describe_error(error: BaseException) -> str:
     """``Type: message``; for Remige's errors only the message, which already says what to do."""
     from ..exceptions import RemigeError
 
@@ -175,13 +173,13 @@ def _unless_configured(record: logging.LogRecord) -> bool:
     return not logging.getLogger().handlers
 
 
-def where_errors_go() -> tuple[bool, list[str]]:
+def _where_errors_go() -> tuple[bool, list[str]]:
     """Where an ``ERROR`` line of the ``remige`` logger ends up now, according to Remige's channels.
 
     Returns whether it goes to the terminal and to which files (as written in ``LOG_FILE``; for
     ``daily`` today's file). ``remige`` uses it to tell whoever ran a command where to look.
     """
-    logger = logging.getLogger(REMIGE_LOGGER)
+    logger = logging.getLogger(_REMIGE_LOGGER)
     if not logger.isEnabledFor(logging.ERROR):
         return False, []
     handlers = [h for h in logger.handlers if h.get_name() == _HANDLER_NAME and h.level <= logging.ERROR]
@@ -213,8 +211,8 @@ def _channels(config: Config) -> list[_Channel]:
             continue  # "console," or "console,,daily": an extra comma does no harm
         name, colon, level_name = (text.strip() for text in part.partition(":"))
         name = name.lower()
-        if name not in CHANNELS:
-            raise ConfigError(f"LOG_CHANNELS: invalid channel '{name}'. Allowed: {', '.join(CHANNELS)}.")
+        if name not in _CHANNELS:
+            raise ConfigError(f"LOG_CHANNELS: invalid channel '{name}'. Allowed: {', '.join(_CHANNELS)}.")
         if any(channel.name == name for channel in channels):
             raise ConfigError(f"LOG_CHANNELS: the channel {name} appears twice.")
         level = default
@@ -252,7 +250,7 @@ def _parse_level(name: str, error: str) -> int:
 
 
 def _retention_days(config: Config) -> int:
-    return config.get_int("LOG_RETENTION_DAYS", DEFAULT_RETENTION_DAYS)
+    return config.get_int("LOG_RETENTION_DAYS", _DEFAULT_RETENTION_DAYS)
 
 
 def _formatter(config: Config) -> logging.Formatter:
@@ -263,7 +261,7 @@ def _formatter(config: Config) -> logging.Formatter:
     """
     written = config.get("LOG_FORMAT") or "text"
     if written.strip().lower() == "text":
-        return logging.Formatter(DEFAULT_FORMAT)
+        return logging.Formatter(_DEFAULT_FORMAT)
     if written.strip().lower() == "json":
         return _JsonFormatter(
             {

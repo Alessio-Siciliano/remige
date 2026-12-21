@@ -31,15 +31,7 @@ from ._trace import current_trace_id
 from .application import Application
 from .config import Config
 from .console import Command, ConsoleApp
-from .container import (
-    VALID_SCOPES,
-    Container,
-    Scope,
-    ScopeType,
-    get_active_app,
-    get_active_scope,
-    resolve,
-)
+from .container import Container, Scope, resolve
 from .exceptions import (
     AsyncResourceError,
     CircularDependencyError,
@@ -64,7 +56,6 @@ if TYPE_CHECKING:
         DatabaseProvider,
         EventsProvider,
         HealthProvider,
-        LogProvider,
         MailProvider,
         QueueProvider,
         ScheduleProvider,
@@ -79,7 +70,6 @@ _FROM_MODULES = frozenset(
         "MailProvider",
         "StorageProvider",
         "CacheProvider",
-        "LogProvider",
         "EventsProvider",
         "QueueProvider",
         "ScheduleProvider",
@@ -112,7 +102,6 @@ __all__ = [
     "MailProvider",
     "StorageProvider",
     "CacheProvider",
-    "LogProvider",
     "EventsProvider",
     "QueueProvider",
     "ScheduleProvider",
@@ -122,13 +111,9 @@ __all__ = [
     "ConsoleApp",
     "Container",
     "Scope",
-    "ScopeType",
     "ServiceProvider",
-    "VALID_SCOPES",
     "transactional",
     "resolve",
-    "get_active_scope",
-    "get_active_app",
     "current_trace_id",
     "RemigeError",
     "ServiceNotRegisteredError",

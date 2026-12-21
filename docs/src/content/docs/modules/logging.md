@@ -58,8 +58,8 @@ example, are written in the terminal:
 The terminal is only the starting point: with `LOG_CHANNELS` the log can also, or instead, go
 to a file, one per day (see [Where the log goes](#where-the-log-goes-the-channels)).
 
-`LogProvider` is no longer needed. A project that still lists it among its providers keeps
-working: you can remove it whenever you like.
+There is no `LogProvider`: the log needs no provider. (Projects created before 0.1.0b1 may
+still list it: remove it, it no longer exists.)
 
 ## Using your own logging
 

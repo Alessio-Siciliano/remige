@@ -30,10 +30,9 @@ from __future__ import annotations
 
 from ...config import Config
 from ...provider import ServiceProvider
-from .commands import SECURITY_COMMANDS, KeyGenerateCommand, generate_key
 from .encryption import DecryptionError, Encrypter
-from .hashing import Hasher, hasher_from_config
-from .keys import Keys, keys_from_config
+from .hashing import Hasher
+from .keys import Keys
 from .signing import BadSignature, SignatureExpired, Signer
 
 
@@ -45,12 +44,17 @@ class SecurityProvider(ServiceProvider):
     """
 
     def register(self) -> None:
+        from .hashing import hasher_from_config
+        from .keys import keys_from_config
+
         self.app.singleton(Hasher, hasher_from_config)
         self.app.singleton(Keys, keys_from_config)
         self.app.singleton(Signer)
         self.app.singleton(Encrypter)
 
     def boot(self) -> None:
+        from .commands import SECURITY_COMMANDS
+
         self.app.console.add(*SECURITY_COMMANDS)
         self.app.resolve(Hasher)  # a wrong HASH_SCRYPT_N stops the startup
         config = self.app.resolve(Config)
@@ -65,10 +69,8 @@ __all__ = [
     "DecryptionError",
     "Encrypter",
     "Hasher",
-    "KeyGenerateCommand",
     "Keys",
     "SecurityProvider",
     "SignatureExpired",
     "Signer",
-    "generate_key",
 ]

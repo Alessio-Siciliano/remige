@@ -122,9 +122,9 @@ def health_server(
     if port is None:
         yield stop
         return
-    from ..health import start_health_server
+    from ..health import _start_health_server
 
-    server = start_health_server(app, port, alive)
+    server = _start_health_server(app, port, alive)
     logging.getLogger("remige.health").info(
         "Health checks on :%s (/livez, /readyz, /healthz).",
         server.port,

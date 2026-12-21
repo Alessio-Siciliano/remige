@@ -107,7 +107,7 @@ def title_of(name: str) -> str:
 
 def _values(name: str, *, sqlite: bool, postgres: bool, fastapi: bool) -> dict[str, str]:
     from .. import __version__
-    from ..modules.security import generate_key
+    from ..modules.security.commands import generate_key
 
     database = re.sub(r"[^a-z0-9_]", "_", name.lower())
     providers = ""

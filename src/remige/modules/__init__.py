@@ -37,7 +37,6 @@ if TYPE_CHECKING:
     from .database import DatabaseProvider
     from .events import EventsProvider
     from .health import HealthProvider
-    from .log import LogProvider
     from .mail import MailProvider
     from .queue import QueueProvider
     from .schedule import ScheduleProvider
@@ -51,7 +50,6 @@ _PROVIDERS = {
     "MailProvider": "mail",
     "StorageProvider": "storage",
     "CacheProvider": "cache",
-    "LogProvider": "log",
     "EventsProvider": "events",
     "QueueProvider": "queue",
     "ScheduleProvider": "schedule",
@@ -78,7 +76,6 @@ __all__ = [
     "MailProvider",
     "StorageProvider",
     "CacheProvider",
-    "LogProvider",
     "EventsProvider",
     "QueueProvider",
     "ScheduleProvider",

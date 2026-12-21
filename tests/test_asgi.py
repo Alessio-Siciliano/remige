@@ -12,13 +12,14 @@ from typing import Any
 
 import pytest
 
-from remige import Application, NoActiveScopeError, get_active_scope
-from remige.asgi import ASGIScope, Message, Receive, RemigeMiddleware, Send
+from remige import Application, NoActiveScopeError
+from remige.asgi import RemigeMiddleware, _ASGIScope, _Message, _Receive, _Send
+from remige.container import get_active_scope
 
 from .helpers import FakeResource
 
 
-async def _empty_receive() -> Message:
+async def _empty_receive() -> _Message:
     return {"type": "http.request", "body": b"", "more_body": False}
 
 
@@ -26,13 +27,13 @@ class _Collector:
     """A fake ``send`` that stores the messages sent."""
 
     def __init__(self) -> None:
-        self.messages: list[Message] = []
+        self.messages: list[_Message] = []
 
-    async def __call__(self, message: Message) -> None:
+    async def __call__(self, message: _Message) -> None:
         self.messages.append(message)
 
 
-def _http(path: str = "/") -> ASGIScope:
+def _http(path: str = "/") -> _ASGIScope:
     return {"type": "http", "method": "GET", "path": path}
 
 
@@ -51,7 +52,7 @@ async def test_every_request_has_a_scope_and_resources_closed_at_the_end(
 ) -> None:
     seen: list[tuple[int, int]] = []
 
-    async def endpoint(asgi_scope: ASGIScope, receive: Receive, send: Send) -> None:
+    async def endpoint(asgi_scope: _ASGIScope, receive: _Receive, send: _Send) -> None:
         first = get_active_scope().resolve(FakeResource)
         second = get_active_scope().resolve(FakeResource)
         seen.append((first.uid, second.uid))
@@ -71,7 +72,7 @@ async def test_concurrent_requests_have_isolated_scopes(app_scoped: Application)
     barrier = asyncio.Barrier(2)
     results: dict[str, int] = {}
 
-    async def endpoint(asgi_scope: ASGIScope, receive: Receive, send: Send) -> None:
+    async def endpoint(asgi_scope: _ASGIScope, receive: _Receive, send: _Send) -> None:
         mine = get_active_scope().resolve(FakeResource)
         await barrier.wait()  # both requests are "inside" at the same moment
         results[asgi_scope["path"]] = get_active_scope().resolve(FakeResource).uid
@@ -89,7 +90,7 @@ async def test_concurrent_requests_have_isolated_scopes(app_scoped: Application)
 
 
 async def test_an_exception_in_the_endpoint_still_closes_the_scope(app_scoped: Application) -> None:
-    async def endpoint(asgi_scope: ASGIScope, receive: Receive, send: Send) -> None:
+    async def endpoint(asgi_scope: _ASGIScope, receive: _Receive, send: _Send) -> None:
         get_active_scope().resolve(FakeResource)
         raise RuntimeError("error in the endpoint")
 
@@ -103,7 +104,7 @@ async def test_an_exception_in_the_endpoint_still_closes_the_scope(app_scoped: A
 async def test_a_websocket_has_one_scope_for_the_whole_connection(app_scoped: Application) -> None:
     uid: list[int] = []
 
-    async def endpoint(asgi_scope: ASGIScope, receive: Receive, send: Send) -> None:
+    async def endpoint(asgi_scope: _ASGIScope, receive: _Receive, send: _Send) -> None:
         uid.append(get_active_scope().resolve(FakeResource).uid)
         await asyncio.sleep(0)
         uid.append(get_active_scope().resolve(FakeResource).uid)
@@ -131,7 +132,7 @@ async def _run_server(
     """Simulates server startup and shutdown; the inner app replies with ``shutdown_reply``."""
     scope_active: list[bool] = []
 
-    async def inner_app(asgi_scope: ASGIScope, receive: Receive, send: Send) -> None:
+    async def inner_app(asgi_scope: _ASGIScope, receive: _Receive, send: _Send) -> None:
         try:
             get_active_scope()
             scope_active.append(True)
@@ -145,9 +146,9 @@ async def _run_server(
                 await send({"type": shutdown_reply})
                 return
 
-    server_messages: list[Message] = [{"type": "lifespan.startup"}, {"type": "lifespan.shutdown"}]
+    server_messages: list[_Message] = [{"type": "lifespan.startup"}, {"type": "lifespan.shutdown"}]
 
-    async def receive() -> Message:
+    async def receive() -> _Message:
         return server_messages.pop(0)
 
     sent = _Collector()

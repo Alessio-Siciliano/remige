@@ -27,15 +27,16 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from ...application import Application
 from ...config import Config
 from ...exceptions import ConfigError
 from ...provider import ServiceProvider
-from .checks import CacheCheck, DatabaseCheck, MailCheck, QueueCheck, SchedulerCheck, StorageCheck
-from .commands import HEALTH_COMMANDS, HealthCommand
-from .health import FAIL, OK, WARN, CheckResult, Health, Report, Result
-from .http import HealthEndpoints, HealthServer
+from .health import CheckResult, Health, Report, Result
+
+if TYPE_CHECKING:
+    from .http import HealthServer
 
 
 class HealthProvider(ServiceProvider):
@@ -46,9 +47,11 @@ class HealthProvider(ServiceProvider):
     """
 
     def register(self) -> None:
-        self.app.singleton(Health, health_from_app)
+        self.app.singleton(Health, _health_from_app)
 
     def boot(self) -> None:
+        from .commands import HEALTH_COMMANDS
+
         self.app.console.add(*HEALTH_COMMANDS)
         # a wrong HEALTH_ setting stops the startup, like those of the other modules,
         # instead of showing up at the first health check
@@ -75,7 +78,7 @@ class _Settings:
         )
 
 
-def health_from_app(app: Application, config: Config) -> Health:
+def _health_from_app(app: Application, config: Config) -> Health:
     """:class:`Health` with the checks of the modules that are there, then those of the providers."""
     settings = _Settings.from_config(config)
     health = Health(app, timeout=settings.timeout)
@@ -95,6 +98,7 @@ def _builtin_checks(app: Application, config: Config, settings: _Settings, healt
     from ..queue.queues import DatabaseQueue
     from ..schedule import Scheduler
     from ..storage import Storage
+    from .checks import CacheCheck, DatabaseCheck, MailCheck, QueueCheck, SchedulerCheck, StorageCheck
 
     registered = app.container.is_registered
     if registered(Database):
@@ -134,32 +138,12 @@ def health_of(app: Application) -> Health:
     return app.resolve(Health)
 
 
-def start_health_server(app: Application, port: int, alive: Callable[[], bool]) -> HealthServer:
+def _start_health_server(app: Application, port: int, alive: Callable[[], bool]) -> HealthServer:
     """Starts :class:`HealthServer` on port ``port`` (for the workers' ``--health-port``)."""
+    from .http import HealthEndpoints, HealthServer
+
     endpoints = HealthEndpoints(health_of(app), app.config, alive)
     return HealthServer(endpoints, port).start()
 
 
-__all__ = [
-    "FAIL",
-    "HEALTH_COMMANDS",
-    "OK",
-    "WARN",
-    "CacheCheck",
-    "CheckResult",
-    "DatabaseCheck",
-    "Health",
-    "HealthCommand",
-    "HealthEndpoints",
-    "HealthProvider",
-    "HealthServer",
-    "MailCheck",
-    "QueueCheck",
-    "Report",
-    "Result",
-    "SchedulerCheck",
-    "StorageCheck",
-    "health_from_app",
-    "health_of",
-    "start_health_server",
-]
+__all__ = ["CheckResult", "Health", "HealthProvider", "Report", "Result", "health_of"]

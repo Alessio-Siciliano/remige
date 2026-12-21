@@ -32,6 +32,8 @@ from pathlib import Path
 from ..exceptions import UnsafePathError
 from ..provider import ServiceProvider
 
+__all__ = ["Storage", "StorageProvider"]
+
 
 class Storage:
     """The application's files, inside the ``root`` folder. Paths are relative and use ``/``."""

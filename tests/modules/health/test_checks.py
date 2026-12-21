@@ -23,18 +23,16 @@ from remige import (
 )
 from remige.modules.cache import MemoryCache
 from remige.modules.database import Database
-from remige.modules.health import (
-    FAIL,
-    OK,
-    WARN,
+from remige.modules.health import Health
+from remige.modules.health.checks import (
     CacheCheck,
     DatabaseCheck,
-    Health,
     MailCheck,
     QueueCheck,
     SchedulerCheck,
     StorageCheck,
 )
+from remige.modules.health.health import FAIL, OK, WARN
 from remige.modules.mail import SmtpTransport
 from remige.modules.queue import DatabaseQueue, Queue
 from remige.modules.schedule import Schedule, Scheduler, ScheduleStore

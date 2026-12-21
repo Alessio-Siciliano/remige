@@ -71,7 +71,7 @@ def test_too_simple(key: str) -> None:
 
 
 def test_the_keys_of_key_generate_are_never_too_simple() -> None:
-    from remige.modules.security import generate_key
+    from remige.modules.security.commands import generate_key
 
     for _ in range(1000):
         Keys(generate_key())
