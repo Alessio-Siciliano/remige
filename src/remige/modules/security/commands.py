@@ -8,6 +8,7 @@ import re
 import secrets
 from pathlib import Path
 
+from ...config import parse_env_file, write_env_file
 from ...console import Command
 
 KEY_LINE = re.compile(r"^APP_KEY=(.*)$", re.MULTILINE)
@@ -47,7 +48,7 @@ class KeyGenerateCommand(Command):
         env = Path(".env")
         text = env.read_text(encoding="utf-8") if env.is_file() else ""
         found = KEY_LINE.search(text)
-        old = found[1].strip() if found else ""
+        old = _value(found)
         if old and not (args.force or args.rotate):
             print(
                 "Error: APP_KEY is already in .env: changing it invalidates the signed links and makes the "
@@ -62,7 +63,7 @@ class KeyGenerateCommand(Command):
         if args.rotate:
             text = _add_previous(text, old)
         text = KEY_LINE.sub(f"APP_KEY={key}", text, count=1) if found else _append(text, f"APP_KEY={key}")
-        env.write_text(text, encoding="utf-8")
+        write_env_file(env, text)
 
         if args.rotate:
             print("New key in APP_KEY; the old one is in APP_PREVIOUS_KEYS.")
@@ -83,8 +84,14 @@ def _add_previous(text: str, old: str) -> str:
     found = PREVIOUS_LINE.search(text)
     if found is None:
         return _append(text, f"APP_PREVIOUS_KEYS={old}")
-    keys = [old, *(key.strip() for key in found[1].split(",") if key.strip())]
+    keys = [old, *(key.strip() for key in _value(found).split(",") if key.strip())]
     return PREVIOUS_LINE.sub(f"APP_PREVIOUS_KEYS={','.join(keys)}", text, count=1)
+
+
+def _value(line: re.Match[str] | None) -> str:
+    """The value of a ``.env`` line, read as :class:`~remige.Config` reads it: without the quotes
+    of ``APP_KEY="..."`` and without a ``# comment`` at the end."""
+    return next(iter(parse_env_file(line[0]).values()), "") if line else ""
 
 
 def _append(text: str, line: str) -> str:

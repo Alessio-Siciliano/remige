@@ -218,7 +218,7 @@ shop/
 ├── tests/
 │   ├── conftest.py          # un'applicazione nuova per ogni test, con le impostazioni dei test
 │   └── test_app.py          # un primo test, che passa
-├── .env                     # le impostazioni di questa macchina, fuori da git
+├── .env                     # le impostazioni di questa macchina, fuori da git, leggibili solo da te
 ├── .env.example             # le stesse chiavi con valori finti, da mettere in git
 ├── .gitignore               # tiene fuori da git .env, .venv, il database SQLite, storage/
 ├── pyproject.toml           # il nome, Python 3.12+, la dipendenza remige e pytest per lo sviluppo

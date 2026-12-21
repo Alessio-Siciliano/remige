@@ -22,6 +22,7 @@ import re
 import sys
 from pathlib import Path
 
+from ..config import write_env_file
 from ..console import Command, _Parser
 
 STUBS = Path(__file__).parent / "stubs"
@@ -91,7 +92,10 @@ def create_project(
         content = _render((STUBS / stub).read_text(encoding="utf-8"), values) if stub else ""
         if target == ".env.example":
             content = _with_database(content, sqlite=sqlite, postgres=postgres)
-        path.write_text(content, encoding="utf-8")
+        if target == ".env":  # APP_KEY: readable only by its owner
+            write_env_file(path, content)
+        else:
+            path.write_text(content, encoding="utf-8")
     return sorted(files)
 
 

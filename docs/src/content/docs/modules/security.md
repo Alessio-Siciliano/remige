@@ -365,6 +365,17 @@ it; if the file doesn't exist, it creates it. If `APP_KEY` is also an environmen
 command warns you: the environment variable takes precedence over `.env`, so the key just
 written wouldn't be used.
 
+How it writes `.env`:
+
+- **readable only by you**: a new `.env` is created with permissions `0600` (on Linux and macOS),
+  because it holds the key and the passwords; on a shared server the other users can't read it.
+  An existing `.env` keeps its permissions. `remige new` creates it the same way;
+- **whole or not at all**: the new text goes into a temporary file in the same folder, which
+  then takes the place of the old one in one step. If the write stops halfway (a full disk, a
+  Ctrl+C), the old `.env` is still there, whole, with its key;
+- **as the application reads it**: with `--rotate`, a key in quotes (`APP_KEY="..."`) or followed
+  by a `# comment` goes into `APP_PREVIOUS_KEYS` without the quotes and the comment.
+
 ```text
 $ remige key:generate
 Error: APP_KEY is already in .env: changing it invalidates the signed links and makes the encrypted data unreadable. Use --rotate to keep the old one valid for reading, or --force to replace it.

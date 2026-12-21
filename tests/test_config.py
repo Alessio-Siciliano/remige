@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import os
+import stat
 from pathlib import Path
 
 import pytest
 
 from remige import Application, Config, ConfigError
-from remige.config import parse_env_file
+from remige.config import parse_env_file, write_env_file
 
 
 def test_typed_reads() -> None:
@@ -87,3 +89,54 @@ def test_invalid_decimal_number() -> None:
 def test_italian_yes_is_not_a_boolean(value: str) -> None:
     with pytest.raises(ConfigError, match=f"'DEBUG' must be true or false .*not '{value}'"):
         Config({"DEBUG": value}).get_bool("DEBUG", False)
+
+
+def mode(path: Path) -> int:
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no Unix permissions")
+def test_a_new_env_file_is_readable_only_by_its_owner(tmp_path: Path) -> None:
+    # it holds APP_KEY and the passwords: on a shared server the other users can't read it
+    env = tmp_path / ".env"
+    write_env_file(env, "APP_KEY=secret\n")
+    assert env.read_text() == "APP_KEY=secret\n"
+    assert mode(env) == 0o600
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no Unix permissions")
+def test_an_existing_env_file_keeps_its_permissions(tmp_path: Path) -> None:
+    env = tmp_path / ".env"
+    env.write_text("APP_KEY=old\n")
+    env.chmod(0o640)  # chosen by its owner: e.g. readable by the group of the web server
+    write_env_file(env, "APP_KEY=new\n")
+    assert env.read_text() == "APP_KEY=new\n"
+    assert mode(env) == 0o640
+
+
+def test_an_interrupted_write_leaves_the_old_file_whole(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = tmp_path / ".env"
+    env.write_text("APP_KEY=old\n")
+
+    def disk_full(*args: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(os, "replace", disk_full)
+    with pytest.raises(OSError, match="No space left on device"):
+        write_env_file(env, "APP_KEY=new\n")
+    assert env.read_text() == "APP_KEY=old\n"
+    assert sorted(path.name for path in tmp_path.iterdir()) == [".env"]  # no temporary file left
+
+
+@pytest.mark.skipif(os.name == "nt", reason="links need special rights on Windows")
+def test_a_linked_env_file_is_written_where_it_points(tmp_path: Path) -> None:
+    secrets = tmp_path / "secrets"
+    secrets.mkdir()
+    (secrets / "shop.env").write_text("APP_KEY=old\n")
+    env = tmp_path / ".env"
+    env.symlink_to(secrets / "shop.env")
+    write_env_file(env, "APP_KEY=new\n")
+    assert env.is_symlink()  # the link stays
+    assert (secrets / "shop.env").read_text() == "APP_KEY=new\n"

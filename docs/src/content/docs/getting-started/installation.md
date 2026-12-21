@@ -220,7 +220,7 @@ shop/
 ├── tests/
 │   ├── conftest.py          # a new application for every test, with the test settings
 │   └── test_app.py          # a first test, which passes
-├── .env                     # this machine's settings, kept out of git
+├── .env                     # this machine's settings, kept out of git, readable only by you
 ├── .env.example             # the same keys with fake values, to commit to git
 ├── .gitignore               # keeps .env, .venv, the SQLite database and storage/ out of git
 ├── pyproject.toml           # the name, Python 3.12+, the remige dependency and pytest for development

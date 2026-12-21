@@ -366,6 +366,17 @@ la riempie; se il file non c'è, lo crea. Se `APP_KEY` è anche una variabile d'
 lo segnala: la variabile d'ambiente ha la precedenza su `.env`, quindi la chiave appena scritta
 non verrebbe usata.
 
+Come scrive `.env`:
+
+- **leggibile solo da te**: un `.env` nuovo nasce con i permessi `0600` (su Linux e macOS), perché
+  contiene la chiave e le password; su un server condiviso gli altri utenti non possono leggerlo.
+  Un `.env` che c'è già tiene i suoi permessi. `remige new` lo crea allo stesso modo;
+- **tutto o niente**: il testo nuovo va in un file temporaneo nella stessa cartella, che poi
+  prende il posto del vecchio in un solo passo. Se la scrittura si ferma a metà (disco pieno, un
+  Ctrl+C), il `.env` vecchio è ancora lì, intero, con la sua chiave;
+- **come lo legge l'applicazione**: con `--rotate`, una chiave tra virgolette (`APP_KEY="..."`) o
+  seguita da un `# commento` finisce in `APP_PREVIOUS_KEYS` senza virgolette e senza commento.
+
 ```text
 $ remige key:generate
 Error: APP_KEY is already in .env: changing it invalidates the signed links and makes the encrypted data unreadable. Use --rotate to keep the old one valid for reading, or --force to replace it.
