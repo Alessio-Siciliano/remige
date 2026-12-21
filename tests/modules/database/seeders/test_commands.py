@@ -9,7 +9,8 @@ from typing import cast
 import pytest
 
 from remige import Application, Config, DatabaseProvider
-from remige.modules.database import Connection, SeederCommand
+from remige.modules.database import Connection
+from remige.modules.database.commands.seeders import SeederCommand
 
 from .conftest import Project
 from .test_runner import USERS

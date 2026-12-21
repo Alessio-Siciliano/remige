@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 
 from remige import MigrationError
-from remige.modules.database import Connection, MigrationCreator, MigrationGenerator
+from remige.modules.database import Connection
+from remige.modules.database.migrations.generator import MigrationCreator, MigrationGenerator
 from remige.modules.database.schema import Expression, Operation, Schema, Table, reflect
 from remige.modules.database.schema.inspection import dependency_order
 

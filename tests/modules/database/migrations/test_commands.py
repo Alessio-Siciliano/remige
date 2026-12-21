@@ -10,7 +10,8 @@ from typing import cast
 import pytest
 
 from remige import Application, Config, DatabaseProvider
-from remige.modules.database import Connection, MigrationCommand
+from remige.modules.database import Connection
+from remige.modules.database.commands.migrations import MigrationCommand
 
 from .helpers import CREATE_ORDERS, CREATE_USERS, USERS, Project, migration_source
 

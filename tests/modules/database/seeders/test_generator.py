@@ -14,8 +14,10 @@ from typing import Any
 
 import pytest
 
-from remige.modules.database import Connection, Params, SeederGenerator
+from remige.modules.database import Connection
+from remige.modules.database.connection import Params
 from remige.modules.database.schema import Schema
+from remige.modules.database.seeders.generator import SeederGenerator
 
 from .conftest import Project
 

@@ -342,7 +342,7 @@ Per `db:export`, `schema:import` e `make:seeder --from-table` il dialetto deve s
 una tabella esistente e descriverla con una `TableInfo`:
 
 ```python
-from remige.modules.database.schema import CheckInfo, ColumnInfo, ForeignKeyInfo, IndexInfo, TableInfo
+from remige.modules.database import CheckInfo, ColumnInfo, ForeignKeyInfo, IndexInfo, TableInfo
 ```
 
 | Classe | Cosa descrive |

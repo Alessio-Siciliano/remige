@@ -105,7 +105,7 @@ class CreateOrdersTable(Migration):
 | `table.rename(new)` | — | rinomina la tabella; le modifiche scritte dopo valgono per il nuovo nome ([9](#9-rinominare-ed-eliminare-tabelle)) |
 | `table.drop()`, `table.drop_if_exists()` | — | elimina la tabella (`drop_if_exists`: solo se esiste); va scritto per ultimo nel blocco |
 | `Expression(sql)` | — | SQL scritto così com'è, per default e colonne degli indici. **Mai** costruirlo con dati che arrivano dagli utenti |
-| `foreign_keys_suspended(db)` | — | da `remige.modules.database.schema.dialects.sqlite`: su SQLite sospende le chiavi esterne in un `with`; chiama la funzione che ti dà prima del commit, per fallire se ci sono riferimenti rotti ([11](#11-fuori-dalle-migrazioni-seeder-e-codice)) |
+| `foreign_keys_suspended(db)` | — | su SQLite sospende le chiavi esterne in un `with`; chiama la funzione che ti dà prima del commit, per fallire se ci sono riferimenti rotti ([11](#11-fuori-dalle-migrazioni-seeder-e-codice)) |
 
 `table` è quello che ricevi nel `with`; `Column` è quello che restituisce un metodo di tipo,
 `ForeignKey` quello che restituiscono `references` e `foreign`.
@@ -375,7 +375,7 @@ database.
 
 ## 11. Fuori dalle migrazioni: seeder e codice
 
-Lo schema builder non dipende dalle migrazioni: è in `remige.modules.database.schema` e il
+Lo schema builder non dipende dalle migrazioni: è una classe a sé e il
 `DatabaseProvider` lo registra nel container, sulla connessione della richiesta. Un seeder (o
 qualsiasi servizio) lo chiede nel costruttore:
 
@@ -401,8 +401,7 @@ Su una connessione qualsiasi: `Schema(db, "sqlite")`, con lo schema dell'URL (`"
 
 Fuori da una migrazione le transazioni sono tue (i seeder di `remige db:seed` fanno il commit
 alla fine). Su SQLite le chiavi esterne sono attive: se lo schema builder ricostruisce una
-tabella, usa `foreign_keys_suspended(db)` di `remige.modules.database.schema.dialects.sqlite`,
-come fa il `Migrator` (vedi [12](#12-come-funziona-su-sqlite)).
+tabella, usa `foreign_keys_suspended(db)`, come fa il `Migrator` (vedi [12](#12-come-funziona-su-sqlite)).
 
 ## 12. Come funziona su SQLite
 

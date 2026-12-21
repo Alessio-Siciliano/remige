@@ -13,8 +13,9 @@ from typing import Any, cast
 import pytest
 
 from remige import Application, Config, ConfigError, DatabaseProvider
-from remige.modules.database import Database, ForeignKeyViolation, connect_postgres
+from remige.modules.database import Database, ForeignKeyViolation
 from remige.modules.database import database as database_module
+from remige.modules.database.database import connect_postgres
 
 
 @pytest.fixture

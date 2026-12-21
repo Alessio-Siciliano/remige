@@ -105,7 +105,7 @@ class CreateOrdersTable(Migration):
 | `table.rename(new)` | — | renames the table; the changes after it apply to the new name ([9](#9-renaming-and-dropping-tables)) |
 | `table.drop()`, `table.drop_if_exists()` | — | drops the table (`drop_if_exists`: only if it exists); the last thing in the block |
 | `Expression(sql)` | — | SQL written as is, for defaults and index columns. **Never** build it from user-supplied data |
-| `foreign_keys_suspended(db)` | — | from `remige.modules.database.schema.dialects.sqlite`: on SQLite, suspends foreign keys in a `with`; call the function it gives you before the commit, to fail on broken references ([11](#11-outside-migrations-seeders-and-code)) |
+| `foreign_keys_suspended(db)` | — | on SQLite, suspends foreign keys in a `with`; call the function it gives you before the commit, to fail on broken references ([11](#11-outside-migrations-seeders-and-code)) |
 
 `table` is what you get in the `with`; `Column` is what a type method returns, `ForeignKey` what
 `references` and `foreign` return.
@@ -376,7 +376,7 @@ turns the structure it reads into a migration, `db:export --dialect` into anothe
 
 ## 11. Outside migrations: seeders and code
 
-The schema builder doesn't depend on migrations: it lives in `remige.modules.database.schema` and
+The schema builder doesn't depend on migrations: it is a class of its own and
 the `DatabaseProvider` registers it in the container, on the request's connection. A seeder (or
 any service) asks for it in its constructor:
 
@@ -401,8 +401,7 @@ On any connection: `Schema(db, "sqlite")`, with the URL scheme (`"sqlite"`, `"po
 
 Outside a migration, transactions are up to you (the seeders run by `remige db:seed` commit at
 the end). On SQLite foreign keys are enforced: if the schema builder rebuilds a table, use
-`foreign_keys_suspended(db)` from `remige.modules.database.schema.dialects.sqlite`, as the
-`Migrator` does (see [12](#12-how-it-works-on-sqlite)).
+`foreign_keys_suspended(db)`, as the `Migrator` does (see [12](#12-how-it-works-on-sqlite)).
 
 ## 12. How it works on SQLite
 
