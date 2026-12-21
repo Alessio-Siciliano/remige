@@ -376,7 +376,7 @@ query builder (`table()`, `insert`, `update`, `delete`) puts them around every n
 So `WHERE name = "ada"` doesn't mean "the name is *ada*": it means "the column `name` is equal
 to the column `ada`", and since there's no column `ada`, the database stops with an error:
 
-<!-- test: run and compare -->
+<!-- test: run -->
 ```python
 from remige.modules.database import Database
 
@@ -395,8 +395,11 @@ except Exception as error:
 ```text
 ada
 ada
-no such column: ada
+no such column: "ada" - should this be a string literal in single-quotes?
 ```
+
+SQLite's own message suggests the fix. Versions of SQLite older than those bundled with
+recent Python releases write only `no such column: ada`.
 
 A value that comes from a user always goes in a parameter (`?`), never between quotes inside
 the SQL: see the box above.

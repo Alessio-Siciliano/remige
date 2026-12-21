@@ -231,20 +231,24 @@ def test_sqlite_readers_do_not_block_writers(tmp_path: Path) -> None:
 def test_sqlite_a_double_quoted_name_is_never_a_string() -> None:
     """With an unknown column SQLite would compare the string 'nosuchcol': every row would match."""
     db = Database("sqlite:///:memory:").connect()
-    db.execute("CREATE TABLE posts (id INTEGER PRIMARY KEY, author TEXT)")
-    for author in ["ada", "bob", "eve"]:
-        db.table("posts").insert({"author": author})
-    posts = db.table("posts").where("nosuchcol", "nosuchcol")
-    with pytest.raises(sqlite3.OperationalError, match="no such column: nosuchcol"):
-        posts.get()
-    with pytest.raises(sqlite3.OperationalError, match="no such column: nosuchcol"):
-        posts.update({"author": "mallory"})
-    with pytest.raises(sqlite3.OperationalError, match="no such column: nosuchcol"):
-        posts.delete()
-    assert db.table("posts").order_by("id").pluck("author") == ["ada", "bob", "eve"]
-    # strings between single quotes, and real columns between double quotes, work as before
-    assert db.fetch_value("""SELECT COUNT(*) FROM "posts" WHERE "author" = 'ada'""") == 1
-    db.close()
+    try:
+        db.execute("CREATE TABLE posts (id INTEGER PRIMARY KEY, author TEXT)")
+        for author in ["ada", "bob", "eve"]:
+            db.table("posts").insert({"author": author})
+        posts = db.table("posts").where("nosuchcol", "nosuchcol")
+        # recent SQLite versions write the name in quotes and add a hint: 'no such column: "nosuchcol" - ...'
+        unknown = 'no such column: "?nosuchcol'
+        with pytest.raises(sqlite3.OperationalError, match=unknown):
+            posts.get()
+        with pytest.raises(sqlite3.OperationalError, match=unknown):
+            posts.update({"author": "mallory"})
+        with pytest.raises(sqlite3.OperationalError, match=unknown):
+            posts.delete()
+        assert db.table("posts").order_by("id").pluck("author") == ["ada", "bob", "eve"]
+        # strings between single quotes, and real columns between double quotes, work as before
+        assert db.fetch_value("""SELECT COUNT(*) FROM "posts" WHERE "author" = 'ada'""") == 1
+    finally:
+        db.close()
 
 
 def test_sqlite_turns_on_foreign_keys() -> None:

@@ -378,7 +378,7 @@ Quindi `WHERE name = "ada"` non vuol dire "il nome è *ada*": vuol dire "la colo
 uguale alla colonna `ada`", e siccome la colonna `ada` non c'è, il database si ferma con un
 errore:
 
-<!-- test: run and compare -->
+<!-- test: run -->
 ```python
 from remige.modules.database import Database
 
@@ -397,8 +397,12 @@ except Exception as error:
 ```text
 ada
 ada
-no such column: ada
+no such column: "ada" - should this be a string literal in single-quotes?
 ```
+
+Il messaggio di SQLite suggerisce già la correzione ("dovrebbe essere un testo tra apici
+singoli?"). Le versioni di SQLite più vecchie di quelle incluse nei Python recenti scrivono
+solo `no such column: ada`.
 
 Un valore che arriva da un utente va sempre in un parametro (`?`), mai tra apici dentro l'SQL:
 vedi il riquadro sopra.

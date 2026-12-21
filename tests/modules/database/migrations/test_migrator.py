@@ -387,7 +387,7 @@ def test_a_file_reads_double_quoted_names_as_names(project: Project, tmp_path: P
     """Like the real database: "x" is a column, never the string 'x'."""
     file = tmp_path / "legacy.sql"
     file.write_text('CREATE TABLE users (name TEXT CHECK (name <> "admin"));\n')
-    with project.app.scope(), pytest.raises(MigrationError, match=r"legacy\.sql: no such column: admin"):
+    with project.app.scope(), pytest.raises(MigrationError, match=r'legacy\.sql: no such column: "?admin'):
         project.migrator().generate(file=file, dialect="sqlite")
 
 
