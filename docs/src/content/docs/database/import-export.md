@@ -200,7 +200,7 @@ CREATE INDEX "posts_popular" ON "posts" ("title") WHERE votes > 10;
 
 -- users
 INSERT INTO "users" ("id", "email", "status", "admin", "avatar") VALUES
-    (1, 'ada@example.com', 'active', TRUE, '\x00ff'::bytea),
+    (1, 'ada@example.com', 'active', TRUE, E'\\x00ff'::bytea),
     (2, 'bob@example.com', 'suspended', FALSE, NULL);
 SELECT setval(pg_get_serial_sequence('"users"', 'id'), coalesce(max("id"), 0) + 1, false) FROM "users";
 
@@ -224,7 +224,19 @@ Note that:
 - on SQLite the file starts with `PRAGMA foreign_keys = OFF;` and the keys are in the
   `CREATE TABLE` (SQLite cannot add them afterwards);
 - table order follows the foreign keys: referenced tables first;
-- computed columns (`stored_as`) are not in the `INSERT`s: the database recomputes them.
+- computed columns (`stored_as`) are not in the `INSERT`s: the database recomputes them;
+- a text with a backslash is written `E'a\\b'` on PostgreSQL: it reads the same whatever the
+  server's `standard_conforming_strings` setting;
+- a text with the NUL character (`\0`) is written `CAST(X'...' AS TEXT)` on SQLite, so it comes
+  back whole. PostgreSQL can't store NUL in a text: the export stops and names the table and
+  column, so you can clean the value first.
+
+The file is **never replaced**: if `backup.sql` already exists, `db:export` stops
+(`'backup.sql' already exists: choose another name, or pass --overwrite.`). With `--overwrite`
+it replaces it. Either way the file is written to a new temporary file next to it and renamed
+only at the end: a failed export leaves no half file, and a file or link already there with
+the temporary name is never touched. The file is **readable only by you** (`0600`): it holds
+all the data.
 
 **`--data-only`** skips the `CREATE TABLE` and the migrations table too: it is for filling a
 database already created with `remige migrate`. **Without** `--data-only` the migrations table
@@ -278,7 +290,8 @@ database/exports/export_2026_12_11_160000/
   tables that reference each other. On SQLite they are in each file's `CREATE TABLE` (SQLite
   cannot add them afterwards).
 - With `--data-only` there is no foreign keys file and no migrations table.
-- A folder that already exists is not overwritten: choose another name.
+- A folder that already exists is never replaced, and `--overwrite` does not apply here: choose
+  another name.
 
 To import it, copy it into the imports; then load the whole folder, in a single transaction, or
 just one file:
@@ -305,8 +318,8 @@ $ remige db:import backup.sql --force                   # in production, without
 - The file runs **in a single transaction**: if a statement fails, nothing is left behind and
   the error says which one (`statement 7`). With a folder there is one transaction for all the
   files, and the error also names the file (`Import of 003_users.sql failed (statement 2)`).
-- The file's `BEGIN`/`COMMIT` and `PRAGMA foreign_keys` are skipped: `db:import` manages the
-  transaction.
+- The file's `BEGIN`/`COMMIT` and `PRAGMA foreign_keys` are skipped, and `ROLLBACK` and
+  `SAVEPOINT` are refused: see [One transaction for the whole file](#one-transaction-for-the-whole-file).
 - On SQLite foreign keys are suspended during the import and **checked at the end**: a broken
   reference rolls everything back.
 - The file is split into statements without being fooled by `;` inside strings, comments,
@@ -315,6 +328,51 @@ $ remige db:import backup.sql --force                   # in production, without
 
 To import into a database that already exists, use a data-only file (`--data-only`); a full
 file has the `CREATE TABLE` statements and must be imported into an **empty** database.
+
+### One transaction for the whole file
+
+A **transaction** is a group of statements the database saves all together, or not at all.
+`db:import` opens one before the first statement of the file and closes it after the last: if
+anything fails along the way, the database goes back to how it was before the import. You never
+end up with half a file imported.
+
+That is why the file can't open or close transactions of its own. Take this file, written by
+hand in two pieces:
+
+```sql
+BEGIN;
+INSERT INTO cities (name) VALUES ('Rome');
+COMMIT;
+
+BEGIN;
+INSERT INTO cities (name) VALUES ('Milan');
+INSERT INTO towns (name) VALUES ('Como');   -- the table is called cities: this fails
+COMMIT;
+```
+
+Run as it is (with `sqlite3` or `psql`), the first `COMMIT` saves Rome for good, and when the
+second piece fails Rome stays in the database. `db:import` **skips** the file's `BEGIN` and
+`COMMIT` (written in any form: `BEGIN TRANSACTION`, `START TRANSACTION`, `COMMIT WORK`,
+`END`...), so the three `INSERT`s run in its single transaction:
+
+```text
+$ remige db:import cities.sql
+Error: Import of cities.sql failed (statement 3): no such table: towns
+```
+
+Neither Rome nor Milan are saved: you fix the file and run it again, without cleaning anything.
+
+`ROLLBACK`, `SAVEPOINT`, `RELEASE` and the other statements that close or split a transaction
+can't be skipped without changing what the file means, so the file is **refused before running
+anything**:
+
+```text
+$ remige db:import cities.sql
+Error: cities.sql: 'ROLLBACK' can't be in a file to import: the file runs in a single transaction, which Remige opens and closes. Remove it (BEGIN and COMMIT are skipped).
+```
+
+The same holds for a folder (one transaction for all its files), for `schema:import --file` and
+for `run_sql_file` in the seeders, which runs in the seeders' transaction.
 
 ## 4. `migrate --pretend --output`: migrations as SQL
 
@@ -490,6 +548,14 @@ as **already run** and `migrate` does not try to recreate them. On a new databas
   inside a transaction rolled back at the end. Names in the file must not be prefixed with the
   schema (`users`, not `public.users`).
 - The migration is **not** recorded as run: `migrate` will create the tables.
+- As in `db:import`, the file's `BEGIN`/`COMMIT` are skipped and `ROLLBACK`, `SAVEPOINT` and
+  the like are refused: a `COMMIT` in the file can't make the temporary schema stay.
+- On SQLite `ATTACH`, `DETACH` and `VACUUM INTO` are refused: the file can't open or write other
+  database files.
+
+Still, read a file before importing it: on PostgreSQL it runs with **your connection's rights**,
+and what the database does outside the transaction (for example `COPY ... TO` a server file)
+is not rolled back.
 
 The file can come from someone else, and so can its names. Whatever a table or column name
 holds (quotes, `"""`, new lines), it goes into the migration as an escaped Python string

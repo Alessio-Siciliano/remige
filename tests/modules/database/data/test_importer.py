@@ -145,3 +145,21 @@ def test_several_files_in_a_single_transaction(with_foreign_keys: Connection) ->
     with pytest.raises(DataTransferError, match=r"002_users\.sql is SQL for postgresql"):
         DataImporter(db, "sqlite").run_scripts(file)
     assert db.fetch_value("SELECT count(*) FROM teams") == 0  # checked before running the first one
+
+
+def test_every_way_of_writing_commit_is_skipped(empty: Connection) -> None:
+    # before, COMMIT TRANSACTION ran: the first row stayed, and the error was "no transaction is active"
+    sql = (
+        "CREATE TABLE t (a INTEGER);\nINSERT INTO t VALUES (1);\nCOMMIT TRANSACTION;\n"
+        "INSERT INTO t VALUES (2);\nINSERT INTO missing VALUES (3);"
+    )
+    with pytest.raises(DataTransferError, match=r"Import of data\.sql failed \(statement 4\): .*missing"):
+        DataImporter(empty, "sqlite").run(sql, source="data.sql")
+    assert _tables(empty) == []  # nothing left: one transaction
+
+
+def test_a_rollback_in_the_file_is_refused_before_running(empty: Connection) -> None:
+    sql = "CREATE TABLE t (a INTEGER);\nINSERT INTO t VALUES (1);\nROLLBACK;\nINSERT INTO t VALUES (2);"
+    with pytest.raises(DataTransferError, match=r"data\.sql: 'ROLLBACK' can't be in a file to import"):
+        DataImporter(empty, "sqlite").run(sql, source="data.sql")
+    assert _tables(empty) == []  # refused before running anything

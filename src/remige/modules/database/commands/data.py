@@ -74,6 +74,7 @@ class DbExportCommand(DataCommand):
             action="store_true",
             help="one file per table (001_teams.sql, ...) in a folder",
         )
+        parser.add_argument("--overwrite", action="store_true", help="replace the file if it already exists")
         only = parser.add_mutually_exclusive_group()
         only.add_argument("--schema-only", action="store_true", help="only the tables, without rows")
         only.add_argument(
@@ -84,6 +85,13 @@ class DbExportCommand(DataCommand):
         if args.per_table and args.file == "-":
             print(
                 "Error: --per-table writes a folder, so it can't be used with - (the screen).",
+                file=sys.stderr,
+            )
+            return 1
+        if args.per_table and args.overwrite:
+            print(
+                "Error: --overwrite replaces a file; --per-table never replaces a folder: "
+                "choose another name.",
                 file=sys.stderr,
             )
             return 1
@@ -110,7 +118,7 @@ class DbExportCommand(DataCommand):
                 print(line)
             return 0
         file = self.files.export_path_of(args.file) if args.file else self.files.export_file()
-        self.files.write(file, lines)
+        self.files.write(file, lines, overwrite=args.overwrite)
         print(f"Exported: {file}", file=sys.stderr)
         return 0
 

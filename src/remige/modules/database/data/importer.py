@@ -56,7 +56,9 @@ class DataImporter:
         """
         for source, sql in scripts:
             self.check_dialect(sql, dialect, source)
-        batches = [(source, script.executable(script.split_statements(sql))) for source, sql in scripts]
+        batches = [
+            (source, script.executable(script.split_statements(sql), source)) for source, sql in scripts
+        ]
         with self._foreign_keys() as check_foreign_keys:
             source, position = name, 0
             try:

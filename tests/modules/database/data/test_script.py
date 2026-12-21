@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from remige.exceptions import DataTransferError
 from remige.modules.database import Database
 from remige.modules.database.data import SqlRecorder, file_dialect, header, inline, split_statements
 from remige.modules.database.data.script import executable
@@ -90,13 +91,35 @@ def test_executable_skips_transaction_and_foreign_keys() -> None:
         "/* comment */ COMMIT",
         "INSERT INTO t VALUES ('BEGIN')",
         "PRAGMA journal_mode = WAL",
-        "BEGIN; SELECT 1",
+        "COMMIT TRANSACTION",
+        "commit work",
+        "END WORK",
+        "BEGIN IMMEDIATE",
+        "BEGIN EXCLUSIVE TRANSACTION",
     ]
-    assert executable(statements) == [
-        "INSERT INTO t VALUES ('BEGIN')",
-        "PRAGMA journal_mode = WAL",
-        "BEGIN; SELECT 1",
-    ]
+    assert executable(statements) == ["INSERT INTO t VALUES ('BEGIN')", "PRAGMA journal_mode = WAL"]
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "ROLLBACK",
+        "rollback to savepoint a",
+        "ABORT",
+        "SAVEPOINT a",
+        "RELEASE SAVEPOINT a",
+        "START TRANSACTION ISOLATION LEVEL SERIALIZABLE",
+        "PREPARE TRANSACTION 'x'",
+        "COMMIT PREPARED 'x'",
+        "/* hidden */ ROLLBACK",
+    ],
+)
+def test_executable_refuses_the_other_transaction_statements(statement: str) -> None:
+    # run, they would end the single transaction of the import; skipped, they would change the file
+    with pytest.raises(
+        DataTransferError, match="can't be in a file to import: the file runs in a single transaction"
+    ):
+        executable(["INSERT INTO t VALUES (1)", statement], "backup.sql")
 
 
 # -- header ----------------------------------------------------------------------

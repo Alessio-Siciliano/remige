@@ -140,6 +140,23 @@ def test_failed_export_leaves_no_file(app: Application, tmp_path: Path) -> None:
     assert list(tmp_path.glob("dump.sql*")) == []
 
 
+def test_export_doesnt_replace_a_file(
+    app: Application, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    file = tmp_path / "dump.sql"
+    file.write_text("last week's backup\n", encoding="utf-8")
+    with pytest.raises(
+        DataTransferError, match="dump.sql' already exists: choose another name, or pass --overwrite"
+    ):
+        app.console.run(["db:export", str(file)])
+    assert file.read_text(encoding="utf-8") == "last week's backup\n"
+    assert app.console.run(["db:export", str(file), "--overwrite"]) == 0
+    assert file.read_text(encoding="utf-8").startswith("-- remige: dialect=sqlite")
+    capsys.readouterr()
+    assert app.console.run(["db:export", "folder", "--per-table", "--overwrite"]) == 1
+    assert "--overwrite replaces a file; --per-table never replaces a folder" in capsys.readouterr().err
+
+
 def test_export_unknown_dialect(app: Application, tmp_path: Path) -> None:
     with pytest.raises(MigrationError, match="no dialect for the database 'mysql'"):
         app.console.run(["db:export", str(tmp_path / "dump.sql"), "--dialect", "mysql"])

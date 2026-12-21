@@ -16,6 +16,7 @@ import textwrap
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
+from ....exceptions import DataTransferError
 from ..connection import Connection, Params
 
 if TYPE_CHECKING:
@@ -29,8 +30,17 @@ _HEADER = re.compile(r"^\s*--\s*remige:\s*dialect=(\S+)", re.MULTILINE)
 #: the statements the file contains for whoever runs it by hand (``psql``, ``sqlite3``), but that
 #: ``db:import`` skips: it handles the transaction and the foreign keys itself.
 _SKIPPED = re.compile(
-    r"^(BEGIN(\s+TRANSACTION)?|START\s+TRANSACTION|COMMIT|END(\s+TRANSACTION)?|PRAGMA\s+foreign_keys\s*=\s*\w+)$",
+    r"^(BEGIN(\s+(DEFERRED|IMMEDIATE|EXCLUSIVE))?(\s+(TRANSACTION|WORK))?|START\s+TRANSACTION"
+    r"|(COMMIT|END)(\s+(TRANSACTION|WORK))?|PRAGMA\s+foreign_keys\s*=\s*\w+)$",
     re.IGNORECASE,
+)
+
+#: the other statements that control the transaction: ``ROLLBACK`` in the middle, a ``SAVEPOINT``,
+#: ``START TRANSACTION ISOLATION LEVEL ...``. Run, they would end the single transaction of
+#: ``db:import`` (and what came before would stay); skipped, they would change what the file
+#: means. So the file is refused.
+_TRANSACTION = re.compile(
+    r"^(BEGIN|START|COMMIT|END|ROLLBACK|ABORT|SAVEPOINT|RELEASE|PREPARE\s+TRANSACTION)\b", re.IGNORECASE
 )
 
 _TRIGGER = re.compile(r"^CREATE\s+(TEMP(ORARY)?\s+)?TRIGGER\b", re.IGNORECASE)
@@ -92,9 +102,26 @@ def split_statements(sql: str) -> list[str]:
     return [text for text in (_strip(statement) for statement in statements) if text]
 
 
-def executable(statements: Sequence[str]) -> list[str]:
-    """The statements to run in ``db:import``: without ``BEGIN``/``COMMIT`` and ``PRAGMA foreign_keys``."""
-    return [statement for statement in statements if not _SKIPPED.match(_code(statement))]
+def executable(statements: Sequence[str], source: str = "The file") -> list[str]:
+    """The statements to run in ``db:import``: without ``BEGIN``/``COMMIT`` and ``PRAGMA foreign_keys``.
+
+    Raises:
+        DataTransferError: if a statement controls the transaction in another way (``ROLLBACK``,
+            ``SAVEPOINT``, ...): the file runs in a single transaction, opened and closed by Remige.
+    """
+    kept: list[str] = []
+    for statement in statements:
+        code = _code(statement)
+        if _SKIPPED.match(code):
+            continue
+        if _TRANSACTION.match(code):
+            shown = " ".join(code.split())[:60]
+            raise DataTransferError(
+                f"{source}: {shown!r} can't be in a file to import: the file runs in a single "
+                "transaction, which Remige opens and closes. Remove it (BEGIN and COMMIT are skipped)."
+            )
+        kept.append(statement)
+    return kept
 
 
 def inline(sql: str, params: Params, dialect: Dialect) -> str:

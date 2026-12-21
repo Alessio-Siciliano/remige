@@ -21,7 +21,9 @@ an absolute one, is taken as it is.
 
 from __future__ import annotations
 
+import os
 import shutil
+import tempfile
 from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
@@ -54,18 +56,32 @@ class SqlFiles:
         name = f"export_{now:%Y_%m_%d_%H%M%S}"
         return self.export_path / (name if folder else f"{name}.sql")
 
-    def write(self, file: Path, lines: Iterable[str]) -> None:
-        """Writes the lines to ``file`` through a ``.tmp``: if something fails, no half-written file."""
+    def write(self, file: Path, lines: Iterable[str], *, overwrite: bool = False) -> None:
+        """Writes the lines to ``file``, whole or not at all, readable only by its owner.
+
+        The lines go into a new temporary file of the same folder (never one already there, nor
+        a link someone put in its place), which takes the place of ``file`` only at the end.
+
+        Raises:
+            DataTransferError: if ``file`` already exists and ``overwrite`` is ``False``.
+        """
         file.parent.mkdir(parents=True, exist_ok=True)
-        temporary = file.with_name(file.name + ".tmp")
+        if not overwrite and os.path.lexists(file):
+            raise _exists(file)
+        handle, temporary = tempfile.mkstemp(dir=file.parent, prefix=f".{file.name}.", suffix=".tmp")
         try:
-            with temporary.open("w", encoding="utf-8") as output:
+            with os.fdopen(handle, "w", encoding="utf-8") as output:
                 for line in lines:
                     output.write(line + "\n")
+            if not overwrite:
+                try:  # the name is claimed atomically: nobody's file is replaced in the meantime
+                    os.close(os.open(file, os.O_WRONLY | os.O_CREAT | os.O_EXCL))
+                except FileExistsError:
+                    raise _exists(file) from None
+            os.replace(temporary, file)
         except BaseException:
-            temporary.unlink(missing_ok=True)
+            Path(temporary).unlink(missing_ok=True)
             raise
-        temporary.replace(file)
 
     def write_folder(self, folder: Path, files: Iterable[tuple[str, Iterable[str]]]) -> list[Path]:
         """Writes several files to a new folder; if something fails, the folder isn't there.
@@ -75,9 +91,9 @@ class SqlFiles:
         """
         if folder.exists():
             raise DataTransferError(f"The folder '{folder}' already exists: choose another name.")
-        temporary = folder.with_name(folder.name + ".tmp")
-        shutil.rmtree(temporary, ignore_errors=True)  # what is left of an interrupted export
-        temporary.mkdir(parents=True)
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        # a new folder, never one already there with a fixed name (it may be someone else's)
+        temporary = Path(tempfile.mkdtemp(dir=folder.parent, prefix=f".{folder.name}.", suffix=".tmp"))
         written: list[str] = []
         try:
             for name, lines in files:
@@ -113,6 +129,10 @@ class SqlFiles:
         if path.suffix != ".sql":
             raise DataTransferError(f"'{path}' isn't a .sql file.")
         return [path]
+
+
+def _exists(file: Path) -> DataTransferError:
+    return DataTransferError(f"'{file}' already exists: choose another name, or pass --overwrite.")
 
 
 def _sql_files(folder: Path) -> list[Path]:

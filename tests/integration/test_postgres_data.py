@@ -338,3 +338,32 @@ def test_seeder_from_the_rows_of_a_table(pg_url: str, tmp_path: Path) -> None:
         db.insert("states", {"name": "archived"})  # sync_auto_increment: the counter is past 2
         assert db.fetch_value("SELECT id FROM states WHERE name = 'archived'") == 3
         db.commit()
+
+
+@pytest.mark.parametrize("conforming", ["on", "off"])
+def test_backslashes_read_the_same_with_any_string_setting(pg: Connection, conforming: str) -> None:
+    # 'C:\\new' is read differently when standard_conforming_strings is off: E'...' never is
+    source = empty_sqlite()
+    source.execute("CREATE TABLE files (id INTEGER PRIMARY KEY, path TEXT, data BLOB)")
+    source.insert("files", {"id": 1, "path": "C:\\new\\table 'x'", "data": b"\\\x00\xff"})
+    source.commit()
+    sql = "\n".join(DataExporter(source, "sqlite").export(dialect="postgresql"))
+    pg.execute(f"SET standard_conforming_strings = {conforming}")
+    pg.commit()
+    DataImporter(pg, "postgresql").run(sql)
+    row = pg.fetch_one("SELECT path, data FROM files")
+    assert row is not None
+    assert (row["path"], bytes(row["data"])) == ("C:\\new\\table 'x'", b"\\\x00\xff")
+
+
+def test_schema_import_commit_work_doesnt_escape(pg_url: str, tmp_path: Path) -> None:
+    # before, COMMIT WORK ran: the temporary schema and its tables stayed in the database
+    file = tmp_path / "legacy.sql"
+    file.write_text("-- remige: dialect=postgresql\nCREATE TABLE kept (id INTEGER);\nCOMMIT WORK;\n")
+    config = Config({"DATABASE_URL": pg_url, "MIGRATIONS_PATH": str(tmp_path / "migrations")})
+    app = Application(providers=[DatabaseProvider], config=config)
+    with app.scope():
+        app.resolve(Migrator).generate("legacy", file=file)
+        db = app.resolve(Connection)
+        found = db.fetch_value("SELECT count(*) FROM pg_namespace WHERE nspname = 'remige_schema_import'")
+    assert found == 0

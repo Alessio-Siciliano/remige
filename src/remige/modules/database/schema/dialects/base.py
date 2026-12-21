@@ -382,6 +382,10 @@ class Dialect:
         raise MigrationError(f"Don't know how to write {value!r} in SQL: use Expression(...).")
 
     def string(self, value: str) -> str:
+        if "\0" in value:
+            # a NUL in the middle of a literal would cut it (and the file) short: the UTF-8
+            # bytes, read back as text, give the same value
+            return f"CAST(X'{value.encode('utf-8', 'surrogatepass').hex()}' AS TEXT)"
         return "'" + value.replace("'", "''") + "'"
 
     def boolean(self, value: bool) -> str:

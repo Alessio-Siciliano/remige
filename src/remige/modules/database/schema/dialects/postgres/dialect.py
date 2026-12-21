@@ -145,8 +145,22 @@ class PostgresDialect(Dialect):
             )
         return algorithm.lower()
 
+    def string(self, value: str) -> str:
+        """A string literal that reads the same whatever ``standard_conforming_strings`` is.
+
+        With ``off`` (old servers, or a setting changed by hand) a ``\\`` inside ``'...'`` is an
+        escape: ``E'...'``, with the ``\\`` doubled, is read the same way in both cases.
+        """
+        if "\0" in value:
+            raise MigrationError(
+                "PostgreSQL can't store the NUL character in a text: remove it from the value first."
+            )
+        if "\\" in value:
+            return "E'" + value.replace("\\", "\\\\").replace("'", "''") + "'"
+        return "'" + value.replace("'", "''") + "'"
+
     def binary(self, value: bytes) -> str:
-        return f"'\\x{value.hex()}'::bytea"
+        return f"E'\\\\x{value.hex()}'::bytea"  # E'': the same with standard_conforming_strings off
 
     def comments(self, definition: Table, table_name: str) -> None:
         table = self.quote(table_name)

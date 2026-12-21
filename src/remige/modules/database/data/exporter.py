@@ -14,6 +14,7 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from ....exceptions import DataTransferError, MigrationError
 from ..connection import Connection
 from ..schema import Schema
 from ..schema.dialects import Dialect
@@ -149,7 +150,9 @@ class DataExporter:
                 yield script.comment(info.name)
             values = ",\n    ".join(
                 "("
-                + ", ".join(target.literal(_value(value, i in booleans)) for i, value in enumerate(row))
+                + ", ".join(
+                    _literal(target, info, columns, i, value, i in booleans) for i, value in enumerate(row)
+                )
                 + ")"
                 for row in rows
             )
@@ -212,6 +215,16 @@ class _Plan:
 def _file_name(table: str) -> str:
     """The name of a table, usable in a file name."""
     return re.sub(r"[^\w.-]", "_", table)
+
+
+def _literal(
+    target: Dialect, info: TableInfo, columns: Sequence[str], position: int, value: Any, boolean: bool
+) -> str:
+    """The value as a literal of the target database; an error says which table and column."""
+    try:
+        return target.literal(_value(value, boolean))
+    except MigrationError as exc:  # e.g. a NUL in a text for PostgreSQL, a NaN
+        raise DataTransferError(f"Table {info.name}, column {columns[position]}: {exc}") from None
 
 
 def _value(value: Any, boolean: bool) -> Any:

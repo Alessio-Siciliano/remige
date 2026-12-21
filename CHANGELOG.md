@@ -63,6 +63,19 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `STRASSE` are two files. `create_archive()` of a folder refuses links (a link could put a
   file from outside into the archive) and two names for the same entry (`a/b.txt` and
   `a\b.txt`) (#175).
+- `db:import`, `schema:import --file` and SQL seeders skip `BEGIN`/`COMMIT` in every form
+  (`BEGIN IMMEDIATE`, `COMMIT WORK`, `END TRANSACTION`, ...) and refuse `ROLLBACK`,
+  `SAVEPOINT`, `RELEASE` and the other transaction statements before running anything: before,
+  a `COMMIT WORK` ended Remige's transaction, so a failure later left half the file in the
+  database, and on PostgreSQL `schema:import --file` could leave its temporary schema behind.
+  `schema:import --file` on SQLite refuses `ATTACH`, `DETACH` and `VACUUM INTO`: the file could
+  write other database files. `db:export FILE` no longer replaces a file that already exists
+  (new `--overwrite`); the file is written to a new temporary file, readable only by you, and
+  renamed at the end, so a planted `FILE.tmp` link is never followed. `--per-table` no longer
+  deletes a folder named `FOLDER.tmp`. A text with NUL is exported as `CAST(X'...' AS TEXT)` on
+  SQLite (before, the text was cut at the NUL) and refused for PostgreSQL; a PostgreSQL text
+  with a backslash is written `E'...'`, so it reads the same with `standard_conforming_strings`
+  off (#176).
 
 ### Changed
 - Autowiring is about 14 times faster: a class that isn't registered keeps its binding after the

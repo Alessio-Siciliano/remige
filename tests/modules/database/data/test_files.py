@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import stat
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
@@ -99,7 +101,7 @@ def test_failed_write_leaves_no_file(tmp_path: Path) -> None:
         raise RuntimeError("halfway")
 
     with pytest.raises(RuntimeError, match="halfway"):
-        SqlFiles(Config({})).write(file, lines())
+        SqlFiles(Config({})).write(file, lines(), overwrite=True)
     assert file.read_text(encoding="utf-8") == "old\n"  # the file from before stays
     assert list(tmp_path.iterdir()) == [file]
 
@@ -107,12 +109,14 @@ def test_failed_write_leaves_no_file(tmp_path: Path) -> None:
 def test_write_folder(tmp_path: Path) -> None:
     folder = tmp_path / "sql" / "export"
     (tmp_path / "sql").mkdir()
-    (tmp_path / "sql" / "export.tmp").mkdir()  # what is left of an interrupted export
+    (tmp_path / "sql" / "export.tmp").mkdir()  # a folder with that name: it may be someone else's
+    (tmp_path / "sql" / "export.tmp" / "theirs.txt").write_text("keep", encoding="utf-8")
     written = SqlFiles(Config({})).write_folder(folder, [("002_b.sql", ["B;"]), ("001_a.sql", ["A;"])])
     assert written == [folder / "002_b.sql", folder / "001_a.sql"]
     assert (folder / "001_a.sql").read_text(encoding="utf-8") == "A;\n"
     assert _sql_files(folder) == [folder / "001_a.sql", folder / "002_b.sql"]
-    assert sorted(p.name for p in (tmp_path / "sql").iterdir()) == ["export"]
+    assert sorted(p.name for p in (tmp_path / "sql").iterdir()) == ["export", "export.tmp"]
+    assert (tmp_path / "sql" / "export.tmp" / "theirs.txt").read_text(encoding="utf-8") == "keep"  # untouched
 
 
 def test_write_folder_doesnt_overwrite(tmp_path: Path) -> None:
@@ -138,3 +142,40 @@ def test_only_the_sql_files_of_a_folder(tmp_path: Path) -> None:
     (tmp_path / "readme.txt").write_text("")
     (tmp_path / "inside.sql").mkdir()
     assert [p.name for p in _sql_files(tmp_path)] == ["001_a.sql", "002_b.sql"]
+
+
+def test_an_existing_file_isnt_replaced(tmp_path: Path) -> None:
+    file = tmp_path / "dump.sql"
+    file.write_text("old\n", encoding="utf-8")
+    with pytest.raises(
+        DataTransferError, match="dump.sql' already exists: choose another name, or pass --overwrite."
+    ):
+        SqlFiles(Config({})).write(file, ["new"])
+    assert file.read_text(encoding="utf-8") == "old\n"
+    SqlFiles(Config({})).write(file, ["new"], overwrite=True)
+    assert file.read_text(encoding="utf-8") == "new\n"
+
+
+def test_a_file_created_while_writing_isnt_replaced(tmp_path: Path) -> None:
+    file = tmp_path / "dump.sql"
+
+    def lines() -> Iterator[str]:
+        yield "-- start"
+        file.write_text("someone else's\n", encoding="utf-8")  # another export, at the same time
+
+    with pytest.raises(DataTransferError, match="already exists"):
+        SqlFiles(Config({})).write(file, lines())
+    assert file.read_text(encoding="utf-8") == "someone else's\n"
+    assert list(tmp_path.iterdir()) == [file]  # no temporary file left
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Unix permissions and links")
+def test_the_temporary_file_is_new_and_private(tmp_path: Path) -> None:
+    # before: a fixed name, dump.sql.tmp, and a link put there was followed
+    outside = tmp_path / "outside.txt"
+    outside.write_text("keep\n", encoding="utf-8")
+    (tmp_path / "dump.sql.tmp").symlink_to(outside)
+    SqlFiles(Config({})).write(tmp_path / "dump.sql", ["SELECT 1;"])
+    assert outside.read_text(encoding="utf-8") == "keep\n"
+    assert (tmp_path / "dump.sql").read_text(encoding="utf-8") == "SELECT 1;\n"
+    assert stat.S_IMODE((tmp_path / "dump.sql").stat().st_mode) == 0o600  # it has the data
