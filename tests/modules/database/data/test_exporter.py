@@ -222,16 +222,15 @@ def test_round_trip_with_one_file_per_table(db: Connection, empty: Connection) -
     assert _rows(empty, "teams") == _rows(db, "teams")
 
 
-def test_a_text_with_nul_goes_and_comes_back(db: Connection) -> None:
+def test_a_text_with_nul_goes_and_comes_back(db: Connection, empty: Connection) -> None:
     # a NUL inside a literal would cut the statement: the UTF-8 bytes, read back as text
     db.execute("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)")
     db.insert("notes", {"id": 1, "body": "a\x00b 'c'"})
     db.commit()
     sql = "\n".join(DataExporter(db, "sqlite").export(tables=["notes"]))
     assert "CAST(X'61006220276327' AS TEXT)" in sql
-    copy = Database("sqlite:///:memory:").connect()
-    DataImporter(copy, "sqlite").run(sql)
-    assert copy.fetch_value("SELECT body FROM notes") == "a\x00b 'c'"
+    DataImporter(empty, "sqlite").run(sql)
+    assert empty.fetch_value("SELECT body FROM notes") == "a\x00b 'c'"
 
 
 def test_a_text_with_nul_cant_go_to_postgresql(db: Connection) -> None:
