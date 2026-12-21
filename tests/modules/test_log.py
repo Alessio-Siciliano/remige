@@ -16,9 +16,9 @@ from typing import Any
 
 import pytest
 
-from remige import Application, Config, ConfigError, LogProvider, MailProvider
+from remige import Application, Config, ConfigError, MailProvider
 from remige.modules import log as modules_log
-from remige.modules.log import configure_logging
+from remige.modules.log import _configure_logging
 from remige.modules.mail import Mailer, Message
 
 from ..helpers import log_lines, unconfigured_logging
@@ -28,7 +28,7 @@ from ..helpers import log_lines, unconfigured_logging
 def log_as_before() -> Iterator[None]:
     """Each test configures the log its own way: afterwards, back to the default one."""
     yield
-    configure_logging(Config({}))
+    _configure_logging(Config({}))
 
 
 def email(app: Application) -> None:
@@ -114,7 +114,7 @@ def test_log_level_and_log_file_apply_to_remige_too(tmp_path: Path) -> None:
         app.resolve(logging.Logger).error("from the application")
         logging.getLogger("remige.queue").warning("ignored")
         logging.getLogger("remige.queue").error("from Remige")
-    configure_logging(Config({}))  # closes the file
+    _configure_logging(Config({}))  # closes the file
 
     assert log_file.read_text(encoding="utf-8") == "ERROR from the application\nERROR from Remige\n"
 
@@ -135,14 +135,6 @@ def test_a_wrong_level_stops_the_startup(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="Invalid LOG_LEVEL 'CHATTY'. Allowed: DEBUG, INFO"):
         Application(config=config)
     assert not log_file.exists()  # the level is checked before opening the file
-
-
-def test_log_provider_is_still_there_but_not_needed(capsys: pytest.CaptureFixture[str]) -> None:
-    with unconfigured_logging():
-        app = Application(providers=[LogProvider], config=Config({"LOG_NAME": "shop"}))
-        app.resolve(logging.Logger).info("as before")
-
-    assert capsys.readouterr().out.endswith("INFO     shop: as before\n")
 
 
 @pytest.mark.parametrize(
@@ -204,7 +196,7 @@ def _breaking_thread() -> None:
 
 def test_a_thread_with_an_unhandled_error_writes_it_to_the_log(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(threading, "excepthook", threading.__excepthook__)  # pytest sets its own
-    configure_logging(Config({}))
+    _configure_logging(Config({}))
     with log_lines("remige") as lines:
         thread = threading.Thread(target=_breaking_thread, name="import")
         thread.start()
@@ -234,9 +226,9 @@ def test_ctrl_c_stays_python_s(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_a_remige_error_is_only_its_message() -> None:
-    assert modules_log.describe_error(ConfigError("APP_KEY is missing.")) == "APP_KEY is missing."
-    assert modules_log.describe_error(RuntimeError("down")) == "RuntimeError: down"
-    assert modules_log.describe_error(RuntimeError()) == "RuntimeError"
+    assert modules_log._describe_error(ConfigError("APP_KEY is missing.")) == "APP_KEY is missing."
+    assert modules_log._describe_error(RuntimeError("down")) == "RuntimeError: down"
+    assert modules_log._describe_error(RuntimeError()) == "RuntimeError"
 
 
 def test_a_hook_set_by_others_stays(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -300,7 +292,7 @@ def test_console_and_daily_with_their_level(tmp_path: Path, capsys: pytest.Captu
     with unconfigured_logging():
         app = Application(config=Config(settings))
         write(app)
-    configure_logging(Config({}))  # closes the file
+    _configure_logging(Config({}))  # closes the file
 
     assert capsys.readouterr().out == (
         "INFO shop: order confirmed\nWARNING remige.mail: slow server\nERROR remige.queue: job failed\n"
@@ -322,7 +314,7 @@ def test_the_level_of_a_channel_can_be_lower_than_log_level(
     with unconfigured_logging():
         app = Application(config=Config(settings))
         write(app)
-    configure_logging(Config({}))
+    _configure_logging(Config({}))
 
     assert app.resolve(logging.Logger).level == logging.DEBUG  # lets through what file needs
     assert capsys.readouterr().out == "WARNING remige.mail: slow server\nERROR remige.queue: job failed\n"
@@ -342,7 +334,7 @@ def test_empty_settings_count_as_not_written(capsys: pytest.CaptureFixture[str])
 
     # the terminal, DEBUG in development, the usual format, and no file
     assert re.fullmatch(r"[\d:, -]+ DEBUG    shop: as without the lines\n", capsys.readouterr().out)
-    assert modules_log.where_errors_go() == (True, [])
+    assert modules_log._where_errors_go() == (True, [])
 
 
 def test_null_turns_the_log_off(capsys: pytest.CaptureFixture[str]) -> None:
@@ -408,7 +400,7 @@ def test_an_impossible_folder_stops_the_startup(tmp_path: Path) -> None:
 
 def test_daily_without_lines_creates_no_file(tmp_path: Path) -> None:
     file = tmp_path / "app.log"
-    configure_logging(Config({"LOG_CHANNELS": "daily", "LOG_FILE": str(file)}))
+    _configure_logging(Config({"LOG_CHANNELS": "daily", "LOG_FILE": str(file)}))
     assert list(tmp_path.iterdir()) == []
 
 
@@ -476,9 +468,9 @@ def test_daily_deletes_the_files_older_than_the_days_to_keep(tmp_path: Path) -> 
 def test_where_errors_go(tmp_path: Path, settings: dict[str, str], where: tuple[bool, list[str]]) -> None:
     file = str(tmp_path / "app.log")
     settings = {key: value.replace("LOG", file) for key, value in settings.items()}
-    configure_logging(Config(settings))
+    _configure_logging(Config(settings))
     expected = [file if f == "LOG" else str(dated(Path(file))) for f in where[1]]
-    assert modules_log.where_errors_go() == (where[0], expected)
+    assert modules_log._where_errors_go() == (where[0], expected)
 
 
 # -- format ------------------------------------------------------------------------------------

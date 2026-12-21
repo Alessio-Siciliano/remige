@@ -309,18 +309,18 @@ def _failed(args: list[str], exc: Exception) -> int:
     line (``LOG_CHANNELS=null``, or ``CRITICAL`` channels), the message goes to standard
     error: a failed command is never left without an explanation.
     """
-    from .modules.log import REMIGE_LOGGER, describe_error, where_errors_go
+    from .modules.log import _REMIGE_LOGGER, _describe_error, _where_errors_go
 
     name = next((arg for arg in args if not arg.startswith("-")), "?")
     trace = not isinstance(exc, RemigeError) and exc
-    logging.getLogger(REMIGE_LOGGER).error(
+    logging.getLogger(_REMIGE_LOGGER).error(
         "Command %s failed: %s",
         name,
-        describe_error(exc),
+        _describe_error(exc),
         exc_info=trace,
         extra={"event.name": "remige.command.failed", "remige.command.name": name},
     )
-    on_console, files = where_errors_go()
+    on_console, files = _where_errors_go()
     if logging.getLogger().handlers:  # your own logging: Remige doesn't know where it writes
         print("Command failed: the details are in the log.", file=sys.stderr)
     elif on_console:
@@ -328,7 +328,7 @@ def _failed(args: list[str], exc: Exception) -> int:
     elif files:
         print(f"Command failed: the details are in the log ({', '.join(files)}).", file=sys.stderr)
     else:
-        print(f"Command failed: {describe_error(exc)}", file=sys.stderr)
+        print(f"Command failed: {_describe_error(exc)}", file=sys.stderr)
     return 1
 
 

@@ -25,7 +25,7 @@ from .config import Config
 from .console import ConsoleApp
 from .container import Container, Scope, ScopeType, activate_scope
 from .exceptions import ConfigError
-from .modules.log import configure_logging
+from .modules.log import _configure_logging
 from .provider import ServiceProvider
 
 T = TypeVar("T")
@@ -70,7 +70,7 @@ class Application:
         self.container.instance(Config, self.config)
         # Logging is always on: the application logger can be asked for in a constructor, and
         # Remige's lines (emails with MAIL_DRIVER=log, job errors...) are visible.
-        self.container.instance(logging.Logger, configure_logging(self.config))
+        self.container.instance(logging.Logger, _configure_logging(self.config))
 
         for provider_cls in providers:
             self.register_provider(provider_cls)

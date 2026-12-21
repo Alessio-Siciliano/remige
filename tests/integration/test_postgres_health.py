@@ -18,7 +18,8 @@ from remige import (
     ServiceProvider,
 )
 from remige.modules.database import Connection
-from remige.modules.health import Health, QueueCheck
+from remige.modules.health import Health
+from remige.modules.health.checks import QueueCheck
 from remige.modules.queue import DatabaseQueue, Queue
 from remige.modules.schedule import Schedule, Scheduler
 

@@ -25,6 +25,7 @@ from typing import Any
 from ...config import Config
 from .health import FAIL, Health
 
+#: the paths it answers; a 404 lists them.
 ENDPOINTS = ("livez", "readyz", "healthz")
 
 
@@ -57,7 +58,7 @@ class HealthEndpoints:
         if endpoint == "healthz":
             report = self.health.run()
             return (503 if report.status == FAIL else 200), report.to_dict(self.details(authorization))
-        return 404, {"status": FAIL, "detail": "paths: /livez, /readyz, /healthz"}
+        return 404, {"status": FAIL, "detail": "paths: " + ", ".join(f"/{name}" for name in ENDPOINTS)}
 
     def details(self, authorization: str | None) -> bool:
         """Whether to show the details: outside production yes; in production only with the right token."""

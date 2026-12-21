@@ -11,8 +11,9 @@ from typing import Any
 import pytest
 
 from remige import Application, Config, ConfigError, HealthProvider, ServiceProvider
-from remige.asgi import Message, health_app
-from remige.modules.health import Health, HealthEndpoints, HealthServer, Result, start_health_server
+from remige.asgi import _Message, health_app
+from remige.modules.health import Health, Result, _start_health_server
+from remige.modules.health.http import HealthEndpoints, HealthServer
 
 
 def works() -> Result:
@@ -107,7 +108,7 @@ def test_the_workers_server() -> None:
 
 def test_start_health_server_and_without_provider() -> None:
     app = make_app(APP_ENV="production", HEALTH_TOKEN="t")
-    server = start_health_server(app, 0, lambda: True)
+    server = _start_health_server(app, 0, lambda: True)
     try:
         assert server.endpoints.health is app.resolve(Health)
         status, body = ask(f"http://127.0.0.1:{server.port}/healthz", token="t")
@@ -117,20 +118,20 @@ def test_start_health_server_and_without_provider() -> None:
     with pytest.raises(
         ConfigError, match="but the health module is not active.\nTo turn it on, add HealthProvider"
     ):
-        start_health_server(Application(), 0, lambda: True)
+        _start_health_server(Application(), 0, lambda: True)
 
 
 # -- health_app (ASGI) ----------------------------------------------------------------------------
 
 
-def call(app: Any, scope: dict[str, Any], received: list[Message] | None = None) -> list[Message]:
-    sent: list[Message] = []
+def call(app: Any, scope: dict[str, Any], received: list[_Message] | None = None) -> list[_Message]:
+    sent: list[_Message] = []
     to_receive = list(received or [])
 
-    async def receive() -> Message:
+    async def receive() -> _Message:
         return to_receive.pop(0)
 
-    async def send(message: Message) -> None:
+    async def send(message: _Message) -> None:
         sent.append(message)
 
     asyncio.run(app(scope, receive, send))
@@ -141,7 +142,7 @@ def http(path: str, method: str = "GET", headers: list[tuple[bytes, bytes]] | No
     return {"type": "http", "method": method, "path": path, "headers": headers or []}
 
 
-def response(messages: list[Message]) -> tuple[int, dict[str, Any] | bytes]:
+def response(messages: list[_Message]) -> tuple[int, dict[str, Any] | bytes]:
     start, body = messages
     assert dict(start["headers"])[b"content-type"] == b"application/json"
     content = body["body"]

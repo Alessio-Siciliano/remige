@@ -34,13 +34,12 @@ Settings: ``EVENTS_PATH`` and ``LISTENERS_PATH``, the folders of ``make:event`` 
 from __future__ import annotations
 
 from ...provider import ServiceProvider
-from .commands import EVENT_COMMANDS, EventListCommand, MakeEventCommand, MakeListenerCommand
-from .events import CallQueuedListener, Events, Listener
+from .events import Events
 from .fake import FakeEvents
 
 
 class EventsProvider(ServiceProvider):
-    """Registers :class:`Events` (singleton) and the event commands (:data:`EVENT_COMMANDS`).
+    """Registers :class:`Events` (singleton) and ``event:list``, ``make:event``, ``make:listener``.
 
     The bindings live in the ``listen`` dictionary of the application's providers::
 
@@ -52,19 +51,11 @@ class EventsProvider(ServiceProvider):
         self.app.singleton(Events)
 
     def boot(self) -> None:
+        from .commands import EVENT_COMMANDS
+
         self.app.console.add(*EVENT_COMMANDS)
         # check the `listen` dictionaries right away: a mistake stops the startup, not the first event
         self.app.resolve(Events).listeners()
 
 
-__all__ = [
-    "EVENT_COMMANDS",
-    "CallQueuedListener",
-    "EventListCommand",
-    "Events",
-    "EventsProvider",
-    "FakeEvents",
-    "Listener",
-    "MakeEventCommand",
-    "MakeListenerCommand",
-]
+__all__ = ["Events", "EventsProvider", "FakeEvents"]

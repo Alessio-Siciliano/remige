@@ -41,7 +41,9 @@ La promessa copre l'**API pubblica**: tutto quello che il tuo codice tocca e che
 lo romperebbe.
 
 - i nomi che importi, documentati in questo sito (`from remige import Application`), con i
-  loro parametri, valori restituiti ed eccezioni;
+  loro parametri, valori restituiti ed eccezioni. Si importano da `remige`, `remige.asgi` o
+  `remige.modules.<modulo>` (`from remige.modules.mail import Mailer`), e sono nel `__all__` di
+  quel modulo;
 - le impostazioni del `.env` (`MAIL_FROM`, `DATABASE_URL`, ...);
 - i comandi e le loro opzioni (`remige migrate`, `remige migrate --pretend`).
 
@@ -49,6 +51,10 @@ Non copre:
 
 - i nomi che iniziano con `_`, e tutto ciò che questo sito non documenta: sono interni e
   possono cambiare in qualsiasi rilascio;
+- i percorsi di import più profondi (`remige.modules.database.schema`,
+  `remige.modules.health.checks`): i file dentro un modulo possono essere riorganizzati;
+- le classi che le pagine *Under the hood* nominano per spiegare come funziona un modulo dentro
+  (i comandi, `MigrationCreator`, ...): ci sono per chi legge o modifica il codice di Remige;
 - il testo dei messaggi (log, errori): leggili, non analizzarli con il codice;
 - i bug: quando un bug viene corretto, il comportamento diventa quello documentato.
 

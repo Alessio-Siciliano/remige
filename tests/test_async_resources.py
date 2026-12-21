@@ -11,8 +11,9 @@ import logging
 
 import pytest
 
-from remige import Application, AsyncResourceError, get_active_scope, transactional
-from remige.asgi import ASGIScope, Message, Receive, RemigeMiddleware, Send
+from remige import Application, AsyncResourceError, transactional
+from remige.asgi import RemigeMiddleware, _ASGIScope, _Message, _Receive, _Send
+from remige.container import get_active_scope
 
 from .helpers import BrokenClose, NoClose
 
@@ -178,14 +179,14 @@ async def test_middleware_lifespan_closes_async_app_singletons(app: Application)
     app.register(FakeAsyncConnection, scope="app_singleton")
     pool: FakeAsyncConnection = app.resolve(FakeAsyncConnection)
 
-    async def inner_app(asgi_scope: ASGIScope, receive: Receive, send: Send) -> None:
+    async def inner_app(asgi_scope: _ASGIScope, receive: _Receive, send: _Send) -> None:
         await receive()
         await send({"type": "lifespan.shutdown.complete"})
 
-    async def receive() -> Message:
+    async def receive() -> _Message:
         return {"type": "lifespan.shutdown"}
 
-    async def send(message: Message) -> None:
+    async def send(message: _Message) -> None:
         pass
 
     middleware = RemigeMiddleware(inner_app, application=app)

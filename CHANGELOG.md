@@ -94,6 +94,35 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   fields of an `insert`/`update` from outside data, and that the queue workers need clocks in
   sync (#178).
 
+### ⚠️ Breaking changes
+- **The public API is what the modules promise** (#17, #194): only the names in the `__all__`
+  of `remige`, `remige.asgi` and `remige.modules.<module>`, documented in the guide. The others
+  are internal and can no longer be imported from those modules (the code still uses them, and
+  every command stays). The names below were never in the guide; if your code imports one of
+  them, the line to change is shown.
+  - `remige`: `ScopeType`, `VALID_SCOPES`, `get_active_scope`, `get_active_app`.
+  - `remige.modules.health`: `DatabaseCheck`, `StorageCheck`, `CacheCheck`, `QueueCheck`,
+    `SchedulerCheck`, `MailCheck` (registered automatically), `HealthEndpoints`,
+    `HealthServer`, `start_health_server`, `health_from_app` (use `health_app()` from
+    `remige.asgi` or `--health-port`), `HealthCommand`, `HEALTH_COMMANDS`, `OK`, `WARN`, `FAIL`
+    (compare `status` with `"ok"`, `"warn"`, `"fail"`).
+  - `remige.modules.security`: `generate_key` (`secrets.token_urlsafe(32)`, or
+    `remige key:generate`), `KeyGenerateCommand`.
+  - `remige.modules.cache`: `cache_from_config`, `CacheClearCommand`, `CachePruneCommand`,
+    `CacheTableCommand`, `CACHE_COMMANDS`.
+  - `remige.modules.events`: `Listener`, `CallQueuedListener` (still the job of a queued
+    listener: the ones already in the queue run), `EventListCommand`, `MakeEventCommand`,
+    `MakeListenerCommand`, `EVENT_COMMANDS`.
+  - `remige.modules.archive`: `DEFAULT_MAX_FILES`, `DEFAULT_MAX_SIZE` (the same defaults of
+    `extract_archive`).
+  - `remige.modules.log`: everything (`configure_logging`, `describe_error`, ...); the log is
+    used through the `LOG_*` settings and Python's `logging`.
+  - `remige.asgi`: the ASGI type aliases (`ASGIApp`, `Message`, ...); `RemigeMiddleware` and
+    `health_app` stay.
+- **`LogProvider` is gone** (#194): it was an empty class, kept so that the projects of the
+  first alphas that listed it kept working. Remove it from your providers (`ENABLED_PROVIDERS`
+  in `bootstrap/app.py`): the log is always on.
+
 ### Changed
 - Autowiring is about 14 times faster: a class that isn't registered keeps its binding after the
   first `resolve`, so its constructor's signature is read once instead of at every `resolve`. A

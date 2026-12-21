@@ -18,7 +18,8 @@ from remige import (
     transactional,
 )
 from remige.modules.database import AsyncConnection, Connection
-from remige.modules.events import CallQueuedListener, Events, FakeEvents
+from remige.modules.events import Events, FakeEvents
+from remige.modules.events.events import CallQueuedListener
 from remige.modules.queue import FakeQueue, Queue, Worker, WorkerOptions
 
 from ...helpers import TEST_APP_KEY, log_lines
@@ -172,7 +173,7 @@ def test_an_async_action_after_a_sync_commit_is_an_error(tmp_path: Path) -> None
 
         @transactional(Connection)
         def work(self) -> None:
-            from remige import get_active_scope
+            from remige.container import get_active_scope
 
             get_active_scope().after_commit(action)
 

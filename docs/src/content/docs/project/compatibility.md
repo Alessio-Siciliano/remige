@@ -40,7 +40,9 @@ The promise covers the **public API**: everything your code touches, that would 
 changed.
 
 - the names you import, documented on this site (`from remige import Application`), with their
-  parameters, return values and exceptions;
+  parameters, return values and exceptions. They are imported from `remige`, `remige.asgi` or
+  `remige.modules.<module>` (`from remige.modules.mail import Mailer`), and they are in that
+  module's `__all__`;
 - the settings in `.env` (`MAIL_FROM`, `DATABASE_URL`, ...);
 - the commands and their options (`remige migrate`, `remige migrate --pretend`).
 
@@ -48,6 +50,10 @@ It doesn't cover:
 
 - names that start with `_`, and anything this site doesn't document: they are internal and
   can change in any release;
+- deeper import paths (`remige.modules.database.schema`, `remige.modules.health.checks`): the
+  files inside a module can be reorganized;
+- the classes the *Under the hood* pages name to explain how a module works inside (the
+  commands, `MigrationCreator`, ...): they are there for who reads or changes Remige's code;
 - the text of messages (logs, errors): read them, don't parse them;
 - bugs: when a bug is fixed, the behaviour changes to the documented one.
 

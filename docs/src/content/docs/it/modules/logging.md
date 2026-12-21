@@ -58,8 +58,8 @@ esempio, si scrivono nel terminale:
 Il terminale è solo il punto di partenza: con `LOG_CHANNELS` il log può andare anche, o
 invece, in un file, uno al giorno (vedi [Dove va il log](#dove-va-il-log-i-canali)).
 
-`LogProvider` non serve più. Un progetto che lo elenca ancora tra i provider continua a
-funzionare: puoi toglierlo quando vuoi.
+Non c'è un `LogProvider`: il log non ha bisogno di un provider. (I progetti creati prima della
+0.1.0b1 potrebbero ancora elencarlo: toglilo, non esiste più.)
 
 ## Usare il tuo logging
 
