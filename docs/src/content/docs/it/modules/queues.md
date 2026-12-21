@@ -219,6 +219,65 @@ l'arresto, senza le righe "in corso".
 
 Una volta configurata la coda nel database, il job, il listener e le chiamate alla coda non cambiano.
 
+### I job sono firmati: `APP_KEY`
+
+Una riga di `jobs` nomina una classe (`app.jobs:SendInvoice`) e i suoi campi, e il worker
+importa quella classe e la esegue. Chi riesce a scrivere nella tabella (un utente del database
+condiviso con un altro programma, un vecchio backup rimesso, una SQL injection da qualche altra
+parte) potrebbe far importare al worker un modulo ed eseguire una classe a sua scelta.
+
+Per questo `push` **firma** ogni job con `APP_KEY`. Questa è la riga di `SendInvoice(order_id=7)`:
+
+```text
+v1.udDynVuuAnACp_zTfCrfuMqILcQ-cnRSDljJ3qMLeRM.{"__remige__":"dataclass","class":"app.jobs:SendInvoice","fields":{"order_id":7}}
+```
+
+- `v1.` e il codice fino al punto successivo sono la **firma**: è calcolata dal JSON e da
+  `APP_KEY`. Senza la chiave nessuno può calcolarla, e cambiare anche un solo carattere del
+  JSON la rende sbagliata.
+- Dopo, il JSON resta leggibile: puoi continuare a guardare la tabella. Firmato non vuol dire
+  cifrato, quindi non mettere segreti nei campi di un job.
+
+Il worker controlla la firma **prima di leggere qualunque cosa**. Un job non firmato, o
+cambiato dopo essere stato messo in coda, non viene mai letto (nessun modulo viene importato):
+il worker scrive un `ERROR` e lo sposta tra i [job falliti](#6-job-falliti).
+
+```text
+2026-12-11 17:29:21,512 ERROR    remige.queue: Job #12: unreadable: the job's signature doesn't match: it was changed after it was queued, or signed with a key that is no longer in APP_KEY or APP_PREVIOUS_KEYS.
+```
+
+Anche con una firma valida, il worker controlla altre due cose:
+
+- la classe deve essere un `Job`: un testo firmato che nomina un'altra classe non viene mai
+  costruito;
+- un [listener in coda](events.md#6-in-background-queued) viene eseguito solo se è ancora un
+  listener di quell'evento in `listen`.
+
+Cosa vuol dire per te:
+
+- **`APP_KEY` è obbligatoria** con `QUEUE_DRIVER=database`. `remige new` l'ha già scritta nel
+  `.env`; senza, l'applicazione si ferma all'avvio:
+
+  ```text
+  ConfigError: QUEUE_DRIVER=database signs the jobs it saves with APP_KEY. APP_KEY is missing, the key for signing and encrypting: create it with remige key:generate (or set it in the environment variables).
+  ```
+
+- **Ogni processo usa la stessa `APP_KEY`**: l'API che mette in coda i job, il worker che li
+  esegue, lo scheduler, ogni pod. Con una chiave diversa il worker rifiuta i job.
+- **Cambiare la chiave** con [`remige key:generate --rotate`](security.md#6-cambiare-la-chiave)
+  non rompe niente: la vecchia chiave va in `APP_PREVIOUS_KEYS` e i job già in coda vengono
+  ancora eseguiti. Toglila da lì quando la coda non contiene più job messi prima del cambio.
+
+<div class="callout warning" role="note">
+
+**Aggiornare da una versione precedente alla 0.1.0b1.** I job messi in coda da una versione
+precedente non sono firmati: dopo l'aggiornamento finirebbero tra i falliti con "the job isn't
+signed". Prima di aggiornare, svuota la coda: ferma ciò che mette in coda nuovi job, lascia
+finire il worker con `remige queue:work --stop-when-empty`, e riprova (`remige queue:retry`) i
+job falliti che vuoi ancora. Poi aggiorna.
+
+</div>
+
 ## 1. Scrivere un job
 
 `remige make:job` crea il file in `app/jobs/` (impostazione `JOBS_PATH`):
@@ -647,6 +706,7 @@ def test_send_invoice(db: Connection) -> None:
 | Impostazione | Default | Cosa fa |
 |---|---|---|
 | `QUEUE_DRIVER` | `sync` | `sync` (esegue subito) o `database` (una tabella e un worker) |
+| `APP_KEY` | nessuno | obbligatoria con `database`: [firma i job](#i-job-sono-firmati-app_key); ogni processo deve avere la stessa |
 | `QUEUE_NAME` | `default` | la coda dei job che non ne indicano una, e quella servita da `queue:work` |
 | `QUEUE_TABLE` | `jobs` | la tabella dei job |
 | `QUEUE_FAILED_TABLE` | `failed_jobs` | la tabella dei job falliti |

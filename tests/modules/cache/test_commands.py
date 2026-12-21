@@ -9,6 +9,8 @@ import pytest
 from remige import Application, CacheProvider, Config, ConfigError, DatabaseProvider
 from remige.modules.cache import Cache, DatabaseCache, MemoryCache, cache_from_config
 
+from ...helpers import TEST_APP_KEY
+
 
 def test_cache_table_uses_cache_table(app: Application, tmp_path: Path) -> None:
     (migration,) = (tmp_path / "migrations").glob("*_create_cache_table.py")
@@ -47,6 +49,7 @@ def test_cache_clear_in_production_asks_for_confirmation(
             "APP_ENV": "production",
             "DATABASE_URL": f"sqlite:///{tmp_path / 'app.sqlite3'}",
             "MIGRATIONS_PATH": str(tmp_path / "migrations"),
+            "APP_KEY": TEST_APP_KEY,
             "CACHE_DRIVER": "database",
         }
     )
@@ -74,7 +77,13 @@ def test_cache_prune(app: Application, capsys: pytest.CaptureFixture[str]) -> No
 
 @pytest.mark.parametrize("command", ["cache:clear", "cache:prune"])
 def test_commands_without_the_table(tmp_path: Path, command: str, capsys: pytest.CaptureFixture[str]) -> None:
-    config = Config({"DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}", "CACHE_DRIVER": "database"})
+    config = Config(
+        {
+            "DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}",
+            "APP_KEY": TEST_APP_KEY,
+            "CACHE_DRIVER": "database",
+        }
+    )
     app = Application(providers=[DatabaseProvider, CacheProvider], config=config)
     assert app.console.run([command, "--force"] if command == "cache:clear" else [command]) == 1
     out = capsys.readouterr().out
@@ -112,6 +121,6 @@ def test_wrong_settings() -> None:
         ConfigError,
         match="CACHE_DRIVER=database keeps the cache in the database, but the database module is not active",
     ):
-        cache_from_config(Config({"CACHE_DRIVER": "database"}), app)
+        cache_from_config(Config({"APP_KEY": TEST_APP_KEY, "CACHE_DRIVER": "database"}), app)
     with pytest.raises(ConfigError):
         Application(providers=[CacheProvider], config=Config({"CACHE_TTL": "soon"}))

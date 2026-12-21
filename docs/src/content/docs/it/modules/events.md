@@ -412,6 +412,10 @@ class SendWelcomeEmail:
   date.
 - La classe del listener dev'essere importabile (in un modulo, non definita dentro una
   funzione), perché il worker è un altro processo e la ritrova per nome.
+- Il worker lo esegue solo se è **ancora un listener di quell'evento** in `listen`: un job non
+  può chiamare l'`handle()` di una classe qualunque. Se togli un listener da `listen`, i suoi
+  job ancora in coda falliscono ("isn't a listener of UserRegistered") e finiscono tra i
+  [job falliti](queues.md#6-job-falliti).
 
 ## 7. Famiglie di eventi
 

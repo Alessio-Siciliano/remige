@@ -219,6 +219,64 @@ done, the problems and the stop, without the "running" lines.
 
 Once the database queue is set up, the job, listener and calls to the queue stay the same.
 
+### The jobs are signed: `APP_KEY`
+
+A row of `jobs` names a class (`app.jobs:SendInvoice`) and its fields, and the worker imports
+that class and runs it. Whoever can write into the table (a database account shared with
+another program, an old backup put back, an SQL injection somewhere else) could make the worker
+import a module and run a class of their choice.
+
+So `push` **signs** every job with `APP_KEY`. This is the row of `SendInvoice(order_id=7)`:
+
+```text
+v1.udDynVuuAnACp_zTfCrfuMqILcQ-cnRSDljJ3qMLeRM.{"__remige__":"dataclass","class":"app.jobs:SendInvoice","fields":{"order_id":7}}
+```
+
+- `v1.` and the code up to the next dot are the **signature**: it is computed from the JSON and
+  from `APP_KEY`. Without the key nobody can compute it, and changing even one character of
+  the JSON makes it wrong.
+- After it, the JSON stays readable: you can still look at the table. Signed doesn't mean
+  encrypted, so don't put secrets in the fields of a job.
+
+The worker checks the signature **before reading anything**. A job that isn't signed, or was
+changed after it was queued, is never read (no module is imported): the worker writes an
+`ERROR` and moves it among the [failed jobs](#6-failed-jobs).
+
+```text
+2026-12-11 17:29:21,512 ERROR    remige.queue: Job #12: unreadable: the job's signature doesn't match: it was changed after it was queued, or signed with a key that is no longer in APP_KEY or APP_PREVIOUS_KEYS.
+```
+
+Even with a valid signature, the worker checks two more things:
+
+- the class must be a `Job`: a signed text naming another class is never built;
+- a [queued listener](events.md#6-in-the-background-queued) runs only if it is still a
+  listener of that event in `listen`.
+
+What it means for you:
+
+- **`APP_KEY` is required** with `QUEUE_DRIVER=database`. `remige new` already wrote it in
+  `.env`; without it the application stops at startup:
+
+  ```text
+  ConfigError: QUEUE_DRIVER=database signs the jobs it saves with APP_KEY. APP_KEY is missing, the key for signing and encrypting: create it with remige key:generate (or set it in the environment variables).
+  ```
+
+- **Every process uses the same `APP_KEY`**: the API that pushes the jobs, the worker that
+  runs them, the scheduler, every pod. With a different key the worker refuses the jobs.
+- **Changing the key** with [`remige key:generate --rotate`](security.md#6-changing-the-key)
+  breaks nothing: the old key goes to `APP_PREVIOUS_KEYS` and the jobs already queued still run.
+  Remove it from there once the queue no longer holds jobs queued before the change.
+
+<div class="callout warning" role="note">
+
+**Upgrading from a version before 0.1.0b1.** The jobs queued by an older version aren't signed:
+after the upgrade they would end up among the failed jobs with "the job isn't signed". Before
+upgrading, empty the queue: stop what pushes new jobs, let the worker finish with
+`remige queue:work --stop-when-empty`, and retry (`remige queue:retry`) the failed jobs you
+still want. Then upgrade.
+
+</div>
+
 ## 1. Writing a job
 
 `remige make:job` creates the file in `app/jobs/` (setting `JOBS_PATH`):
@@ -649,6 +707,7 @@ def test_send_invoice(db: Connection) -> None:
 | Setting | Default | What it does |
 |---|---|---|
 | `QUEUE_DRIVER` | `sync` | `sync` (runs at once) or `database` (a table and a worker) |
+| `APP_KEY` | none | required with `database`: it [signs the jobs](#the-jobs-are-signed-app_key); every process needs the same one |
 | `QUEUE_NAME` | `default` | the queue of jobs that don't name one, and the one `queue:work` serves |
 | `QUEUE_TABLE` | `jobs` | the jobs table |
 | `QUEUE_FAILED_TABLE` | `failed_jobs` | the failed jobs table |

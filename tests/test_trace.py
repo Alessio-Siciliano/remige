@@ -18,7 +18,7 @@ from remige.modules.log import configure_logging
 from remige.modules.queue import DatabaseQueue, Job, Queue, Worker, WorkerOptions
 from remige.modules.schedule import Schedule, Scheduler
 
-from .helpers import unconfigured_logging
+from .helpers import TEST_APP_KEY, unconfigured_logging
 from .modules.queue.sample import Fails, Greet
 
 TRACEPARENT = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
@@ -161,6 +161,7 @@ def test_your_own_format_can_show_the_trace(capsys: pytest.CaptureFixture[str]) 
 def app_with_queue(tmp_path: Path) -> Application:
     config = {
         "DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}",
+        "APP_KEY": TEST_APP_KEY,
         "QUEUE_DRIVER": "database",
         "MIGRATIONS_PATH": str(tmp_path / "migrations"),
     }

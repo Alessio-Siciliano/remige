@@ -6,6 +6,7 @@ from ...application import Application
 from ...config import Config
 from ...exceptions import ConfigError
 from ...provider import ServiceProvider
+from ..security.keys import signing_keys
 from .commands import QUEUE_COMMANDS
 from .queues import DatabaseQueue, Queue, SyncQueue
 
@@ -39,6 +40,7 @@ def queue_from_config(config: Config, app: Application) -> Queue:
             )
         return DatabaseQueue(
             app.resolve(Database),
+            signing_keys(config, "QUEUE_DRIVER=database signs the jobs it saves"),
             table=config.get_str("QUEUE_TABLE", "jobs"),
             failed_table=config.get_str("QUEUE_FAILED_TABLE", "failed_jobs"),
             retry_after=config.get_int("QUEUE_RETRY_AFTER", 90),

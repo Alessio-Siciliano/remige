@@ -41,6 +41,7 @@ from remige.modules.schedule import Schedule, Scheduler, ScheduleStore
 from remige.modules.schedule.state import FAILED
 from remige.modules.storage import Storage
 
+from ...helpers import TEST_APP_KEY
 from ..queue.sample import Greet
 
 MONDAY_8 = datetime(2026, 12, 14, 8, 0).astimezone()
@@ -63,6 +64,7 @@ def make_app(tmp_path: Path, *providers: type[ServiceProvider], **settings: str)
         "DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}",
         "MIGRATIONS_PATH": str(tmp_path / "migrations"),
         "STORAGE_ROOT": str(tmp_path / "storage"),
+        "APP_KEY": TEST_APP_KEY,
         "QUEUE_DRIVER": "database",
         **settings,
     }

@@ -22,9 +22,11 @@ from typing import TYPE_CHECKING, Any
 from ... import _trace
 from ...container import get_active_scope
 from ...exceptions import AsyncResourceError, NoActiveScopeError
+from .._signed import InvalidSignature, NotSigned, SignedText, unverified
 from ..database.connection import quote
+from ..security.keys import QUEUE_PURPOSE, Keys
 from .job import Job
-from .payload import dumps, loads
+from .payload import PayloadError, dumps, loads
 
 if TYPE_CHECKING:
     from ...application import Application
@@ -164,7 +166,7 @@ class FailedJob:
         import json
 
         try:
-            path = json.loads(self.payload).get("class", "")
+            path = json.loads(unverified(self.payload)).get("class", "")
         except (ValueError, AttributeError):
             return "?"
         return str(path).rpartition(":")[2] or "?"
@@ -182,6 +184,7 @@ class DatabaseQueue(Queue):
     def __init__(
         self,
         database: Database,
+        keys: Keys,
         table: str = "jobs",
         failed_table: str = "failed_jobs",
         retry_after: int = 90,
@@ -189,6 +192,8 @@ class DatabaseQueue(Queue):
     ) -> None:
         super().__init__(default_queue)
         self.database = database
+        # the jobs are signed: the worker runs only those written by an application with APP_KEY
+        self._signed = SignedText(keys, QUEUE_PURPOSE)
         self.table = table
         self.failed_table = failed_table
         #: after how many seconds a job taken by a worker that didn't finish is available again.
@@ -201,7 +206,7 @@ class DatabaseQueue(Queue):
             db.table(self.table).insert(
                 {
                     "queue": queue,
-                    "payload": payload,
+                    "payload": self._signed.sign(payload),
                     "attempts": 0,
                     "reserved_at": None,
                     "available_at": now + int(delay),
@@ -236,6 +241,27 @@ class DatabaseQueue(Queue):
             if row is not None:
                 return Reserved(int(row["id"]), str(row["queue"]), str(row["payload"]), int(row["attempts"]))
         return None
+
+    def open(self, payload: str) -> str:
+        """The JSON of a job read from the table, if its signature is valid.
+
+        Raises:
+            PayloadError: if it isn't signed, or the signature doesn't match: the job is not
+                read at all, nothing is imported or built.
+        """
+        try:
+            return self._signed.open(payload)
+        except NotSigned:
+            raise PayloadError(
+                "the job isn't signed: it wasn't queued by this application. (Remige signs the jobs "
+                "since 0.1.0b1: one queued by an older version isn't signed, empty the queue before "
+                "upgrading.)"
+            ) from None
+        except InvalidSignature:
+            raise PayloadError(
+                "the job's signature doesn't match: it was changed after it was queued, or signed with "
+                "a key that is no longer in APP_KEY or APP_PREVIOUS_KEYS."
+            ) from None
 
     def delete(self, db: Connection, job_id: int) -> None:
         """Removes the job from the queue: it's done."""

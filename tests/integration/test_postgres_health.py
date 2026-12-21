@@ -22,6 +22,7 @@ from remige.modules.health import Health, QueueCheck
 from remige.modules.queue import DatabaseQueue, Queue
 from remige.modules.schedule import Schedule, Scheduler
 
+from ..helpers import TEST_APP_KEY
 from ..modules.queue.sample import Greet
 
 
@@ -40,6 +41,7 @@ def app(postgres_url: str, tmp_path: Path) -> Iterator[Application]:
     config = Config(
         {
             "DATABASE_URL": postgres_url,
+            "APP_KEY": TEST_APP_KEY,
             "QUEUE_DRIVER": "database",
             "QUEUE_TABLE": f"jobs_{suffix}",
             "QUEUE_FAILED_TABLE": f"failed_jobs_{suffix}",

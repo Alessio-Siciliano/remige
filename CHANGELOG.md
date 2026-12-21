@@ -6,6 +6,23 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+- **Breaking:** the jobs of `QUEUE_DRIVER=database` are signed with `APP_KEY`, and the worker
+  checks the signature before reading anything. Before, whoever could write into the `jobs`
+  table could make the worker import any module and run any class with fields of their choice;
+  now a job that isn't signed, or was changed, goes among the failed jobs and nothing of it is
+  imported. Even with a valid signature, the class must be a `Job`, and a queued listener runs
+  only if it is still a listener of that event in `listen`. `QUEUE_DRIVER=database` needs
+  `APP_KEY` (the application stops at startup without it), the same in every process; keys
+  rotated with `remige key:generate --rotate` keep the queued jobs. **Before upgrading, empty
+  the queue** (`remige queue:work --stop-when-empty`): jobs queued by an older version aren't
+  signed and would fail. *Modules → Queues and jobs → The jobs are signed* (#168).
+- **Breaking:** the values of `CACHE_DRIVER=database` are signed with `APP_KEY` too: a value
+  not signed by the application, or changed, counts as missing. Integers are saved as they are,
+  so `increment` still adds in a single statement. `CACHE_DRIVER=database` needs `APP_KEY`;
+  the values saved by an older version count as missing after the upgrade (`remige cache:clear`
+  removes them). *Modules → Cache → The values are signed* (#168).
+
 ### Changed
 - Autowiring is about 14 times faster: a class that isn't registered keeps its binding after the
   first `resolve`, so its constructor's signature is read once instead of at every `resolve`. A

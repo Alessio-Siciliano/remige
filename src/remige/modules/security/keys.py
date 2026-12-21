@@ -20,6 +20,10 @@ MIN_KEY_LENGTH = 32
 SIGNING_PURPOSE = "remige:signing"
 #: the derivation label of :class:`~remige.modules.security.Encrypter`.
 ENCRYPTION_PURPOSE = "remige:encryption"
+#: the derivation label of the jobs saved by ``QUEUE_DRIVER=database``.
+QUEUE_PURPOSE = "remige:queue"
+#: the derivation label of the values saved by ``CACHE_DRIVER=database``.
+CACHE_PURPOSE = "remige:cache"
 
 
 @dataclass(frozen=True)
@@ -63,6 +67,14 @@ def keys_from_config(config: Config) -> Keys:
         )
     previous = tuple(key.strip() for key in (config.get("APP_PREVIOUS_KEYS") or "").split(",") if key.strip())
     return Keys(current, previous)
+
+
+def signing_keys(config: Config, why: str) -> Keys:
+    """:func:`keys_from_config` for a module that needs them: the error says which one, and why."""
+    try:
+        return keys_from_config(config)
+    except ConfigError as exc:
+        raise ConfigError(f"{why} with APP_KEY. {exc}") from None
 
 
 def hkdf(key: bytes, info: bytes, length: int = 32) -> bytes:

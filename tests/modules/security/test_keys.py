@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from remige import Config
+from remige import Application, CacheProvider, Config, DatabaseProvider, QueueProvider
 from remige.exceptions import ConfigError
 from remige.modules.security import Keys
 from remige.modules.security.keys import b64, hkdf, keys_from_config, unb64
@@ -27,6 +27,25 @@ def test_missing(values: dict[str, str]) -> None:
         "APP_KEY is missing, the key for signing and encrypting: create it with remige key:generate "
         "(or set it in the environment variables)."
     )
+
+
+@pytest.mark.parametrize(
+    ("setting", "why"),
+    [
+        (
+            "QUEUE_DRIVER",
+            "QUEUE_DRIVER=database signs the jobs it saves with APP_KEY. APP_KEY is missing",
+        ),
+        (
+            "CACHE_DRIVER",
+            "CACHE_DRIVER=database signs the values it saves with APP_KEY. APP_KEY is missing",
+        ),
+    ],
+)
+def test_the_database_drivers_need_app_key(setting: str, why: str) -> None:
+    config = Config({"DATABASE_URL": "sqlite:///:memory:", setting: "database"})
+    with pytest.raises(ConfigError, match=why):  # at startup, not at the first job or value
+        Application(providers=[DatabaseProvider, QueueProvider, CacheProvider], config=config)
 
 
 def test_too_short() -> None:

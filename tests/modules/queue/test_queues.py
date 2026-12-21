@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -18,7 +19,7 @@ from remige import (
     ServiceProvider,
     transactional,
 )
-from remige.modules.database import AsyncConnection, Connection
+from remige.modules.database import AsyncConnection, Connection, Database
 from remige.modules.queue import (
     DatabaseQueue,
     FailedJob,
@@ -28,8 +29,9 @@ from remige.modules.queue import (
     Worker,
     WorkerOptions,
 )
+from remige.modules.security.keys import Keys
 
-from ...helpers import log_fields, log_lines
+from ...helpers import TEST_APP_KEY, log_fields, log_lines
 from .sample import (
     LOG,
     BadData,
@@ -54,6 +56,7 @@ def make_app(tmp_path: Path, driver: str = "database", **extra: str) -> Applicat
     config = {
         "DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}",
         "QUEUE_DRIVER": driver,
+        "APP_KEY": TEST_APP_KEY,
         "MIGRATIONS_PATH": str(tmp_path / "migrations"),
         **extra,
     }
@@ -109,7 +112,9 @@ def test_driver_from_the_configuration(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="Invalid QUEUE_DRIVER 'redis'"):
         Application(providers=[QueueProvider], config=Config({"QUEUE_DRIVER": "redis"}))
     with pytest.raises(ConfigError, match="DatabaseProvider"):
-        Application(providers=[QueueProvider], config=Config({"QUEUE_DRIVER": "database"}))
+        Application(
+            providers=[QueueProvider], config=Config({"APP_KEY": TEST_APP_KEY, "QUEUE_DRIVER": "database"})
+        )
 
 
 def test_invalid_jobs(tmp_path: Path) -> None:
@@ -380,14 +385,17 @@ def test_async_failed_and_failed_that_fails(app: Application, caplog: pytest.Log
     assert record.__dict__["remige.job.name"] == "BrokenFailed"
 
 
+ADDRESS = (
+    '{"__remige__":"dataclass","class":"tests.modules.queue.sample:Address",'
+    '"fields":{"city":"Rome","zip_code":"00100"}}'
+)
+
+
 def test_an_unreadable_job_goes_among_the_failed_ones(app: Application) -> None:
+    sign = database_queue(app)._signed.sign
     with app.scope():
         db = app.resolve(Connection)
-        for payload in [
-            '{"broken"',
-            '{"__remige__":"dataclass","class":"tests.modules.queue.sample:Address",'
-            '"fields":{"city":"Rome","zip_code":"00100"}}',
-        ]:
+        for payload in [sign('{"broken"'), sign(ADDRESS)]:
             db.table("jobs").insert(
                 {"queue": "default", "payload": payload, "attempts": 0, "available_at": 0, "created_at": 0}
             )
@@ -405,7 +413,52 @@ def test_an_unreadable_job_goes_among_the_failed_ones(app: Application) -> None:
     with app.scope():
         failed = database_queue(app).failed(app.resolve(Connection))
     assert [job.name for job in failed] == ["?", "Address"]
+    assert "isn't valid JSON" in failed[0].exception
     assert "isn't a Job" in failed[1].exception
+
+
+def test_only_signed_jobs_are_read(app: Application) -> None:
+    """A job written into the table by someone else (or changed) is never read: nothing is imported."""
+    queue = database_queue(app)
+    other_key = DatabaseQueue(app.resolve(Database), Keys("another-key-another-key-another-key-12"))
+    nowhere = '{"__remige__":"dataclass","class":"tests.modules.queue.no_such_module:X","fields":{}}'
+    payloads = {
+        "unsigned": nowhere,  # it would be imported: the error would be "No module named ..."
+        "changed": queue._signed.sign(ADDRESS).replace("Rome", "Milan"),
+        "another key": other_key._signed.sign(ADDRESS),
+        "made up": "v1.AAAA." + ADDRESS,
+        "not ascii": "v1.\u00e9." + ADDRESS,
+    }
+    with app.scope():
+        db = app.resolve(Connection)
+        for payload in payloads.values():
+            db.table("jobs").insert(
+                {"queue": "default", "payload": payload, "attempts": 0, "available_at": 0, "created_at": 0}
+            )
+        db.commit()
+    assert worker(app, FakeClock()).run(WorkerOptions(stop_when_empty=True)) == len(payloads)
+    with app.scope():
+        failed = queue.failed(app.resolve(Connection))
+    reasons = [job.exception.splitlines()[-1] for job in failed]
+    assert "the job isn't signed" in reasons[0] and "empty the queue before upgrading" in reasons[0]
+    assert all("the job's signature doesn't match" in reason for reason in reasons[1:])
+    assert all("upgrading" not in reason for reason in reasons[1:])  # the hint only where it helps
+    assert "tests.modules.queue.no_such_module" not in sys.modules
+
+
+def test_the_previous_keys_still_open_the_jobs(app: Application, tmp_path: Path) -> None:
+    """After `remige key:generate --rotate` the jobs already queued keep running."""
+    with app.scope():
+        app.resolve(Queue).push(Greet("Ada"))
+    settings = {
+        "DATABASE_URL": f"sqlite:///{tmp_path / 'db.sqlite3'}",
+        "QUEUE_DRIVER": "database",
+        "APP_KEY": "the-new-key-the-new-key-the-new-key-123",
+        "APP_PREVIOUS_KEYS": TEST_APP_KEY,
+    }
+    rotated = Application(providers=[DatabaseProvider, QueueProvider], config=Config(settings))
+    assert worker(rotated, FakeClock()).run(WorkerOptions(stop_when_empty=True)) == 1
+    assert LOG == ["hello Ada"]
 
 
 def test_a_job_taken_by_a_crashed_worker_becomes_available_again(app: Application) -> None:
