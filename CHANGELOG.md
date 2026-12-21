@@ -51,6 +51,18 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `DataError`: a value PostgreSQL refuses for the column's type (SQLSTATE class 22, e.g.
   `invalid input syntax for type integer: "ada@example.com"`) keeps the database's message with
   the values replaced by `"…"`, and its `sqlstate` (#174).
+- `extract_archive()` checks the limits one entry at a time, while reading: a 6 MB `.tar.gz`
+  with a million empty entries took 50 s and 1.2 GB of memory before `max_files` was checked,
+  and now stops at once. `max_files` counts folders too. Each file claims its name atomically,
+  so two extractions into the same folder never overwrite each other; a link already in the
+  destination is never followed (a file could land outside it); a file in the way of a folder,
+  a full disk or another failed move raise `ArchiveError` and take away what was already moved
+  (before: a raw `OSError` and a half-done extraction). Names Windows refuses (`CON`,
+  `nul.txt`, `a.txt:stream`, `<>:"|?*`, a trailing dot or space) are refused when extracting
+  and when creating; duplicates ignore case and the Unicode form of accents, but `Straße` and
+  `STRASSE` are two files. `create_archive()` of a folder refuses links (a link could put a
+  file from outside into the archive) and two names for the same entry (`a/b.txt` and
+  `a\b.txt`) (#175).
 
 ### Changed
 - Autowiring is about 14 times faster: a class that isn't registered keeps its binding after the
