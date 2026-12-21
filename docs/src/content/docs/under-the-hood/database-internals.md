@@ -479,7 +479,12 @@ migration, `migration.stub` the one without a variant.
 | `{{ table }}` | the table, inferred from the name | `flights` |
 
 Spaces inside the braces don't matter: `{{class}}` and `{{ class }}` are the same. Seeders only
-have `{{ class }}`.
+have `{{ class }}`. A placeholder that isn't in the table (a typo, `{{ tabel }}`) stops the
+command with an error that names it and lists the valid ones, instead of creating a broken file:
+
+```text
+Error: The template 'stubs/migration.create.stub' has an unknown placeholder {{ tabel }}: it can use {{ name }}, {{ class }}, {{ table }}.
+```
 
 ### Using your own templates
 

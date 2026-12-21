@@ -91,10 +91,10 @@ _SIGNATURES: tuple[tuple[bytes, str], ...] = (
     (b"GIF87a", "image/gif"),
     (b"GIF89a", "image/gif"),
 )
-_TYPE = re.compile(r"^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$")
-_CONTENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]*$")
-_HEADER_NAME = re.compile(r"^[!-9;-~]+$")
-_MESSAGE_ID = re.compile(r"^<[^<>\s@]+@[^<>\s@]+>$")
+_TYPE = re.compile(r"[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*")
+_CONTENT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._@+-]*")
+_HEADER_NAME = re.compile(r"[!-9;-~]+")
+_MESSAGE_ID = re.compile(r"<[^<>\s@]+@[^<>\s@]+>")
 #: the headers Remige writes itself: they are set with the fields of the Message.
 _RESERVED = {
     "from": "sender",
@@ -193,7 +193,7 @@ class Attachment:
             )
         mimetype = self.mimetype if self.mimetype is not None else guess_mimetype(filename, content)
         object.__setattr__(self, "mimetype", _check_type(mimetype, filename))
-        if self.content_id is not None and not _CONTENT_ID.match(self.content_id):
+        if self.content_id is not None and not _CONTENT_ID.fullmatch(self.content_id):
             raise InvalidMessage(
                 f"Invalid content_id '{self.content_id}': use letters, digits and . _ @ + -, "
                 "without < > or spaces."
@@ -363,7 +363,7 @@ class Message:
         set_(self, "unsubscribe", _unsubscribe(self.unsubscribe))
         set_(self, "tags", _tags(self.tags))
         if self.message_id is not None and not (
-            isinstance(self.message_id, str) and _MESSAGE_ID.match(self.message_id)
+            isinstance(self.message_id, str) and _MESSAGE_ID.fullmatch(self.message_id)
         ):
             raise InvalidMessage(f"Invalid message_id '{self.message_id}': it must look like <id@domain>.")
 
@@ -538,7 +538,7 @@ def _check_type(mimetype: str, filename: str) -> str:
         raise InvalidMessage(f"The type of the attachment '{filename}' is not valid: {mimetype!r}.")
     kind, semicolon, rest = mimetype.partition(";")
     kind = kind.strip().lower()
-    if not _TYPE.match(kind):
+    if not _TYPE.fullmatch(kind):
         raise InvalidMessage(
             f"The type of the attachment '{filename}' is not valid: '{mimetype}'. It needs type/subtype, "
             "e.g. application/pdf."
@@ -551,7 +551,7 @@ def _headers(headers: Mapping[str, str]) -> dict[str, str]:
         raise InvalidMessage(f"headers is a dictionary, not {type(headers).__name__}.")
     checked: dict[str, str] = {}
     for name, value in headers.items():
-        if not isinstance(name, str) or not _HEADER_NAME.match(name):
+        if not isinstance(name, str) or not _HEADER_NAME.fullmatch(name):
             raise InvalidMessage(f"Invalid header: {name!r} (letters, digits and hyphens, without ':').")
         if name.lower() in _RESERVED:
             use = _RESERVED[name.lower()]

@@ -479,7 +479,13 @@ Il nome segue lo schema `<what>.<variant>.stub`: `migration.create.stub` è la m
 | `{{ table }}` | la tabella, capita dal nome | `flights` |
 
 Gli spazi dentro le graffe non contano: `{{class}}` e `{{ class }}` sono uguali. I seeder hanno
-solo `{{ class }}`.
+solo `{{ class }}`. Un segnaposto che non è nella tabella (un errore di battitura, `{{ tabel }}`)
+ferma il comando con un errore che lo nomina ed elenca quelli validi, invece di creare un file
+rotto:
+
+```text
+Error: The template 'stubs/migration.create.stub' has an unknown placeholder {{ tabel }}: it can use {{ name }}, {{ class }}, {{ table }}.
+```
 
 ### Usare i tuoi modelli
 

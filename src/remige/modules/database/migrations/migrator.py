@@ -51,7 +51,7 @@ class Migrator:
         for file in sorted(self.path.glob("*.py")):
             if file.name.startswith("_"):
                 continue
-            if not NAME.match(file.stem):
+            if not NAME.fullmatch(file.stem):
                 raise MigrationError(f"Invalid migration name: '{file.name}'. Use letters, digits and '_'.")
             found[file.stem] = file
         return found
@@ -462,7 +462,7 @@ class Migrator:
         lines.append("BEGIN;")
         lines.extend(f"{statement};" for statement in setup or [])
         for name, statements in sections:
-            lines += ["", f"-- {name}"]
+            lines += ["", script.comment(name)]
             lines.extend(f"{script.inline(sql, params, dialect)};" for sql, params in statements)
         lines += ["", "COMMIT;"]
         if sqlite:

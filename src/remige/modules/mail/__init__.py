@@ -67,7 +67,7 @@ from .smtp import SmtpTransport
 from .templates import MailTemplates
 from .transport import FailoverTransport, FileTransport, LogTransport, Transport
 
-_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
+_NAME = re.compile(r"[a-z][a-z0-9_]*")
 
 
 class MailProvider(ServiceProvider):
@@ -139,7 +139,7 @@ def _one(config: Config, app: Application | None, name: str, top: bool = False) 
         return smtp_from_config(config)
     if top:
         raise ConfigError(f"Invalid MAIL_DRIVER '{name}'. Allowed: log, smtp, file, failover.")
-    if name == "failover" or not _NAME.match(name):
+    if name == "failover" or not _NAME.fullmatch(name):
         raise ConfigError(
             f"MAIL_FAILOVER: '{name}' is not valid. Use log, file, smtp, or the name of another SMTP server "
             "(lowercase letters, digits and _), e.g. backup with MAIL_BACKUP_HOST."

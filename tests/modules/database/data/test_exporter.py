@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from remige import MigrationError
-from remige.modules.database import Connection, Schema
+from remige.modules.database import Connection, Database, Schema
 from remige.modules.database.data import DataExporter, DataImporter, split_statements
 from remige.modules.database.data import exporter as exporter_module
 from remige.modules.database.schema.dialects import SQLiteDialect
@@ -133,6 +133,29 @@ def test_round_trip_data_only_into_a_database_already_migrated(db: Connection, e
     DataImporter(empty, "sqlite").run(_export(db, schema=False))
     assert _rows(empty, "users") == _rows(db, "users")
     assert _rows(empty, "migrations") == []  # the target's own stays its own
+
+
+def test_a_name_never_ends_its_comment(empty: Connection) -> None:
+    # a table name with a new line ended the "-- name" comment: the rest became SQL, on import
+    evil = "t\nDROP TABLE victims;\n--"
+    quoted = SQLiteDialect(empty, empty).quote(evil)
+    empty.execute(f"CREATE TABLE {quoted} (id INTEGER PRIMARY KEY)")
+    empty.execute(f"INSERT INTO {quoted} VALUES (1)")
+    empty.commit()
+    sql = "\n".join(DataExporter(empty, "sqlite").export(tables=[evil]))
+    assert "\n-- t\\u000aDROP TABLE victims;\\u000a--\n" in sql
+    per_table = "\n".join("\n".join(lines) for _, lines in DataExporter(empty, "sqlite").export_files())
+    assert "table t\\u000aDROP TABLE victims;\\u000a--." in per_table  # the header of its file too
+
+    target = Database("sqlite:///:memory:").connect()
+    try:
+        target.execute("CREATE TABLE victims (id INTEGER PRIMARY KEY)")
+        target.commit()
+        DataImporter(target, "sqlite").run(sql)
+        assert target.fetch_value("SELECT count(*) FROM victims") == 0  # still there
+        assert target.fetch_value(f"SELECT count(*) FROM {quoted}") == 1
+    finally:
+        target.close()
 
 
 # -- one file per table -----------------------------------------------------------------------

@@ -403,6 +403,8 @@ def _build_one(row: dict[str, Any], into: Callable[..., Any] | None) -> Any:
 
 def quote(name: str) -> str:
     """A table or column name in double quotes: ``"users"``."""
+    if "\x00" in name:
+        raise ValueError(f"The name {name!r} holds the NUL character: no database accepts it.")
     return '"' + name.replace('"', '""') + '"'
 
 

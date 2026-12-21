@@ -61,14 +61,14 @@ class MigrationStatus:
 
 
 #: the names of the table and of the migrations end up in the SQL: only letters, digits and "_".
-NAME = re.compile(r"^[A-Za-z0-9_]+$")
+NAME = re.compile(r"[A-Za-z0-9_]+")
 
 
 class MigrationRepository:
     """Reads and writes the migrations table."""
 
     def __init__(self, db: Connection, scheme: str, table: str) -> None:
-        if not NAME.match(table):
+        if not NAME.fullmatch(table):
             raise MigrationError(f"Invalid MIGRATIONS_TABLE '{table}': use only letters, digits and '_'.")
         self.db = db
         self.scheme = scheme

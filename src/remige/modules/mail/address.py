@@ -10,9 +10,9 @@ from email.utils import getaddresses
 from .errors import InvalidMessage
 
 #: the characters allowed before the @ without quotes (RFC 5322, "atext" and dots).
-_LOCAL = re.compile(r"^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+$")
+_LOCAL = re.compile(r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+")
 #: a domain label in ASCII (also already in punycode, ``xn--...``).
-_LABEL = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
+_LABEL = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
 
 type Addresses = str | Address | Sequence[str | Address] | None
 """What ``to``, ``cc``, ``bcc`` and ``reply_to`` accept: an address, a list, or nothing."""
@@ -51,7 +51,7 @@ class Address:
                 f"'{email}': accented letters before the @ are not supported (very few servers accept "
                 "them). In the domain they are fine, e.g. mario@caffè.it."
             )
-        if not _LOCAL.match(local) or local.startswith(".") or local.endswith(".") or ".." in local:
+        if not _LOCAL.fullmatch(local) or local.startswith(".") or local.endswith(".") or ".." in local:
             raise InvalidMessage(f"'{email}' is not a valid email address: check the part before the @.")
         object.__setattr__(self, "email", f"{local}@{_domain(domain, email)}")
         object.__setattr__(self, "name", self.name.strip())
@@ -130,6 +130,6 @@ def _domain(domain: str, email: str) -> str:
         ascii_domain = domain.encode("idna").decode("ascii")
     except UnicodeError:
         raise InvalidMessage(f"'{email}': the domain '{domain}' is not valid.") from None
-    if not all(_LABEL.match(label) for label in ascii_domain.split(".")):
+    if not all(_LABEL.fullmatch(label) for label in ascii_domain.split(".")):
         raise InvalidMessage(f"'{email}': the domain '{domain}' is not valid.")
     return domain.lower()

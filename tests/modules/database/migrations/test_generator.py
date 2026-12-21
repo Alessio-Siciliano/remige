@@ -528,7 +528,9 @@ def test_make_creates_a_ready_file(project: Project) -> None:
             project.migrator().make("create_users", now=now)
 
 
-@pytest.mark.parametrize("name", ["CreateUsers", "create users", "1_create", "../outside"])
+@pytest.mark.parametrize(
+    "name", ["CreateUsers", "create users", "1_create", "../outside", "create_users\n", "a" * 101]
+)
 def test_make_rejects_invalid_names(project: Project, name: str) -> None:
     with project.app.scope(), pytest.raises(MigrationError, match="Invalid name"):
         project.migrator().make(name)
@@ -598,6 +600,19 @@ def test_write_writes_any_content(tmp_path: Path) -> None:
     with pytest.raises(MigrationError, match="Invalid name"):
         creator.write("Import", "# no\n")
     assert file.read_text() == "# generated\n"
+
+
+def test_clean_errors_for_a_custom_template_and_a_folder_that_is_a_file(tmp_path: Path) -> None:
+    stubs = tmp_path / "stubs"
+    stubs.mkdir()
+    (stubs / "migration.stub").write_text("class {{ class }}({{ base }}): ...\n")
+    with pytest.raises(
+        MigrationError, match=r"unknown placeholder \{\{ base \}\}: it can use \{\{ name \}\}"
+    ):
+        MigrationCreator(tmp_path / "migrations", stubs).create("add_index")
+    (tmp_path / "a_file").write_text("")
+    with pytest.raises(MigrationError, match="Can't create '.*a_file/migrations/.*_add_index.py'"):
+        MigrationCreator(tmp_path / "a_file" / "migrations").create("add_index")
 
 
 @pytest.mark.parametrize(

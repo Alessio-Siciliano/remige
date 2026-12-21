@@ -30,6 +30,17 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   hood → Service container* says so: register a class for its scope, never for speed (#161).
 
 ### Fixed
+- Names that come from a database, an SQL file or the command line can no longer become code.
+  `schema:import` (also `--file`, someone else's dump) and `make:seeder --from-table` write table
+  names as escaped Python strings, in the code and in the docstring: a name that closed the string
+  ran its own code on `migrate`, `migrate:rollback` or `db:seed`. The `-- name` comments of
+  `db:export` keep a name on one line: a new line ended the comment and the rest ran on import.
+  `quote()` refuses a name holding NUL. Names are checked whole: `make:event $'Foo\n'` created
+  `foo\n.py`, and the same in migrations, seeders, `remige new`, `MIGRATIONS_TABLE`, the mail
+  checks (an address with a new line before the `@` was accepted) and password hashes. Keywords
+  (`None`, `True`) aren't class names, `make:listener --event` must be a class name, names are
+  at most 100 characters, and an unknown `{{ placeholder }}` in a custom stub or a `--path`
+  that can't be a folder give an error instead of a traceback (#170).
 - The queue worker survives the jobs that used to stop it. A job that ends the process
   (`sys.exit()`, also while its module is imported) or is cancelled (`asyncio.CancelledError`)
   fails like any other error, with its attempts; only `KeyboardInterrupt` stops the worker. A

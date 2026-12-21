@@ -491,6 +491,12 @@ as **already run** and `migrate` does not try to recreate them. On a new databas
   schema (`users`, not `public.users`).
 - The migration is **not** recorded as run: `migrate` will create the tables.
 
+The file can come from someone else, and so can its names. Whatever a table or column name
+holds (quotes, `"""`, new lines), it goes into the migration as an escaped Python string
+(`"a\"b"`), never as code: the migration creates a table with exactly that name, and opening or
+running it runs nothing else. The same goes for `make:seeder --from-table` and for the
+`-- name` comments of `db:export`, where a new line would otherwise end the comment.
+
 ## 6. Seeders and SQL
 
 ### A seeder with the rows of a table: `--from-table`

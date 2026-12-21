@@ -223,7 +223,7 @@ def test_a_file_with_that_name(folder: Path, capsys: pytest.CaptureFixture[str])
     assert capsys.readouterr().err == "Error: 'shop' already exists and is not a folder.\n"
 
 
-@pytest.mark.parametrize("name", ["1shop", "my shop", "shop!", "_shop"])
+@pytest.mark.parametrize("name", ["1shop", "my shop", "shop!", "_shop", "shop\n", "s" * 101])
 def test_invalid_names(folder: Path, capsys: pytest.CaptureFixture[str], name: str) -> None:
     assert main(["new", name]) == 1
     assert capsys.readouterr().err.startswith(f"Error: Invalid name '{name}': use letters, digits")

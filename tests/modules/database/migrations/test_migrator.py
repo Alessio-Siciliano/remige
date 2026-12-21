@@ -10,6 +10,7 @@ import pytest
 
 from remige import Application, Config, DatabaseProvider, MigrationError
 from remige.modules.database import Connection, Database, Migrator, Params, PostgresDialect, Schema
+from remige.modules.database.connection import quote
 
 from .helpers import (
     ADD_EMAIL,
@@ -361,6 +362,29 @@ def test_generate_from_an_sql_file(project: Project, tmp_path: Path) -> None:
     with project.app.scope():
         assert project.migrator().migrate() == [migration.stem]
     assert project.tables() == ["posts", "users"]
+
+
+def test_names_from_a_file_are_never_code(project: Project, tmp_path: Path) -> None:
+    # someone else's dump: table names that would close the string, or the docstring, of the
+    # generated migration and run their own code (on `migrate:rollback`, or as soon as it's imported)
+    spy = tmp_path / "pwned"
+    names = [
+        f'x") + __import__("pathlib").Path({str(spy)!r}).touch() + ("',
+        f'a""" + __import__("pathlib").Path({str(spy)!r}).touch() + """b',
+        "line\nbreak",
+    ]
+    file = tmp_path / "dump.sql"
+    file.write_text("".join(f"CREATE TABLE {quote(name)} (id INTEGER PRIMARY KEY);\n" for name in names))
+    with project.app.scope():
+        migration, tables, _ = project.migrator().generate("dump", file=file, dialect="sqlite", now=NOW)
+    assert sorted(tables) == sorted(names)
+    with project.app.scope():
+        project.migrator().migrate()
+    assert sorted(project.tables()) == sorted(names)  # the names are the tables' names, exactly
+    with project.app.scope():
+        project.migrator().rollback()
+    assert project.tables() == []
+    assert not spy.exists()
 
 
 def test_generate_from_a_file_without_header_with_the_dialect(project: Project, tmp_path: Path) -> None:
