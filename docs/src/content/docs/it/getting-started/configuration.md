@@ -370,7 +370,7 @@ Vedi [Attività pianificate](../modules/scheduling.md).
 
 | Impostazione | Default | Cosa fa |
 |---|---|---|
-| `APP_KEY` | nessuno | la chiave per firmare e cifrare, almeno 32 caratteri (`remige key:generate`); serve a `Signer`, `Encrypter` e alla coda e alla cache `database` |
+| `APP_KEY` | nessuno | la chiave per firmare e cifrare, almeno 32 caratteri, 10 diversi (`remige key:generate`); serve a `Signer`, `Encrypter` e alla coda e alla cache `database` |
 | `APP_PREVIOUS_KEYS` | nessuna | le chiavi vecchie, separate da virgole: valide solo per rileggere |
 | `HASH_SCRYPT_N` | `16384` | il costo di scrypt per le password (`1024` nei test) |
 

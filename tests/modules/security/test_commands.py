@@ -107,6 +107,6 @@ def test_options_together(run: Run) -> None:
 def test_environment_variable(
     run: Run, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("APP_KEY", "k" * 40)
+    monkeypatch.setenv("APP_KEY", "the-k-key-for-tests-0123456789-abcdef")
     assert run() == 0
     assert "Warning: the APP_KEY environment variable takes precedence over .env." in capsys.readouterr().out

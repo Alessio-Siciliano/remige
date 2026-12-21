@@ -11,11 +11,12 @@ from ...config import Config
 from ...exceptions import ConfigError
 from .keys import b64, unb64
 
-#: ``$scrypt$n=16384,r=8,p=1$<salt>$<hash>``, in base64 without trailing ``=``.
+#: ``$scrypt$n=16384,r=8,p=5$<salt>$<hash>``, in base64 without trailing ``=``.
 FORMAT = re.compile(r"\$scrypt\$n=(\d+),r=(\d+),p=(\d+)\$([A-Za-z0-9_-]+)\$([A-Za-z0-9_-]+)")
 
-#: the highest cost accepted in a stored hash: beyond it, verifying would need too much memory.
-MAX_N = 2**20
+#: the most memory a hash may ask for (scrypt needs ``128 * r * n`` bytes): 256 MiB. A stored
+#: hash with bigger parameters is refused, so a forged one can't ask for gigabytes.
+MAX_MEMORY = 2**28
 #: the lowest cost accepted in ``HASH_SCRYPT_N`` (fine in tests, not in production).
 MIN_N = 2**10
 
@@ -23,15 +24,21 @@ MIN_N = 2**10
 class Hasher:
     """Stores and checks passwords.
 
+    The default (``n=16384, r=8, p=5``) is one of OWASP's recommended settings for scrypt: about
+    190 ms and 16 MiB per hash.
+
     Args:
-        n: the cost of scrypt, a power of 2: ``16384`` uses about 16 MB and 50 ms per hash.
-        r: the block size.
-        p: the parallelism.
+        n: the cost of scrypt, a power of 2: it multiplies both time and memory.
+        r: the block size, from 1 to 64.
+        p: the parallelism, from 1 to 16: it multiplies the time, not the memory.
     """
 
-    def __init__(self, n: int = 16384, r: int = 8, p: int = 1) -> None:
-        if n < MIN_N or n > MAX_N or n & (n - 1):
-            raise ConfigError(f"HASH_SCRYPT_N must be a power of 2 between {MIN_N} and {MAX_N}, not {n}.")
+    def __init__(self, n: int = 16384, r: int = 8, p: int = 5) -> None:
+        if not 1 <= r <= 64 or not 1 <= p <= 16:
+            raise ConfigError(f"scrypt needs r between 1 and 64 and p between 1 and 16, not r={r}, p={p}.")
+        highest = MAX_MEMORY // (128 * r)
+        if not _valid(n, r, p) or n < MIN_N:
+            raise ConfigError(f"HASH_SCRYPT_N must be a power of 2 between {MIN_N} and {highest}, not {n}.")
         self.n, self.r, self.p = n, r, p
 
     def hash(self, password: str) -> str:
@@ -65,9 +72,17 @@ def hasher_from_config(config: Config) -> Hasher:
     return Hasher(n=config.get_int("HASH_SCRYPT_N", 16384))
 
 
+def _valid(n: int, r: int, p: int) -> bool:
+    """Parameters that scrypt accepts and that stay within :data:`MAX_MEMORY`."""
+    return n >= 2 and not n & (n - 1) and 1 <= r <= 64 and 1 <= p <= 16 and 128 * r * n <= MAX_MEMORY
+
+
 def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
     maxmem = 128 * r * (n + p + 2) + 2**20  # what it really needs, plus a margin
-    return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, maxmem=maxmem, dklen=32)
+    # "surrogatepass": a text with half of a pair (e.g. "\ud800" from JSON) is a password like
+    # the others, not an error; the other texts give the same bytes as plain UTF-8
+    secret = password.encode("utf-8", "surrogatepass")
+    return hashlib.scrypt(secret, salt=salt, n=n, r=r, p=p, maxmem=maxmem, dklen=32)
 
 
 def _parse(hashed: str) -> tuple[int, int, int, bytes, bytes]:
@@ -75,6 +90,6 @@ def _parse(hashed: str) -> tuple[int, int, int, bytes, bytes]:
     if match is None:
         raise ValueError("Not a Remige password hash ($scrypt$...).")
     n, r, p = int(match[1]), int(match[2]), int(match[3])
-    if n < 2 or n > MAX_N or n & (n - 1) or not 1 <= r <= 64 or not 1 <= p <= 16:
+    if not _valid(n, r, p):
         raise ValueError("Password hash with invalid parameters.")
     return n, r, p, unb64(match[4]), unb64(match[5])
