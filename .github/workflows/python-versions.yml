@@ -1,0 +1,30 @@
+# Supported Python versions: once a month, compare them with Python's own release and
+# end-of-life dates (https://endoflife.date) and open an issue when one must be added or
+# dropped. The rule is in CONTRIBUTING.md, "Supported Python versions"; the change itself
+# is a normal pull request (tests/test_python_versions.py checks that every place agrees).
+name: Python versions
+
+on:
+  schedule:
+    - cron: "23 7 1 * *" # the 1st of every month
+  workflow_dispatch: # also by hand, from the Actions tab
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write # to open the issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # no job pushes: the token is not left in .git/config
+
+      - name: Open an issue for each Python version to add or drop
+        # the runner's own Python is enough: the script uses only the standard library
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/python_versions.py --open-issues
