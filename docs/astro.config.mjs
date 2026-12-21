@@ -2,12 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
+import { satteri } from '@astrojs/markdown-satteri';
 import starlight from '@astrojs/starlight';
-import { fromMarkdown } from 'mdast-util-from-markdown';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
 const contentRoot = path.resolve(__dirname, 'src/content/docs');
+const siteBase = (process.env.ASTRO_BASE ?? '/remige').replace(/\/$/, '');
 
 function readRemigeVersion() {
   const initPath = path.join(repoRoot, 'src/remige/__init__.py');
@@ -25,122 +26,117 @@ function renderEnvExample() {
     .trimEnd();
 }
 
-function remarkRemigeCodeAndEnv() {
-  return (tree, file) => {
-    const version = readRemigeVersion();
-    const base = (process.env.ASTRO_BASE ?? '/remige').replace(/\/$/, '');
-    const filePath = file?.history?.[0] ? path.resolve(file.history[0]) : '';
-    const relFromDocs = filePath.startsWith(contentRoot)
-      ? path.relative(contentRoot, filePath).split(path.sep).join('/')
-      : '';
-    const relDir = relFromDocs ? path.posix.dirname(relFromDocs) : '.';
+// Markdown plugins, for Astro's Sätteri processor. A visitor gets every node of its type.
 
-    function resolveMdLink(url) {
-      if (!url || /^(https?:|mailto:|#|\w+:)/.test(url)) return url;
-      const [rawPath, hash] = url.split('#');
-      if (!rawPath.endsWith('.md')) return url;
-      const joined = path.posix.normalize(path.posix.join(relDir === '.' ? '' : relDir, rawPath));
-      let slug = joined.replace(/\.md$/, '');
-      if (slug === 'index') slug = '';
-      else if (slug.endsWith('/index')) slug = slug.slice(0, -'/index'.length);
-      const outPath = slug ? `${base}/${slug}/` : `${base}/`;
-      return hash ? `${outPath}#${hash}` : outPath;
-    }
+// `--8<-- "CHANGELOG.md"` alone in a paragraph becomes that file of the repository, minus its title.
+const includeRepoFile = {
+  name: 'remige-include-repo-file',
+  paragraph(node) {
+    const text = node.children.map((child) => child.value ?? '').join('').trim();
+    // smart punctuation has already turned `--` into `–` and the quotes into curly ones
+    const match = text.match(/^[-–—]{1,2}8<[-–—]{1,2}\s+["“”](CHANGELOG\.md|CONTRIBUTING\.md)["“”]$/);
+    if (!match) return;
+    const raw = fs.readFileSync(path.join(repoRoot, match[1]), 'utf-8').replace(/^# [^\n]+\n+/, '');
+    return { raw };
+  },
+};
 
-    function walk(node) {
-      if (!node || !Array.isArray(node.children)) return;
-      for (let i = 0; i < node.children.length; i++) {
-        const child = node.children[i];
-        if (child.type === 'html' && child.value.trim() === '<!-- .env.example -->') {
-          node.children[i] = {
-            type: 'code',
-            lang: 'ini',
-            meta: 'title=".env.example"',
-            value: renderEnvExample(),
-            data: {
-              hProperties: {
-                'data-title': '.env.example',
-                'data-language': 'ini',
-              },
-            },
-          };
-          continue;
-        }
-        if (child.type === 'paragraph' && Array.isArray(child.children)) {
-          const paraText = child.children.map((c) => c.value ?? '').join('').trim();
-          const m = paraText.match(/^(?:--8<--|—8<—)\s+["“](CHANGELOG\.md|CONTRIBUTING\.md)["”]$/);
-          if (m) {
-            const targetFile = path.join(repoRoot, m[1]);
-            const raw = fs.readFileSync(targetFile, 'utf-8').replace(/^# [^\n]+\n+/, '');
-            const parsed = fromMarkdown(raw);
-            node.children.splice(i, 1, ...parsed.children);
-            i--;
-            continue;
-          }
-        }
-        if (child.type === 'link' && child.url) {
-          child.url = resolveMdLink(child.url);
-        }
-        if (child.type === 'image' && child.url && child.url.startsWith('../assets/images/')) {
-          child.url = `${base}/assets/images/${child.url.replace('../assets/images/', '')}`;
-        }
-        if (typeof child.value === 'string' && child.value.includes('{{ remige_version }}')) {
-          child.value = child.value.replace(/\{\{\s*remige_version\s*\}\}/g, version);
-        }
-        if (child.type === 'code') {
-          const lang = child.lang || 'text';
-          const meta = child.meta || '';
-          const titleMatch = meta.match(/title="([^"]+)"/);
-          const title = titleMatch ? titleMatch[1] : '';
-          child.data = child.data || {};
-          child.data.hProperties = {
-            ...(child.data.hProperties || {}),
-            'data-language': lang,
-            ...(title ? { 'data-title': title } : {}),
-          };
-        } else {
-          walk(child);
-        }
-      }
-    }
-    walk(tree);
-  };
+// The page's folder, relative to the docs: links like `../modules/mail.md` start from it.
+function pageDir(ctx) {
+  const filePath = ctx.fileURL ? fileURLToPath(ctx.fileURL) : '';
+  if (!filePath.startsWith(contentRoot)) return '';
+  const dir = path.posix.dirname(path.relative(contentRoot, filePath).split(path.sep).join('/'));
+  return dir === '.' ? '' : dir;
 }
+
+// `page.md#anchor` → `/remige/page/#anchor`, as the site serves it.
+function resolveMdLink(url, dir) {
+  if (!url || /^(https?:|mailto:|#|\w+:)/.test(url)) return url;
+  const [rawPath, hash] = url.split('#');
+  if (!rawPath.endsWith('.md')) return url;
+  let slug = path.posix.normalize(path.posix.join(dir, rawPath)).replace(/\.md$/, '');
+  if (slug === 'index') slug = '';
+  else if (slug.endsWith('/index')) slug = slug.slice(0, -'/index'.length);
+  const outPath = slug ? `${siteBase}/${slug}/` : `${siteBase}/`;
+  return hash ? `${outPath}#${hash}` : outPath;
+}
+
+// `{{ remige_version }}` → the version in src/remige/__init__.py, in text and code.
+function withVersion(node, ctx) {
+  if (node.value.includes('{{')) {
+    ctx.setProperty(node, 'value', node.value.replace(/\{\{\s*remige_version\s*\}\}/g, readRemigeVersion()));
+  }
+}
+
+const remigeMarkdown = {
+  name: 'remige-markdown',
+  text: withVersion,
+  inlineCode: withVersion,
+  html(node) {
+    // `<!-- .env.example -->` becomes the scaffold's .env.example, always up to date
+    if (node.value.trim() !== '<!-- .env.example -->') return;
+    return {
+      type: 'code',
+      lang: 'ini',
+      meta: 'title=".env.example"',
+      value: renderEnvExample(),
+      data: { hProperties: { 'data-title': '.env.example', 'data-language': 'ini' } },
+    };
+  },
+  code(node, ctx) {
+    withVersion(node, ctx);
+    // the language and the title on the <pre>, for the code block's header
+    const title = (node.meta ?? '').match(/title="([^"]+)"/)?.[1];
+    ctx.setProperty(node, 'data', {
+      ...(node.data ?? {}),
+      hProperties: {
+        ...(node.data?.hProperties ?? {}),
+        'data-language': node.lang || 'text',
+        ...(title ? { 'data-title': title } : {}),
+      },
+    });
+  },
+  link(node, ctx) {
+    ctx.setProperty(node, 'url', resolveMdLink(node.url, pageDir(ctx)));
+  },
+  image(node, ctx) {
+    if (node.url.startsWith('../assets/images/')) {
+      ctx.setProperty(node, 'url', `${siteBase}/assets/images/${node.url.slice('../assets/images/'.length)}`);
+    }
+  },
+};
+
+// A heading's id without accents too (`perché` → also `perche`), so links typed without them work.
+const accentFreeAnchors = {
+  name: 'remige-accent-free-anchors',
+  element: {
+    filter: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
+    visit(node, ctx) {
+      const id = node.properties?.id;
+      if (!id) return;
+      const alias = String(id)
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+      if (alias && alias !== String(id)) {
+        ctx.insertChildAt(node, 0, { type: 'element', tagName: 'span', properties: { id: alias }, children: [] });
+      }
+    },
+  },
+};
 
 export default defineConfig({
   site: 'https://alessio-siciliano.github.io',
   base: process.env.ASTRO_BASE ?? '/remige',
+  // scoped styles as :where(.astro-…), zero specificity: our styles keep winning over Starlight's (Astro 7's default is attributes)
+  scopedStyleStrategy: 'where',
   markdown: {
     syntaxHighlight: false,
-    remarkPlugins: [remarkRemigeCodeAndEnv],
-    rehypePlugins: [
-      () => (tree) => {
-        function walk(node) {
-          if (!node || !Array.isArray(node.children)) return;
-          for (const child of node.children) {
-            if (child.type === 'element' && /^h[1-6]$/.test(child.tagName) && child.properties?.id) {
-              const id = String(child.properties.id);
-              const alias = id
-                .normalize('NFKD')
-                .replace(/[\u0300-\u036f]/g, '')
-                .replace(/-+/g, '-')
-                .replace(/^-|-$/g, '');
-              if (alias && alias !== id) {
-                child.children = child.children || [];
-                child.children.unshift({
-                  type: 'element',
-                  tagName: 'span',
-                  properties: { id: alias },
-                  children: [],
-                });
-              }
-            }
-            walk(child);
-          }
-        }
-        walk(tree);
-      },
-    ],
+    processor: satteri({
+      mdastPlugins: [includeRepoFile, remigeMarkdown],
+      hastPlugins: [accentFreeAnchors],
+    }),
   },
   integrations: [
     starlight({

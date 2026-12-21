@@ -194,6 +194,8 @@ English and Italian: the pages are in `docs/src/content/docs/` (English) and
 The text is in the page's language; the code and the terminal output are the same, in
 English, in both: only the comments change (see [Language](#language)).
 
+It needs Node.js 22.23 or newer (the CI uses 26, the current LTS):
+
 ```bash
 npm --prefix docs ci         # installs Astro and Starlight from docs/package-lock.json
 npm --prefix docs run dev    # preview on http://localhost:4321/remige/, updates on every change

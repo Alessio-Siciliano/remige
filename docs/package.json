@@ -10,8 +10,11 @@
     "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.37.0",
-    "astro": "^5.16.0",
-    "sharp": "^0.34.0"
+    "@astrojs/markdown-satteri": "^0.5.0",
+    "@astrojs/starlight": "^0.43.3",
+    "astro": "^7.5.2"
+  },
+  "overrides": {
+    "css-what": "^8.1.0"
   }
 }
