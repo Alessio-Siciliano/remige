@@ -251,6 +251,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   Scorecard found in the site's build dependencies (none were in the `remige` package). The menu
   icons after *Database* (Modules, Mail, ...) and the "Edit this page" ones were missing because of
   a broken SVG tag: they show again. The CHANGELOG and CONTRIBUTING pages render their tables.
+- *Modules → Logging* has a complete, runnable example with the built-in logger: a service
+  that asks for `logging.Logger`, the lines it writes, and how `LOG_LEVEL` chooses which ones
+  show. Before, the only complete examples configured `logging` by hand.
 
 ## [0.1.0a15] - 2026-12-20
 
