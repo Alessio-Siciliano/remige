@@ -291,6 +291,31 @@ The public names are those in the `__all__` of `remige`, `remige.asgi` and
   If the module already has a `__getattr__`, pass it as `then=`. The CHANGELOG lists the old
   name under **Deprecated**, and the next major release removes it.
 
+### The API snapshot
+
+`tests/public_api.txt` lists the public API: every public name with its signature (classes
+with their public methods and attributes), and the `remige` commands with their arguments and
+options. `tests/test_api_snapshot.py` compares it with the code, so a change to the API makes
+the CI fail and shows what changed, even a renamed parameter nobody meant to rename.
+
+When the change is on purpose, regenerate the snapshot and commit it with the change:
+
+```bash
+uv run python -m tests.test_api_snapshot
+```
+
+Updating it is fine when:
+
+- a name, a parameter or a command option is **added** (the CHANGELOG lists it under
+  **Added**);
+- before the 1.0, a name changes or goes away, listed under **⚠️ Breaking changes**;
+- from the 1.0, a name is deprecated (it stays, with the warning) or, in a major release,
+  removed.
+
+It is not fine to update it just to make the CI pass: a diff you didn't expect is a change to
+the API, and it needs one of the reasons above. The snapshot sees names and signatures, not
+behaviour: that stays with the tests and the CHANGELOG.
+
 ## Releasing a new version
 
 1. Update `__version__` in `src/remige/__init__.py`: it is the only source of the version.

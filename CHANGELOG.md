@@ -258,6 +258,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   and the version that removes the old name) and how to make Remige's deprecations errors in
   your tests, with `filterwarnings` in `pyproject.toml`. From the 1.0 an old name keeps
   working through a small internal helper, explained in CONTRIBUTING.md (#195).
+- CONTRIBUTING.md explains the API snapshot: `tests/public_api.txt` lists every public name
+  with its signature and the `remige` commands with their options, and a test compares it with
+  the code, so the CI catches a change to the API nobody meant to make (#196).
 
 ## [0.1.0a15] - 2026-12-20
 

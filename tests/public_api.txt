@@ -1,0 +1,1320 @@
+# The public API of Remige: regenerate with
+#     uv run python -m tests.test_api_snapshot
+
+## remige
+class Application
+    def __init__(self, providers: Iterable[type[ServiceProvider]]=(), config: Config | None=None) -> None
+    def boot(self) -> None
+    self.config
+    self.console
+    self.container
+    self.defined_in
+    def instance(self, key: Callable[..., Any], obj: object) -> Application
+    @contextmanager
+    def override(self, key: Callable[..., Any], obj: S) -> Generator[S, None, None]
+    self.providers: list[ServiceProvider]
+    def register(self, key: Callable[..., T], factory: Callable[..., T] | None=None, scope: ScopeType='transient') -> Application
+    def register_provider(self, provider_cls: type[ServiceProvider]) -> ServiceProvider
+    def resolve(self, key: Callable[..., T]) -> T
+    def run_in_context(self, func: Callable[P, R], *args: P.args, **kwargs: P.kwargs) -> R
+    async def run_in_context_async(self, func: Callable[P, Awaitable[R]], *args: P.args, **kwargs: P.kwargs) -> R
+    @contextmanager
+    def scope(self) -> Generator[Scope, None, None]
+    @asynccontextmanager
+    async def scope_async(self) -> AsyncGenerator[Scope, None]
+    def scoped(self, key: Callable[..., T], factory: Callable[..., T] | None=None) -> Application
+    def shutdown(self) -> None
+    async def shutdown_async(self) -> None
+    def singleton(self, key: Callable[..., T], factory: Callable[..., T] | None=None) -> Application
+    def transient(self, key: Callable[..., T], factory: Callable[..., T] | None=None) -> Application
+class AsyncResourceError(RemigeError, TypeError)
+class CacheProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class CircularDependencyError(RemigeError)
+class Command
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None
+    def handle(self, args: argparse.Namespace) -> int | None | Awaitable[int | None]
+    help: ClassVar[str] = ''
+    name: ClassVar[str]
+class Config
+    def __contains__(self, key: object) -> bool
+    def __init__(self, values: Mapping[str, str] | None=None) -> None
+    def get(self, key: str, default: str | None=None) -> str | None
+    def get_bool(self, key: str, default: bool) -> bool
+    def get_float(self, key: str, default: float | None) -> float | None
+    def get_int(self, key: str, default: int) -> int
+    def get_path(self, key: str, default: str | Path) -> Path
+    def get_str(self, key: str, default: str) -> str
+    @classmethod
+    def load(cls, env_file: str | Path | None='.env', environ: Mapping[str, str] | None=None) -> Config
+    def require(self, key: str) -> str
+class ConfigError(RemigeError, ValueError)
+class ConsoleApp
+    def __init__(self, app: Application, prog: str | None=None) -> None
+    def add(self, *commands: type[Command]) -> None
+    self.app
+    self.app_option
+    self.commands: dict[str, type[Command]]
+    self.prog
+    def run(self, argv: list[str] | None=None) -> int
+    self.shutdown_async
+class Container
+    def __init__(self) -> None
+    async def aclose_singletons(self) -> None
+    def close_singletons(self) -> None
+    self.explain_missing: Callable[[Any, str | None], str | None] | None
+    def instance(self, key: Callable[..., Any], obj: object) -> Container
+    def is_registered(self, key: Callable[..., Any]) -> bool
+    @contextmanager
+    def override(self, key: Callable[..., Any], obj: S) -> Generator[S, None, None]
+    def register(self, key: Callable[..., T], factory: Callable[..., T] | None=None, scope: ScopeType='transient') -> Container
+    def resolve(self, key: Callable[..., T], scope: Scope | None=None) -> T
+    def scope_of(self, key: Callable[..., Any]) -> ScopeType
+class DataTransferError(RemigeError)
+class DatabaseProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class EventsProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class HealthProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class InvalidScopeError(RemigeError, ValueError)
+class MailProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class MigrationError(RemigeError)
+class NoActiveScopeError(RemigeError)
+class QueueProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class RemigeError(Exception)
+class ScheduleProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class Scope
+    def __init__(self, app: Application) -> None
+    async def aclose(self) -> None
+    def after_commit(self, callback: Callable[[], Any]) -> None
+    self.app
+    def close(self) -> None
+    def discard_after_commit(self) -> None
+    def get_or_create(self, key: type[Any], factory: Callable[[], Any]) -> Any
+    @property
+    def in_transaction(self) -> bool
+    def resolve(self, key: Callable[..., T]) -> T
+    def take_after_commit(self) -> list[Callable[[], Any]]
+    self.transaction_depth: dict[object, int]
+class ScopeMismatchError(RemigeError)
+class SecurityProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class SeederError(RemigeError)
+class ServiceNotRegisteredError(RemigeError)
+class ServiceProvider
+    def __init__(self, app: Application) -> None
+    self.app
+    def boot(self) -> None
+    def register(self) -> None
+class StorageProvider(ServiceProvider)
+    def register(self) -> None
+class UnresolvableDependencyError(RemigeError)
+class UnsafePathError(RemigeError, ValueError)
+__version__: str
+def current_trace_id() -> str | None
+def resolve[T](key: Callable[..., T]) -> T
+def transactional(connection: Callable[..., Any]) -> Callable[[F], F]
+
+## remige.asgi
+class RemigeMiddleware
+    async def __call__(self, asgi_scope: _ASGIScope, receive: _Receive, send: _Send) -> None
+    def __init__(self, app: _ASGIApp, application: Application, *, shutdown_on_lifespan: bool=True) -> None
+    self.app
+    self.application
+    self.shutdown_on_lifespan
+def health_app(application: Application) -> _ASGIApp
+
+## remige.modules
+class CacheProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class DatabaseProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class EventsProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class HealthProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class MailProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class QueueProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class ScheduleProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class SecurityProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class StorageProvider(ServiceProvider)
+    def register(self) -> None
+
+## remige.modules.archive
+class ArchiveError(RemigeError)
+def create_archive(archive: str | Path, files: Mapping[str, str | Path] | str | Path, *, password: str | None=None) -> Path
+def extract_archive(archive: str | Path, destination: str | Path, *, password: str | None=None, max_size: int=_DEFAULT_MAX_SIZE, max_files: int=_DEFAULT_MAX_FILES) -> list[Path]
+
+## remige.modules.cache
+class Cache(ABC)
+    def __init__(self, default_ttl: float | None=None, clock: Callable[[], float]=time.time) -> None
+    def add(self, key: str, value: Any, ttl: TTL=None) -> bool
+    async def add_async(self, key: str, value: Any, ttl: TTL=None) -> bool
+    def clear(self) -> None
+    self.clock
+    def decrement(self, key: str, by: int=1, ttl: TTL=None) -> int
+    async def decrement_async(self, key: str, by: int=1, ttl: TTL=None) -> int
+    self.default_ttl
+    def delete(self, key: str) -> bool
+    async def delete_async(self, key: str) -> bool
+    def get(self, key: str, default: Any=None) -> Any
+    async def get_async(self, key: str, default: Any=None) -> Any
+    def has(self, key: str) -> bool
+    async def has_async(self, key: str) -> bool
+    def increment(self, key: str, by: int=1, ttl: TTL=None) -> int
+    async def increment_async(self, key: str, by: int=1, ttl: TTL=None) -> int
+    def lock(self, name: str, seconds: float=10, wait: float=10) -> Lock
+    def lock_async(self, name: str, seconds: float=10, wait: float=10) -> Lock
+    def many(self, keys: Iterable[str], default: Any=None) -> dict[str, Any]
+    async def many_async(self, keys: Iterable[str], default: Any=None) -> dict[str, Any]
+    def prune(self) -> int
+    def remember(self, key: str, factory: Callable[[], Any], ttl: TTL=None, *, lock: bool=False) -> Any
+    async def remember_async(self, key: str, factory: Callable[[], Awaitable[Any]], ttl: TTL=None, *, lock: bool=False) -> Any
+    same_process = False
+    def set(self, key: str, value: Any, ttl: TTL=None) -> None
+    async def set_async(self, key: str, value: Any, ttl: TTL=None) -> None
+    def set_many(self, values: Mapping[str, Any], ttl: TTL=None) -> None
+    async def set_many_async(self, values: Mapping[str, Any], ttl: TTL=None) -> None
+class CacheError(RemigeError)
+class CacheProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class CacheValueError(TypeError)
+class DatabaseCache(Cache)
+    def __init__(self, database: Database, keys: Keys, table: str='cache', default_ttl: float | None=None, clock: Callable[[], float]=time.time) -> None
+    self.database
+    self.table
+class Lock
+    async def __aenter__(self) -> Lock
+    async def __aexit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None
+    def __enter__(self) -> Lock
+    def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None
+    def __init__(self, cache: Cache, name: str, seconds: float, wait: float) -> None
+    def acquire(self, wait: float | None=None) -> bool
+    async def acquire_async(self, wait: float | None=None) -> bool
+    self.acquired
+    self.cache
+    self.key
+    self.name
+    self.owner
+    def release(self) -> bool
+    async def release_async(self) -> bool
+    self.seconds
+    self.wait
+class LockTimeout(RemigeError)
+class MemoryCache(Cache)
+    def __init__(self, default_ttl: float | None=None, clock: Callable[[], float]=time.monotonic) -> None
+    same_process = True
+
+## remige.modules.database
+class AsyncConnection
+    def __init__(self, opener: Callable[[], Awaitable[AsyncDBAPIConnection]], release: Callable[[AsyncDBAPIConnection], Awaitable[None]] | None=None, placeholder: str='?') -> None
+    async def aclose(self) -> None
+    async def commit(self) -> None
+    async def delete(self, table: str, where: dict[str, Any]) -> int
+    async def execute(self, sql: str, params: Params=()) -> AsyncCursor
+    @overload
+    async def fetch_all(self, sql: str, params: Params=()) -> list[dict[str, Any]]
+    @overload
+    async def fetch_all[T](self, sql: str, params: Params=(), *, into: Callable[..., T]) -> list[T]
+    async def fetch_all(self, sql: str, params: Params=(), *, into: Callable[..., Any] | None=None) -> list[Any]
+    @overload
+    async def fetch_one(self, sql: str, params: Params=()) -> dict[str, Any] | None
+    @overload
+    async def fetch_one[T](self, sql: str, params: Params=(), *, into: Callable[..., T]) -> T | None
+    async def fetch_one(self, sql: str, params: Params=(), *, into: Callable[..., Any] | None=None) -> Any
+    async def fetch_value(self, sql: str, params: Params=()) -> Any
+    async def insert(self, table: str, rows: Rows) -> int
+    self.placeholder
+    async def raw(self) -> AsyncDBAPIConnection
+    async def rollback(self) -> None
+    def table(self, name: str) -> AsyncQuery[dict[str, Any]]
+    async def update(self, table: str, values: dict[str, Any], where: dict[str, Any]) -> int
+class AsyncQuery[T](BaseQuery[T])
+    def __init__(self, db: AsyncConnection, table: str, factory: Callable[[Row], T] | None=None) -> None
+    def add_select(self, *columns: ColumnRef) -> Self
+    async def avg(self, column: ColumnRef) -> Any
+    async def chunk(self, size: int) -> AsyncIterator[list[T]]
+    def clone(self) -> Self
+    async def count(self, column: ColumnRef='*') -> int
+    async def decrement(self, column: str, amount: float=1, extra: dict[str, Any] | None=None) -> int
+    async def delete(self) -> int
+    def distinct(self) -> Self
+    async def exists(self) -> bool
+    async def find(self, id: Any, key: str='id') -> T | None
+    async def first(self) -> T | None
+    async def get(self) -> list[T]
+    def group_by(self, *columns: ColumnRef) -> Self
+    def having(self, column: ColumnRef, operator: Any, value: Any=_UNSET) -> Self
+    def having_raw(self, sql: str, params: Sequence[Any]=()) -> Self
+    async def increment(self, column: str, amount: float=1, extra: dict[str, Any] | None=None) -> int
+    async def insert(self, rows: Row | Sequence[Row]) -> int
+    async def insert_get_id(self, row: Row, key: str='id') -> Any
+    def into[U](self, cls: Callable[..., U]) -> AsyncQuery[U]
+    def join(self, table: str, first: ColumnRef, operator: str, second: ColumnRef | None=None) -> Self
+    def latest(self, column: ColumnRef='created_at') -> Self
+    def left_join(self, table: str, first: ColumnRef, operator: str, second: ColumnRef | None=None) -> Self
+    def limit(self, count: int) -> Self
+    async def max(self, column: ColumnRef) -> Any
+    async def min(self, column: ColumnRef) -> Any
+    def offset(self, count: int) -> Self
+    def oldest(self, column: ColumnRef='created_at') -> Self
+    def order_by(self, column: ColumnRef, direction: str='asc') -> Self
+    async def paginate(self, page: int=1, per_page: int=15) -> Page[T]
+    async def pluck(self, column: ColumnRef) -> list[Any]
+    def select(self, *columns: ColumnRef) -> Self
+    def select_raw(self, sql: str, params: Sequence[Any]=()) -> Self
+    async def sum(self, column: ColumnRef) -> Any
+    def to_sql(self) -> tuple[str, list[Any]]
+    async def truncate(self) -> None
+    async def update(self, values: dict[str, Any]) -> int
+    async def value(self, column: ColumnRef) -> Any
+@dataclass
+class CheckInfo
+    expression: str
+    name: str | None
+class Column
+    def __init__(self, table: str, name: str, type: str, **params: Any) -> None
+    self.auto_increment
+    def change(self) -> Column
+    def collation(self, name: str) -> Column
+    self.collation_name: str | None
+    def comment(self, text: str) -> Column
+    self.comment_text: str | None
+    def default(self, value: Any) -> Column
+    self.default_value: Any
+    self.foreign_key: ForeignKey | None
+    self.generated: tuple[str, bool] | None
+    @property
+    def has_default(self) -> bool
+    def index(self, name: str | None=None) -> Column
+    self.is_change
+    self.is_nullable
+    self.is_primary
+    self.name
+    def nullable(self, value: bool=True) -> Column
+    self.params
+    self.plain_index: bool | str
+    def primary(self) -> Column
+    def references(self, table: str, column: str='id', name: str | None=None) -> ForeignKey
+    self.start: int | None
+    def starting_value(self, value: int) -> Column
+    def stored_as(self, expression: str) -> Column
+    self.table
+    self.type
+    def unique(self, name: str | None=None) -> Column
+    self.unique_index: bool | str
+    def use_current(self) -> Column
+    def using(self, expression: str) -> Column
+    self.using_expression: str | None
+    def virtual_as(self, expression: str) -> Column
+@dataclass
+class ColumnInfo
+    auto_increment: bool = False
+    collation: str | None = None
+    comment: str | None = None
+    default: str | None = None
+    generated: tuple[str, bool] | None = None
+    name: str
+    nullable: bool = True
+    sql_type: str
+class Conditions
+    def __init__(self) -> None
+    def or_where(self, column: ColumnRef | Callable[[Conditions], object], operator: Any=_UNSET, value: Any=_UNSET) -> Self
+    def or_where_column(self, first: ColumnRef, operator: str, second: ColumnRef | None=None) -> Self
+    def or_where_in(self, column: ColumnRef, values: Iterable[Any]) -> Self
+    def or_where_not_null(self, column: ColumnRef) -> Self
+    def or_where_null(self, column: ColumnRef) -> Self
+    def or_where_raw(self, sql: str, params: Sequence[Any]=()) -> Self
+    def where(self, column: ColumnRef | Callable[[Conditions], object], operator: Any=_UNSET, value: Any=_UNSET) -> Self
+    def where_between(self, column: ColumnRef, low: Any, high: Any) -> Self
+    def where_column(self, first: ColumnRef, operator: str, second: ColumnRef | None=None) -> Self
+    def where_in(self, column: ColumnRef, values: Iterable[Any]) -> Self
+    def where_not_between(self, column: ColumnRef, low: Any, high: Any) -> Self
+    def where_not_in(self, column: ColumnRef, values: Iterable[Any]) -> Self
+    def where_not_null(self, column: ColumnRef) -> Self
+    def where_null(self, column: ColumnRef) -> Self
+    def where_raw(self, sql: str, params: Sequence[Any]=()) -> Self
+class Connection
+    def __init__(self, raw: DBAPIConnection, release: Callable[[DBAPIConnection], None] | None=None, placeholder: str='?') -> None
+    def close(self) -> None
+    def commit(self) -> None
+    def delete(self, table: str, where: dict[str, Any]) -> int
+    def execute(self, sql: str, params: Params=()) -> Any
+    @overload
+    def fetch_all(self, sql: str, params: Params=()) -> list[dict[str, Any]]
+    @overload
+    def fetch_all[T](self, sql: str, params: Params=(), *, into: Callable[..., T]) -> list[T]
+    def fetch_all(self, sql: str, params: Params=(), *, into: Callable[..., Any] | None=None) -> list[Any]
+    @overload
+    def fetch_one(self, sql: str, params: Params=()) -> dict[str, Any] | None
+    @overload
+    def fetch_one[T](self, sql: str, params: Params=(), *, into: Callable[..., T]) -> T | None
+    def fetch_one(self, sql: str, params: Params=(), *, into: Callable[..., Any] | None=None) -> Any
+    def fetch_value(self, sql: str, params: Params=()) -> Any
+    def insert(self, table: str, rows: Rows) -> int
+    self.placeholder
+    self.raw
+    def rollback(self) -> None
+    def table(self, name: str) -> Query[dict[str, Any]]
+    def update(self, table: str, values: dict[str, Any], where: dict[str, Any]) -> int
+class DataError(Exception)
+    def __init__(self, message: str, sqlstate: str | None=None) -> None
+    self.sqlstate
+class DataExporter
+    def __init__(self, db: Connection, scheme: str, migrations_table: str='migrations') -> None
+    self.db
+    def export(self, dialect: str | None=None, tables: Sequence[str] | None=None, schema: bool=True, data: bool=True) -> Iterator[str]
+    def export_files(self, dialect: str | None=None, tables: Sequence[str] | None=None, schema: bool=True, data: bool=True) -> Iterator[tuple[str, Iterator[str]]]
+    self.migrations_table
+    self.scheme
+    self.source
+class DataImporter
+    def __init__(self, db: Connection, scheme: str) -> None
+    def check_dialect(self, sql: str, dialect: str | None, source: str) -> None
+    self.db
+    def run(self, sql: str, dialect: str | None=None, source: str='SQL') -> int
+    def run_scripts(self, scripts: Sequence[tuple[str, str]], dialect: str | None=None, name: str='SQL') -> int
+    self.scheme
+class Database
+    def __init__(self, url: str, pool: PoolSettings | None=None) -> None
+    async def aclose(self) -> None
+    async_drivers: ClassVar[dict[str, AsyncDriver]] = {}
+    async_pool_drivers: ClassVar[dict[str, AsyncPoolDriver]] = {}
+    def close(self) -> None
+    def connect(self) -> Connection
+    def connect_async(self) -> AsyncConnection
+    drivers: ClassVar[dict[str, Driver]] = {}
+    @property
+    def placeholder(self) -> str
+    placeholders: ClassVar[dict[str, str]] = {}
+    pool_drivers: ClassVar[dict[str, PoolDriver]] = {}
+    pool_requirements: ClassVar[dict[str, tuple[str, str]]] = {}
+    self.pool_settings
+    @classmethod
+    def register_driver(cls, scheme: str, driver: Driver, *, async_driver: AsyncDriver | None=None, requires: tuple[str, str] | None=None, pool: PoolDriver | None=None, async_pool: AsyncPoolDriver | None=None, pool_requires: tuple[str, str] | None=None, placeholder: str='?') -> None
+    requirements: ClassVar[dict[str, tuple[str, str]]] = {}
+    self.scheme
+    self.url
+class DatabaseProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class Dialect
+    def __init__(self, db: Connection, reader: Connection) -> None
+    def abstract_type(self, column: ColumnInfo) -> tuple[str, dict[str, Any]]
+    add_includes_foreign: ClassVar[bool] = False
+    def after_data_sql(self, info: TableInfo) -> list[str]
+    def alter(self, definition: Table) -> None
+    def binary(self, value: bytes) -> str
+    def boolean(self, value: bool) -> str
+    def check_sql(self, operation: Operation) -> str
+    def column_sql(self, column: Column, creating: bool=False) -> str
+    def columns(self, table: str) -> list[str]
+    def comments(self, definition: Table, table: str) -> None
+    def create(self, definition: Table) -> None
+    def create_index(self, table: str, operation: Operation, columns: str | None=None) -> None
+    def created(self, definition: Table, table: str) -> None
+    self.db
+    def default_sql(self, column: Column) -> str
+    def drop(self, table: str, if_exists: bool=False) -> None
+    def drop_all_tables(self) -> list[str]
+    def drop_index(self, name: str) -> None
+    def dump_schema(self, url: str) -> str
+    def enum_check_name(self, column: Column) -> str
+    def enum_check_sql(self, column: Column) -> str
+    def execute(self, sql: str, params: tuple[Any, ...]=()) -> None
+    def expand(self, operations: list[Operation]) -> Iterator[Operation]
+    def expression(self, sql: str) -> str
+    def foreign_name(self, key: ForeignKey) -> str
+    def foreign_sql(self, key: ForeignKey) -> str
+    def has_column(self, table: str, column: str) -> bool
+    def has_table(self, table: str) -> bool
+    def index_algorithm(self, algorithm: str) -> str
+    def index_column(self, column: Any) -> str
+    def index_operations(self, column: Column) -> Iterator[Operation]
+    def inspect(self, table: str) -> TableInfo
+    def literal(self, value: Any) -> str
+    def load_schema(self, url: str, sql: str, file: str) -> None
+    name: ClassVar[str] = ''
+    def portable_expression(self, sql: str) -> str
+    def primary_sql(self, table: str, columns: list[str], name: str | None) -> str
+    def quote(self, name: str) -> str
+    def quote_list(self, names: list[str]) -> str
+    self.reader
+    def references_sql(self, key: ForeignKey) -> str
+    def rename(self, old: str, new: str) -> None
+    def run_operations(self, table: str, operations: list[Operation]) -> None
+    def schema_table(self, table: str) -> str
+    def string(self, value: str) -> str
+    def sync_auto_increment_sql(self, table: str, column: str) -> list[str]
+    def table_prefix(self, options: set[str]) -> list[str]
+    def table_suffix(self, options: set[str]) -> list[str]
+    def tables(self) -> list[str]
+    def type_sql(self, column: Column) -> str
+    types: ClassVar[dict[str, str]] = {}
+class Expression
+    def __eq__(self, other: object) -> bool
+    def __hash__(self) -> int
+    def __init__(self, sql: str) -> None
+    def __repr__(self) -> str
+    self.sql
+class ForeignKey
+    def __init__(self, table: str, columns: list[str], name: str | None=None) -> None
+    def cascade_on_delete(self) -> ForeignKey
+    self.columns
+    self.delete_action: str | None
+    self.name
+    def null_on_delete(self) -> ForeignKey
+    self.on_columns: list[str]
+    def on_delete(self, action: str) -> ForeignKey
+    self.on_table
+    def on_update(self, action: str) -> ForeignKey
+    def references(self, table: str, columns: str | Sequence[str]='id') -> ForeignKey
+    def restrict_on_delete(self) -> ForeignKey
+    self.table
+    self.update_action: str | None
+@dataclass
+class ForeignKeyInfo
+    columns: list[str]
+    name: str | None
+    on_columns: list[str]
+    on_delete: str | None = None
+    on_table: str
+    on_update: str | None = None
+class ForeignKeyViolation(IntegrityError)
+    reason = ...
+@dataclass
+class IndexInfo
+    algorithm: str | None = None
+    columns: list[Any]
+    name: str
+    unique: bool = False
+    where: str | None = None
+class IntegrityError(Exception)
+    def __init__(self, table: str | None=None, columns: Sequence[str]=(), constraint: str | None=None) -> None
+    self.columns
+    self.constraint
+    reason = 'integrity constraint violated'
+    self.table
+class Migration
+    def down(self, db: Connection) -> None
+    @property
+    def schema(self) -> Schema
+    @schema.setter
+    def schema(self, schema: Schema) -> None
+    def up(self, db: Connection) -> None
+@dataclass(frozen=True)
+class MigrationStatus
+    batch: int | None
+    name: str
+    @property
+    def ran(self) -> bool
+class Migrator
+    def __init__(self, db: Connection, config: Config, database: Database) -> None
+    self.database
+    self.db
+    def dump(self, prune: bool=False) -> tuple[Path, list[str]]
+    def files(self) -> dict[str, Path]
+    def fresh(self) -> tuple[list[str], list[str]]
+    def generate(self, name: str='import_schema', tables: Sequence[str] | None=None, file: Path | None=None, dialect: str | None=None, now: datetime | None=None) -> tuple[Path, list[str], bool]
+    self.loaded_schema: Path | None
+    def make(self, name: str, now: datetime | None=None) -> Path
+    def migrate(self, step: bool=False) -> list[str]
+    def migrate_script(self, dialect: str | None=None) -> str
+    self.path
+    def pending(self) -> list[str]
+    def pretend_migrate(self, dialect: str | None=None) -> list[tuple[str, list[str]]]
+    def pretend_rollback(self, steps: int | None=None) -> list[tuple[str, list[str]]]
+    def ran(self) -> dict[str, int]
+    def refresh(self, steps: int | None=None) -> tuple[list[str], list[str]]
+    self.repository
+    def reset(self) -> list[str]
+    def rollback(self, steps: int | None=None) -> list[str]
+    def rollback_script(self, steps: int | None=None) -> str
+    @property
+    def schema_file(self) -> Path
+    self.schema_path
+    def status(self) -> list[MigrationStatus]
+    self.stubs_path
+    @property
+    def table(self) -> str
+class NotNullViolation(IntegrityError)
+    reason = 'missing required value'
+@dataclass
+class Operation
+    algorithm: str | None = None
+    column: Column | None = None
+    columns: list[Any] = field(default_factory=list)
+    expression: str | None = None
+    foreign: ForeignKey | None = None
+    kind: str
+    name: str | None = None
+    to: str | None = None
+    where: str | None = None
+@dataclass(frozen=True)
+class Page[T]
+    @property
+    def has_next(self) -> bool
+    @property
+    def has_previous(self) -> bool
+    items: list[T]
+    page: int
+    @property
+    def pages(self) -> int
+    per_page: int
+    def to_dict(self) -> dict[str, Any]
+    total: int
+@dataclass(frozen=True)
+class PoolSettings
+    def __post_init__(self) -> None
+    @classmethod
+    def from_config(cls, config: Config) -> PoolSettings | None
+    max_size: int = 10
+    min_size: int = 1
+    timeout: float = 30.0
+class PostgresDialect(Dialect)
+    def abstract_type(self, column: ColumnInfo) -> tuple[str, dict[str, Any]]
+    algorithms = ('btree', 'hash', 'gist', 'spgist', 'gin', 'brin')
+    def binary(self, value: bytes) -> str
+    def column_sql(self, column: Column, creating: bool=False) -> str
+    def columns(self, table: str) -> list[str]
+    def comments(self, definition: Table, table_name: str) -> None
+    def drop_all_tables(self) -> list[str]
+    def dump_schema(self, url: str) -> str
+    def has_table(self, table: str) -> bool
+    def index_algorithm(self, algorithm: str) -> str
+    def inspect(self, table: str) -> TableInfo
+    def load_schema(self, url: str, sql: str, file: str) -> None
+    name = 'postgresql'
+    def portable_expression(self, sql: str) -> str
+    def run_operations(self, table: str, operations: list[Operation]) -> None
+    def schema_table(self, table: str) -> str
+    def string(self, value: str) -> str
+    def sync_auto_increment_sql(self, table: str, column: str) -> list[str]
+    def table_prefix(self, options: set[str]) -> list[str]
+    def tables(self) -> list[str]
+    types: ClassVar[dict[str, str]] = ...
+class Query[T](BaseQuery[T])
+    def __init__(self, db: Connection, table: str, factory: Callable[[Row], T] | None=None) -> None
+    def add_select(self, *columns: ColumnRef) -> Self
+    def avg(self, column: ColumnRef) -> Any
+    def chunk(self, size: int) -> Iterator[list[T]]
+    def clone(self) -> Self
+    def count(self, column: ColumnRef='*') -> int
+    def decrement(self, column: str, amount: float=1, extra: dict[str, Any] | None=None) -> int
+    def delete(self) -> int
+    def distinct(self) -> Self
+    def exists(self) -> bool
+    def find(self, id: Any, key: str='id') -> T | None
+    def first(self) -> T | None
+    def get(self) -> list[T]
+    def group_by(self, *columns: ColumnRef) -> Self
+    def having(self, column: ColumnRef, operator: Any, value: Any=_UNSET) -> Self
+    def having_raw(self, sql: str, params: Sequence[Any]=()) -> Self
+    def increment(self, column: str, amount: float=1, extra: dict[str, Any] | None=None) -> int
+    def insert(self, rows: Row | Sequence[Row]) -> int
+    def insert_get_id(self, row: Row, key: str='id') -> Any
+    def into[U](self, cls: Callable[..., U]) -> Query[U]
+    def join(self, table: str, first: ColumnRef, operator: str, second: ColumnRef | None=None) -> Self
+    def latest(self, column: ColumnRef='created_at') -> Self
+    def left_join(self, table: str, first: ColumnRef, operator: str, second: ColumnRef | None=None) -> Self
+    def limit(self, count: int) -> Self
+    def max(self, column: ColumnRef) -> Any
+    def min(self, column: ColumnRef) -> Any
+    def offset(self, count: int) -> Self
+    def oldest(self, column: ColumnRef='created_at') -> Self
+    def order_by(self, column: ColumnRef, direction: str='asc') -> Self
+    def paginate(self, page: int=1, per_page: int=15) -> Page[T]
+    def pluck(self, column: ColumnRef) -> list[Any]
+    def select(self, *columns: ColumnRef) -> Self
+    def select_raw(self, sql: str, params: Sequence[Any]=()) -> Self
+    def sum(self, column: ColumnRef) -> Any
+    def to_sql(self) -> tuple[str, list[Any]]
+    def truncate(self) -> None
+    def update(self, values: dict[str, Any]) -> int
+    def value(self, column: ColumnRef) -> Any
+class SQLiteDialect(Dialect)
+    def __init__(self, db: Connection, reader: Connection) -> None
+    def abstract_type(self, column: ColumnInfo) -> tuple[str, dict[str, Any]]
+    add_includes_foreign = True
+    def boolean(self, value: bool) -> str
+    def column_sql(self, column: Column, creating: bool=False, foreign: bool=True) -> str
+    def columns(self, table: str) -> list[str]
+    def create(self, definition: Table) -> None
+    def created(self, definition: Table, table: str) -> None
+    def drop_all_tables(self) -> list[str]
+    def dump_schema(self, url: str) -> str
+    def expression(self, sql: str) -> str
+    def has_table(self, table: str) -> bool
+    def inspect(self, table: str) -> TableInfo
+    def load_schema(self, url: str, sql: str, file: str) -> None
+    name = 'sqlite'
+    def objects(self, kind: str, table: str) -> list[str]
+    def run_operations(self, table: str, operations: list[Operation]) -> None
+    def set_start(self, table: str, column: Column) -> None
+    self.strict
+    def table_sql(self, table: str) -> tuple[str, str] | None
+    def table_suffix(self, options: set[str]) -> list[str]
+    def tables(self) -> list[str]
+    def type_sql(self, column: Column) -> str
+    types: ClassVar[dict[str, str]] = ...
+class Schema
+    def __init__(self, db: Connection, scheme: str, reader: Connection | None=None) -> None
+    def columns(self, table: str) -> list[str]
+    @contextmanager
+    def create(self, table: str) -> Iterator[Table]
+    @classmethod
+    def database_name(cls, scheme: str) -> str
+    self.db
+    @property
+    def dialect(self) -> Dialect
+    @classmethod
+    def dialect_class(cls, scheme: str) -> type[Dialect]
+    dialects: ClassVar[dict[str, type[Dialect]]] = ...
+    def drop_all_tables(self) -> list[str]
+    def dump(self, url: str, migrations_table: str, ran: dict[str, int]) -> str
+    def has_column(self, table: str, column: str) -> bool
+    def has_table(self, table: str) -> bool
+    def inspect(self, table: str) -> TableInfo
+    def load(self, url: str, sql: str, file: str) -> None
+    self.reader
+    @classmethod
+    def register_dialect(cls, scheme: str, dialect: type[Dialect]) -> None
+    @classmethod
+    def same_database(cls, a: str, b: str) -> bool
+    self.scheme
+    def sync_auto_increment(self, *tables: str, column: str='id') -> None
+    @contextmanager
+    def table(self, table: str) -> Iterator[Table]
+    def tables(self) -> list[str]
+class Seeder
+    def call(self, *seeders: type[Seeder]) -> None
+    def run(self) -> None
+    def run_sql_file(self, path: str | Path, dialect: str | None=None) -> int
+class SeederRunner
+    def __init__(self, db: Connection, config: Config, database: Database) -> None
+    self.database
+    self.db
+    def make(self, name: str, tables: Sequence[str] | None=None) -> Path
+    self.path
+    def run_class(self, seeder: type[Seeder]) -> None
+    def run_sql_file(self, path: str | Path, dialect: str | None=None) -> int
+    def seed(self, name: str=DEFAULT_SEEDER) -> list[str]
+    def seeders(self) -> dict[str, type[Seeder]]
+    self.sql_path
+    self.stubs_path
+class SqlFiles
+    def __init__(self, config: Config) -> None
+    def export_file(self, now: datetime | None=None, folder: bool=False) -> Path
+    self.export_path
+    def export_path_of(self, name: str | Path) -> Path
+    self.import_path
+    def import_path_of(self, name: str | Path) -> Path
+    def to_import(self, name: str | Path | None) -> list[Path]
+    def write(self, file: Path, lines: Iterable[str], *, overwrite: bool=False) -> None
+    def write_folder(self, folder: Path, files: Iterable[tuple[str, Iterable[str]]]) -> list[Path]
+class Table
+    def __init__(self, name: str, creating: bool) -> None
+    def big_increments(self, name: str) -> Column
+    def big_integer(self, name: str) -> Column
+    def binary(self, name: str) -> Column
+    def boolean(self, name: str) -> Column
+    def char(self, name: str, length: int=255) -> Column
+    def check(self, expression: str, name: str | None=None) -> None
+    def column(self, name: str, type: str, **params: Any) -> Column
+    @property
+    def columns(self) -> list[Column]
+    def comment(self, text: str) -> None
+    self.creating
+    def custom(self, name: str, sql_type: str) -> Column
+    def date(self, name: str) -> Column
+    def datetime(self, name: str, precision: int | None=None) -> Column
+    def datetime_tz(self, name: str, precision: int | None=None) -> Column
+    def decimal(self, name: str, precision: int=8, scale: int=2) -> Column
+    def drop(self) -> None
+    def drop_check(self, name: str) -> None
+    def drop_column(self, *names: str) -> None
+    def drop_foreign(self, key: str | Sequence[str]) -> None
+    def drop_if_exists(self) -> None
+    def drop_index(self, index: str | Sequence[str]) -> None
+    def drop_primary(self, name: str | None=None) -> None
+    def drop_timestamps(self) -> None
+    def drop_unique(self, index: str | Sequence[str]) -> None
+    def enum(self, name: str, values: Sequence[str]) -> Column
+    def float(self, name: str) -> Column
+    def foreign(self, columns: str | Sequence[str], name: str | None=None) -> ForeignKey
+    def foreign_id(self, name: str) -> Column
+    def fulltext(self, columns: str | Sequence[str], name: str | None=None, language: str='simple') -> None
+    def id(self, name: str='id') -> Column
+    def if_not_exists(self) -> None
+    def increments(self, name: str) -> Column
+    def index(self, columns: str | Expression | Sequence[str | Expression], name: str | None=None, where: str | None=None, algorithm: str | None=None) -> None
+    def integer(self, name: str) -> Column
+    def ip_address(self, name: str) -> Column
+    def json(self, name: str) -> Column
+    def long_text(self, name: str) -> Column
+    def mac_address(self, name: str) -> Column
+    def medium_text(self, name: str) -> Column
+    self.name
+    self.operations: list[Operation]
+    self.options: set[str]
+    def primary(self, columns: str | Sequence[str], name: str | None=None) -> None
+    def rename(self, new: str) -> None
+    def rename_column(self, old: str, new: str) -> None
+    def rename_index(self, old: str, new: str) -> None
+    def small_integer(self, name: str) -> Column
+    def soft_deletes(self, name: str='deleted_at') -> Column
+    def spatial_index(self, columns: str | Sequence[str], name: str | None=None) -> None
+    def strict(self) -> None
+    def string(self, name: str, length: int=255) -> Column
+    self.table_comment: str | None
+    def temporary(self) -> None
+    def text(self, name: str) -> Column
+    def time(self, name: str, precision: int | None=None) -> Column
+    def timestamps(self) -> None
+    def timestamps_tz(self) -> None
+    def tiny_integer(self, name: str) -> Column
+    def unique(self, columns: str | Expression | Sequence[str | Expression], name: str | None=None, where: str | None=None, algorithm: str | None=None) -> None
+    def unlogged(self) -> None
+    def uuid(self, name: str) -> Column
+    def without_rowid(self) -> None
+    def year(self, name: str) -> Column
+@dataclass
+class TableInfo
+    checks: list[CheckInfo] = field(default_factory=list)
+    def column(self, name: str) -> ColumnInfo
+    columns: list[ColumnInfo] = field(default_factory=list)
+    comment: str | None = None
+    foreign_keys: list[ForeignKeyInfo] = field(default_factory=list)
+    indexes: list[IndexInfo] = field(default_factory=list)
+    name: str
+    primary: list[str] = field(default_factory=list)
+    primary_name: str | None = None
+    @property
+    def references(self) -> set[str]
+    @property
+    def stored_columns(self) -> list[str]
+class UniqueViolation(IntegrityError)
+    reason = 'duplicate value'
+def escape_like(text: str) -> str
+@contextmanager
+def foreign_keys_suspended(db: Connection) -> Iterator[Callable[[], None]]
+def reflect(info: TableInfo, source: Dialect, same_database: bool=True) -> Table
+def split_statements(sql: str) -> list[str]
+
+## remige.modules.events
+class Events
+    def __init__(self, app: Application) -> None
+    self.app
+    def dispatch(self, event: object) -> None
+    async def dispatch_async(self, event: object) -> None
+    def listen(self, event: type[Any], listener: Listener) -> None
+    def listeners(self) -> dict[type[Any], list[Listener]]
+    def listeners_for(self, event: type[Any]) -> list[Listener]
+class EventsProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class FakeEvents(Events)
+    def __init__(self) -> None
+    def assert_dispatched[E](self, event_class: type[E], where: Callable[[E], bool] | None=None) -> None
+    def assert_dispatched_times(self, event_class: type[Any], times: int) -> None
+    def assert_not_dispatched(self, event_class: type[Any]) -> None
+    def assert_nothing_dispatched(self) -> None
+    def dispatch(self, event: object) -> None
+    async def dispatch_async(self, event: object) -> None
+    self.dispatched: list[object]
+    def events[E](self, event_class: type[E]) -> list[E]
+    def listeners(self) -> dict[type[Any], list[Any]]
+    def listeners_for(self, event: type[Any]) -> list[Any]
+
+## remige.modules.health
+@dataclass(frozen=True)
+class CheckResult
+    critical: bool
+    detail: str
+    duration_ms: int
+    name: str
+    status: str
+class Health
+    def __init__(self, app: Application, timeout: float=5.0) -> None
+    self.app
+    def check(self, name: str, target: type[Any] | Callable[..., Any], *, critical: bool=False, timeout: float | None=None) -> Health
+    self.checks: dict[str, Check]
+    def drain(self) -> None
+    self.draining
+    def run(self, only: Iterable[str] | None=None, *, critical_only: bool=False) -> Report
+    self.timeout
+class HealthProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+@dataclass(frozen=True)
+class Report
+    checks: list[CheckResult] = field(default_factory=list)
+    def named(self, status: str) -> list[str]
+    @property
+    def ready(self) -> bool
+    @property
+    def status(self) -> str
+    def to_dict(self, details: bool=True) -> dict[str, Any]
+@dataclass(frozen=True)
+class Result
+    detail: str = ''
+    @classmethod
+    def fail(cls, detail: str) -> Result
+    @classmethod
+    def ok(cls, detail: str='') -> Result
+    status: str
+    @classmethod
+    def warn(cls, detail: str) -> Result
+def health_of(app: Application) -> Health
+
+## remige.modules.log
+
+## remige.modules.mail
+@dataclass(frozen=True)
+class Address
+    def __post_init__(self) -> None
+    def __str__(self) -> str
+    @property
+    def ascii_email(self) -> str
+    @property
+    def domain(self) -> str
+    email: str
+    name: str = ''
+    @classmethod
+    def parse(cls, value: str | Address) -> Address
+@dataclass(frozen=True)
+class Attachment
+    def __post_init__(self) -> None
+    content: bytes | None = None
+    content_id: str | None = None
+    filename: str
+    @classmethod
+    def from_path(cls, path: str | Path, filename: str | None=None, mimetype: str | None=None, *, content_id: str | None=None) -> Attachment
+    @classmethod
+    def from_storage(cls, path: str, filename: str | None=None, mimetype: str | None=None, *, content_id: str | None=None) -> Attachment
+    @classmethod
+    def inline(cls, content_id: str, content: bytes, mimetype: str | None=None, filename: str | None=None) -> Attachment
+    @property
+    def is_inline(self) -> bool
+    def load(self, storage: Callable[[str], bytes] | None=None) -> Attachment
+    mimetype: str | None = None
+    path: str | None = None
+    @property
+    def size(self) -> int | None
+    storage_path: str | None = None
+class FailoverTransport(Transport)
+    def __init__(self, transports: Sequence[Transport]) -> None
+    def close(self) -> None
+    def describe(self) -> str
+    def send(self, message: Message) -> Sequence[str] | None
+    @contextmanager
+    def session(self) -> Iterator[Deliver]
+    self.transports
+class FakeMailer(Mailer)
+    def __init__(self, *, sender: str | Address | None=None, reply_to: Addresses=None, to_override: Addresses=None) -> None
+    def assert_nothing_queued(self) -> None
+    def assert_nothing_sent(self) -> None
+    def assert_queued(self, *, to: str | None=None, subject: str | None=None, where: Callable[[Message], bool] | None=None, times: int | None=None) -> list[Message]
+    def assert_sent(self, *, to: str | None=None, subject: str | None=None, where: Callable[[Message], bool] | None=None, times: int | None=None) -> list[Message]
+    def queue(self, message: Message, *, delay: float | timedelta=0, queue: str | None=None) -> Message
+    async def queue_async(self, message: Message, *, delay: float | timedelta=0, queue: str | None=None) -> Message
+    self.queued: list[QueuedMail]
+    def send(self, message: Message) -> Message
+    async def send_async(self, message: Message) -> Message
+    def send_many(self, messages: Sequence[Message]) -> list[Message]
+    self.sent: list[Message]
+    def sent_to(self, address: str) -> list[Message]
+class FileTransport(Transport)
+    def __init__(self, directory: str | Path) -> None
+    def describe(self) -> str
+    self.directory
+    def send(self, message: Message) -> None
+class InvalidMessage(RemigeError, ValueError)
+class LogTransport(Transport)
+    def __init__(self, log: logging.Logger | None=None) -> None
+    def describe(self) -> str
+    self.log
+    def send(self, message: Message) -> None
+MIME_TYPES: dict
+class MailError(RemigeError)
+    def __init__(self, message: str, *, temporary: bool, refused: Sequence[str]=()) -> None
+    self.refused
+    self.temporary
+class MailProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+@dataclass
+class MailSending
+    def cancel(self) -> None
+    cancelled: bool = False
+    message: Message
+@dataclass(frozen=True)
+class MailSent
+    message: Message
+    refused: tuple[str, ...] = ()
+class MailTemplates
+    def __init__(self, folder: str | Path) -> None
+    self.folder
+    def render(self, name: str, /, **context: Any) -> Rendered
+class Mailer
+    def __init__(self, transport: Transport, *, sender: str | Address | None=None, reply_to: Addresses=None, to_override: Addresses=None, queue: str | None=None, app: Application | None=None) -> None
+    self.app
+    def close(self) -> None
+    def prepare(self, message: Message, *, override: bool=True) -> Message
+    def queue(self, message: Message, *, delay: float | timedelta=0, queue: str | None=None) -> Message
+    async def queue_async(self, message: Message, *, delay: float | timedelta=0, queue: str | None=None) -> Message
+    self.queue_name
+    self.reply_to
+    def send(self, message: Message) -> Message | None
+    async def send_async(self, message: Message) -> Message | None
+    def send_many(self, messages: Sequence[Message]) -> list[Message]
+    self.sender
+    self.to_override
+    self.transport
+@dataclass(frozen=True)
+class Message
+    def __post_init__(self) -> None
+    attachments: Sequence[Attachment] = ()
+    bcc: Addresses = ()
+    cc: Addresses = ()
+    headers: Mapping[str, str] = field(default_factory=dict)
+    html: str | None = None
+    message_id: str | None = None
+    @property
+    def recipients(self) -> list[str]
+    reply_to: Addresses = ()
+    sender: str | Address | None = None
+    subject: str
+    tags: Sequence[str] = ()
+    text: str | None = None
+    to: Addresses
+    def to_email(self, default_sender: str | Address | None=None, *, include_bcc: bool=False) -> EmailMessage
+    unsubscribe: str | Sequence[str] = ()
+@dataclass(frozen=True)
+class QueuedMail
+    delay: float = 0
+    message: Message
+    queue: str | None = None
+class SmtpTransport(Transport)
+    def __init__(self, host: str, port: int=587, username: str | None=None, password: str | None=None, starttls: bool=True, use_ssl: bool=False, timeout: float=10.0, insecure_login: bool=False, name: str='smtp', keepalive: float=0, max_per_connection: int=100) -> None
+    def close(self) -> None
+    def describe(self) -> str
+    self.host
+    self.keepalive
+    self.max_per_connection
+    self.name
+    self.password
+    def ping(self) -> tuple[int, str]
+    self.port
+    def send(self, message: Message) -> Sequence[str]
+    @property
+    def server(self) -> str
+    @contextmanager
+    def session(self) -> Iterator[Deliver]
+    self.starttls
+    self.timeout
+    self.use_ssl
+    self.username
+class Transport(ABC)
+    def close(self) -> None
+    def describe(self) -> str
+    @abstractmethod
+    def send(self, message: Message) -> Sequence[str] | None
+    @contextmanager
+    def session(self) -> Iterator[Deliver]
+def guess_mimetype(filename: str, content: bytes | None=None) -> str
+def html_to_text(html: str) -> str
+def parse_addresses(value: Addresses, field: str) -> tuple[Address, ...]
+def smtp_from_config(config: Config, prefix: str='MAIL_', name: str='smtp') -> SmtpTransport
+
+## remige.modules.queue
+class FakeQueue(Queue)
+    def __init__(self, default_queue: str='default') -> None
+    def assert_not_pushed(self, job_class: type[Job]) -> None
+    def assert_nothing_pushed(self) -> None
+    def assert_pushed[J: Job](self, job_class: type[J], where: Callable[[J], bool] | None=None, *, queue: str | None=None) -> None
+    def assert_pushed_times(self, job_class: type[Job], times: int) -> None
+    def jobs[J: Job](self, job_class: type[J]) -> list[J]
+    self.pushed: list[Pushed]
+    same_process = True
+class Job
+    backoff: ClassVar[int | Sequence[int]] = 0
+    def failed(self, error: BaseException) -> Any
+    queue: ClassVar[str | None] = None
+    def should_retry(self, error: BaseException) -> bool
+    tries: ClassVar[int] = 1
+class PayloadError(TypeError)
+@dataclass(frozen=True)
+class Pushed
+    delay: float
+    job: Job
+    queue: str
+class Queue(ABC)
+    def __init__(self, default_queue: str='default') -> None
+    self.default_queue
+    def push(self, job: Job, *, delay: float | timedelta=0, queue: str | None=None) -> None
+    async def push_async(self, job: Job, *, delay: float | timedelta=0, queue: str | None=None) -> None
+    same_process = False
+class QueueProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+
+## remige.modules.schedule
+@dataclass(frozen=True)
+class Cron
+    def __str__(self) -> str
+    any_day: bool
+    any_weekday: bool
+    def day_matches(self, day: date) -> bool
+    days: frozenset[int]
+    expression: str
+    hours: frozenset[int]
+    def last_before(self, when: datetime) -> datetime
+    def matches(self, when: datetime) -> bool
+    minutes: frozenset[int]
+    months: frozenset[int]
+    def next_after(self, when: datetime) -> datetime
+    @classmethod
+    def parse(cls, expression: str) -> Cron
+    weekdays: frozenset[int]
+class Schedule
+    def __init__(self, environment: str='local', timezone: str | tzinfo | None=None) -> None
+    def call(self, target: type[Any] | Callable[..., Any]) -> CallTask
+    def command(self, line: str) -> CommandTask
+    def due(self, now: datetime) -> list[Task]
+    def job(self, job: Job, *, queue: str | None=None) -> JobTask
+class ScheduleProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class Task(ABC)
+    def __init__(self, description: str, identity: str | None=None) -> None
+    def at(self, at: str) -> Self
+    def between(self, start: str, end: str) -> Self
+    def cron(self, expression: str) -> Self
+    def daily(self) -> Self
+    def daily_at(self, at: str) -> Self
+    def days(self, *days: str | int) -> Self
+    def environments(self, *names: str) -> Self
+    def every_fifteen_minutes(self) -> Self
+    def every_five_minutes(self) -> Self
+    def every_minute(self) -> Self
+    def every_six_hours(self) -> Self
+    def every_ten_minutes(self) -> Self
+    def every_thirty_minutes(self) -> Self
+    def every_two_hours(self) -> Self
+    def every_two_minutes(self) -> Self
+    def fridays(self) -> Self
+    def hourly(self) -> Self
+    def hourly_at(self, minute: int) -> Self
+    def mondays(self) -> Self
+    def monthly(self) -> Self
+    def monthly_on(self, day: int=1, at: str='00:00') -> Self
+    def name(self, title: str) -> Self
+    @abstractmethod
+    def run(self, app: Application) -> None
+    def saturdays(self) -> Self
+    def sundays(self) -> Self
+    def thursdays(self) -> Self
+    def timezone(self, zone: str | tzinfo) -> Self
+    @property
+    def title(self) -> str
+    def tuesdays(self) -> Self
+    def twice_daily(self, first: int=1, second: int=13) -> Self
+    def wednesdays(self) -> Self
+    def weekdays(self) -> Self
+    def weekends(self) -> Self
+    def weekly(self) -> Self
+    def weekly_on(self, day: str | int, at: str='00:00') -> Self
+    def when(self, condition: Callable[[], bool]) -> Self
+    def without_overlapping(self, expires_after: int=5) -> Self
+    def yearly(self) -> Self
+
+## remige.modules.security
+class BadSignature(RemigeError, ValueError)
+class DecryptionError(RemigeError, ValueError)
+class Encrypter
+    def __init__(self, keys: Keys) -> None
+    def decrypt(self, token: str) -> str
+    def decrypt_json(self, token: str) -> Any
+    def encrypt(self, value: str) -> str
+    def encrypt_json(self, data: Any) -> str
+class Hasher
+    def __init__(self, n: int=16384, r: int=8, p: int=5) -> None
+    def hash(self, password: str) -> str
+    def needs_rehash(self, hashed: str) -> bool
+    def verify(self, password: str, hashed: str | None) -> bool
+@dataclass(frozen=True)
+class Keys
+    def __post_init__(self) -> None
+    def __repr__(self) -> str
+    @property
+    def all(self) -> tuple[str, ...]
+    current: str
+    def derive(self, purpose: str) -> list[bytes]
+    previous: tuple[str, ...] = ()
+class SecurityProvider(ServiceProvider)
+    def boot(self) -> None
+    def register(self) -> None
+class SignatureExpired(BadSignature)
+class Signer
+    def __init__(self, keys: Keys, clock: Callable[[], float]=time.time) -> None
+    def dumps(self, data: Any, *, purpose: str, expires_in: timedelta | float | None=None) -> str
+    def loads(self, token: str, *, purpose: str) -> Any
+    def sign(self, value: str, *, purpose: str, expires_in: timedelta | float | None=None) -> str
+    def unsign(self, token: str, *, purpose: str) -> str
+
+## remige.modules.storage
+class Storage
+    def __init__(self, root: str | Path) -> None
+    def files(self, directory: str='') -> list[str]
+    def path(self, path: str) -> Path
+    def put(self, path: str, content: bytes | str) -> None
+    def read_csv(self, path: str, *, delimiter: str=',', encoding: str='utf-8-sig') -> list[dict[str, str]]
+    self.root
+    def write_csv(self, path: str, rows: Iterable[Mapping[str, object]], *, fieldnames: Sequence[str] | None=None, delimiter: str=',', encoding: str='utf-8', escape_formulas: bool=False) -> None
+class StorageProvider(ServiceProvider)
+    def register(self) -> None
+
+## commands
+remige cache:clear
+    --force
+remige cache:prune
+remige cache:table
+    --path FOLDER
+remige db:export
+    file?
+    --dialect DATABASE
+    --table TABLE
+    --per-table
+    --overwrite
+    --schema-only
+    --data-only
+remige db:import
+    file?
+    --dialect DATABASE
+    --force
+remige db:seed
+    --path FOLDER
+    --class CLASS = 'DatabaseSeeder'
+    --force
+remige event:list
+remige health
+    --ready
+    --json
+    --only NAMES
+remige key:generate
+    --show
+    --rotate
+    --force
+remige mail:test
+    address
+    --subject SUBJECT
+remige make:event
+    name
+    --path FOLDER
+remige make:job
+    name
+    --path FOLDER
+remige make:listener
+    name
+    --event EVENT
+    --path FOLDER
+remige make:migration
+    name
+    --path FOLDER
+remige make:seeder
+    name
+    --from-table TABLE
+    --path FOLDER
+remige migrate
+    --path FOLDER
+    --force
+    --step
+    --pretend
+    --output FILE
+    --dialect DATABASE
+    --seed
+remige migrate:fresh
+    --path FOLDER
+    --force
+    --seed
+remige migrate:refresh
+    --path FOLDER
+    --force
+    --step N
+    --seed
+remige migrate:reset
+    --path FOLDER
+    --force
+remige migrate:rollback
+    --path FOLDER
+    --force
+    --step N
+    --pretend
+    --output FILE
+remige migrate:status
+    --path FOLDER
+remige new
+    name
+    --sqlite
+    --postgres
+    --fastapi
+remige queue:failed
+remige queue:flush
+remige queue:forget
+    id
+remige queue:retry
+    ids+
+remige queue:table
+    --path FOLDER
+remige queue:work
+    --queue QUEUES
+    --sleep SECONDS = 3.0
+    --once
+    --stop-when-empty
+    --max-jobs N
+    --max-time SECONDS
+    --health-port PORT
+remige schedule:list
+remige schedule:prune
+    --force
+remige schedule:run
+remige schedule:table
+    --path FOLDER
+remige schedule:work
+    --health-port PORT
+remige schema:dump
+    --path FOLDER
+    --prune
+remige schema:import
+    --path FOLDER
+    --table TABLE
+    --file FILE
+    --dialect DATABASE
+    --name NAME = 'import_schema'
