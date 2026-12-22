@@ -10,7 +10,7 @@ import pytest
 
 from remige.exceptions import ConfigError
 from remige.modules.security import DecryptionError, Encrypter, Keys
-from remige.modules.security.keys import ENCRYPTION_PURPOSE, SIGNING_PURPOSE, unb64
+from remige.modules.security.keys import ENCRYPTION_PURPOSE, SIGNING_PURPOSE, b64, unb64
 
 KEY = "the-k-key-for-tests-0123456789-abcdef"
 OTHER = "the-a-key-for-tests-0123456789-abcdef"
@@ -34,8 +34,10 @@ def test_json_data() -> None:
 
 
 def test_changed() -> None:
-    encrypted = encrypter.encrypt("secret")
-    changed = encrypted[:-2] + ("AA" if not encrypted.endswith("AA") else "BB")
+    raw = unb64(encrypter.encrypt("secret"))
+    # one bit of the last byte flipped, written back as valid base64: changing the last characters
+    # of the text instead can give invalid base64 (1 time in 256), a different error
+    changed = b64(raw[:-1] + bytes([raw[-1] ^ 1]))
     with pytest.raises(
         DecryptionError, match="Can't decrypt: the data was changed, or encrypted with another key."
     ):

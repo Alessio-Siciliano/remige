@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import ast
 import os
+import re
 import stat
 from pathlib import Path
 
 import pytest
 
 from remige import Application, Config, ConfigError
-from remige.config import _KNOWN_SETTINGS, parse_env_file, write_env_file
+from remige.config import _KNOWN_SETTINGS, _SMTP_SETTINGS, parse_env_file, write_env_file
 
 from .helpers import log_fields, log_lines
 
@@ -216,3 +217,36 @@ def _settings_read_by_remige() -> set[str]:
 
 def test_the_known_settings_are_the_ones_remige_reads() -> None:
     assert _settings_read_by_remige() == _KNOWN_SETTINGS
+
+
+# -- every setting is documented (#206) ---------------------------------------------------------
+
+DOCS = Path(__file__).resolve().parent.parent / "docs" / "src" / "content" / "docs"
+PAGE = Path("getting-started") / "configuration.md"
+#: read by the ``remige`` command from the environment, not from ``Config``, and documented with them.
+NOT_IN_CONFIG = {"REMIGE_APP"}
+
+
+def _sections(page: Path) -> list[str]:
+    """The ``##`` sections of a page, each with its text."""
+    return re.split(r"\n(?=## )", page.read_text(encoding="utf-8"))[1:]
+
+
+def _documented_settings(language_root: Path) -> set[str]:
+    """The names in the first column of the tables of *All settings*, in a language's page.
+
+    The section is found in the English page, and taken at the same place in the other one:
+    the pages have the same sections, in the same order. ``MAIL_USERNAME`` / ``MAIL_PASSWORD``: both.
+    """
+    index = next(i for i, text in enumerate(_sections(DOCS / PAGE)) if text.startswith("## All settings\n"))
+    section = _sections(language_root / PAGE)[index]
+    first_cells = [row.split("|")[1] for row in section.splitlines() if row.startswith("| `")]
+    return {name for cell in first_cells for name in re.findall(r"`([A-Z][A-Z0-9_]*)`", cell)}
+
+
+@pytest.mark.parametrize("language_root", [DOCS, DOCS / "it"], ids=["en", "it"])
+def test_every_setting_is_documented(language_root: Path) -> None:
+    read = _KNOWN_SETTINGS | {f"MAIL_{field}" for field in _SMTP_SETTINGS} | NOT_IN_CONFIG
+    documented = _documented_settings(language_root)
+    assert read - documented == set(), "add them to the page, with their default and what they do"
+    assert documented - read == set(), "Remige no longer reads them: remove them from the page"
