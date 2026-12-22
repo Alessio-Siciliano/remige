@@ -116,9 +116,9 @@ finito. Non chiama altro: `register()` lo chiami tu.
 
 ### Registri solo quello che Remige non può indovinare
 
-Una classe che chiede solo altre classi non ha bisogno di niente. Un valore, come la chiave di un
-servizio di pagamento, Remige non può inventarselo: gli dici tu come creare l'oggetto, una volta,
-all'avvio.
+Una classe che chiede solo altre classi non ha bisogno di niente: Remige ne crea una nuova ogni
+volta (`transient`). Un valore, come la chiave di un servizio di pagamento, Remige non può
+inventarselo: gli dici tu come creare l'oggetto, una volta, all'avvio.
 
 ```python title="providers/app_provider.py"
 class AppProvider(ServiceProvider):

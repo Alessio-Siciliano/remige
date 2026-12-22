@@ -143,7 +143,7 @@ app = Application(config=Config({"OVEN_GAS_CODE": "1234"}))
 app.singleton(Oven, lambda: Oven(gas_code=app.config.require("OVEN_GAS_CODE")))
 app.singleton(CashRegister)
 app.scoped(Bill)
-# Napkin, Waiter e Cook: niente da scrivere, Remige li crea da solo
+# Napkin, Waiter e Cook: nessuna riga, quindi sono transient (uno nuovo ogni volta)
 
 # la giornata: ogni cliente è uno scope (in un progetto: una richiesta, un comando, un job)
 orders = {"Ada": ["pizza"], "Bob": ["pizza", "beer"]}
@@ -197,7 +197,7 @@ Cosa mostra l'output:
 |---|---|---|
 | `Oven`, `CashRegister` | `app.singleton(...)` | uno per classe, condiviso da tutti |
 | `Bill` | `app.scoped(Bill)` | uno per cliente, condiviso al suo tavolo |
-| `Napkin`, `Waiter`, `Cook` | nessuna | uno nuovo ogni volta che serve |
+| `Napkin`, `Waiter`, `Cook` | nessuna: `transient` di default | uno nuovo ogni volta che serve |
 
 - **`singleton`**: il forno e la cassa nascono una volta sola, la prima volta che una classe ne
   ha bisogno, non quando si esegue `app.singleton`. Bob paga nella stessa cassa di Ada: a fine
@@ -206,7 +206,8 @@ Cosa mostra l'output:
 - **`scoped`**: il cameriere e il cuoco dello stesso cliente ricevono lo stesso conto
   (`same bill? True`), e quello di Bob riparte vuoto. Quando il blocco `with` finisce, Remige
   chiama `close()`, anche se qualcosa è andato storto.
-- **`transient`**: niente da registrare. Ogni classe che chiede un tovagliolo ne riceve uno suo:
+- **`transient`**: niente da registrare, è ciò che succede a ogni classe senza una riga. Ogni
+  classe che chiede un tovagliolo ne riceve uno suo:
   il n. 1 al cameriere, il n. 2 al cuoco (`same napkin? False`).
 
 `Bill` vive meno di `CashRegister` e la riceve: si può. Il contrario, una cassa che tiene un

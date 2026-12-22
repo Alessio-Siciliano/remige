@@ -142,7 +142,7 @@ app = Application(config=Config({"OVEN_GAS_CODE": "1234"}))
 app.singleton(Oven, lambda: Oven(gas_code=app.config.require("OVEN_GAS_CODE")))
 app.singleton(CashRegister)
 app.scoped(Bill)
-# Napkin, Waiter and Cook: nothing to write, Remige builds them on its own
+# Napkin, Waiter and Cook: no line, so they are transient (a new one every time)
 
 # the day: every customer is a scope (in a project: a request, a command, a job)
 orders = {"Ada": ["pizza"], "Bob": ["pizza", "beer"]}
@@ -196,7 +196,7 @@ What the output shows:
 |---|---|---|
 | `Oven`, `CashRegister` | `app.singleton(...)` | one each, shared by everyone |
 | `Bill` | `app.scoped(Bill)` | one per customer, shared at their table |
-| `Napkin`, `Waiter`, `Cook` | none | a new one every time one is needed |
+| `Napkin`, `Waiter`, `Cook` | none: `transient` by default | a new one every time one is needed |
 
 - **`singleton`**: the oven and the register are created once, the first time a class needs
   them, not when `app.singleton` runs. Bob pays into the same register as Ada: at the end of the
@@ -205,7 +205,8 @@ What the output shows:
 - **`scoped`**: the waiter and the cook of the same customer get the same bill
   (`same bill? True`), and Bob's starts empty. When the `with` block ends, Remige calls
   `close()` on it, even if something went wrong.
-- **`transient`**: nothing to register. Every class that asks for a napkin gets its own:
+- **`transient`**: nothing to register, it is what happens to every class without a line.
+  Every class that asks for a napkin gets its own:
   #1 for the waiter, #2 for the cook (`same napkin? False`).
 
 `Bill` lives shorter than `CashRegister` and receives it: that is allowed. The opposite, a
