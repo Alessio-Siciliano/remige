@@ -73,8 +73,8 @@ class Scheduler:
         """
         if self.store is not None:
             return
-        for task in self.schedule.tasks:
-            if task.needs_locks:
+        for task in self.schedule._tasks:
+            if task._needs_locks:
                 from .._activation import inactive
 
                 reason = (
@@ -92,17 +92,17 @@ class Scheduler:
         minute = (now or self.clock()).replace(second=0, microsecond=0)
         scheduled = [
             task
-            for task in self.schedule.tasks
-            if task.is_scheduled(minute, self.schedule.environment, self.schedule.timezone)
+            for task in self.schedule._tasks
+            if task._is_scheduled(minute, self.schedule._environment, self.schedule._timezone)
         ]
         # remembers it passed by: remige health uses it to tell whether the scheduler is running
         if self.store is not None:
             store = self.store
-            self._remember(lambda: store.mark(self.schedule.tasks, scheduled, _unix(minute)))
+            self._remember(lambda: store.mark(self.schedule._tasks, scheduled, _unix(minute)))
         return [
             self.run_task(task, minute)
             for task in scheduled
-            if task.conditions_met(minute, self.schedule.timezone)
+            if task._conditions_met(minute, self.schedule._timezone)
         ]
 
     def run_task(self, task: Task, minute: datetime) -> TaskResult:
@@ -136,7 +136,7 @@ class Scheduler:
         )
         store = self.store
         if store is not None:
-            self._remember(lambda: store.started(task.key, _unix(self.clock())))
+            self._remember(lambda: store.started(task._key, _unix(self.clock())))
         start = time.monotonic()  # after the database: the duration is the task's, not the database's too
         result: TaskResult
         try:
@@ -155,11 +155,11 @@ class Scheduler:
             result = TaskResult(task, "done")
         if store is not None:
             status, error = (FAILED, result.detail) if result.status == "failed" else (DONE, None)
-            self._remember(lambda: store.finished(task.key, status, _milliseconds(start), error))
+            self._remember(lambda: store.finished(task._key, status, _milliseconds(start), error))
             if code:
                 # held until the end of the minute: another server that arrives later doesn't run it again
                 end_of_minute = _unix(minute) + 60
-                self._remember(lambda: store.release(task.key, code, end_of_minute, _unix(self.clock())))
+                self._remember(lambda: store.release(task._key, code, end_of_minute, _unix(self.clock())))
         return result
 
     @contextmanager
@@ -169,7 +169,7 @@ class Scheduler:
             yield
             return
         stop = threading.Event()
-        seconds = task.overlap_minutes * 60
+        seconds = task._overlap_minutes * 60
         every = min(RENEW_EVERY, seconds / 3)  # always well before the lock expires
         thread = threading.Thread(
             target=self._renew, args=(self.store, task, code, seconds, every, stop), name="remige-lock"
@@ -187,7 +187,7 @@ class Scheduler:
         fields = _fields(task)
         while not stop.wait(every):
             try:
-                renewed = store.renew(task.key, code, seconds, _unix(self.clock()))
+                renewed = store.renew(task._key, code, seconds, _unix(self.clock()))
             except Exception as exc:  # noqa: BLE001 - e.g. the database is down: the task goes on, it tries again
                 logger.warning(
                     "Task %s: lock not renewed, trying again in %g s: %s",
@@ -201,21 +201,21 @@ class Scheduler:
                 logger.warning(
                     "Task %s: lost its lock (not renewed for %s minutes): another server may start it",
                     task.title,
-                    task.overlap_minutes,
+                    task._overlap_minutes,
                     extra={"event.name": "remige.task.lock_lost", **fields},
                 )
                 return
 
     def _lock(self, task: Task, minute: datetime) -> str | None:
         """The code of the task's lock; ``""`` if it doesn't use one; ``None`` if it's taken."""
-        if self.store is None or not task.overlap_minutes:
+        if self.store is None or not task._overlap_minutes:
             return ""
         return self.store.acquire(
-            task.key,
-            task.overlap_minutes * 60,
+            task._key,
+            task._overlap_minutes * 60,
             _unix(self.clock()),
             task.title,
-            task.expression,
+            task._expression,
             minute=_unix(minute),
         )
 
@@ -303,4 +303,4 @@ def _milliseconds(start: float) -> int:
 
 def _fields(task: Task) -> dict[str, object]:
     """The fields of a task in the log lines, for those who read it as JSON."""
-    return {"remige.task.name": task.title, "remige.task.schedule": task.expression}
+    return {"remige.task.name": task.title, "remige.task.schedule": task._expression}

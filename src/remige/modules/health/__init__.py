@@ -93,10 +93,11 @@ def _health_from_app(app: Application, config: Config) -> Health:
 def _builtin_checks(app: Application, config: Config, settings: _Settings, health: Health) -> None:
     from ..cache import Cache
     from ..database import Database
-    from ..mail import Mailer, smtp_transports
+    from ..mail import Mailer
+    from ..mail.smtp import smtp_transports
     from ..queue import Queue
     from ..queue.queues import DatabaseQueue
-    from ..schedule import Scheduler
+    from ..schedule.runner import Scheduler
     from ..storage import Storage
     from .checks import CacheCheck, DatabaseCheck, MailCheck, QueueCheck, SchedulerCheck, StorageCheck
 
@@ -114,7 +115,7 @@ def _builtin_checks(app: Application, config: Config, settings: _Settings, healt
     if registered(Scheduler):
         scheduler = app.resolve(Scheduler)
         # without a database the scheduler remembers nothing: there's nothing to look at
-        if scheduler.store is not None and scheduler.schedule.tasks:
+        if scheduler.store is not None and scheduler.schedule._tasks:
             check = SchedulerCheck(
                 scheduler.schedule, scheduler.store, settings.schedule_max_delay, scheduler.clock
             )

@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, NoReturn
 from ...exceptions import ConfigError
 from .errors import InvalidMessage, MailError
 from .message import Message
-from .transport import Deliver, Transport
+from .transport import Deliver, FailoverTransport, Transport
 
 logger = logging.getLogger("remige.mail")
 
@@ -261,6 +261,15 @@ class SmtpTransport(Transport):
             },
         )
         return tuple(refused)
+
+
+def smtp_transports(transport: Transport) -> list[SmtpTransport]:
+    """The SMTP servers of a transport: itself, or those of a failover (for the health check)."""
+    if isinstance(transport, SmtpTransport):
+        return [transport]
+    if isinstance(transport, FailoverTransport):
+        return [item for item in transport.transports if isinstance(item, SmtpTransport)]
+    return []
 
 
 def smtp_error(exc: BaseException, transport: SmtpTransport, recipients: Sequence[str] = ()) -> BaseException:

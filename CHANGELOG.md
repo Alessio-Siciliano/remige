@@ -129,6 +129,27 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
     `from remige.modules.database import SqlFiles, split_statements, foreign_keys_suspended,
     ColumnInfo, IndexInfo, ForeignKeyInfo, CheckInfo` instead of `remige.modules.database.data`
     and `remige.modules.database.schema`.
+  - `remige.modules.mail`: `mailer_from_config`, `transport_from_config` (the provider builds
+    the `Mailer` from the `MAIL_*` settings), `smtp_transports` (used by the health check),
+    `MailTestCommand` (`remige mail:test` stays).
+  - `remige.modules.queue`: `SyncQueue`, `DatabaseQueue`, `queue_from_config` (chosen by
+    `QUEUE_DRIVER`: ask for `Queue`), `Worker`, `WorkerOptions`, `Reserved`, `FailedJob` (run
+    by `remige queue:work`), the command classes and `QUEUE_COMMANDS`.
+  - `remige.modules.schedule`: `Scheduler`, `ScheduleWorker`, `ScheduleStore`, `TaskResult`,
+    `TaskState`, `ScheduleTableError` (run by `remige schedule:run` and `schedule:work`),
+    `CallTask`, `CommandTask`, `JobTask` (returned by `schedule.call()`, `command()`, `job()`:
+    they are a `Task`), the command classes and `SCHEDULE_COMMANDS`.
+  - `Job`: the methods the queue and the worker call get a leading `_` (`max_tries`,
+    `retry_delay`, `queue_name`, `handler`, `is_async`, `failed_is_async`, `description`,
+    `call`). Besides the API, a job's field with one of those names (`description: str`) no
+    longer hides a method the worker needs. Yours stay: `handle`, `failed`, `should_retry`,
+    `tries`, `backoff`, `queue`.
+  - `Task`: the members the scheduler reads get a leading `_` (`description`,
+    `overlap_minutes`, `expression`, `key`, `needs_locks`, `is_due`, `is_scheduled`, `runs_in`,
+    `conditions_met`, `last_scheduled`, `next_run`, `options`); `zone` is gone (nothing used
+    it). `Schedule.environment`, `Schedule.timezone` and `Schedule.tasks` get a leading `_`
+    too. To know what starts and when, use `schedule.due(now)` and `task.title`; the methods
+    that write the schedule and `task.run(app)` stay.
   - `remige.modules.log`: everything (`configure_logging`, `describe_error`, ...); the log is
     used through the `LOG_*` settings and Python's `logging`.
   - `remige.asgi`: the ASGI type aliases (`ASGIApp`, `Message`, ...); `RemigeMiddleware` and

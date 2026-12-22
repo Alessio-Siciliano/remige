@@ -12,8 +12,9 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from remige import Application, Config, DatabaseProvider, ScheduleProvider, ServiceProvider
-from remige.modules.schedule import Schedule, Scheduler
+from remige.modules.schedule import Schedule
 from remige.modules.schedule import commands as schedule_commands
+from remige.modules.schedule.runner import Scheduler
 
 from ...helpers import log_fields, log_lines
 from ..queue.sample import LOG
@@ -68,10 +69,10 @@ def app_with(*providers: type[ServiceProvider], **settings: str) -> Application:
 def test_the_provider_collects_the_tasks_with_environment_and_time_zone() -> None:
     app = app_with(Tasks, NoTasks, MoreTasks, APP_ENV="production", SCHEDULE_TIMEZONE="Europe/Rome")
     schedule = app.resolve(Schedule)
-    assert [task.title for task in schedule.tasks] == ["greet", "schedule:list", "february 31", "explode"]
-    assert schedule.environment == "production" and schedule.timezone == ZoneInfo("Europe/Rome")
+    assert [task.title for task in schedule._tasks] == ["greet", "schedule:list", "february 31", "explode"]
+    assert schedule._environment == "production" and schedule._timezone == ZoneInfo("Europe/Rome")
     default = app_with().resolve(Schedule)
-    assert default.environment == "local" and default.timezone is None and default.tasks == []
+    assert default._environment == "local" and default._timezone is None and default._tasks == []
 
 
 def test_schedule_run(capsys: pytest.CaptureFixture[str]) -> None:

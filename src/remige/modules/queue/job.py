@@ -64,41 +64,41 @@ class Job:
 
     # -- used by the queue and the worker ---------------------------------------------------
 
-    def max_tries(self) -> int:
+    def _max_tries(self) -> int:
         """How many times to try it, at least once."""
         return max(1, int(self.tries))
 
-    def retry_delay(self, attempt: int) -> int:
+    def _retry_delay(self, attempt: int) -> int:
         """The seconds to wait after the failed attempt number ``attempt`` (from 1)."""
         return backoff_delay(self.backoff, attempt)
 
-    def queue_name(self) -> str | None:
+    def _queue_name(self) -> str | None:
         return self.queue
 
-    def handler(self) -> Callable[..., Any]:
+    def _handler(self) -> Callable[..., Any]:
         """The method that runs the job: ``handle``."""
         handle = getattr(self, "handle", None)
         if not callable(handle):
             raise TypeError(f"The job {type(self).__qualname__} must have a handle() method.")
         return typing.cast(Callable[..., Any], handle)
 
-    def failed_is_async(self) -> bool:
+    def _failed_is_async(self) -> bool:
         """``True`` if ``failed`` is ``async def``."""
         return inspect.iscoroutinefunction(self.failed)
 
-    def is_async(self) -> bool:
+    def _is_async(self) -> bool:
         """``True`` if ``handle`` is ``async def``: the worker runs it with ``await``."""
-        return inspect.iscoroutinefunction(self.handler())
+        return inspect.iscoroutinefunction(self._handler())
 
-    def call(self, scope: Scope) -> Any:
+    def _call(self, scope: Scope) -> Any:
         """Runs ``handle`` with the dependencies resolved in ``scope``.
 
         With an ``async def`` ``handle`` it returns the coroutine, to await.
         """
-        handle = self.handler()
+        handle = self._handler()
         return handle(**dependencies(handle, scope))
 
-    def description(self) -> str:
+    def _description(self) -> str:
         """The name of the job in the worker's output and in ``queue:failed``."""
         return type(self).__qualname__
 

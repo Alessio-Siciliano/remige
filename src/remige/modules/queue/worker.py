@@ -126,7 +126,7 @@ class Worker:
             if isinstance(text, PayloadError):
                 raise text
             job: Job = loads(text, Job)
-            name, tries = job.description(), job.max_tries()
+            name, tries = job._description(), job._max_tries()
         except KeyboardInterrupt:
             raise
         except BaseException as exc:  # noqa: BLE001 - unreadable (even exit() on import): no use trying it again
@@ -163,7 +163,7 @@ class Worker:
             attempt = f"attempt {reserved.attempts} of {tries}, {elapsed} ms"
             fields |= {"remige.job.max_tries": tries, "remige.job.duration_ms": elapsed}
             if reserved.attempts < tries and self._should_retry(job, exc):
-                delay = job.retry_delay(reserved.attempts)
+                delay = job._retry_delay(reserved.attempts)
                 logger.warning(
                     "Job %s: failed (%s), retrying in %s s: %s",
                     name,
@@ -249,13 +249,13 @@ class Worker:
         except BaseException:  # noqa: BLE001
             logger.exception(
                 "Job %s: error in should_retry(): no more attempts",
-                job.description(),
-                extra={"event.name": "remige.job.should_retry_error", "remige.job.name": job.description()},
+                job._description(),
+                extra={"event.name": "remige.job.should_retry_error", "remige.job.name": job._description()},
             )
             return False
 
     def _execute(self, job: Job) -> None:
-        if job.is_async():
+        if job._is_async():
             asyncio.run(self.app.run_in_context_async(_call_async, job))
         else:
             self.app.run_in_context(_call, job)
@@ -263,7 +263,7 @@ class Worker:
     def _failed(self, job: Job, error: BaseException) -> None:
         """``job.failed(error)``, in its own scope: an error here is logged, it doesn't stop the worker."""
         try:
-            if job.failed_is_async():
+            if job._failed_is_async():
                 asyncio.run(self.app.run_in_context_async(_failed_async, job, error))
             else:
                 self.app.run_in_context(job.failed, error)
@@ -272,8 +272,8 @@ class Worker:
         except BaseException:  # noqa: BLE001
             logger.exception(
                 "Job %s: error in failed()",
-                job.description(),
-                extra={"event.name": "remige.job.failed_hook_error", "remige.job.name": job.description()},
+                job._description(),
+                extra={"event.name": "remige.job.failed_hook_error", "remige.job.name": job._description()},
             )
 
     def _ms(self, start: float) -> int:
@@ -281,11 +281,11 @@ class Worker:
 
 
 def _call(job: Job) -> None:
-    job.call(get_active_scope())
+    job._call(get_active_scope())
 
 
 async def _call_async(job: Job) -> None:
-    await job.call(get_active_scope())  # is_async(): handle is async def
+    await job._call(get_active_scope())  # is_async(): handle is async def
 
 
 async def _failed_async(job: Job, error: BaseException) -> None:

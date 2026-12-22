@@ -31,7 +31,8 @@ if TYPE_CHECKING:
     from ..database import Database
     from ..mail import SmtpTransport
     from ..queue.queues import DatabaseQueue
-    from ..schedule import Schedule, ScheduleStore
+    from ..schedule import Schedule
+    from ..schedule.state import ScheduleStore
     from ..storage import Storage
 
 
@@ -174,8 +175,7 @@ class SchedulerCheck:
         self.clock = clock or (lambda: datetime.now().astimezone())
 
     def check(self) -> Result:
-        from ..schedule import ScheduleTableError
-        from ..schedule.state import FAILED
+        from ..schedule.state import FAILED, ScheduleTableError
 
         now = self.clock()
         try:
@@ -183,14 +183,14 @@ class SchedulerCheck:
         except ScheduleTableError as exc:
             return Result.warn(str(exc))
         problems = []
-        tasks = [task for task in self.schedule.tasks if task.runs_in(self.schedule.environment)]
+        tasks = [task for task in self.schedule._tasks if task._runs_in(self.schedule._environment)]
         before = now - timedelta(seconds=self.max_delay)
         for task in tasks:
             try:
-                expected = task.last_scheduled(before, self.schedule.timezone)
+                expected = task._last_scheduled(before, self.schedule._timezone)
             except ValueError:  # never fires
                 continue
-            state = states.get(task.key)
+            state = states.get(task._key)
             expected_at = int(expected.timestamp())
             if state is None or state.created_at > expected_at:
                 continue  # new: it appeared after the last time it was due

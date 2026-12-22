@@ -72,14 +72,14 @@ class Queue(ABC):
     def _prepare(self, job: Job, delay: float | timedelta, queue: str | None) -> tuple[str, str, float]:
         if not isinstance(job, Job) or not dataclasses.is_dataclass(job):
             raise TypeError(f"{type(job).__qualname__} isn't a job: it must be a @dataclass subclass of Job.")
-        job.handler()  # a job without handle() is an error right away, not in the worker
+        job._handler()  # a job without handle() is an error right away, not in the worker
         seconds = delay.total_seconds() if isinstance(delay, timedelta) else float(delay)
         if seconds < 0:
             raise ValueError(f"delay can't be negative: {delay!r}.")
         # the job continues the story of whoever queues it: in the log they have the same trace_id
         trace = _trace.current()
         payload = dumps(job, self.same_process, trace.trace_id if trace else None)
-        return queue or job.queue_name() or self.default_queue, payload, seconds
+        return queue or job._queue_name() or self.default_queue, payload, seconds
 
     @abstractmethod
     def _store(self, job: Job, payload: str, queue: str, delay: float) -> None:
@@ -117,9 +117,9 @@ class SyncQueue(Queue):
 
     def _store(self, job: Job, payload: str, queue: str, delay: float) -> None:
         copy: Job = loads(payload)
-        if copy.is_async():
+        if copy._is_async():
             raise AsyncResourceError(
-                f"The job {copy.description()} is async: with QUEUE_DRIVER=sync put it on the queue with "
+                f"The job {copy._description()} is async: with QUEUE_DRIVER=sync put it on the queue with "
                 "`await queue.push_async(...)`."
             )
         with _trace.traced(_trace.from_payload(payload)):  # like in the worker: a piece of its own
@@ -132,11 +132,11 @@ class SyncQueue(Queue):
 
 
 def _run_sync(job: Job) -> None:
-    job.call(get_active_scope())
+    job._call(get_active_scope())
 
 
 async def _run_async(job: Job) -> None:
-    outcome = job.call(get_active_scope())
+    outcome = job._call(get_active_scope())
     if inspect.isawaitable(outcome):
         await outcome
 

@@ -38,13 +38,14 @@ from remige.modules.mail import (
     Message,
     SmtpTransport,
     Transport,
-    mailer_from_config,
-    smtp_transports,
+    _mailer_from_config,
 )
 from remige.modules.mail.job import SendMail
-from remige.modules.queue import Queue, Worker, WorkerOptions
+from remige.modules.mail.smtp import smtp_transports
+from remige.modules.queue import Queue
 from remige.modules.queue.payload import dumps, loads
 from remige.modules.queue.queues import DatabaseQueue
+from remige.modules.queue.worker import Worker, WorkerOptions
 from remige.modules.storage import Storage
 
 from ...helpers import TEST_APP_KEY, log_fields, log_lines
@@ -191,7 +192,7 @@ def test_uses_the_application_logger() -> None:
 
 
 def test_mailer_from_config_on_its_own() -> None:
-    mailer = mailer_from_config(
+    mailer = _mailer_from_config(
         Config({"MAIL_DRIVER": "file", "MAIL_PATH": "x"}), Application(config=Config({}))
     )
     assert isinstance(mailer.transport, FileTransport)
@@ -418,7 +419,7 @@ def test_the_job_goes_to_json_and_back() -> None:
     )
     copy = loads(dumps(SendMail(message)))
     assert isinstance(copy, SendMail) and copy.message == message
-    assert copy.description() == 'SendMail "Test"'
+    assert copy._description() == 'SendMail "Test"'
 
 
 @pytest.fixture

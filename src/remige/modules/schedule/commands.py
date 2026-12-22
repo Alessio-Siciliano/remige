@@ -84,19 +84,19 @@ class ScheduleListCommand(Command):
         self.scheduler = scheduler
 
     def handle(self, args: argparse.Namespace) -> int:
-        if not self.schedule.tasks:
+        if not self.schedule._tasks:
             print("No tasks: add the method `schedule(self, schedule)` to a provider.")
             return 0
         now = self.scheduler.clock()
         rows = []
-        for task in self.schedule.tasks:
+        for task in self.schedule._tasks:
             try:
-                upcoming = f"{task.next_run(now, self.schedule.timezone):%Y-%m-%d %H:%M}"
+                upcoming = f"{task._next_run(now, self.schedule._timezone):%Y-%m-%d %H:%M}"
             except ValueError:
                 upcoming = "never"
-            options = task.options()
+            options = task._options()
             suffix = f"   ({', '.join(options)})" if options else ""
-            rows.append((task.expression, upcoming, task.title + suffix))
+            rows.append((task._expression, upcoming, task.title + suffix))
         width = max(len(row[0]) for row in rows)
         print(f"{'Schedule':<{width}}  {'Next':<16}  Task")
         for expression, upcoming, title in rows:
@@ -110,7 +110,7 @@ class ScheduleListCommand(Command):
         if store is None:
             return
         try:
-            stale = store.stale((task.key for task in self.schedule.tasks), now)
+            stale = store.stale((task._key for task in self.schedule._tasks), now)
         except ScheduleTableError as exc:
             print(f"\nWarning: {exc}")
             return
@@ -167,7 +167,7 @@ class SchedulePruneCommand(Command):
             print("Nothing to prune: without the database the scheduler has no table.")
             return 0
         now = int(self.scheduler.clock().timestamp())
-        keys = [task.key for task in self.schedule.tasks]
+        keys = [task._key for task in self.schedule._tasks]
         try:
             stale = store.stale(keys, now)
         except ScheduleTableError as exc:

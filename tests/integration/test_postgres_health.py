@@ -20,8 +20,10 @@ from remige import (
 from remige.modules.database import Connection
 from remige.modules.health import Health
 from remige.modules.health.checks import QueueCheck
-from remige.modules.queue import DatabaseQueue, Queue
-from remige.modules.schedule import Schedule, Scheduler
+from remige.modules.queue import Queue
+from remige.modules.queue.queues import DatabaseQueue
+from remige.modules.schedule import Schedule
+from remige.modules.schedule.runner import Scheduler
 
 from ..helpers import TEST_APP_KEY
 from ..modules.queue.sample import Greet

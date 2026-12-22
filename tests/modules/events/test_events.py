@@ -20,7 +20,8 @@ from remige import (
 from remige.modules.database import AsyncConnection, Connection
 from remige.modules.events import Events, FakeEvents
 from remige.modules.events.events import CallQueuedListener
-from remige.modules.queue import FakeQueue, Queue, Worker, WorkerOptions
+from remige.modules.queue import FakeQueue, Queue
+from remige.modules.queue.worker import Worker, WorkerOptions
 
 from ...helpers import TEST_APP_KEY, log_lines
 from ..queue.sample import (
@@ -192,7 +193,7 @@ def test_queued_listener(tmp_path: Path) -> None:
     assert queue.pushed[0].queue == "mail"
     assert job.listener == "tests.modules.queue.sample:Queued"
     assert job.event == UserRegistered(1, "ada@example.com")
-    assert (job.max_tries(), job.retry_delay(1), job.description()) == (2, 7, "Queued (UserRegistered)")
+    assert (job._max_tries(), job._retry_delay(1), job._description()) == (2, 7, "Queued (UserRegistered)")
     assert LOG == []
 
     # with QUEUE_DRIVER=sync it runs right away, through the queue
@@ -229,7 +230,7 @@ def test_a_queued_job_runs_only_a_listener_of_its_event(tmp_path: Path) -> None:
     app = make_app(tmp_path)  # Queued isn't a listener of UserRegistered here
     job = CallQueuedListener("tests.modules.queue.sample:Queued", UserRegistered(1, "ada@example.com"))
     with app.scope() as scope, pytest.raises(TypeError, match="Queued isn't a listener of UserRegistered"):
-        job.call(scope)
+        job._call(scope)
     assert LOG == []
 
 

@@ -27,6 +27,9 @@ PUBLIC = [
     "remige.modules.events",
     "remige.modules.health",
     "remige.modules.log",
+    "remige.modules.mail",
+    "remige.modules.queue",
+    "remige.modules.schedule",
     "remige.modules.security",
     "remige.modules.storage",
 ]

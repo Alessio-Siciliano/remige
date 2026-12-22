@@ -22,10 +22,13 @@ from remige import (
     ServiceProvider,
 )
 from remige.modules.health import Health, Result
-from remige.modules.queue import DatabaseQueue, Queue, Worker
+from remige.modules.queue import Queue
 from remige.modules.queue import commands as queue_commands
-from remige.modules.schedule import Schedule, Scheduler, ScheduleWorker
+from remige.modules.queue.queues import DatabaseQueue
+from remige.modules.queue.worker import Worker
+from remige.modules.schedule import Schedule
 from remige.modules.schedule import commands as schedule_commands
+from remige.modules.schedule.runner import Scheduler, ScheduleWorker
 
 from ...helpers import TEST_APP_KEY, log_fields, log_lines
 

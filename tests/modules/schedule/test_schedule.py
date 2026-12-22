@@ -12,7 +12,8 @@ import pytest
 
 from remige import Application, Command, Config, QueueProvider
 from remige.modules.queue import FakeQueue, Queue
-from remige.modules.schedule import CallTask, CommandTask, JobTask, Schedule
+from remige.modules.schedule import Schedule
+from remige.modules.schedule.schedule import CallTask, CommandTask, JobTask
 
 from ..queue.sample import LOG, Greet
 
@@ -74,7 +75,7 @@ def a_task() -> CallTask:
 def test_frequencies(setter: object, expression: str) -> None:
     task = a_task()
     assert setter(task) is task  # type: ignore[operator]
-    assert task.expression == expression
+    assert task._expression == expression
 
 
 @pytest.mark.parametrize(
@@ -105,18 +106,18 @@ def test_errors_right_away(mistake: object, message: str) -> None:
 
 def test_is_due() -> None:
     task = a_task().daily_at("08:00")
-    assert task.is_due(MONDAY_8)
-    assert task.is_due(MONDAY_8.replace(second=40))
-    assert not task.is_due(MONDAY_8.replace(minute=1))
+    assert task._is_due(MONDAY_8)
+    assert task._is_due(MONDAY_8.replace(second=40))
+    assert not task._is_due(MONDAY_8.replace(minute=1))
 
 
 def test_between_also_across_midnight() -> None:
     day = a_task().hourly().between("08:00", "18:00")
-    assert day.is_due(MONDAY_8) and day.is_due(MONDAY_8.replace(hour=18))
-    assert not day.is_due(MONDAY_8.replace(hour=7)) and not day.is_due(MONDAY_8.replace(hour=19))
+    assert day._is_due(MONDAY_8) and day._is_due(MONDAY_8.replace(hour=18))
+    assert not day._is_due(MONDAY_8.replace(hour=7)) and not day._is_due(MONDAY_8.replace(hour=19))
     night = a_task().hourly().between("22:00", "06:00")
-    assert night.is_due(MONDAY_8.replace(hour=23)) and night.is_due(MONDAY_8.replace(hour=3))
-    assert not night.is_due(MONDAY_8)
+    assert night._is_due(MONDAY_8.replace(hour=23)) and night._is_due(MONDAY_8.replace(hour=3))
+    assert not night._is_due(MONDAY_8)
 
 
 def test_when_called_only_when_it_is_time() -> None:
@@ -127,15 +128,15 @@ def test_when_called_only_when_it_is_time() -> None:
         return len(calls) > 1
 
     task = a_task().daily_at("08:00").when(condition)
-    assert not task.is_due(MONDAY_8.replace(hour=9)) and calls == []
-    assert not task.is_due(MONDAY_8)
-    assert task.is_due(MONDAY_8)
+    assert not task._is_due(MONDAY_8.replace(hour=9)) and calls == []
+    assert not task._is_due(MONDAY_8)
+    assert task._is_due(MONDAY_8)
 
 
 def test_environments() -> None:
     task = a_task().environments("production", "staging")
-    assert task.is_due(MONDAY_8, "production") and task.is_due(MONDAY_8, "staging")
-    assert not task.is_due(MONDAY_8, "local")
+    assert task._is_due(MONDAY_8, "production") and task._is_due(MONDAY_8, "staging")
+    assert not task._is_due(MONDAY_8, "local")
 
 
 @pytest.fixture
@@ -152,47 +153,47 @@ def server_in_utc(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 def test_time_zone_of_the_task_and_the_default_one() -> None:
     eight_in_rome = datetime(2026, 12, 14, 7, 0, tzinfo=UTC)  # in winter Rome is UTC+1
     task = a_task().daily_at("08:00")
-    assert not task.is_due(eight_in_rome)  # without a zone: the server's time, here UTC
-    assert task.is_due(eight_in_rome.replace(hour=8))
-    assert task.is_due(eight_in_rome, default_zone=ZoneInfo("Europe/Rome"))
-    assert a_task().daily_at("08:00").timezone("Europe/Rome").is_due(eight_in_rome)
+    assert not task._is_due(eight_in_rome)  # without a zone: the server's time, here UTC
+    assert task._is_due(eight_in_rome.replace(hour=8))
+    assert task._is_due(eight_in_rome, default_zone=ZoneInfo("Europe/Rome"))
+    assert a_task().daily_at("08:00").timezone("Europe/Rome")._is_due(eight_in_rome)
     fixed = timezone(timedelta(hours=1))
-    assert a_task().daily_at("08:00").timezone(fixed).zone is fixed
+    assert a_task().daily_at("08:00").timezone(fixed)._is_due(eight_in_rome)  # 8 at UTC+1
 
 
 def test_next_run() -> None:
     task = a_task().weekly_on("monday", "08:00")
-    assert task.next_run(datetime(2026, 12, 11, 10, 0)) == MONDAY_8
+    assert task._next_run(datetime(2026, 12, 11, 10, 0)) == MONDAY_8
     now = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
-    upcoming = a_task().daily_at("08:00").next_run(now, ZoneInfo("Europe/Rome"))
+    upcoming = a_task().daily_at("08:00")._next_run(now, ZoneInfo("Europe/Rome"))
     assert upcoming == datetime(2026, 12, 12, 8, 0, tzinfo=ZoneInfo("Europe/Rome"))
 
 
 def test_last_scheduled() -> None:
-    assert a_task().daily_at("08:00").last_scheduled(MONDAY_8 + timedelta(hours=3)) == MONDAY_8
+    assert a_task().daily_at("08:00")._last_scheduled(MONDAY_8 + timedelta(hours=3)) == MONDAY_8
     now = datetime(2026, 12, 14, 7, 30, tzinfo=UTC)  # 8:30 in Rome
-    last = a_task().daily_at("08:00").timezone("Europe/Rome").last_scheduled(now)
+    last = a_task().daily_at("08:00").timezone("Europe/Rome")._last_scheduled(now)
     assert last == datetime(2026, 12, 14, 8, 0, tzinfo=ZoneInfo("Europe/Rome"))
 
 
 def test_name_options_and_key() -> None:
     task = Schedule().command("db:export backup.sql").daily_at("02:00")
-    assert task.title == task.description == "db:export backup.sql"
-    assert task.options() == [] and not task.needs_locks
-    key = task.key
+    assert task.title == task._description == "db:export backup.sql"
+    assert task._options() == [] and not task._needs_locks
+    key = task._key
     task.name("nightly backup").timezone("Europe/Rome").between("01:00", "03:00")
     task.environments("production").when(lambda: True).without_overlapping()
     assert task.title == "nightly backup"
-    assert task.key == key  # the name doesn't change the key of the locks
-    assert task.options() == [
+    assert task._key == key  # the name doesn't change the key of the locks
+    assert task._options() == [
         "Europe/Rome",
         "between 01:00 and 03:00",
         "only production",
         "with condition",
         "without_overlapping",
     ]
-    assert task.needs_locks and task.overlap_minutes == 5  # minutes without a renewal
-    assert Schedule().command("db:export backup.sql").hourly().key != key  # different schedule
+    assert task._needs_locks and task._overlap_minutes == 5  # minutes without a renewal
+    assert Schedule().command("db:export backup.sql").hourly()._key != key  # different schedule
 
 
 def test_schedule_due_in_order_and_with_environment_and_time_zone() -> None:
@@ -202,8 +203,8 @@ def test_schedule_due_in_order_and_with_environment_and_time_zone() -> None:
     third = schedule.call(lambda: None).every_minute().environments("production")
     schedule.call(lambda: None).every_minute().environments("local")
     assert schedule.due(datetime(2026, 12, 14, 7, 0, tzinfo=UTC)) == [first, third]
-    assert isinstance(schedule.timezone, ZoneInfo)
-    assert Schedule().timezone is None and Schedule().environment == "local"
+    assert isinstance(schedule._timezone, ZoneInfo)
+    assert Schedule()._timezone is None and Schedule()._environment == "local"
 
 
 # -- what it runs ----------------------------------------------------------------------------
@@ -225,7 +226,7 @@ def test_command() -> None:
     app = Application()
     app.console.add(Exit)
     task = Schedule().command("test:exit  0")
-    assert task.argv == ["test:exit", "0"] and task.description == "test:exit 0"
+    assert task.argv == ["test:exit", "0"] and task._description == "test:exit 0"
     task.run(app)
     with pytest.raises(RuntimeError, match="exited with code 3"):
         Schedule().command("test:exit 3").run(app)
@@ -272,7 +273,7 @@ def test_call_with_classes_and_functions() -> None:
         schedule.call(target).run(app)
     assert app.resolve(Counter).times == 111
     assert LOG == ["cleared (test)", "cleared async", "function async"]
-    assert [task.description for task in schedule.tasks] == [
+    assert [task._description for task in schedule._tasks] == [
         "ClearSessions",
         "ClearAsync",
         "function",
@@ -290,7 +291,7 @@ def test_wrong_calls() -> None:
 def test_queued_job() -> None:
     app = Application(providers=[QueueProvider])
     task = Schedule().job(Greet("Ada"), queue="mail")
-    assert isinstance(task, JobTask) and task.description == "Greet"
+    assert isinstance(task, JobTask) and task._description == "Greet"
     with app.override(Queue, FakeQueue()) as queue:
         task.run(app)
         task.run(app)
