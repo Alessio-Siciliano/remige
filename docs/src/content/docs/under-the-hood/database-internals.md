@@ -117,7 +117,7 @@ src/remige/modules/database/
 │   ├── script.py            SQL files: splitting into statements, parameters, the header, SqlRecorder
 │   ├── exporter.py          DataExporter: schema and data in SQL, for any database (db:export)
 │   ├── importer.py          DataImporter: runs an SQL file in a transaction (db:import)
-│   └── files.py             SqlFiles: the database/imports and exports folders
+│   └── files.py             SqlFiles: the database/imports and storage/exports folders
 │
 └── commands/                THE `remige ...` COMMANDS
     ├── __init__.py          DATABASE_COMMANDS: all the commands, for the provider
@@ -139,7 +139,8 @@ my_project/
 │   ├── migrations/       the migration files (MIGRATIONS_PATH)
 │   ├── seeders/          the seeders (SEEDERS_PATH)
 │   ├── schema/           the schema:dump file (SCHEMA_PATH)
-│   ├── imports/          the SQL files to load: db:import, run_sql_file (IMPORTS_PATH)
+│   └── imports/          the SQL files to load: db:import, run_sql_file (IMPORTS_PATH)
+├── storage/
 │   └── exports/          the generated SQL files: db:export, --output (EXPORTS_PATH)
 └── stubs/                optional: your templates for make:migration and make:seeder (STUBS_PATH)
 ```

@@ -290,7 +290,7 @@ esempio, senza `MailProvider` le impostazioni `MAIL_*` non vengono lette né con
 | `SEEDERS_PATH` | `database/seeders` | la cartella dei seeder |
 | `SCHEMA_PATH` | `database/schema` | dove `schema:dump` salva lo schema |
 | `IMPORTS_PATH` | `database/imports` | i file SQL da caricare (`db:import`, `schema:import --file`, `run_sql_file`) |
-| `EXPORTS_PATH` | `database/exports` | i file SQL scritti (`db:export`, `--output`) |
+| `EXPORTS_PATH` | `exports` in `STORAGE_ROOT` | i file SQL scritti (`db:export`, `--output`) |
 | `STUBS_PATH` | `stubs` | i tuoi modelli per i comandi `make:*` |
 
 ### Mail

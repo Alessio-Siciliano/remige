@@ -234,7 +234,7 @@ progetto: vedi [Creare un progetto](../getting-started/installation.md#creare-un
 |---|---|---|
 | `MIGRATIONS_PATH` | `database/migrations` | i comandi `make:migration`, `migrate*`, `schema:*` (o `--path`) |
 | `SEEDERS_PATH` | `database/seeders` | `make:seeder`, `db:seed` (o `--path`) |
-| `EXPORTS_PATH` | `database/exports` | `db:export`, `--output` |
+| `EXPORTS_PATH` | `storage/exports` | `db:export`, `--output` |
 | `IMPORTS_PATH` | `database/imports` | `db:import`, `schema:import --file` |
 
 Un file passato a `db:export`, `db:import`, `--output` e `--file` è relativo alla sua
@@ -243,7 +243,7 @@ cartella corrente). `--path` invece è sempre un percorso normale, relativo alla
 corrente.
 
 ```text
-$ remige db:export backup.sql            # database/exports/backup.sql
+$ remige db:export backup.sql            # storage/exports/backup.sql
 $ remige db:export ./backup.sql          # ./backup.sql
 $ remige db:export /tmp/backup.sql       # /tmp/backup.sql
 $ remige db:import ../other/data.sql     # ../other/data.sql
@@ -320,7 +320,7 @@ Combinazioni:
 | `remige migrate --step --seed --force` | tutto insieme, in produzione senza domanda |
 | `remige migrate --pretend` | SQL sullo schermo, per questo database |
 | `remige migrate --pretend --dialect postgresql` | SQL sullo schermo, per PostgreSQL, da zero |
-| `remige migrate --pretend --output install.sql` | SQL in `database/exports/install.sql` |
+| `remige migrate --pretend --output install.sql` | SQL in `storage/exports/install.sql` |
 | `remige migrate --pretend --output install.sql --dialect postgresql` | SQL per PostgreSQL in un file, da zero |
 | `remige migrate --output x.sql` / `--dialect ...` senza `--pretend` | rifiutato: `Error: --output and --dialect only work with --pretend.` |
 
@@ -336,7 +336,7 @@ $ remige migrate --pretend
 2026_12_11_100000_create_posts_table
   CREATE TABLE "posts" ("id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, ...)
 $ remige migrate --pretend --output install-pg.sql --dialect postgresql
-SQL written: database/exports/install-pg.sql
+SQL written: storage/exports/install-pg.sql
 $ remige migrate --seed
 Migrated: 2026_12_11_100000_create_posts_table
 Seeded: DatabaseSeeder
@@ -388,7 +388,7 @@ $ remige migrate:rollback --pretend --step 1
 2026_12_11_100000_create_posts_table
   DROP TABLE "posts"
 $ remige migrate:rollback --pretend --output rollback.sql
-SQL written: database/exports/rollback.sql
+SQL written: storage/exports/rollback.sql
 ```
 
 ### `migrate:reset`
@@ -554,7 +554,7 @@ remige db:export [FOLDER] --per-table [--dialect DATABASE] [--table TABLE ...] [
 
 | Argomento / opzione | Cosa fa |
 |---|---|
-| (nessun `FILE`) | scrive `database/exports/export_<data>_<ora>.sql` |
+| (nessun `FILE`) | scrive `storage/exports/export_<data>_<ora>.sql` |
 | `FILE` | scrive `EXPORTS_PATH/FILE` (o il percorso com'è, con `./`, `../` o assoluto), leggibile solo da te. Un file che esiste già non viene sostituito |
 | `--overwrite` | sostituisce `FILE` se esiste già |
 | `-` | stampa l'SQL sullo schermo, per una pipe |
@@ -571,9 +571,9 @@ Combinazioni rifiutate: `--schema-only` con `--data-only` (codice `2`), `--per-t
 
 | Comando | Risultato |
 |---|---|
-| `remige db:export` | tutto, `database/exports/export_2026-12-11_093000.sql` |
-| `remige db:export backup.sql` | tutto, `database/exports/backup.sql` |
-| `remige db:export backup.sql --overwrite` | tutto, sostituendo `database/exports/backup.sql` |
+| `remige db:export` | tutto, `storage/exports/export_2026-12-11_093000.sql` |
+| `remige db:export backup.sql` | tutto, `storage/exports/backup.sql` |
+| `remige db:export backup.sql --overwrite` | tutto, sostituendo `storage/exports/backup.sql` |
 | `remige db:export ./backup.sql` | tutto, `./backup.sql` |
 | `remige db:export -` | tutto, sullo schermo |
 | `remige db:export - --schema-only \| less` | lo schema, da sfogliare |
@@ -581,16 +581,16 @@ Combinazioni rifiutate: `--schema-only` con `--data-only` (codice `2`), `--per-t
 | `remige db:export countries.sql --table countries --data-only` | le righe di una tabella |
 | `remige db:export --table users --table posts` | due tabelle, schema e righe |
 | `remige db:export schema.sql --schema-only --dialect sqlite` | solo lo schema, per SQLite |
-| `remige db:export --per-table` | `database/exports/export_<data>_<ora>/001_....sql` |
-| `remige db:export backup --per-table --data-only` | `database/exports/backup/001_....sql`, solo righe |
+| `remige db:export --per-table` | `storage/exports/export_<data>_<ora>/001_....sql` |
+| `remige db:export backup --per-table --data-only` | `storage/exports/backup/001_....sql`, solo righe |
 | `remige db:export pg --per-table --dialect postgresql` | una cartella per PostgreSQL (con `NNN_foreign_keys.sql` alla fine) |
 
 ```text
 $ remige db:export backup.sql
-Exported: database/exports/backup.sql
+Exported: storage/exports/backup.sql
 $ remige db:export backup --per-table
-Exported: database/exports/backup (3 files)
-$ ls database/exports/backup
+Exported: storage/exports/backup (3 files)
+$ ls storage/exports/backup
 001_teams.sql  002_users.sql  003_posts.sql
 ```
 
@@ -617,7 +617,7 @@ ferma prima di toccare il database.
 | `remige db:import` | `database/imports/*.sql` |
 | `remige db:import catalog` | `database/imports/catalog/*.sql` |
 | `remige db:import customers.sql` | `database/imports/customers.sql` |
-| `remige db:import ./database/exports/backup` | la cartella scritta da `db:export backup --per-table` (su un database vuoto: l'export completo crea le tabelle) |
+| `remige db:import ./storage/exports/backup` | la cartella scritta da `db:export backup --per-table` (su un database vuoto: l'export completo crea le tabelle) |
 | `remige db:import ./dump.sql --dialect postgresql` | `./dump.sql`, scritto per PostgreSQL |
 | `remige db:import legacy.sql --force` | in produzione, senza domanda |
 | `remige db:import notes.txt` | niente: `Error: 'database/imports/notes.txt' isn't a .sql file.` |

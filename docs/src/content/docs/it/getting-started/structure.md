@@ -26,10 +26,10 @@ my_project/
 │   ├── migrations/          # remige make:migration, remige migrate
 │   ├── seeders/             # remige make:seeder, remige db:seed
 │   ├── schema/              # remige schema:dump (facoltativa)
-│   ├── imports/             # file SQL da caricare (remige db:import)
-│   └── exports/             # file SQL generati (remige db:export), fuori da git
+│   └── imports/             # file SQL da caricare (remige db:import)
 ├── providers/               # i ServiceProvider: registrano servizi e comandi
-├── storage/                 # i file dell'applicazione (STORAGE_ROOT)
+├── storage/                 # i file dell'applicazione (STORAGE_ROOT), fuori da git
+│   └── exports/             # file SQL generati (remige db:export)
 ├── stubs/                   # i tuoi modelli per i comandi make:* (facoltativa)
 ├── tests/
 ├── .env                     # le impostazioni, fuori da git
@@ -92,15 +92,16 @@ Tutto quello che riguarda la struttura e i dati del database:
 | `migrations/` | `MIGRATIONS_PATH` | [Migrazioni](../database/migrations.md) |
 | `seeders/` | `SEEDERS_PATH` | [Seeder](../database/seeding.md) |
 | `schema/` | `SCHEMA_PATH` | [Migrazioni](../database/migrations.md#7-lo-schema-in-un-file-schemadump) |
-| `imports/` e `exports/` | `IMPORTS_PATH`, `EXPORTS_PATH` | [Import ed export](../database/import-export.md) |
+| `imports/` | `IMPORTS_PATH` | [Import ed export](../database/import-export.md) |
 
-Le cartelle si creano da sole al primo uso. `database/exports/` contiene copie dei dati: tienila
-fuori da git (`database/exports/` nel `.gitignore`).
+Le cartelle si creano da sole al primo uso.
 
 ### `storage/`
 
 I file scritti dall'applicazione con lo [Storage](../modules/storage.md) (report,
-caricamenti, zip). Come per gli export, di solito resta fuori da git.
+caricamenti, zip), e in `exports/` i file SQL di `remige db:export` (`EXPORTS_PATH`, vedi
+[Import ed export](../database/import-export.md)). Sono dati, spesso dati veri: la cartella resta
+fuori da git.
 
 ### `stubs/`
 

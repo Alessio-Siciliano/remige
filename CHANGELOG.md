@@ -157,6 +157,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - **`LogProvider` is gone** (#194): it was an empty class, kept so that the projects of the
   first alphas that listed it kept working. Remove it from your providers (`ENABLED_PROVIDERS`
   in `bootstrap/app.py`): the log is always on.
+- **The exports go to `storage/exports`** (#208): without `EXPORTS_PATH`, `remige db:export`
+  and `remige migrate --pretend --output` write to the `exports` folder inside `STORAGE_ROOT`
+  (`storage/exports` by default) instead of `database/exports`. Exports are data, often real
+  data: they go with the other files the application writes, in the same folder (and volume)
+  that is already out of git. The files to import stay in `database/imports`,
+  with the code. To keep the old folder: `EXPORTS_PATH=database/exports`; otherwise move the
+  files already exported (`mv database/exports storage/exports`).
 
 ### Changed
 - Autowiring is about 14 times faster: a class that isn't registered keeps its binding after the

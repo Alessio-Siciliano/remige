@@ -16,7 +16,7 @@ $ remige migrate                               # esegue le migrazioni nuove
 $ remige migrate:status                        # cosa è stato eseguito
 $ remige migrate:rollback                      # annulla l'ultimo gruppo
 $ remige migrate --pretend                     # mostra l'SQL senza eseguirlo
-$ remige migrate --pretend --output deploy.sql # ...o lo scrive in database/exports/deploy.sql
+$ remige migrate --pretend --output deploy.sql # ...o lo scrive in storage/exports/deploy.sql
 $ remige schema:import                         # una migrazione dalle tabelle che hai già
 ```
 
@@ -728,7 +728,7 @@ Esempio del file generato e di cosa riconosce in [Import ed export in SQL](impor
 | `MIGRATIONS_TABLE` | `migrations` | la tabella che registra le migrazioni eseguite |
 | `SCHEMA_PATH` | `database/schema` | la cartella del file di `schema:dump` |
 | `SEEDERS_PATH` | `database/seeders` | la cartella dei [seeder](seeding.md), per `--seed` |
-| `EXPORTS_PATH` | `database/exports` | dove scrive `--output` ([dettagli](import-export.md#le-cartelle-databaseimports-e-databaseexports)) |
+| `EXPORTS_PATH` | `storage/exports` | dove scrive `--output` ([dettagli](import-export.md#le-cartelle-databaseimports-e-storageexports)) |
 | `IMPORTS_PATH` | `database/imports` | da dove legge `schema:import --file` |
 | `STUBS_PATH` | `stubs` | i modelli propri per `make:migration`/`make:seeder` ([dettagli](../under-the-hood/database-internals.md#9-gli-stub-i-modelli-dei-file-generati)) |
 | `APP_ENV` | `local` | con `production`, i comandi chiedono conferma |

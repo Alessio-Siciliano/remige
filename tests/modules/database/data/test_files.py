@@ -18,9 +18,20 @@ from remige.modules.database.data.files import _sql_files
 def test_the_default_folders() -> None:
     files = SqlFiles(Config({}))
     assert files.import_path == Path("database/imports")
-    assert files.export_path == Path("database/exports")
+    assert files.export_path == Path("storage/exports")
     assert files.import_path_of("customers.sql") == Path("database/imports/customers.sql")
-    assert files.export_path_of("backup.sql") == Path("database/exports/backup.sql")
+    assert files.export_path_of("backup.sql") == Path("storage/exports/backup.sql")
+
+
+def test_the_exports_follow_the_storage_folder() -> None:
+    files = SqlFiles(Config({"STORAGE_ROOT": "/var/lib/shop"}))
+    assert files.export_path == Path("/var/lib/shop/exports")
+    assert files.import_path == Path("database/imports")  # the imports stay with the code
+
+
+def test_exports_path_wins_over_the_storage_folder() -> None:
+    files = SqlFiles(Config({"STORAGE_ROOT": "/var/lib/shop", "EXPORTS_PATH": "/backups"}))
+    assert files.export_path == Path("/backups")
 
 
 @pytest.mark.parametrize(

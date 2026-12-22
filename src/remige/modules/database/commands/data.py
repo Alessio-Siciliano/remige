@@ -1,15 +1,15 @@
 """The ``db:export`` and ``db:import`` commands: schema and data as SQL (one file or one per table), and back.
 
-Two folders, so the files don't get mixed up: ``db:export`` writes to ``database/exports``
+Two folders, so the files don't get mixed up: ``db:export`` writes to ``storage/exports``
 (``EXPORTS_PATH``), ``db:import`` reads from ``database/imports`` (``IMPORTS_PATH``).
 
 .. code-block:: text
 
-    remige db:export                                    # database/exports/export_<date>_<time>.sql
-    remige db:export backup.sql                         # database/exports/backup.sql
+    remige db:export                                    # storage/exports/export_<date>_<time>.sql
+    remige db:export backup.sql                         # storage/exports/backup.sql
     remige db:export prod.sql --dialect postgresql      # SQL for PostgreSQL, from SQLite
     remige db:export data.sql --data-only --table states   # only the rows of one table
-    remige db:export --per-table                        # database/exports/export_<date>_<time>/
+    remige db:export --per-table                        # storage/exports/export_<date>_<time>/
     remige db:export ./backup.sql                       # with ./ or absolute: the path as it is
     remige db:export -                                  # on the screen
     remige db:import                                    # every .sql in database/imports

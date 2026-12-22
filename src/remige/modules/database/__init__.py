@@ -29,7 +29,7 @@ Settings (environment variables or ``.env``):
     ``SEEDERS_PATH``      folder of the seeders (default ``database/seeders``)
     ``SCHEMA_PATH``       folder of the schema file (default ``database/schema``)
     ``IMPORTS_PATH``      folder of the SQL files to import (default ``database/imports``)
-    ``EXPORTS_PATH``      folder of the exported SQL files (default ``database/exports``)
+    ``EXPORTS_PATH``      folder of the exported SQL files (default ``exports`` in ``STORAGE_ROOT``)
     ``MIGRATIONS_TABLE``  table that records the migrations that ran (default ``migrations``)
     ``STUBS_PATH``        your own templates for ``make:migration``/``make:seeder`` (default ``stubs``)
 

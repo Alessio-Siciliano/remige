@@ -2,8 +2,8 @@
 
 - ``database/imports`` (setting ``IMPORTS_PATH``): the files to load. ``remige db:import``,
   ``schema:import --file`` and ``Seeder.run_sql_file`` read from here.
-- ``database/exports`` (setting ``EXPORTS_PATH``): the generated files. ``remige db:export``
-  and ``migrate --pretend --output`` write here.
+- ``storage/exports``, the ``exports`` folder inside ``STORAGE_ROOT`` (setting ``EXPORTS_PATH``):
+  the generated files. ``remige db:export`` and ``migrate --pretend --output`` write here.
 
 A relative path is taken inside the folder; one that starts with ``./`` or ``../``, or
 an absolute one, is taken as it is.
@@ -13,10 +13,10 @@ an absolute one, is taken as it is.
     files = SqlFiles(config)
     files.import_path_of("customers.sql")  # database/imports/customers.sql
     files.import_path_of("catalog")        # database/imports/catalog (a folder)
-    files.export_path_of("backup.sql")     # database/exports/backup.sql
+    files.export_path_of("backup.sql")     # storage/exports/backup.sql
     files.export_path_of("./backup.sql")   # backup.sql, in the current folder
-    files.export_file()                    # database/exports/export_2026_12_11_153000.sql
-    files.export_file(folder=True)         # database/exports/export_2026_12_11_153000/
+    files.export_file()                    # storage/exports/export_2026_12_11_153000.sql
+    files.export_file(folder=True)         # storage/exports/export_2026_12_11_153000/
 """
 
 from __future__ import annotations
@@ -40,7 +40,8 @@ class SqlFiles:
 
     def __init__(self, config: Config) -> None:
         self.import_path = config.get_path("IMPORTS_PATH", "database/imports")
-        self.export_path = config.get_path("EXPORTS_PATH", "database/exports")
+        storage = config.get_path("STORAGE_ROOT", "storage")
+        self.export_path = config.get_path("EXPORTS_PATH", storage / "exports")
 
     def import_path_of(self, name: str | Path) -> Path:
         """``name`` inside the imports folder (unless it is absolute or starts with ``./``)."""
