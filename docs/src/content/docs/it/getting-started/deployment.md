@@ -210,7 +210,7 @@ completi per GKE, con `preStop` per non perdere richieste durante i deploy, sono
 - [ ] `STORAGE_ROOT` su un disco che sopravvive ai deploy
 - [ ] il log: sul terminale in un container; su un server, `LOG_CHANNELS=console,daily` con `LOG_FILE` su un disco che sopravvive ai deploy
 - [ ] `DB_POOL=true` con PostgreSQL, e `worker × DB_POOL_MAX` sotto `max_connections`
-- [ ] `database/exports/` e `storage/` fuori da git
+- [ ] `storage/` (con gli export di `db:export`) fuori da git
 - [ ] con `QUEUE_DRIVER=database`: `remige queue:work` acceso, e riavviato a ogni deploy
 - [ ] se usi la cache (`CacheProvider`) con più processi o più pod: `CACHE_DRIVER=database` (`remige cache:table`, `remige migrate`) e `cache:prune` nello scheduler, ogni ora
 - [ ] con attività pianificate: `schedule:run` ogni minuto **oppure** `schedule:work`, in un posto solo

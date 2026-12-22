@@ -117,7 +117,7 @@ src/remige/modules/database/
 │   ├── script.py            i file SQL: dividerli in istruzioni, i parametri, l'intestazione, SqlRecorder
 │   ├── exporter.py          DataExporter: schema e dati in SQL, per un database a scelta (db:export)
 │   ├── importer.py          DataImporter: esegue un file SQL in una transazione (db:import)
-│   └── files.py             SqlFiles: le cartelle database/imports ed export
+│   └── files.py             SqlFiles: le cartelle database/imports e storage/exports
 │
 └── commands/                I COMANDI `remige ...`
     ├── __init__.py          DATABASE_COMMANDS: tutti i comandi, per il provider
@@ -139,7 +139,8 @@ my_project/
 │   ├── migrations/       i file delle migrazioni (MIGRATIONS_PATH)
 │   ├── seeders/          i seeder (SEEDERS_PATH)
 │   ├── schema/           il file di schema:dump (SCHEMA_PATH)
-│   ├── imports/          i file SQL da caricare: db:import, run_sql_file (IMPORTS_PATH)
+│   └── imports/          i file SQL da caricare: db:import, run_sql_file (IMPORTS_PATH)
+├── storage/
 │   └── exports/          i file SQL generati: db:export, --output (EXPORTS_PATH)
 └── stubs/                facoltativa: i tuoi modelli per make:migration e make:seeder (STUBS_PATH)
 ```

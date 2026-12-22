@@ -26,10 +26,10 @@ my_project/
 │   ├── migrations/          # remige make:migration, remige migrate
 │   ├── seeders/             # remige make:seeder, remige db:seed
 │   ├── schema/              # remige schema:dump (optional)
-│   ├── imports/             # SQL files to load (remige db:import)
-│   └── exports/             # generated SQL files (remige db:export), kept out of git
+│   └── imports/             # SQL files to load (remige db:import)
 ├── providers/               # the ServiceProviders: register services and commands
-├── storage/                 # the application's files (STORAGE_ROOT)
+├── storage/                 # the application's files (STORAGE_ROOT), kept out of git
+│   └── exports/             # generated SQL files (remige db:export)
 ├── stubs/                   # your own templates for the make:* commands (optional)
 ├── tests/
 ├── .env                     # the settings, kept out of git
@@ -93,15 +93,16 @@ Everything about the database's structure and data:
 | `migrations/` | `MIGRATIONS_PATH` | [Migrations](../database/migrations.md) |
 | `seeders/` | `SEEDERS_PATH` | [Seeders](../database/seeding.md) |
 | `schema/` | `SCHEMA_PATH` | [Migrations](../database/migrations.md#7-the-schema-in-a-file-schemadump) |
-| `imports/` and `exports/` | `IMPORTS_PATH`, `EXPORTS_PATH` | [Import and export](../database/import-export.md) |
+| `imports/` | `IMPORTS_PATH` | [Import and export](../database/import-export.md) |
 
-The folders are created automatically the first time they're used. `database/exports/` holds
-copies of your data: keep it out of git (`database/exports/` in `.gitignore`).
+The folders are created automatically the first time they're used.
 
 ### `storage/`
 
 The files written by the application through [Storage](../modules/storage.md)
-(reports, uploads, zips). Like exports, it usually stays out of git.
+(reports, uploads, zips), and in `exports/` the SQL files of `remige db:export`
+(`EXPORTS_PATH`, see [Import and export](../database/import-export.md)). They are data, often
+real data: the folder stays out of git.
 
 ### `stubs/`
 

@@ -209,7 +209,7 @@ YAML for GKE, with `preStop` so no requests are lost during deployments, is in
 - [ ] `STORAGE_ROOT` on a disk that survives deployments
 - [ ] the log: on the terminal in a container; on a server, `LOG_CHANNELS=console,daily` with `LOG_FILE` on a disk that survives deployments
 - [ ] `DB_POOL=true` with PostgreSQL, and `workers × DB_POOL_MAX` below `max_connections`
-- [ ] `database/exports/` and `storage/` kept out of git
+- [ ] `storage/` (with the exports of `db:export`) kept out of git
 - [ ] with `QUEUE_DRIVER=database`: `remige queue:work` running, restarted on every deployment
 - [ ] if you use the cache (`CacheProvider`) with several processes or pods: `CACHE_DRIVER=database` (`remige cache:table`, `remige migrate`) and `cache:prune` in the scheduler, hourly
 - [ ] with scheduled tasks: `schedule:run` every minute **or** `schedule:work`, in one place only

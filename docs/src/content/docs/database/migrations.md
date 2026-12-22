@@ -16,7 +16,7 @@ $ remige migrate                               # run the new migrations
 $ remige migrate:status                        # what has been run
 $ remige migrate:rollback                      # undo the last batch
 $ remige migrate --pretend                     # show the SQL without running it
-$ remige migrate --pretend --output deploy.sql # ...or write it to database/exports/deploy.sql
+$ remige migrate --pretend --output deploy.sql # ...or write it to storage/exports/deploy.sql
 $ remige schema:import                         # a migration from the tables you already have
 ```
 
@@ -727,7 +727,7 @@ An example of the generated file, and what it recognizes, in [SQL import and exp
 | `MIGRATIONS_TABLE` | `migrations` | the table that records the migrations that have run |
 | `SCHEMA_PATH` | `database/schema` | the folder of the `schema:dump` file |
 | `SEEDERS_PATH` | `database/seeders` | the [seeders](seeding.md) folder, for `--seed` |
-| `EXPORTS_PATH` | `database/exports` | where `--output` writes ([details](import-export.md#the-folders-databaseimports-and-databaseexports)) |
+| `EXPORTS_PATH` | `storage/exports` | where `--output` writes ([details](import-export.md#the-folders-databaseimports-and-storageexports)) |
 | `IMPORTS_PATH` | `database/imports` | where `schema:import --file` reads from |
 | `STUBS_PATH` | `stubs` | your own templates for `make:migration`/`make:seeder` ([details](../under-the-hood/database-internals.md#9-stubs-the-templates-of-generated-files)) |
 | `APP_ENV` | `local` | with `production`, the commands ask for confirmation |

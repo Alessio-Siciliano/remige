@@ -382,8 +382,8 @@ Everything the schema builder writes can be written **for any supported database
 already exists in SQL can be read back into Python:
 
 ```text
-$ remige db:export                                         # database/exports/export_<date>_<time>.sql
-$ remige db:export backup.sql                              # schema and data, in database/exports/backup.sql
+$ remige db:export                                         # storage/exports/export_<date>_<time>.sql
+$ remige db:export backup.sql                              # schema and data, in storage/exports/backup.sql
 $ remige db:export --per-table                             # one file per table, in a folder
 $ remige db:export prod.sql --dialect postgresql           # ...or for PostgreSQL, from SQLite
 $ remige db:import                                         # every .sql in database/imports, all or nothing

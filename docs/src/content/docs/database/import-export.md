@@ -20,23 +20,26 @@ the other way round.
 and any database [you add yourself](../under-the-hood/new-database.md). Without `--dialect`, the connection's
 database (`DATABASE_URL`) applies.
 
-### The folders: `database/imports` and `database/exports`
+### The folders: `database/imports` and `storage/exports`
 
-SQL files have two folders, next to those for migrations and seeders, so the files you load and
-the files you generate do not get mixed up:
+SQL files have two folders, so the files you load and the files you generate do not get mixed
+up. The files to load are part of the project, next to migrations and seeders; the generated ones
+are data, and go with the other files the application writes, in
+[`storage`](../modules/storage.md):
 
 <!-- test: translated -->
 ```
 my_project/
-└── database/
-    ├── migrations/
-    ├── seeders/
-    ├── imports/                       IMPORTS_PATH: the files to load
-    │   ├── 001_roles.sql                  remige db:import          (all, in name order)
-    │   ├── 002_customers.sql              remige db:import 002_customers.sql
-    │   └── catalog/                       remige db:import catalog   (only this folder)
-    │       ├── 001_categories.sql
-    │       └── 002_products.sql
+├── database/
+│   ├── migrations/
+│   ├── seeders/
+│   └── imports/                       IMPORTS_PATH: the files to load
+│       ├── 001_roles.sql                  remige db:import          (all, in name order)
+│       ├── 002_customers.sql              remige db:import 002_customers.sql
+│       └── catalog/                       remige db:import catalog   (only this folder)
+│           ├── 001_categories.sql
+│           └── 002_products.sql
+└── storage/                           STORAGE_ROOT: the files the application writes
     └── exports/                       EXPORTS_PATH: the generated files
         ├── export_2026_12_11_153000.sql   remige db:export
         ├── export_2026_12_11_160000/      remige db:export --per-table
@@ -50,8 +53,9 @@ my_project/
 **Where they are.** The folders live in **your project**, the one where you run `remige` (the
 current folder), not inside the Remige package. At first they do not exist:
 
-- `database/exports` is created automatically on the first `db:export` (or
-  `migrate --pretend --output`);
+- `storage/exports` is created automatically on the first `db:export` (or
+  `migrate --pretend --output`). It follows `STORAGE_ROOT`: with `STORAGE_ROOT=/var/lib/shop`,
+  exports go to `/var/lib/shop/exports`;
 - `database/imports` you create yourself when you add the first file: `mkdir -p database/imports`.
   Until it exists, `remige db:import` replies `Error: The folder 'database/imports' doesn't exist.`
 
@@ -72,7 +76,7 @@ Imported: database/imports (1 file, 2 statements)
 | Command | Folder |
 |---|---|
 | `db:import`, `schema:import --file`, `run_sql_file()` | **reads** from `database/imports` |
-| `db:export`, `migrate --pretend --output` | **writes** to `database/exports` |
+| `db:export`, `migrate --pretend --output` | **writes** to `storage/exports` |
 
 A relative path is resolved inside the command's folder; one that starts with `./` or `../`, or
 an absolute one, is used as is.
@@ -84,13 +88,13 @@ an absolute one, is used as is.
 | `remige db:import customers.sql` | `database/imports/customers.sql` (`.sql` files only) |
 | `remige db:import catalog/002_products.sql` | one file in a subfolder |
 | `remige db:import ./dump.sql` | `dump.sql` in the current folder |
-| `remige db:export` | `database/exports/export_<date>_<time>.sql` |
-| `remige db:export --per-table` | the folder `database/exports/export_<date>_<time>/`, one file per table |
-| `remige db:export backup.sql` | `database/exports/backup.sql` |
-| `remige db:export customers/2026.sql` | `database/exports/customers/2026.sql` |
+| `remige db:export` | `storage/exports/export_<date>_<time>.sql` |
+| `remige db:export --per-table` | the folder `storage/exports/export_<date>_<time>/`, one file per table |
+| `remige db:export backup.sql` | `storage/exports/backup.sql` |
+| `remige db:export customers/2026.sql` | `storage/exports/customers/2026.sql` |
 | `remige db:export /tmp/backup.sql` | `/tmp/backup.sql` |
 | `remige db:export -` | no file: to the screen (to pipe into `less`, `sqlite3`, `psql`) |
-| `remige migrate --pretend --output deploy.sql` | `database/exports/deploy.sql` |
+| `remige migrate --pretend --output deploy.sql` | `storage/exports/deploy.sql` |
 | `remige schema:import --file legacy.sql` | reads `database/imports/legacy.sql` |
 | `self.run_sql_file("municipalities.sql")` | `database/seeders/municipalities.sql`, otherwise `database/imports/municipalities.sql` |
 | `self.run_sql_file("catalog")` | all the `.sql` files in `database/imports/catalog`, in name order |
@@ -101,15 +105,16 @@ To load a file someone gave you, or an export made on another computer:
 $ mkdir -p database/imports
 $ cp ~/Downloads/customers.sql database/imports/
 $ remige db:import customers.sql                                  # just this one
-$ cp -r database/exports/export_2026_12_11_160000 database/imports/copy
+$ cp -r storage/exports/export_2026_12_11_160000 database/imports/copy
 $ remige db:import copy                                           # the whole folder
 $ remige db:import                                                # all the .sql files in imports/
 ```
 
 Other folders? `IMPORTS_PATH` and `EXPORTS_PATH` in `.env`.
 
-**Git.** `database/exports` contains generated files, often with real data: exclude it
-(`database/exports/` in `.gitignore`). `database/imports` depends on what you put in it:
+**Git.** `storage/exports` contains generated files, often with real data: it stays out of git
+with the rest of `storage/` (already in the `.gitignore` of `remige new`). `database/imports`
+depends on what you put in it:
 configuration data (roles, statuses, municipalities) is versioned like the rest of the code; a
 copy of customer data is not.
 
@@ -142,7 +147,7 @@ $ remige db:export prod.sql --dialect postgresql       # everything, for Postgre
 $ remige db:export schema.sql --schema-only            # only the tables
 $ remige db:export data.sql --data-only                # only the rows
 $ remige db:export statuses.sql --table statuses --table roles   # only some tables
-$ remige db:export                                     # database/exports/export_<date>_<time>.sql
+$ remige db:export                                     # storage/exports/export_<date>_<time>.sql
 $ remige db:export --per-table                         # a folder, one file per table
 $ remige db:export - | less                            # to the screen
 ```
@@ -254,8 +259,8 @@ and rows that really reference each other in both directions:
 The file can be run with `remige db:import`, but also with the database's own tools:
 
 ```text
-$ psql "$DATABASE_URL" -f database/exports/prod.sql
-$ sqlite3 copy.sqlite3 < database/exports/backup.sql
+$ psql "$DATABASE_URL" -f storage/exports/prod.sql
+$ sqlite3 copy.sqlite3 < storage/exports/backup.sql
 $ remige db:export - --dialect sqlite | sqlite3 copy.sqlite3
 ```
 
@@ -267,15 +272,15 @@ single table.
 
 ```text
 $ remige db:export --per-table
-Exported: database/exports/export_2026_12_11_160000 (4 files)
-$ remige db:export catalog --per-table --table categories --table products   # database/exports/catalog/
+Exported: storage/exports/export_2026_12_11_160000 (4 files)
+$ remige db:export catalog --per-table --table categories --table products   # storage/exports/catalog/
 $ remige db:export pg --per-table --dialect postgresql                       # for PostgreSQL
 $ remige db:export statuses --per-table --data-only                          # only the rows
 ```
 
 <!-- test: translated -->
 ```
-database/exports/export_2026_12_11_160000/
+storage/exports/export_2026_12_11_160000/
 ├── 001_migrations.sql
 ├── 002_teams.sql            CREATE TABLE teams, then its rows
 ├── 003_users.sql            CREATE TABLE users, then its rows
@@ -297,7 +302,7 @@ To import it, copy it into the imports; then load the whole folder, in a single 
 just one file:
 
 ```text
-$ cp -r database/exports/export_2026_12_11_160000 database/imports/copy
+$ cp -r storage/exports/export_2026_12_11_160000 database/imports/copy
 $ remige db:import copy                                         # all the files, all or nothing
 Imported: database/imports/copy (4 files, 31 statements)
 $ remige db:import copy/003_users.sql                           # only users
@@ -382,7 +387,7 @@ record the migrations in the `migrations` table.
 
 ```text
 $ remige migrate --pretend --output deploy.sql
-SQL written: database/exports/deploy.sql
+SQL written: storage/exports/deploy.sql
 ```
 
 ```sql
@@ -648,10 +653,10 @@ database/imports/catalog/
 You prepare such a file with `db:export --data-only`, and a folder with `--per-table`:
 
 ```text
-$ remige db:export municipalities.sql --data-only --table municipalities   # database/exports/municipalities.sql
-$ cp database/exports/municipalities.sql database/imports/                 # where run_sql_file looks for it
+$ remige db:export municipalities.sql --data-only --table municipalities   # storage/exports/municipalities.sql
+$ cp storage/exports/municipalities.sql database/imports/                 # where run_sql_file looks for it
 $ remige db:export catalog --per-table --data-only --table categories --table products
-$ cp -r database/exports/catalog database/imports/                         # self.run_sql_file("catalog")
+$ cp -r storage/exports/catalog database/imports/                         # self.run_sql_file("catalog")
 ```
 
 ## 7. Recipes
@@ -743,9 +748,9 @@ these classes.
 | `DataImporter.run_scripts(scripts, dialect=None, name="SQL")` | — | runs several `(name, sql)` files, in order, in a single transaction, like `db:import` of a folder; it checks the database of every file before running anything |
 | `SqlFiles(config)` | — | the folders of the SQL files, `IMPORTS_PATH` and `EXPORTS_PATH` |
 | `SqlFiles.import_path_of(name)` | — | `name` inside `database/imports`, unless it is absolute or starts with `./` or `../` |
-| `SqlFiles.export_path_of(name)` | — | `name` inside `database/exports`, with the same rule |
+| `SqlFiles.export_path_of(name)` | — | `name` inside `storage/exports`, with the same rule |
 | `SqlFiles.to_import(name)` | — | the files that `db:import [name]` runs, in order: with `None` the `.sql` files of the imports folder, with a folder its `.sql` files, with a file that file (it must end in `.sql`); `DataTransferError` if there is nothing to import |
-| `SqlFiles.export_file(now=None, folder=False)` | — | the path of an export without a name, `database/exports/export_<date>_<time>.sql`, or with `folder=True` the folder |
+| `SqlFiles.export_file(now=None, folder=False)` | — | the path of an export without a name, `storage/exports/export_<date>_<time>.sql`, or with `folder=True` the folder |
 | `SqlFiles.write(file, lines, overwrite=False)` | — | writes the lines to `file` through a temporary file readable only by you, creating the folder: if something fails, no half-written file; an existing file is an error unless `overwrite=True` |
 | `SqlFiles.write_folder(folder, files)` | — | writes the `(name, lines)` pairs to a new folder and returns the paths; `DataTransferError` if the folder already exists, and if something fails the folder isn't there |
 | `split_statements(sql)` | — | the statements of an SQL file, without the final `;` and without empty ones; strings, comments, `$$` blocks and triggers are handled |
@@ -772,7 +777,7 @@ class Backup:
         self.files = SqlFiles(config)
 
     def save(self, target: str | None = None) -> Path:
-        """Like `remige db:export [--dialect target]`: a new file in database/exports."""
+        """Like `remige db:export [--dialect target]`: a new file in storage/exports."""
         file = self.files.export_file()
         self.files.write(file, DataExporter(self.db, self.scheme).export(dialect=target))
         return file
@@ -785,7 +790,7 @@ class Backup:
 
 with app.scope():
     backup = app.resolve(Backup)
-    backup.save()                               # database/exports/export_2026_12_11_153000.sql
+    backup.save()                               # storage/exports/export_2026_12_11_153000.sql
     backup.save(target="postgresql")            # the same, for PostgreSQL
     backup.load()                               # all the .sql files in database/imports
     backup.load("customers.sql")                # only database/imports/customers.sql
@@ -797,7 +802,7 @@ One file per table, like `db:export --per-table`, and back again:
 with app.scope():
     db, scheme = app.resolve(Connection), app.resolve(Database).scheme
     files = SqlFiles(app.resolve(Config))
-    folder = files.export_file(folder=True)              # database/exports/export_<date>_<time>
+    folder = files.export_file(folder=True)              # storage/exports/export_<date>_<time>
     written = files.write_folder(folder, DataExporter(db, scheme).export_files(dialect="postgresql"))
 
     scripts = [(f.name, f.read_text(encoding="utf-8")) for f in written]

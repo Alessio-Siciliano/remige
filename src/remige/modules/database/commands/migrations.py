@@ -4,7 +4,7 @@
 
     remige make:migration create_users_table     # new file in database/migrations/
     remige migrate [--step] [--pretend] [--seed] # runs the pending migrations
-    remige migrate --pretend --output install.sql [--dialect postgresql]  # in database/exports/
+    remige migrate --pretend --output install.sql [--dialect postgresql]  # in storage/exports/
     remige migrate:status                        # what has run and what hasn't
     remige migrate:rollback [--step N] [--pretend] [--output FILE]  # rolls back the last batch
     remige migrate:reset                         # rolls back everything
@@ -14,7 +14,7 @@
     remige schema:import [--table T] [--name N]  # a migration from the tables that already exist
     remige schema:import --file legacy.sql [--dialect sqlite]   # from database/imports/legacy.sql
 
-The ``--output`` file is relative to ``EXPORTS_PATH`` (default ``database/exports``),
+The ``--output`` file is relative to ``EXPORTS_PATH`` (default ``exports`` in ``STORAGE_ROOT``),
 unless it starts with ``./`` or ``../`` or is absolute. They all accept ``--path`` to use
 another folder instead of ``MIGRATIONS_PATH``.
 In production (``APP_ENV=production``) the commands that change the database ask for

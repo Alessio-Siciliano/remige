@@ -4,7 +4,7 @@
 - ``exporter.py``: the :class:`DataExporter`, which writes schema and data for a database of choice;
 - ``importer.py``: the :class:`DataImporter`, which runs an SQL file in one transaction;
 - ``files.py``: :class:`SqlFiles`, the folders of the SQL files (``database/imports`` and
-  ``database/exports``).
+  ``storage/exports``).
 """
 
 from __future__ import annotations
