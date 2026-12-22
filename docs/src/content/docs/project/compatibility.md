@@ -63,7 +63,8 @@ From the 1.0 on, a name is never removed at once. When something has to change i
 release:
 
 1. the new name arrives, and the old one **keeps working** until the next major release (2.0);
-2. using the old name emits a `DeprecationWarning` that says what to use instead;
+2. using the old name emits a `DeprecationWarning` that says what to use instead and in
+   which version the old name goes away;
 3. the release notes list it, and the old name is removed only in the 2.0.
 
 So with `remige>=1.0,<2` in your project, every 1.x update installs without changes to your code.
@@ -76,11 +77,22 @@ with the line of your code that uses the old name:
 ```text
 =============================== warnings summary ===============================
 tests/test_orders.py::test_checkout
-  app/orders.py:12: DeprecationWarning: ...
+  app/orders.py:12: DeprecationWarning: remige.OldName is deprecated: use remige.NewName instead. It will be removed in Remige 2.0.
 ```
 
 That's why it's worth running your tests after every update: they show what to change before
-the major release removes it.
+the major release removes it. For a renamed argument the message names the function:
+`The argument 'old' of function() is deprecated: use 'new' instead. ...`.
+
+To be sure you don't miss one, make Remige's deprecations errors in your tests (those of
+other libraries stay warnings):
+
+```toml title="pyproject.toml"
+[tool.pytest.ini_options]
+filterwarnings = ["error:.*removed in Remige:DeprecationWarning"]
+```
+
+A test that uses an old name then fails, with the message and the line to change.
 
 ## Python versions
 

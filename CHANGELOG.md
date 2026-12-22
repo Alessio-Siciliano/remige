@@ -254,6 +254,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - *Modules → Logging* has a complete, runnable example with the built-in logger: a service
   that asks for `logging.Logger`, the lines it writes, and how `LOG_LEVEL` chooses which ones
   show. Before, the only complete examples configured `logging` by hand.
+- *Versions and compatibility* shows the text of a deprecation warning (what to use instead,
+  and the version that removes the old name) and how to make Remige's deprecations errors in
+  your tests, with `filterwarnings` in `pyproject.toml`. From the 1.0 an old name keeps
+  working through a small internal helper, explained in CONTRIBUTING.md (#195).
 
 ## [0.1.0a15] - 2026-12-20
 
