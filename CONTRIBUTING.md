@@ -266,6 +266,9 @@ Two tests check this: `tests/test_english.py` looks for Italian in the code, and
   `tests/container/test_scope.py`): it is the heart of the framework.
 - Update `CHANGELOG.md` in the *Unreleased* section, with the link to the issue.
 - An API change is proposed in the issue first, with usage examples.
+- A new setting goes in `_KNOWN_SETTINGS` (`src/remige/config.py`) and in
+  *Configuration → All settings*, in both languages: `tests/test_config.py` checks both, so a
+  setting can't ship unknown or undocumented.
 
 ## Renaming or removing a public name
 
