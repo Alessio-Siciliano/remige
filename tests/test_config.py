@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import os
 import stat
 from pathlib import Path
@@ -9,7 +10,9 @@ from pathlib import Path
 import pytest
 
 from remige import Application, Config, ConfigError
-from remige.config import parse_env_file, write_env_file
+from remige.config import _KNOWN_SETTINGS, parse_env_file, write_env_file
+
+from .helpers import log_fields, log_lines
 
 
 def test_typed_reads() -> None:
@@ -140,3 +143,76 @@ def test_a_linked_env_file_is_written_where_it_points(tmp_path: Path) -> None:
     write_env_file(env, "APP_KEY=new\n")
     assert env.is_symlink()  # the link stays
     assert (secrets / "shop.env").read_text() == "APP_KEY=new\n"
+
+
+# -- misspelled setting names (#197) ------------------------------------------------------------
+
+SOURCE = Path(__file__).resolve().parent.parent / "src" / "remige"
+READS = {"get", "get_str", "get_int", "get_bool", "get_float", "get_path", "require"}
+
+
+def test_a_misspelled_name_is_a_warning_with_the_right_one() -> None:
+    with log_lines("remige") as lines, log_fields("remige") as fields:
+        app = Application(
+            config=Config({"LOG_LEVLE": "WARNING", "CACHE_TLL": "60", "APP_KEY": "secret-value"})
+        )
+
+    assert lines == [
+        "WARNING CACHE_TLL is not a Remige setting: did you mean CACHE_TTL?",
+        "WARNING LOG_LEVLE is not a Remige setting: did you mean LOG_LEVEL?",
+    ]
+    assert fields[1] == {"event.name": "remige.config.unknown_setting", "remige.config.setting": "LOG_LEVLE"}
+    assert app.resolve(Config).get("LOG_LEVLE") == "WARNING"  # a warning, never an error
+    assert "secret-value" not in str(lines)  # names only, never values
+
+
+def test_the_application_settings_are_left_alone() -> None:
+    config = Config(
+        {
+            "APP_SUPPORT_EMAIL": "help@example.com",  # Remige's prefix, but no name like it
+            "APP_URL": "https://shop.example.com",
+            "LOGNAME": "ada",  # a system variable, without Remige's prefix
+            "STRIPE_KEY": "x",
+            "MAIL_FAILOVER": "smtp,backup",
+            "MAIL_BACKUP_HOST": "smtp2.example.com",  # the settings of a failover server are known
+            "MAIL_BACKUP_INSECURE_LOGIN": "false",
+        }
+    )
+    with log_lines("remige") as lines:
+        Application(config=config)
+    assert lines == []
+
+
+def test_a_misspelled_failover_setting() -> None:
+    with log_lines("remige") as lines:
+        Application(
+            config=Config({"MAIL_FAILOVER": "smtp, Backup", "MAIL_BACKUP_HOTS": "x", "MAIL_PROT": "25"})
+        )
+    assert lines == [
+        "WARNING MAIL_BACKUP_HOTS is not a Remige setting: did you mean MAIL_BACKUP_HOST?",
+        "WARNING MAIL_PROT is not a Remige setting: did you mean MAIL_PORT?",
+    ]
+
+
+def _settings_read_by_remige() -> set[str]:
+    """The literal names passed to ``config.get*()``, ``config.require()`` and the mail's ``_setting()``."""
+    found: set[str] = set()
+    for file in SOURCE.rglob("*.py"):
+        for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            arguments = node.args
+            if isinstance(func, ast.Name) and func.id == "_setting":
+                arguments = node.args[1:]
+            elif not (
+                isinstance(func, ast.Attribute) and func.attr in READS and "config" in ast.unparse(func.value)
+            ):
+                continue
+            if arguments and isinstance(arguments[0], ast.Constant) and isinstance(arguments[0].value, str):
+                found.add(arguments[0].value)
+    return found
+
+
+def test_the_known_settings_are_the_ones_remige_reads() -> None:
+    assert _settings_read_by_remige() == _KNOWN_SETTINGS

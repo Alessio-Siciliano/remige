@@ -591,6 +591,7 @@ it** ("Hi Mario, your order…"), because it would end up in the log.
 | `remige.service.close_failed` | a service raises an exception while closing | `remige.service.name` |
 | `remige.service.not_closed` | a service with an async close can't be closed here | `remige.service.name` |
 | `remige.health.listening` | the `--health-port` health checks are on | `remige.health.port` |
+| `remige.config.unknown_setting` | a setting's name looks like one of Remige's, misspelled (`WARNING`, [details](../getting-started/configuration.md#settings-are-checked-at-startup)) | `remige.config.setting`: the name, never the value |
 
 ### Following a piece of work: `trace_id` and `span_id`
 

@@ -589,6 +589,7 @@ L'oggetto dell'email è nel testo della riga e nei campi: **non metterci dati pe
 | `remige.service.close_failed` | un servizio solleva un'eccezione mentre si chiude | `remige.service.name` |
 | `remige.service.not_closed` | un servizio con chiusura asincrona non si può chiudere qui | `remige.service.name` |
 | `remige.health.listening` | i controlli di salute di `--health-port` sono accesi | `remige.health.port` |
+| `remige.config.unknown_setting` | il nome di un'impostazione somiglia a uno di Remige, scritto male (`WARNING`, [dettagli](../getting-started/configuration.md#le-impostazioni-si-controllano-allavvio)) | `remige.config.setting`: il nome, mai il valore |
 
 ### Seguire un lavoro: `trace_id` e `span_id`
 
