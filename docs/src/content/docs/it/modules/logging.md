@@ -61,6 +61,46 @@ invece, in un file, uno al giorno (vedi [Dove va il log](#dove-va-il-log-i-canal
 Non c'è un `LogProvider`: il log non ha bisogno di un provider. (I progetti creati prima della
 0.1.0b1 potrebbero ancora elencarlo: toglilo, non esiste più.)
 
+## Un esempio completo
+
+Un servizio chiede il logger nel costruttore e l'applicazione lo usa: niente da configurare, e
+le righe escono nel terminale.
+
+<!-- test: run -->
+```python title="example.py"
+import logging
+
+from remige import Application, Config
+
+
+class Orders:
+    def __init__(self, log: logging.Logger) -> None:
+        self.log = log
+
+    def confirm(self, order_id: int) -> None:
+        self.log.debug("Checking the stock of order %d", order_id)
+        self.log.info("Order %d confirmed", order_id)
+
+
+app = Application(config=Config({"APP_NAME": "shop", "LOG_LEVEL": "INFO"}))
+app.resolve(Orders).confirm(42)
+```
+
+```text
+2026-12-11 09:15:02,114 INFO     shop: Order 42 confirmed
+```
+
+La riga ha la data, il livello e il nome del logger, che è `APP_NAME`. La riga `debug` non c'è:
+`LOG_LEVEL=INFO` mostra solo `INFO` e i livelli sopra. Senza `LOG_LEVEL`, in sviluppo la vedi
+anche lei:
+
+```text
+2026-12-11 09:15:02,113 DEBUG    shop: Checking the stock of order 42
+2026-12-11 09:15:02,114 INFO     shop: Order 42 confirmed
+```
+
+In un progetto `APP_NAME` e `LOG_LEVEL` vanno nel `.env` (vedi [Impostazioni](#impostazioni)).
+
 ## Usare il tuo logging
 
 Se il `logging` di Python lo configuri già tu, Remige si fa da parte: le righe, le sue e quelle

@@ -61,6 +61,46 @@ to a file, one per day (see [Where the log goes](#where-the-log-goes-the-channel
 There is no `LogProvider`: the log needs no provider. (Projects created before 0.1.0b1 may
 still list it: remove it, it no longer exists.)
 
+## A complete example
+
+A service asks for the logger in its constructor, and the application uses it: nothing to
+configure, and the lines come out in the terminal.
+
+<!-- test: run -->
+```python title="example.py"
+import logging
+
+from remige import Application, Config
+
+
+class Orders:
+    def __init__(self, log: logging.Logger) -> None:
+        self.log = log
+
+    def confirm(self, order_id: int) -> None:
+        self.log.debug("Checking the stock of order %d", order_id)
+        self.log.info("Order %d confirmed", order_id)
+
+
+app = Application(config=Config({"APP_NAME": "shop", "LOG_LEVEL": "INFO"}))
+app.resolve(Orders).confirm(42)
+```
+
+```text
+2026-12-11 09:15:02,114 INFO     shop: Order 42 confirmed
+```
+
+The line has the date, the level and the logger's name, which is `APP_NAME`. The `debug` line
+isn't there: `LOG_LEVEL=INFO` shows only `INFO` and the levels above. Without `LOG_LEVEL`, in
+development you see it too:
+
+```text
+2026-12-11 09:15:02,113 DEBUG    shop: Checking the stock of order 42
+2026-12-11 09:15:02,114 INFO     shop: Order 42 confirmed
+```
+
+In a project `APP_NAME` and `LOG_LEVEL` go in `.env` (see [Settings](#settings)).
+
 ## Using your own logging
 
 If you already configure Python's `logging` yourself, Remige steps aside: the lines, its own and
