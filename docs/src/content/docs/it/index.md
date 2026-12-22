@@ -77,43 +77,75 @@ framework ASGI.
 
 ## Come funziona
 
-Tre idee, e hai già capito Remige.
+Quattro idee, e hai già capito Remige.
 
 <div class="rm-steps">
 
-### Le dipendenze stanno nel costruttore
+### Scrivi classi normali
 
-Un servizio dice di cosa ha bisogno con i tipi dei parametri. Niente decoratori, niente
-registrazioni per le classi concrete.
+Un servizio dice cosa gli serve con i tipi dei parametri del costruttore. Nessun decoratore,
+nessuna registrazione.
 
 ```python title="app/services/registration.py"
 class Registration:
     def __init__(self, users: UserRepository, mailer: Mailer) -> None:
         self.users = users
         self.mailer = mailer
+
+    def register(self, email: str) -> None:
+        self.users.add(email)
+        self.mailer.send(Message(to=email, subject="Welcome!", text="Thanks for signing up."))
 ```
 
-### Il container costruisce tutto il grafo
+### `resolve()` costruisce l'oggetto per te
 
-`resolve()` legge i tipi, crea le dipendenze (e le loro dipendenze) e te le collega.
+Senza Remige crei a mano ogni pezzo, nell'ordine giusto, ovunque ti serva. Con Remige chiedi
+l'oggetto finito:
 
 ```python
-app = Application(providers=[DatabaseProvider, MailProvider])
+# a mano: ogni pezzo, nell'ordine giusto, ovunque ti serva
+registration = Registration(UserRepository(connection), Mailer(transport))
 
-with app.scope():                                   # una "richiesta"
-    app.resolve(Registration).register("ada@example.com")
+# con Remige: lo stesso oggetto, pronto da usare
+registration = app.resolve(Registration)
+registration.register("ada@example.com")
 ```
+
+`resolve()` esegue i costruttori che servono, prima le dipendenze, e restituisce l'oggetto
+finito. Non chiama altro: `register()` lo chiami tu.
+
+### Registri solo quello che Remige non può indovinare
+
+Una classe che chiede solo altre classi non ha bisogno di niente. Un valore, come la chiave di un
+servizio di pagamento, Remige non può inventarselo: gli dici tu come creare l'oggetto, una volta,
+all'avvio.
+
+```python title="providers/app_provider.py"
+class AppProvider(ServiceProvider):
+    def register(self) -> None:
+        config = self.app.config
+        self.app.singleton(Payments, lambda: CardPayments(api_key=config.require("PAYMENTS_KEY")))
+```
+
+`singleton` non crea ancora niente: dice che ce n'è uno solo, creato la prima volta che serve e
+poi condiviso da tutti. Chi chiede `Payments` riceve quel `CardPayments`; nei test
+`app.override()` lo sostituisce con uno finto, senza toccare le classi che lo usano.
 
 ### Ogni richiesta ha il suo scope
 
-Dentro uno scope tutti ricevono la stessa connessione. Alla fine dello scope Remige la chiude,
-anche se qualcosa è andato storto.
+Dentro uno scope (una richiesta web, un comando, un job) chi chiede la connessione al database
+riceve sempre la stessa, così tutta la richiesta è una sola transazione. Alla fine dello scope
+Remige la chiude, anche se qualcosa è andato storto. `DatabaseProvider` la registra già così
+(`scoped`).
 
 ```python
-app.scoped(Connection, open_connection)     # una per richiesta, chiusa alla fine
-app.singleton(Payments, CardPayments)       # una per applicazione
-app.transient(Validator)                    # nuova a ogni richiesta del servizio
+with app.scope():                                     # una "richiesta"
+    app.resolve(Registration).register("ada@example.com")
+# qui la connessione è già chiusa
 ```
+
+Le tre durate una accanto all'altra, in un ristorante:
+[Scope e isolamento](under-the-hood/scopes.md#un-esempio-completo-un-ristorante).
 
 </div>
 

@@ -57,6 +57,161 @@ same process (for example in two tests) have different instances.
   `app_singleton`.
 - Otherwise → `transient` (or no registration at all).
 
+### A complete example: a restaurant
+
+The three lifetimes side by side, in a restaurant. The oven (`Oven`) and the cash register
+(`CashRegister`) serve the whole restaurant all day: `singleton`. Every customer has a bill
+(`Bill`), shared by the waiter (`Waiter`) and the cook (`Cook`) at that table and closed when the
+customer leaves: `scoped`. Everyone takes a new napkin (`Napkin`): `transient`. Each customer is
+a scope: in an application, a request, a command or a job.
+
+<!-- test: run and compare -->
+```python title="example.py"
+from remige import Application, Config
+
+PRICES = {"pizza": 8, "beer": 5, "cover charge": 2}
+
+
+class Oven:
+    def __init__(self, gas_code: str) -> None:
+        print(f"    [oven lit with code {gas_code}]")
+
+    def bake(self, dish: str) -> str:
+        return f"baked {dish}"
+
+
+class CashRegister:
+    def __init__(self) -> None:
+        print("    [cash register opened]")
+        self.takings = 0
+
+    def take(self, euros: int) -> None:
+        self.takings += euros
+
+
+class Bill:
+    def __init__(self, register: CashRegister) -> None:
+        print("    [bill opened]")
+        self.register = register
+        self.items: list[str] = []
+
+    def add(self, item: str) -> None:
+        self.items.append(item)
+
+    def close(self) -> None:  # Remige calls it at the end of the scope
+        total = sum(PRICES[item] for item in self.items)
+        self.register.take(total)
+        print(f"    [bill closed: {self.items} = {total} euros, into the register]")
+
+
+class Napkin:
+    taken = 0  # how many, in the whole day
+
+    def __init__(self) -> None:
+        Napkin.taken += 1
+        self.number = Napkin.taken
+        print(f"    [napkin #{self.number}]")
+
+
+class Waiter:
+    def __init__(self, bill: Bill, napkin: Napkin) -> None:
+        self.bill = bill
+        self.napkin = napkin
+
+    def order(self, dish: str) -> None:
+        self.bill.add(dish)
+
+    def serve(self, dish: str) -> None:
+        print(f"    the waiter serves the {dish} with napkin #{self.napkin.number}")
+
+
+class Cook:
+    def __init__(self, oven: Oven, bill: Bill, napkin: Napkin) -> None:
+        self.oven = oven
+        self.bill = bill
+        self.napkin = napkin
+
+    def prepare(self, dish: str) -> str:
+        print(f"    the cook wipes their hands with napkin #{self.napkin.number}")
+        self.bill.add("cover charge")
+        return self.oven.bake(dish)
+
+
+# the instructions: once, at startup (in a project, in a provider's register())
+app = Application(config=Config({"OVEN_GAS_CODE": "1234"}))
+app.singleton(Oven, lambda: Oven(gas_code=app.config.require("OVEN_GAS_CODE")))
+app.singleton(CashRegister)
+app.scoped(Bill)
+# Napkin, Waiter and Cook: nothing to write, Remige builds them on its own
+
+# the day: every customer is a scope (in a project: a request, a command, a job)
+orders = {"Ada": ["pizza"], "Bob": ["pizza", "beer"]}
+for customer, dishes in orders.items():
+    print(f"{customer} arrives")
+    with app.scope():
+        waiter = app.resolve(Waiter)
+        cook = app.resolve(Cook)
+        for dish in dishes:
+            waiter.order(dish)
+        waiter.serve(cook.prepare("pizza"))
+        print("    same bill?", waiter.bill is cook.bill)
+        print("    same napkin?", waiter.napkin is cook.napkin)
+    print(f"{customer} leaves\n")
+
+register = app.resolve(CashRegister)
+print(f"End of the day: {register.takings} euros in the register, {Napkin.taken} napkins")
+```
+
+```text
+Ada arrives
+    [cash register opened]
+    [bill opened]
+    [napkin #1]
+    [oven lit with code 1234]
+    [napkin #2]
+    the cook wipes their hands with napkin #2
+    the waiter serves the baked pizza with napkin #1
+    same bill? True
+    same napkin? False
+    [bill closed: ['pizza', 'cover charge'] = 10 euros, into the register]
+Ada leaves
+
+Bob arrives
+    [bill opened]
+    [napkin #3]
+    [napkin #4]
+    the cook wipes their hands with napkin #4
+    the waiter serves the baked pizza with napkin #3
+    same bill? True
+    same napkin? False
+    [bill closed: ['pizza', 'beer', 'cover charge'] = 15 euros, into the register]
+Bob leaves
+
+End of the day: 25 euros in the register, 4 napkins
+```
+
+What the output shows:
+
+| Class | Registration | How many in the day |
+|---|---|---|
+| `Oven`, `CashRegister` | `app.singleton(...)` | one each, shared by everyone |
+| `Bill` | `app.scoped(Bill)` | one per customer, shared at their table |
+| `Napkin`, `Waiter`, `Cook` | none | a new one every time one is needed |
+
+- **`singleton`**: the oven and the register are created once, the first time a class needs
+  them, not when `app.singleton` runs. Bob pays into the same register as Ada: at the end of the
+  day it holds 25 euros. `Oven` needs a registration anyway: it asks for a `str`, which Remige
+  can't make up.
+- **`scoped`**: the waiter and the cook of the same customer get the same bill
+  (`same bill? True`), and Bob's starts empty. When the `with` block ends, Remige calls
+  `close()` on it, even if something went wrong.
+- **`transient`**: nothing to register. Every class that asks for a napkin gets its own:
+  #1 for the waiter, #2 for the cook (`same napkin? False`).
+
+`Bill` lives shorter than `CashRegister` and receives it: that is allowed. The opposite, a
+register that keeps a bill, would hand Ada's bill to every customer after her: Remige stops it
+with [`ScopeMismatchError`](#scope-errors).
+
 ## Scope errors
 
 **`ScopeMismatchError`**: a service depends, even indirectly, on one that lives **shorter** than
