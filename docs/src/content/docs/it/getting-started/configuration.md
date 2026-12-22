@@ -167,8 +167,13 @@ Tre cose da sapere:
 - **Un errore alla volta**: Remige si ferma al primo. Lo correggi e rilanci.
 - **Si controllano i moduli attivi e i driver scelti**: `MAIL_PORT` conta solo con
   `MAIL_DRIVER=smtp`, `DB_POOL_MAX` solo con `DatabaseProvider`.
-- **Un nome scritto male non si vede**: `LOG_LEVLE=INFO` viene ignorato, e vale il default.
-  Se un'impostazione sembra non avere effetto, confronta il nome con
+- **Un nome scritto male è un avviso, non un errore**: `LOG_LEVLE=INFO` viene ignorato (vale il
+  default), e il log lo dice all'avvio:
+  `WARNING remige: LOG_LEVLE is not a Remige setting: did you mean LOG_LEVEL?`. Solo i nomi con
+  uno dei prefissi di Remige (`APP_`, `LOG_`, `MAIL_`, `DB_`, `DATABASE_`, `CACHE_`, `QUEUE_`,
+  `STORAGE_`, `SCHEDULE_`, `HEALTH_`, `HASH_`) che somigliano a una sua impostazione: i tuoi
+  (`APP_SUPPORT_EMAIL`) restano tranquilli. Un errore nel prefisso (`DATABSE_URL`) non si vede:
+  se un'impostazione sembra non avere effetto, confronta il nome con
   [Tutte le impostazioni](#tutte-le-impostazioni).
 
 </div>

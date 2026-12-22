@@ -154,3 +154,63 @@ def write_env_file(path: Path, text: str) -> None:
     except BaseException:
         Path(temporary).unlink(missing_ok=True)
         raise
+
+
+# -- names that look like Remige's settings, but aren't ---------------------------------------
+
+#: every setting Remige reads (``tests/test_config.py`` checks the list against the code).
+_KNOWN_SETTINGS = frozenset(
+    {
+        "APP_ENV", "APP_KEY", "APP_NAME", "APP_PREVIOUS_KEYS",
+        "CACHE_DRIVER", "CACHE_TABLE", "CACHE_TTL",
+        "DATABASE_URL", "DB_POOL", "DB_POOL_MAX", "DB_POOL_MIN", "DB_POOL_TIMEOUT",
+        "EVENTS_PATH", "EXPORTS_PATH", "IMPORTS_PATH", "JOBS_PATH", "LISTENERS_PATH",
+        "MIGRATIONS_PATH", "MIGRATIONS_TABLE", "SCHEMA_PATH", "SEEDERS_PATH", "STUBS_PATH",
+        "HASH_SCRYPT_N",
+        "HEALTH_MAIL", "HEALTH_QUEUE_MAX_WAIT", "HEALTH_SCHEDULE_MAX_DELAY", "HEALTH_TIMEOUT",
+        "HEALTH_TOKEN",
+        "LOG_CHANNELS", "LOG_FILE", "LOG_FORMAT", "LOG_LEVEL", "LOG_NAME", "LOG_RETENTION_DAYS",
+        "MAIL_DRIVER", "MAIL_FAILOVER", "MAIL_FROM", "MAIL_PATH", "MAIL_QUEUE", "MAIL_REPLY_TO",
+        "MAIL_TEMPLATES", "MAIL_TO_OVERRIDE",
+        "QUEUE_DRIVER", "QUEUE_FAILED_TABLE", "QUEUE_NAME", "QUEUE_RETRY_AFTER", "QUEUE_TABLE",
+        "SCHEDULE_TABLE", "SCHEDULE_TIMEZONE",
+        "STORAGE_ROOT",
+    }
+)  # fmt: skip
+#: the settings of an SMTP server: ``MAIL_HOST``, and ``MAIL_BACKUP_HOST`` for a server of
+#: ``MAIL_FAILOVER`` named ``backup``.
+_SMTP_SETTINGS = (
+    "HOST", "PORT", "USERNAME", "PASSWORD", "STARTTLS", "SSL", "TIMEOUT", "INSECURE_LOGIN", "KEEPALIVE",
+)  # fmt: skip
+#: a name with one of these prefixes looks like a Remige setting.
+_PREFIXES = (
+    "APP_", "LOG_", "MAIL_", "DB_", "DATABASE_", "CACHE_",
+    "QUEUE_", "STORAGE_", "SCHEDULE_", "HEALTH_", "HASH_",
+)  # fmt: skip
+
+
+def _misspelled_settings(config: Config) -> list[tuple[str, str]]:
+    """The names with a Remige prefix that Remige doesn't read, each with the close name it does.
+
+    A name with no close one is left alone: it is a setting of the application
+    (``APP_SUPPORT_EMAIL``), not a mistake.
+    """
+    failover = [
+        name.strip().upper() for name in config.get_str("MAIL_FAILOVER", "").split(",") if name.strip()
+    ]
+    known = _KNOWN_SETTINGS | {
+        f"MAIL_{server}{field}"
+        for server in ["", *(f"{name}_" for name in failover)]
+        for field in _SMTP_SETTINGS
+    }
+    unknown = sorted(name for name in config._values if name.startswith(_PREFIXES) and name not in known)
+    if not unknown:
+        return []  # the usual case: difflib isn't even loaded, so `import remige` stays as fast
+    import difflib
+
+    found = []
+    for name in unknown:
+        close = difflib.get_close_matches(name, known, n=1, cutoff=0.8)
+        if close:
+            found.append((name, close[0]))
+    return found

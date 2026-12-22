@@ -213,6 +213,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   queries → Quotes: 'values' and "columns"* explains the rule from scratch (#167).
 
 ### Added
+- A misspelled setting name is a warning at startup, with the right one:
+  `WARNING remige: LOG_LEVLE is not a Remige setting: did you mean LOG_LEVEL?`. Before, it was
+  ignored without a word and the default applied. Only names with one of Remige's prefixes
+  (`APP_`, `LOG_`, `MAIL_`, ...) that look like one of its settings are flagged, so the
+  application's own settings (`APP_SUPPORT_EMAIL`) are left alone; the settings of a
+  `MAIL_FAILOVER` server (`MAIL_BACKUP_HOST`) are known. The log line has
+  `event.name=remige.config.unknown_setting` and the name, never the value (#197).
 - `remige.modules.archive`: `create_archive(archive, files)` creates a `.zip`, `.tar`, `.tar.gz`,
   `.tar.bz2` or `.tar.xz` (the extension picks the format) from `{name inside: file}` or a folder,
   written atomically. `extract_archive(archive, destination)` extracts archives that come from

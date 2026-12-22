@@ -21,7 +21,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Iter
 from contextlib import asynccontextmanager, contextmanager
 from typing import Any, ParamSpec, TypeVar
 
-from .config import Config
+from .config import Config, _misspelled_settings
 from .console import ConsoleApp
 from .container import Container, Scope, ScopeType, activate_scope
 from .exceptions import ConfigError
@@ -71,6 +71,14 @@ class Application:
         # Logging is always on: the application logger can be asked for in a constructor, and
         # Remige's lines (emails with MAIL_DRIVER=log, job errors...) are visible.
         self.container.instance(logging.Logger, _configure_logging(self.config))
+        # A wrong value stops the startup; a wrong name would be ignored, so it is said here.
+        for name, close in _misspelled_settings(self.config):
+            logging.getLogger("remige").warning(
+                "%s is not a Remige setting: did you mean %s?",
+                name,
+                close,
+                extra={"event.name": "remige.config.unknown_setting", "remige.config.setting": name},
+            )
 
         for provider_cls in providers:
             self.register_provider(provider_cls)

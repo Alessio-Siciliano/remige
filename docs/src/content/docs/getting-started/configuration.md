@@ -167,8 +167,13 @@ Three things to know:
 - **One error at a time**: Remige stops at the first one. You fix it and run again.
 - **The enabled modules and the chosen drivers are checked**: `MAIL_PORT` counts only with
   `MAIL_DRIVER=smtp`, `DB_POOL_MAX` only with `DatabaseProvider`.
-- **A misspelled name doesn't show**: `LOG_LEVLE=INFO` is ignored, and the default applies.
-  If a setting seems to have no effect, compare its name with
+- **A misspelled name is a warning, not an error**: `LOG_LEVLE=INFO` is ignored (the default
+  applies), and the log says so at startup:
+  `WARNING remige: LOG_LEVLE is not a Remige setting: did you mean LOG_LEVEL?`. Only the names
+  with one of Remige's prefixes (`APP_`, `LOG_`, `MAIL_`, `DB_`, `DATABASE_`, `CACHE_`,
+  `QUEUE_`, `STORAGE_`, `SCHEDULE_`, `HEALTH_`, `HASH_`) that look like one of its settings:
+  yours (`APP_SUPPORT_EMAIL`) are left alone. A mistake in the prefix (`DATABSE_URL`) isn't
+  seen: if a setting seems to have no effect, compare its name with
   [All settings](#all-settings).
 
 </div>
