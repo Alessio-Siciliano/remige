@@ -16,7 +16,6 @@ Real environment variables take precedence over those in the ``.env`` file.
 
 from __future__ import annotations
 
-import difflib
 import os
 import stat
 import tempfile
@@ -204,10 +203,14 @@ def _misspelled_settings(config: Config) -> list[tuple[str, str]]:
         for server in ["", *(f"{name}_" for name in failover)]
         for field in _SMTP_SETTINGS
     }
+    unknown = sorted(name for name in config._values if name.startswith(_PREFIXES) and name not in known)
+    if not unknown:
+        return []  # the usual case: difflib isn't even loaded, so `import remige` stays as fast
+    import difflib
+
     found = []
-    for name in sorted(config._values):
-        if name.startswith(_PREFIXES) and name not in known:
-            close = difflib.get_close_matches(name, known, n=1, cutoff=0.8)
-            if close:
-                found.append((name, close[0]))
+    for name in unknown:
+        close = difflib.get_close_matches(name, known, n=1, cutoff=0.8)
+        if close:
+            found.append((name, close[0]))
     return found
