@@ -58,11 +58,11 @@ poetry add remige
 <div class="callout info" role="note">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
 <div>
-<span class="title">Versioni alfa</span>
+<span class="title">Versioni beta</span>
 
 
-Remige è in versione alfa (`0.1.0aN`): l'API può ancora cambiare tra una versione e
-l'altra. Le novità di ogni versione sono nelle [Novità](../project/changelog.md); cosa
+Remige è in beta (`0.1.0bN`): l'API è quella pensata per la 1.0, ma un rilascio può ancora
+cambiarla, e ogni cambiamento di questo tipo è nella sezione ⚠️ Breaking changes. Le novità di ogni versione sono nelle [Novità](../project/changelog.md); cosa
 promette ogni versione, e come aggiornare, è in [Versioni e compatibilità](../project/compatibility.md).
 
 </div>

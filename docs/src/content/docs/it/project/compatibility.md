@@ -27,8 +27,8 @@ Prima della 1.0 ci sono le *pre-release*, con una lettera dopo i numeri:
 
 | Fase | Versioni | Cosa promette |
 |---|---|---|
-| **Alfa** (oggi) | `0.1.0a1`, `0.1.0a2`, ... | niente: ogni rilascio può cambiare l'API |
-| **Beta** | `0.1.0b1`, `0.1.0b2`, ... | l'API è quella pensata per la 1.0, ma un rilascio può ancora cambiarla |
+| **Alfa** | `0.1.0a1`, `0.1.0a2`, ... | niente: ogni rilascio può cambiare l'API |
+| **Beta** (oggi) | `0.1.0b1`, `0.1.0b2`, ... | l'API è quella pensata per la 1.0, ma un rilascio può ancora cambiarla |
 | **Stabile** | `1.0.0` e successive | versionamento semantico, e una deprecazione prima di ogni rimozione |
 
 In alfa e in beta ogni cambiamento che rompe il codice esistente è nelle

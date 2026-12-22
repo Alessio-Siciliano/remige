@@ -98,8 +98,8 @@ pip install "remige[mail-templates]"   # with HTML email templates (Jinja2)
 pip install "remige[zip-password]"     # with password-protected zip archives (AES-256)
 ```
 
-Remige is in alpha (`0.1.0aN`): the API may still change between versions. What each version
-promises, and how to upgrade: [Versions and compatibility](https://alessio-siciliano.github.io/remige/project/compatibility/).
+Remige is in beta (`0.1.0bN`): the API is the one meant for the 1.0, but a release can still
+change it, and every such change is listed under ⚠️ Breaking changes. What each version promises, and how to upgrade: [Versions and compatibility](https://alessio-siciliano.github.io/remige/project/compatibility/).
 
 Requires **Python 3.12+** (tested up to 3.15). Without extras, Remige has no dependencies.
 
