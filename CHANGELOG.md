@@ -6,6 +6,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Documentation
+- *Under the hood → Scopes and isolation* has a complete example, a restaurant, that shows the
+  three lifetimes side by side: the oven and the cash register are `singleton`, the bill of a
+  customer is `scoped` (shared by the waiter and the cook, closed when the customer leaves), and
+  every napkin is `transient`. The home page explains in four steps what `resolve()` builds and
+  what needs registering ([#213](https://github.com/Alessio-Siciliano/remige/issues/213)).
+
 ## [0.1.0b1] - 2026-12-22
 
 The first beta. The public API is the one meant for the 1.0: only the names in the `__all__` of
