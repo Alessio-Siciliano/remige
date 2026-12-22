@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -84,6 +85,15 @@ def test_the_real_changelog_has_notes_for_the_current_version() -> None:
     )
     body = notes.split("**Full CHANGELOG**")[0].strip()
     assert body, "the current version's section in the CHANGELOG is empty"
+
+
+def test_every_issue_in_the_changelog_is_a_full_link() -> None:
+    # inside a file GitHub doesn't turn #12 into a link (CONTRIBUTING.md)
+    changelog = release_notes.CHANGELOG.read_text(encoding="utf-8")
+    numbers = re.findall(r"#(\d+)", changelog)
+    links = re.findall(rf"\[#(\d+)\]\({release_notes.REPOSITORY}/issues/\1\)", changelog)
+    assert numbers, "the CHANGELOG mentions no issue"
+    assert numbers == links, "write #12 as [#12](https://github.com/Alessio-Siciliano/remige/issues/12)"
 
 
 def _run(*args: str) -> subprocess.CompletedProcess[str]:

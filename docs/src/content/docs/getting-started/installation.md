@@ -59,10 +59,11 @@ poetry add remige
 <div class="callout info" role="note">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
 <div>
-<span class="title">Alpha releases</span>
+<span class="title">Beta releases</span>
 
 
-Remige is in alpha (`0.1.0aN`): the API may still change from one release to the next.
+Remige is in beta (`0.1.0bN`): the API is the one meant for the 1.0, but a release can still
+change it, and every such change is listed under ⚠️ Breaking changes.
 What's new in each release is in the [Changelog](../project/changelog.md); what each version
 promises, and how to update, is in [Versions and compatibility](../project/compatibility.md).
 

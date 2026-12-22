@@ -6,6 +6,24 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0b1] - 2026-12-22
+
+The first beta. The public API is the one meant for the 1.0: only the names in the `__all__` of
+`remige`, `remige.asgi` and `remige.modules.<module>`, a snapshot of it checked in CI, and a warning
+for misspelled settings ([#17](https://github.com/Alessio-Siciliano/remige/issues/17)). A release
+can still change it, always listed under ⚠️ Breaking changes
+([#20](https://github.com/Alessio-Siciliano/remige/issues/20)). Before the beta, a security review
+([#18](https://github.com/Alessio-Siciliano/remige/issues/18)): the database queue and cache are
+signed with `APP_KEY`, imports run in one transaction, archives are extracted safely, and names from
+outside never become code. New: HTML email templates
+([#14](https://github.com/Alessio-Siciliano/remige/issues/14)) and zip and tar archives
+([#101](https://github.com/Alessio-Siciliano/remige/issues/101)). Also: the supported Python
+versions ([#21](https://github.com/Alessio-Siciliano/remige/issues/21)), a performance baseline in
+CI ([#22](https://github.com/Alessio-Siciliano/remige/issues/22)), faster autowiring
+([#161](https://github.com/Alessio-Siciliano/remige/issues/161)), and a docs site without known
+vulnerabilities ([#165](https://github.com/Alessio-Siciliano/remige/issues/165)). Exports move to
+`storage/exports` ([#208](https://github.com/Alessio-Siciliano/remige/issues/208)).
+
 ### Security
 - **Breaking:** the jobs of `QUEUE_DRIVER=database` are signed with `APP_KEY`, and the worker
   checks the signature before reading anything. Before, whoever could write into the `jobs`
@@ -16,33 +34,39 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `APP_KEY` (the application stops at startup without it), the same in every process; keys
   rotated with `remige key:generate --rotate` keep the queued jobs. **Before upgrading, empty
   the queue** (`remige queue:work --stop-when-empty`): jobs queued by an older version aren't
-  signed and would fail. *Modules → Queues and jobs → The jobs are signed* (#168).
+  signed and would fail. *Modules → Queues and jobs → The jobs are signed*
+  ([#168](https://github.com/Alessio-Siciliano/remige/issues/168)).
 - **Breaking:** the values of `CACHE_DRIVER=database` are signed with `APP_KEY` too: a value
   not signed by the application, or changed, counts as missing. Integers are saved as they are,
   so `increment` still adds in a single statement. `CACHE_DRIVER=database` needs `APP_KEY`;
   the values saved by an older version count as missing after the upgrade (`remige cache:clear`
-  removes them). *Modules → Cache → The values are signed* (#168).
+  removes them). *Modules → Cache → The values are signed*
+  ([#168](https://github.com/Alessio-Siciliano/remige/issues/168)).
 - **Breaking:** `APP_KEY` and the keys in `APP_PREVIOUS_KEYS` need at least 10 different
   characters, besides 32 in all: `"a" * 32` stops the startup. The keys of
   `remige key:generate` always have them. `repr(Keys)` no longer shows the keys
-  (`Keys(1 previous)`), so they don't end up in logs and error reports.
+  (`Keys(1 previous)`), so they don't end up in logs and error reports
+  ([#172](https://github.com/Alessio-Siciliano/remige/issues/172)).
 - Passwords: the default cost of scrypt goes from `p=1` to `p=5` (`n=16384, r=8, p=5`, one of
   OWASP's settings): about 190 ms per hash instead of 50, still 16 MiB. `needs_rehash()` is
   `True` for the hashes stored before, so they are updated at the next login. A stored hash may
   ask for at most 256 MiB (a forged one could ask for 8 GiB), so **`HASH_SCRYPT_N` goes up to
   `262144`** (was `1048576`). `Hasher` checks `r` and `p` too. A password with half of a
-  surrogate pair (`"\ud800"`, from JSON) is a wrong password instead of a `UnicodeEncodeError`.
+  surrogate pair (`"\ud800"`, from JSON) is a wrong password instead of a `UnicodeEncodeError`
+  ([#172](https://github.com/Alessio-Siciliano/remige/issues/172)).
 - `Signer.unsign()` raises `BadSignature` for a token with characters it never writes: an
   accent in the signature raised `TypeError` (a 500 that `except BadSignature` missed). A
   `purpose` with the NUL character raises `ValueError`. Base64 is read strictly everywhere
   (tokens, encrypted texts, password hashes): padding, `+`, `/`, spaces and unused bits make the
-  text invalid, so every value has one text only (#172).
+  text invalid, so every value has one text only
+  ([#172](https://github.com/Alessio-Siciliano/remige/issues/172)).
 - `.env` is readable only by its owner: `remige new` and `remige key:generate` create it with
   permissions `0600` (it was `0644`, readable by every user of the machine); an existing `.env`
   keeps its permissions. `key:generate` writes it whole or not at all (a temporary file, then
   `os.replace`): an interrupted write no longer truncates it and loses the key. `--rotate` reads
   the old key as the application does: `APP_KEY="..."` went into `APP_PREVIOUS_KEYS` with its
-  quotes, so what was signed or encrypted with it became unreadable (#173).
+  quotes, so what was signed or encrypted with it became unreadable
+  ([#173](https://github.com/Alessio-Siciliano/remige/issues/173)).
 - No personal data in the tracebacks of `MailError` and of the database errors: `smtplib`'s and
   the driver's exceptions are no longer chained (`raise ... from None`), so the log, the
   `failed_jobs` table and error trackers no longer print `SMTPRecipientsRefused:
@@ -50,7 +74,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   messages already had everything else. `IntegrityError.__cause__` is now `None`. New
   `DataError`: a value PostgreSQL refuses for the column's type (SQLSTATE class 22, e.g.
   `invalid input syntax for type integer: "ada@example.com"`) keeps the database's message with
-  the values replaced by `"…"`, and its `sqlstate` (#174).
+  the values replaced by `"…"`, and its `sqlstate`
+  ([#174](https://github.com/Alessio-Siciliano/remige/issues/174)).
 - `extract_archive()` checks the limits one entry at a time, while reading: a 6 MB `.tar.gz`
   with a million empty entries took 50 s and 1.2 GB of memory before `max_files` was checked,
   and now stops at once. `max_files` counts folders too. Each file claims its name atomically,
@@ -62,7 +87,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   and when creating; duplicates ignore case and the Unicode form of accents, but `Straße` and
   `STRASSE` are two files. `create_archive()` of a folder refuses links (a link could put a
   file from outside into the archive) and two names for the same entry (`a/b.txt` and
-  `a\b.txt`) (#175).
+  `a\b.txt`) ([#175](https://github.com/Alessio-Siciliano/remige/issues/175)).
 - `db:import`, `schema:import --file` and SQL seeders skip `BEGIN`/`COMMIT` in every form
   (`BEGIN IMMEDIATE`, `COMMIT WORK`, `END TRANSACTION`, ...) and refuse `ROLLBACK`,
   `SAVEPOINT`, `RELEASE` and the other transaction statements before running anything: before,
@@ -75,7 +100,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   deletes a folder named `FOLDER.tmp`. A text with NUL is exported as `CAST(X'...' AS TEXT)` on
   SQLite (before, the text was cut at the NUL) and refused for PostgreSQL; a PostgreSQL text
   with a backslash is written `E'...'`, so it reads the same with `standard_conforming_strings`
-  off (#176).
+  off ([#176](https://github.com/Alessio-Siciliano/remige/issues/176)).
 - The queue worker can no longer touch a job another worker took: a job that ran longer than
   `QUEUE_RETRY_AFTER` was taken again by a second worker, and when the first one finished it
   deleted, released or failed the row by id, so the second run went on with no row (or a
@@ -83,7 +108,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   (the row's id and attempt): the late worker leaves the row alone, doesn't call `failed()`
   and logs a warning (`remige.job.taken_over`). `DatabaseQueue.delete()`/`release()`/`fail()`
   take the `Reserved` job and return `False` when the reservation was taken over. The docs say
-  that jobs run at least once (#177).
+  that jobs run at least once ([#177](https://github.com/Alessio-Siciliano/remige/issues/177)).
 - New `escape_like(text)`: a user's `%` and `_` in a `like` search are plain characters
   (searching `50%` no longer finds `500 off`). Every `like`/`ilike` of the query builder now
   says `ESCAPE ?` with `\` as a parameter, PostgreSQL's default: on PostgreSQL nothing changes,
@@ -92,10 +117,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   carriage return gets a `'` in front, so Excel doesn't run it as a formula (CSV injection).
   The docs show how to order by a column the user picks (an allow-list), how to pick the
   fields of an `insert`/`update` from outside data, and that the queue workers need clocks in
-  sync (#178).
+  sync ([#178](https://github.com/Alessio-Siciliano/remige/issues/178)).
 
 ### ⚠️ Breaking changes
-- **The public API is what the modules promise** (#17, #194): only the names in the `__all__`
+- **The public API is what the modules promise**
+  ([#17](https://github.com/Alessio-Siciliano/remige/issues/17),
+  [#194](https://github.com/Alessio-Siciliano/remige/issues/194)): only the names in the `__all__`
   of `remige`, `remige.asgi` and `remige.modules.<module>`, documented in the guide. The others
   are internal and can no longer be imported from those modules (the code still uses them, and
   every command stays). The names below were never in the guide; if your code imports one of
@@ -154,10 +181,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
     used through the `LOG_*` settings and Python's `logging`.
   - `remige.asgi`: the ASGI type aliases (`ASGIApp`, `Message`, ...); `RemigeMiddleware` and
     `health_app` stay.
-- **`LogProvider` is gone** (#194): it was an empty class, kept so that the projects of the
+- **`LogProvider` is gone** ([#194](https://github.com/Alessio-Siciliano/remige/issues/194)): it was
+  an empty class, kept so that the projects of the
   first alphas that listed it kept working. Remove it from your providers (`ENABLED_PROVIDERS`
   in `bootstrap/app.py`): the log is always on.
-- **The exports go to `storage/exports`** (#208): without `EXPORTS_PATH`, `remige db:export`
+- **The exports go to `storage/exports`**
+  ([#208](https://github.com/Alessio-Siciliano/remige/issues/208)): without `EXPORTS_PATH`, `remige
+  db:export`
   and `remige migrate --pretend --output` write to the `exports` folder inside `STORAGE_ROOT`
   (`storage/exports` by default) instead of `database/exports`. Exports are data, often real
   data: they go with the other files the application writes, in the same folder (and volume)
@@ -169,21 +199,23 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - Autowiring is about 14 times faster: a class that isn't registered keeps its binding after the
   first `resolve`, so its constructor's signature is read once instead of at every `resolve`. A
   later `register()` or `override()` still wins, and `is_registered()` stays `False`. *Under the
-  hood → Service container* says so: register a class for its scope, never for speed (#161).
+  hood → Service container* says so: register a class for its scope, never for speed
+  ([#161](https://github.com/Alessio-Siciliano/remige/issues/161)).
 - `without_overlapping()` renews the lock every minute while the task runs, so a long task
   keeps it however long it lasts. `expires_after` now means *minutes without a renewal* (a
   crashed server) and its default goes from 1440 to 5: after a crash the task is free again in
   5 minutes instead of a day. A run that can't renew its lock logs a `WARNING`
   (`remige.task.lock_not_renewed`, `remige.task.lock_lost`). An `expires_after` raised for long
   tasks can go back to the default; raise it only if the database can be unreachable for
-  longer (#184).
+  longer ([#184](https://github.com/Alessio-Siciliano/remige/issues/184)).
 
 ### Fixed
 - `without_overlapping()` no longer runs a task twice in the same minute: a server that
   reached the minute late (more than 59 s in, slowed down by a task before it) found the lock
   expired and ran it again. The lock is now compared with the minute of the run, not with the
   clock. Each run takes the lock with a code of its own, so a run longer than `expires_after`
-  no longer releases the lock of the next run of the same process. No change to the table.
+  no longer releases the lock of the next run of the same process. No change to the table
+  ([#171](https://github.com/Alessio-Siciliano/remige/issues/171)).
 - Cache locks: every `acquire()` has a new code, so a `Lock` taken again after it expired no
   longer releases the lock someone else took in between, and a `Lock` that already holds it
   refuses another `acquire()`. `lock(seconds=...)` must be a number above 0 and `wait` 0 or
@@ -192,7 +224,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   them still works. `increment` keeps counters within 64 bits and raises `OverflowError` with
   every driver: SQLite turned the number into a REAL, PostgreSQL stopped with its own error.
   *Modules → Cache* and *Task scheduling* explain that the servers need the time in sync (NTP)
-  (#171).
+  ([#171](https://github.com/Alessio-Siciliano/remige/issues/171)).
 - Names that come from a database, an SQL file or the command line can no longer become code.
   `schema:import` (also `--file`, someone else's dump) and `make:seeder --from-table` write table
   names as escaped Python strings, in the code and in the docstring: a name that closed the string
@@ -203,7 +235,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   checks (an address with a new line before the `@` was accepted) and password hashes. Keywords
   (`None`, `True`) aren't class names, `make:listener --event` must be a class name, names are
   at most 100 characters, and an unknown `{{ placeholder }}` in a custom stub or a `--path`
-  that can't be a folder give an error instead of a traceback (#170).
+  that can't be a folder give an error instead of a traceback
+  ([#170](https://github.com/Alessio-Siciliano/remige/issues/170)).
 - The queue worker survives the jobs that used to stop it. A job that ends the process
   (`sys.exit()`, also while its module is imported) or is cancelled (`asyncio.CancelledError`)
   fails like any other error, with its attempts; only `KeyboardInterrupt` stops the worker. A
@@ -211,13 +244,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   logged and means no more attempts. An attempt that never finished (the worker was killed or
   ran out of memory) counts: when no attempts are left the job goes among the failed jobs
   without running again, and `failed()` is called, instead of crashing the workers for ever.
-  *Modules → Queues and jobs → The worker* (#169).
+  *Modules → Queues and jobs → The worker*
+  ([#169](https://github.com/Alessio-Siciliano/remige/issues/169)).
 - SQLite no longer reads a double-quoted name that doesn't exist as a text. Before, an unknown
   column in `where("nosuchcol", "nosuchcol")` compared the text `'nosuchcol'` with itself, so
   it matched every row, and `update()` or `delete()` changed the whole table. Now it raises
   `no such column`, as PostgreSQL does. Raw SQL that wrote texts between double quotes on
   SQLite (`WHERE name = "ada"`) must use single quotes (`'ada'`). *Database → Connections and
-  queries → Quotes: 'values' and "columns"* explains the rule from scratch (#167).
+  queries → Quotes: 'values' and "columns"* explains the rule from scratch
+  ([#167](https://github.com/Alessio-Siciliano/remige/issues/167)).
 
 ### Added
 - A misspelled setting name is a warning at startup, with the right one:
@@ -226,7 +261,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   (`APP_`, `LOG_`, `MAIL_`, ...) that look like one of its settings are flagged, so the
   application's own settings (`APP_SUPPORT_EMAIL`) are left alone; the settings of a
   `MAIL_FAILOVER` server (`MAIL_BACKUP_HOST`) are known. The log line has
-  `event.name=remige.config.unknown_setting` and the name, never the value (#197).
+  `event.name=remige.config.unknown_setting` and the name, never the value
+  ([#197](https://github.com/Alessio-Siciliano/remige/issues/197)).
 - `remige.modules.archive`: `create_archive(archive, files)` creates a `.zip`, `.tar`, `.tar.gz`,
   `.tar.bz2` or `.tar.xz` (the extension picks the format) from `{name inside: file}` or a folder,
   written atomically. `extract_archive(archive, destination)` extracts archives that come from
@@ -234,7 +270,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   `max_size` (bytes actually written, against zip bombs) and `max_files`, never overwriting, and
   leaving nothing behind when it fails. Zip passwords use AES-256 with the optional extra
   `pip install "remige[zip-password]"` (`pyzipper`); old ZipCrypto zips can still be read. Every
-  problem raises `ArchiveError`. *Modules → Archives* (#101).
+  problem raises `ArchiveError`. *Modules → Archives*
+  ([#101](https://github.com/Alessio-Siciliano/remige/issues/101)).
 - `MailTemplates`: the HTML (and text) of an email from Jinja2 template files in `MAIL_TEMPLATES`
   (default `resources/mail`), with the optional extra `pip install "remige[mail-templates]"`.
   `render("invoice", invoice=invoice)` reads `invoice.html` and, if present, `invoice.txt`, and
@@ -242,80 +279,105 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   in the HTML and a missing variable is an error; a missing template, a syntax error or a missing
   variable raise `InvalidMessage` with the file (and the line, for a syntax error). A line with
   only a tag leaves no empty line, so `.txt` templates read as written. `MailProvider` creates it only when a
-  service asks for it, so the module works without Jinja2. *Modules → Mail → Templates* (#14).
+  service asks for it, so the module works without Jinja2. *Modules → Mail → Templates*
+  ([#14](https://github.com/Alessio-Siciliano/remige/issues/14)).
 - Performance measures (`.github/scripts/benchmark.py`): importing Remige, `remige --help`,
   starting an application with every module, resolving from the container and opening a scope.
   Every pull request that touches `src/` compares them with `main`, in turns on the same machine,
-  and fails when a measure is more than 25% slower (#22).
+  and fails when a measure is more than 25% slower
+  ([#22](https://github.com/Alessio-Siciliano/remige/issues/22)).
 - A monthly workflow (`.github/workflows/python-versions.yml`) compares the supported Python
   versions with Python's release and end-of-life dates and opens an issue when one must be added or
   dropped; a test checks that the CI matrix, `pyproject.toml`, the tools' settings, the project
-  template and the docs name the same versions (#21).
+  template and the docs name the same versions
+  ([#21](https://github.com/Alessio-Siciliano/remige/issues/21)).
 
 ### Documentation
 - Two new pages under *Project*, linked from the version menu, the footer, the installation
   page and the README: *Versions and compatibility* (what alpha, beta and 1.x promise, what the
   public API covers, deprecations that live until the next major release and how pytest shows
-  them) and *Upgrading Remige* (step by step, which versions to accept, going back) (#20).
+  them) and *Upgrading Remige* (step by step, which versions to accept, going back)
+  ([#20](https://github.com/Alessio-Siciliano/remige/issues/20)).
 - *Getting started → Installation* and CONTRIBUTING.md now state which Python versions Remige
   supports: a new Python version is added in the first release after it comes out, and one at its
-  end of life is dropped in the next minor release, never in a patch (#21).
+  end of life is dropped in the next minor release, never in a patch
+  ([#21](https://github.com/Alessio-Siciliano/remige/issues/21)).
 - The site moves to Astro 7 and Starlight 0.43, with Astro's new Markdown processor (Sätteri),
   and builds on Node.js 26 in the CI. This clears the 22 known vulnerabilities that OpenSSF
   Scorecard found in the site's build dependencies (none were in the `remige` package). The menu
   icons after *Database* (Modules, Mail, ...) and the "Edit this page" ones were missing because of
-  a broken SVG tag: they show again. The CHANGELOG and CONTRIBUTING pages render their tables.
+  a broken SVG tag: they show again. The CHANGELOG and CONTRIBUTING pages render their tables
+  ([#165](https://github.com/Alessio-Siciliano/remige/issues/165)).
 - *Modules → Logging* has a complete, runnable example with the built-in logger: a service
   that asks for `logging.Logger`, the lines it writes, and how `LOG_LEVEL` chooses which ones
-  show. Before, the only complete examples configured `logging` by hand.
+  show. Before, the only complete examples configured `logging` by hand
+  ([#202](https://github.com/Alessio-Siciliano/remige/issues/202)).
 - *Versions and compatibility* shows the text of a deprecation warning (what to use instead,
   and the version that removes the old name) and how to make Remige's deprecations errors in
   your tests, with `filterwarnings` in `pyproject.toml`. From the 1.0 an old name keeps
-  working through a small internal helper, explained in CONTRIBUTING.md (#195).
+  working through a small internal helper, explained in CONTRIBUTING.md
+  ([#195](https://github.com/Alessio-Siciliano/remige/issues/195)).
 - CONTRIBUTING.md explains the API snapshot: `tests/public_api.txt` lists every public name
   with its signature and the `remige` commands with their options, and a test compares it with
-  the code, so the CI catches a change to the API nobody meant to make (#196).
+  the code, so the CI catches a change to the API nobody meant to make
+  ([#196](https://github.com/Alessio-Siciliano/remige/issues/196)).
 
 ## [0.1.0a15] - 2026-12-20
 
-Documentation walkthrough overhaul and URL reorganization (#132, #137). Every page and folder now
+Documentation walkthrough overhaul and URL reorganization
+([#132](https://github.com/Alessio-Siciliano/remige/issues/132),
+[#137](https://github.com/Alessio-Siciliano/remige/issues/137)). Every page and folder now
 matches the menu sections 1:1, the Remige version in the guide is injected at build time from
-`remige.__version__` (#118), every top-level class block carries its project file path (#123), and
-beginner-friendly explanations cover *Your first project* step 6 (#120), the four *Under the hood*
-architecture pages (#121), *Configuration → Reading settings* (#123), *Mail* (#124), *Cache*
-(#126), *Storage* (#128), and *Web integration* (#130).
+`remige.__version__` ([#118](https://github.com/Alessio-Siciliano/remige/issues/118)), every
+top-level class block carries its project file path
+([#123](https://github.com/Alessio-Siciliano/remige/issues/123)), and
+beginner-friendly explanations cover *Your first project* step 6
+([#120](https://github.com/Alessio-Siciliano/remige/issues/120)), the four *Under the hood*
+architecture pages ([#121](https://github.com/Alessio-Siciliano/remige/issues/121)), *Configuration
+→ Reading settings* ([#123](https://github.com/Alessio-Siciliano/remige/issues/123)), *Mail*
+([#124](https://github.com/Alessio-Siciliano/remige/issues/124)), *Cache*
+([#126](https://github.com/Alessio-Siciliano/remige/issues/126)), *Storage*
+([#128](https://github.com/Alessio-Siciliano/remige/issues/128)), and *Web integration*
+([#130](https://github.com/Alessio-Siciliano/remige/issues/130)).
 
 ### Documentation
 - *Getting started → Your first project* (step 6, *The provider and the application*) now explains
   what a `ServiceProvider` is, the two startup phases (`register()` then `boot()`), and why
   `Catalog` needs no registration thanks to autowiring, with a diagram of the resolution chain and
-  links to the architecture pages (#120, #132).
+  links to the architecture pages ([#120](https://github.com/Alessio-Siciliano/remige/issues/120),
+  [#132](https://github.com/Alessio-Siciliano/remige/issues/132)).
 - The four *Under the hood* architecture pages (*Lifecycle*, *Service container*, *Service
   providers*, *Scopes and isolation*) now open with beginner-friendly explanations from zero: the
   problem without a container or scopes, plain definitions of every term, before/after examples,
-  and diagrams of dependency resolution and provider startup order (#121).
+  and diagrams of dependency resolution and provider startup order
+  ([#121](https://github.com/Alessio-Siciliano/remige/issues/121)).
 - *Modules → Cache* now explains `Cache` vs `MemoryCache` and `DatabaseCache`, resolves `Cache`
   from the application in *A complete example* with `Product` in `app/models.py`, shows the
   `CacheValueError` when a dataclass is defined in `__main__` with `CACHE_DRIVER=database`, and
-  shows how to convert `expires_at` (milliseconds) in SQL (#126).
+  shows how to convert `expires_at` (milliseconds) in SQL
+  ([#126](https://github.com/Alessio-Siciliano/remige/issues/126)).
 - *Modules → Mail* now has an *Organizing your emails* section showing how to group emails by
   topic (`AccountEmails` in `app/mail.py`, or one file per topic in `app/mail/`), with notes on
-  importing `Mailer` and `Message` from `remige.modules.mail` and provider ordering (#124).
+  importing `Mailer` and `Message` from `remige.modules.mail` and provider ordering
+  ([#124](https://github.com/Alessio-Siciliano/remige/issues/124)).
 - *Modules → Web integration* now explains the parts of `uvicorn main:api --reload` (`uvicorn`,
   `main:api`, `--reload`, `127.0.0.1:8000`) and compares it with the production command
-  (`--host 0.0.0.0 --port 8000 --workers 4`), linked from *Installation* and *Deployment* (#130).
+  (`--host 0.0.0.0 --port 8000 --workers 4`), linked from *Installation* and *Deployment*
+  ([#130](https://github.com/Alessio-Siciliano/remige/issues/130)).
 - *Storage → Using it* now prints the return values of `files()` and `path()` with their output block
   (tested) and explains how to use them, and *Safe paths* shows the full `UnsafePathError` message
-  (#128).
+  ([#128](https://github.com/Alessio-Siciliano/remige/issues/128)).
 - *Configuration → Reading settings* now shows a complete, runnable story (`.env`, `app/welcome.py`,
   `script.py`, output, missing/invalid key examples, and how to use the resolved attributes), and
   every Python code block with a top-level class across the guide carries its project file path in
-  `title="..."`, enforced by `tests/test_docs.py` (#123).
+  `title="..."`, enforced by `tests/test_docs.py`
+  ([#123](https://github.com/Alessio-Siciliano/remige/issues/123)).
 - The current Remige version in the documentation (`remige --version`, `remige` help header, the
   tutorial's `pyproject.toml`, and the site header/hero terminal) now comes from
   `remige.__version__` via `{{ remige_version }}` at build time, with a test preventing hardcoded
-  version strings in the pages (#118).
-- Documentation folders and URLs now match the menu sections (#137): `getting-started/` (including
+  version strings in the pages ([#118](https://github.com/Alessio-Siciliano/remige/issues/118)).
+- Documentation folders and URLs now match the menu sections
+  ([#137](https://github.com/Alessio-Siciliano/remige/issues/137)): `getting-started/` (including
   `testing`), `database/`, `modules/` (replacing `basics/` and `digging-deeper/`),
   `under-the-hood/` (replacing `architecture/` and the database extension pages), `tutorial/`, and
   `project/` (replacing `prologue/`). Module activation error URLs and scaffold comments point to
@@ -332,23 +394,31 @@ template at build time. New *How Remige is used* guide, expanded queue worker ex
 every menu label now matches its page title.
 
 ### Documentation
-- The documentation site now uses **Starlight (Astro)** with the **Aurora** design (#139, #140) and
-  the new 4-section menu (*Getting started*, *Tutorial*, *Modules*, *Under the hood*, #136): a
+- The documentation site now uses **Starlight (Astro)** with the **Aurora** design
+  ([#139](https://github.com/Alessio-Siciliano/remige/issues/139),
+  [#140](https://github.com/Alessio-Siciliano/remige/issues/140)) and
+  the new 4-section menu (*Getting started*, *Tutorial*, *Modules*, *Under the hood*,
+  [#136](https://github.com/Alessio-Siciliano/remige/issues/136)): a
   single-row header with version menu, `Ctrl K` / `⌘K` command palette, `EN`/`IT` switcher and
   light/dark theme toggle, a section switcher with page icons in the sidebar, code blocks with file
   name and `Copy` header bar, and an animated dark terminal in the homepage hero.
 - The `.env.example` of `remige new` lists **every setting**, grouped by module with its default
   (the ones not needed at the start are commented out), and *Configuration → A complete
   `.env.example`* shows that same file, generated from Remige's template at build time instead of
-  being copied by hand (#125). A test checks that the settings read by the code, the ones in the
+  being copied by hand ([#125](https://github.com/Alessio-Siciliano/remige/issues/125)). A test
+  checks that the settings read by the code, the ones in the
   guide's tables and the ones in the template are the same.
-- Every menu label is now the title of its page, in English and Italian (#135): *Console* and
+- Every menu label is now the title of its page, in English and Italian
+  ([#135](https://github.com/Alessio-Siciliano/remige/issues/135)): *Console* and
   *Class-based CLI* become *Commands*, *Built-in modules* becomes *Included modules*, and so on;
   *Storage and zip archives* loses the zip archives, removed in 0.1.0a12. A test keeps menu and
   titles equal.
 - *Queues and jobs → A complete example* explains its output, what changes with the database
-  queue and a worker, and why the worker can't import classes from `__main__` (#129).
-- New page *Getting started → How Remige is used* (#127): Remige runs your code (scope, trace,
+  queue and a worker, and why the worker can't import classes from `__main__`
+  ([#129](https://github.com/Alessio-Siciliano/remige/issues/129)).
+- New page *Getting started → How Remige is used*
+  ([#127](https://github.com/Alessio-Siciliano/remige/issues/127)): Remige runs your code (scope,
+  trace,
   errors, closing); what you want, where you write it and how it starts; why most projects need
   no `main.py`; what `uvicorn main:api` runs; who runs the commands in development and in
   production; a script by hand, and what it must do itself.
@@ -357,19 +427,24 @@ every menu label now matches its page title.
 
 A release mostly about the guide. Every module page has a table of its functions, with the
 async variant beside the sync one and the signatures checked against the code: only what your
-code calls, while the names only Remige uses are listed in #17. The logging guide has an
+code calls, while the names only Remige uses are listed in
+[#17](https://github.com/Alessio-Siciliano/remige/issues/17). The logging guide has an
 example for every channel, the storage guide warns against a log file on a shared folder, and
 the transactions page explains what waits for the commit. The documentation site now follows
 PyPI: it never describes code that can't be installed yet. One small break:
 `SqlFiles.sql_files` is gone.
 
 ### ⚠️ Breaking changes
-- **`SqlFiles.sql_files(folder)` is gone** (#17): it only listed the `.sql` files of a folder,
+- **`SqlFiles.sql_files(folder)` is gone**
+  ([#17](https://github.com/Alessio-Siciliano/remige/issues/17)): it only listed the `.sql` files of
+  a folder,
   for `db:import` and the seeders, which still do the same. `write_folder` already returns the
   paths it wrote; for another folder, `sorted(folder.glob("*.sql"))`.
 
 ### Changed
-- The documentation site follows PyPI (#13): a version tag publishes it after PyPI, and a push
+- The documentation site follows PyPI
+  ([#13](https://github.com/Alessio-Siciliano/remige/issues/13)): a version tag publishes it after
+  PyPI, and a push
   to `main` publishes it only if `src/` and `pyproject.toml` are still those of the last tag.
   A docs fix goes online at once; a page about code not released yet waits for the release.
 - `parse_addresses` is in `remige.modules.mail.__all__`: the guide already used it to build a
@@ -377,18 +452,22 @@ PyPI: it never describes code that can't be installed yet. One small break:
 
 ### Documentation
 - The pages for cache, events, health and security each have a table of their functions, with
-  the async variant in its own column (#111). The parameter names in the tables match the code:
+  the async variant in its own column
+  ([#111](https://github.com/Alessio-Siciliano/remige/issues/111)). The parameter names in the
+  tables match the code:
   `FakeEvents` takes `event_class` and `times`, and `Hasher.verify` and `needs_rehash` take
   `hashed`.
-- The pages for mail, queues, scheduling and logging have the same table (#111). It lists only
+- The pages for mail, queues, scheduling and logging have the same table
+  ([#111](https://github.com/Alessio-Siciliano/remige/issues/111)). It lists only
   what your code calls, and the signatures match the code: in `Mailer.queue`, `delay` and `queue`
   are keyword-only, as is `queue` in `FakeQueue.assert_pushed` and `Schedule.job`.
 - The storage guide warns against pointing `LOG_FILE` to the folder shared by several instances
-  (#111).
+  ([#111](https://github.com/Alessio-Siciliano/remige/issues/111)).
 - The logging guide has an example for every channel: `console`, `file` (with a `logrotate`
   configuration, which needs `copytruncate`) and `null`, besides `daily`.
 - The database pages have the same table: the connection, the query builder, the schema
-  builder, migrations, seeders and import/export from code (#111). Fixed signatures:
+  builder, migrations, seeders and import/export from code
+  ([#111](https://github.com/Alessio-Siciliano/remige/issues/111)). Fixed signatures:
   `references(table, column="id", name=None)`, `drop_index`/`drop_unique(index)`,
   `drop_foreign(key)`, `Migrator.generate(name="import_schema", ...)`.
 - The transactions page uses the real `Connection` and `AsyncConnection` instead of a generic
@@ -518,7 +597,8 @@ These release notes, and those of every earlier version, are now in English too.
 
 ### Changed
 - `remige new` and the `make:*` commands write files in English: comments, docstrings, test
-  names and links to the English guide ([#86](https://github.com/Alessio-Siciliano/remige/issues/86)).
+  names and links to the English guide
+  ([#86](https://github.com/Alessio-Siciliano/remige/issues/86)).
   `remige new` prints `Created the project in shop/: 13 files.` instead of
   `Creato il progetto in shop/: 13 file.`, and the argument is called `name` instead of `nome`
   (`remige new [--sqlite | --postgres] [--fastapi] name`). In the new project, the API home
