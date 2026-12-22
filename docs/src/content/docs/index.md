@@ -116,8 +116,9 @@ object. It calls nothing else: `register()` is yours to call.
 
 ### You register only what Remige can't guess
 
-A class that asks only for other classes needs nothing. A value, like the key of a payment
-service, Remige can't make up: you tell it how to build the object, once, at startup.
+A class that asks only for other classes needs nothing: Remige creates a new one every time
+(`transient`). A value, like the key of a payment service, Remige can't make up: you tell it how to
+build the object, once, at startup.
 
 ```python title="providers/app_provider.py"
 class AppProvider(ServiceProvider):
