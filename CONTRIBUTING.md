@@ -267,6 +267,30 @@ Two tests check this: `tests/test_english.py` looks for Italian in the code, and
 - Update `CHANGELOG.md` in the *Unreleased* section, with the link to the issue.
 - An API change is proposed in the issue first, with usage examples.
 
+## Renaming or removing a public name
+
+The public names are those in the `__all__` of `remige`, `remige.asgi` and
+`remige.modules.<module>` (`tests/test_public_api.py` checks them); the rules are in
+*Project → Versions and compatibility*.
+
+- **Before the 1.0** a public name can change at once: the CHANGELOG lists it under
+  **⚠️ Breaking changes**, with the line to change.
+- **From the 1.0** the old name keeps working until the next major release, with a
+  `DeprecationWarning`. `src/remige/_deprecation.py` makes it one line, and the warning points
+  at the user's line:
+
+  ```python
+  # a renamed function or class, in the module that had it (the new name goes in __all__)
+  __getattr__ = renamed_names(__name__, {"OldName": "NewName"}, removed_in="2.0")
+
+  # a renamed keyword argument
+  @renamed_argument("folder", "path", removed_in="2.0")
+  def export(path: str) -> None: ...
+  ```
+
+  If the module already has a `__getattr__`, pass it as `then=`. The CHANGELOG lists the old
+  name under **Deprecated**, and the next major release removes it.
+
 ## Releasing a new version
 
 1. Update `__version__` in `src/remige/__init__.py`: it is the only source of the version.

@@ -65,7 +65,8 @@ rilascio 1.x:
 
 1. arriva il nome nuovo, e quello vecchio **continua a funzionare** fino alla major successiva
    (2.0);
-2. usare il nome vecchio emette un `DeprecationWarning` che dice cosa usare al suo posto;
+2. usare il nome vecchio emette un `DeprecationWarning` che dice cosa usare al suo posto e in
+   quale versione il nome vecchio sparisce;
 3. le novità lo elencano, e il nome vecchio viene tolto solo nella 2.0.
 
 Quindi con `remige>=1.0,<2` nel tuo progetto ogni aggiornamento 1.x si installa senza toccare
@@ -79,11 +80,22 @@ summary**, con la riga del tuo codice che usa il nome vecchio:
 ```text
 =============================== warnings summary ===============================
 tests/test_orders.py::test_checkout
-  app/orders.py:12: DeprecationWarning: ...
+  app/orders.py:12: DeprecationWarning: remige.OldName is deprecated: use remige.NewName instead. It will be removed in Remige 2.0.
 ```
 
 Per questo conviene lanciare i test dopo ogni aggiornamento: mostrano cosa cambiare prima che
-la major lo tolga.
+la major lo tolga. Per un argomento rinominato il messaggio nomina la funzione:
+`The argument 'old' of function() is deprecated: use 'new' instead. ...`.
+
+Per essere sicuro di non perderne nessuno, rendi errori nei test le deprecazioni di Remige
+(quelle delle altre librerie restano avvisi):
+
+```toml title="pyproject.toml"
+[tool.pytest.ini_options]
+filterwarnings = ["error:.*removed in Remige:DeprecationWarning"]
+```
+
+Un test che usa un nome vecchio allora fallisce, con il messaggio e la riga da cambiare.
 
 ## Versioni di Python
 
