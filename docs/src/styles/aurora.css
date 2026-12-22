@@ -194,6 +194,19 @@ h1 {
 }
 h2 { font-size: 25px; letter-spacing: -.02em; line-height: 1.25; margin: 52px 0 14px; font-weight: 700; }
 h3 { font-size: 19px; letter-spacing: -.01em; margin: 36px 0 10px; font-weight: 650; }
+/* Starlight puts every heading of a page in a wrapper, with the link to the heading after it:
+   <div class="sl-heading-wrapper level-h2"><h2 id="...">...</h2><a class="sl-anchor-link">...</a></div>.
+   Its own styles for them apply only inside .sl-markdown-content, which these pages don't have:
+   here the icon stays on the heading's line, and the wrapper takes the heading's margins. */
+.sl-heading-wrapper { line-height: 1.25; }
+.sl-heading-wrapper > :first-child { display: inline; margin: 0; }
+.sl-heading-wrapper.level-h2 { margin: 52px 0 14px; }
+.sl-heading-wrapper.level-h3 { margin: 36px 0 10px; }
+.sl-heading-wrapper.level-h4 { margin: 1.33em 0; }
+.sl-anchor-link { margin-left: .4em; color: var(--text-3); opacity: 0; transition: opacity .15s; }
+.sl-anchor-link svg { vertical-align: middle; }
+.sl-heading-wrapper:hover .sl-anchor-link, .sl-anchor-link:focus-visible { opacity: 1; }
+@media (hover: none) { .sl-anchor-link { opacity: .5; } }
 p { margin: 0 0 16px; color: var(--text-2); }
 p strong, td strong, li strong { color: var(--text); }
 main ul:not(.crumbs):not(.nav), main ol:not(.crumbs) { color: var(--text-2); padding-left: 1.35em; margin: 0 0 18px; }
@@ -375,8 +388,9 @@ td:first-child { white-space: nowrap; }
 
 .steps, .rm-steps { counter-reset: step; display: grid; gap: 22px; margin: 24px 0; }
 .step { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 28px; align-items: start; padding: 26px; border-radius: 18px; border: 1px solid var(--border); background: var(--surface); }
-.step h3, .rm-steps > h3 { font-size: 20px; letter-spacing: -.015em; margin: 0 0 10px; display: flex; gap: 12px; align-items: baseline; }
-.step h3::before, .rm-steps > h3::before {
+.rm-steps > .sl-heading-wrapper { display: flex; align-items: baseline; margin: 0 0 10px; }
+.step h3, .rm-steps .sl-heading-wrapper > h3 { font-size: 20px; letter-spacing: -.015em; margin: 0 0 10px; display: flex; gap: 12px; align-items: baseline; }
+.step h3::before, .rm-steps .sl-heading-wrapper > h3::before {
   counter-increment: step; content: counter(step); flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center;
   font-family: var(--mono); font-size: 14px; color: #fff; background: linear-gradient(135deg, var(--leaf), var(--teal)); box-shadow: 0 0 14px rgba(43,179,163,.5);
 }
@@ -391,12 +405,6 @@ td:first-child { white-space: nowrap; }
 .tabset .code { margin: 0; border: 0; border-radius: 0; }
 .tabset .code-head { border-bottom: 0; background: transparent; }
 
-.cta, .rm-cta {
-  position: relative; text-align: center; padding: 52px 28px; margin: 40px 0 0; border-radius: 24px; overflow: hidden;
-  border: 1px solid var(--border-strong); background: radial-gradient(70% 120% at 50% 0%, var(--glow-1), transparent 70%), var(--surface);
-}
-.cta h2, .rm-cta h2 { font-size: clamp(28px, 3.6vw, 40px); letter-spacing: -.03em; margin: 0 0 12px; }
-.cta p, .rm-cta p { font-size: 17px; max-width: 52ch; margin: 0 auto 24px; color: var(--text-2); }
 
 .site-foot { margin-top: 72px; border-top: 1px solid var(--border); padding: 28px 0 40px; font-size: 14px; color: var(--text-3); }
 .site-foot .wrap { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; justify-content: space-between; }

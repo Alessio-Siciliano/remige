@@ -328,3 +328,27 @@ def test_classes_have_a_file_title(block: Block) -> None:
             f'{block.name}: defines {", ".join(classes)} without title="..." '
             "(add the project file path, or <!-- test: fragment --> before the block)"
         )
+
+
+REPOSITORY = Path(__file__).resolve().parent.parent
+FILE_ON_MAIN = re.compile(
+    r"https://(?:raw\.githubusercontent\.com/Alessio-Siciliano/remige/main"
+    r"|github\.com/Alessio-Siciliano/remige/(?:blob|tree)/main)/(?P<path>[^\s)\"'#>?]+)"
+)
+
+
+def _pages_with_links() -> list[Path]:
+    pages = [*REPOSITORY.glob("*.md"), *(REPOSITORY / ".github").rglob("*.md")]
+    pages += [*(REPOSITORY / ".github").rglob("*.yml"), *DOCS.rglob("*.md"), *DOCS.rglob("*.mdx")]
+    return sorted(pages)
+
+
+def test_links_to_files_on_main_point_to_files_that_exist() -> None:
+    # the README is shown on GitHub and PyPI: its images are links to the file on main
+    missing = [
+        f"{page.relative_to(REPOSITORY)}: {link['path']}"
+        for page in _pages_with_links()
+        for link in FILE_ON_MAIN.finditer(page.read_text(encoding="utf-8"))
+        if not (REPOSITORY / link["path"]).exists()
+    ]
+    assert not missing, "links to files that are not in the repository:\n" + "\n".join(missing)
