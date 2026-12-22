@@ -265,14 +265,3 @@ Seeded: DatabaseSeeder
 
 </div>
 </div>
-
-<div class="rm-cta">
-
-## Pronto a decollare?
-
-In cinque minuti hai un'applicazione con database, migrazioni e un comando tuo.
-
-[Installa Remige](getting-started/installation.md)
-[Leggi l'architettura](under-the-hood/lifecycle.md)
-
-</div>

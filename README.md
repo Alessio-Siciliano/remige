@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/assets/images/logo.svg" alt="Remige" width="520">
+  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/public/assets/images/logo.svg" alt="Remige" width="520">
 </p>
 
 <p align="center">
@@ -150,7 +150,7 @@ container builds them on its own by resolving their constructors.
 ## Architecture
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/assets/images/architecture.svg" alt="Remige architecture" width="760">
+  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/public/assets/images/architecture.svg" alt="Remige architecture" width="760">
 </p>
 
 - **`Application`** owns the **`Container`**, loads the **`ServiceProvider`s** and runs the
@@ -210,7 +210,7 @@ async/threads. Remige avoids this by binding the **scope** to the execution cont
 requests never share the same `scoped` instances.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/assets/images/scope-lifecycle.svg" alt="Scope lifecycle" width="820">
+  <img src="https://raw.githubusercontent.com/Alessio-Siciliano/remige/main/docs/public/assets/images/scope-lifecycle.svg" alt="Scope lifecycle" width="820">
 </p>
 
 Two requests in parallel, each with its own connection:
