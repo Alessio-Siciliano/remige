@@ -12,6 +12,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   customer is `scoped` (shared by the waiter and the cook, closed when the customer leaves), and
   every napkin is `transient`. The home page explains in four steps what `resolve()` builds and
   what needs registering ([#213](https://github.com/Alessio-Siciliano/remige/issues/213)).
+- The docs site builds with `domutils` 4.1.2, through `css-select` 7 for `svgo`: this clears six
+  advisories on `domutils` 3.2.2 (two high, four medium), used only to build the site. The
+  `remige` package was not affected
+  ([#216](https://github.com/Alessio-Siciliano/remige/issues/216)).
 
 ## [0.1.0b1] - 2026-12-22
 
